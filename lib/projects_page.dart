@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
 
 import 'models/goal_project.dart';
+import 'services/task_store.dart';
 
 class ProjectsPage extends StatefulWidget {
   const ProjectsPage({
     super.key,
     required this.projects,
     required this.onChanged,
+    this.categories = const <TaskCategoryOption>[],
+    this.categoryIdsByProject = const <String, List<String>>{},
+    this.onCategoryLinksChanged,
+    this.onManageCategories,
   });
 
   final List<ProjectPlan> projects;
   final Future<void> Function(List<ProjectPlan>) onChanged;
+  final List<TaskCategoryOption> categories;
+  final Map<String, List<String>> categoryIdsByProject;
+  final Future<void> Function(String projectId, List<String> categoryIds)?
+      onCategoryLinksChanged;
+  final VoidCallback? onManageCategories;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
@@ -55,7 +65,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final result = await _editDialog();
     if (result == null) return;
     final now = DateTime.now().microsecondsSinceEpoch.toString();
-    await _commit(_service.add(
+    final saved = await _commit(_service.add(
       _projects,
       ProjectPlan(
         id: 'project-$now',
@@ -63,17 +73,37 @@ class _ProjectsPageState extends State<ProjectsPage> {
         colorValue: result.colorValue,
       ),
     ));
+    if (saved && widget.onCategoryLinksChanged != null) {
+      await widget.onCategoryLinksChanged!( 'project-$now', result.categoryIds);
+    }
   }
 
   Future<void> _editProject(ProjectPlan project) async {
-    final result = await _editDialog(project: project);
+    final result = await _editDialog(
+      project: project,
+      selectedCategoryIds:
+          widget.categoryIdsByProject[project.id] ?? const <String>[],
+    );
     if (result == null) return;
-    await _commit(_service.edit(
+    final saved = await _commit(_service.edit(
       _projects,
       projectId: project.id,
       title: result.title,
       colorValue: result.colorValue,
     ));
+    if (saved && widget.onCategoryLinksChanged != null) {
+      try {
+        await widget.onCategoryLinksChanged!(project.id, result.categoryIds);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('ارتباط دسته‌ها ذخیره نشد؛ ارتباط‌های قبلی حفظ شدند.'),
+            ),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _toggleArchive(ProjectPlan project) async {
@@ -108,12 +138,16 @@ class _ProjectsPageState extends State<ProjectsPage> {
     await _commit(_service.delete(_projects, projectId: project.id));
   }
 
-  Future<_ProjectDraft?> _editDialog({ProjectPlan? project}) {
+  Future<_ProjectDraft?> _editDialog({
+    ProjectPlan? project,
+    List<String> selectedCategoryIds = const <String>[],
+  }) {
     return showDialog<_ProjectDraft>(
       context: context,
       builder: (context) {
         final controller = TextEditingController(text: project?.title ?? '');
         var colorValue = project?.colorValue ?? 0xFF4A4CAB;
+        final chosenCategoryIds = <String>{...selectedCategoryIds};
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text(project == null ? 'پروژه جدید' : 'ویرایش پروژه'),
@@ -126,6 +160,40 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   decoration: const InputDecoration(labelText: 'عنوان پروژه'),
                 ),
                 const SizedBox(height: 16),
+                if (widget.categories.isNotEmpty) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'دسته‌های پروژه',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 150,
+                    width: double.maxFinite,
+                    child: ListView(
+                      children: widget.categories
+                          .where((category) => !category.isArchived)
+                          .map((category) => CheckboxListTile(
+                                key: ValueKey('project-category-${category.id}'),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                value: chosenCategoryIds.contains(category.id),
+                                title: Text(category.name),
+                                onChanged: (checked) => setDialogState(() {
+                                  if (checked == true) {
+                                    chosenCategoryIds.add(category.id);
+                                  } else {
+                                    chosenCategoryIds.remove(category.id);
+                                  }
+                                }),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -170,7 +238,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   if (title.isEmpty) return;
                   Navigator.pop(
                     context,
-                    _ProjectDraft(title: title, colorValue: colorValue),
+                    _ProjectDraft(
+                      title: title,
+                      colorValue: colorValue,
+                      categoryIds: chosenCategoryIds.toList()..sort(),
+                    ),
                   );
                 },
                 child: const Text('ذخیره'),
@@ -185,7 +257,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('پروژه‌ها')),
+      appBar: AppBar(
+        title: const Text('پروژه‌ها'),
+        actions: [
+          if (widget.onManageCategories != null)
+            IconButton(
+              key: const ValueKey('projects-manage-categories'),
+              tooltip: 'مدیریت دسته‌ها',
+              onPressed: widget.onManageCategories,
+              icon: const Icon(Icons.category_outlined),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('projects-add'),
         onPressed: _saving ? null : _addProject,
@@ -270,8 +353,13 @@ class _ProjectsPageState extends State<ProjectsPage> {
 }
 
 class _ProjectDraft {
-  const _ProjectDraft({required this.title, required this.colorValue});
+  const _ProjectDraft({
+    required this.title,
+    required this.colorValue,
+    this.categoryIds = const <String>[],
+  });
 
   final String title;
   final int colorValue;
+  final List<String> categoryIds;
 }
