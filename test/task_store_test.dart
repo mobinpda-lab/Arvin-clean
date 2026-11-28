@@ -465,4 +465,72 @@ void main() {
     }
   });
 
+
+  test('legacy preference import seeds canonical Category identity after v9 migration and survives reopen', () async {
+    final preferences = await SharedPreferences.getInstance();
+    const categoryName = 'دسته مهاجرتی';
+    await preferences.setString(
+      TaskStore.key,
+      jsonEncode(<Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'legacy-category-task',
+          'title': 'کار قدیمی',
+          'description': '',
+          'category': categoryName,
+          'tags': <String>[],
+          'archived': false,
+          'trashed': false,
+          'completed': false,
+        },
+      ]),
+    );
+
+    final directory = await Directory.systemTemp.createTemp('arvin-legacy-category-');
+    final file = File('${directory.path}/legacy-category.sqlite');
+    final firstDatabase = NativeDatabase(file);
+    try {
+      final firstStore = TaskStore(executor: firstDatabase);
+      final tasks = await firstStore.load();
+      expect(tasks, hasLength(1));
+      expect(tasks.single.category, categoryName);
+
+      final categories = await firstStore.loadCategoryOptions();
+      final canonical = categories.singleWhere((item) => item.name == categoryName);
+      expect(canonical.id, isNotEmpty);
+
+      final taskRows = await firstDatabase.runSelect(
+        'SELECT category_id FROM tasks WHERE id = ?',
+        const <Object?>['legacy-category-task'],
+      );
+      expect(taskRows.single['category_id'], canonical.id);
+
+      final legacyCatalog = await firstDatabase.runSelect(
+        'SELECT name FROM taxonomy_categories WHERE name = ?',
+        const <Object?>[categoryName],
+      );
+      expect(legacyCatalog, isEmpty,
+          reason: 'New imports must not write to the retired taxonomy catalog.');
+    } finally {
+      await firstDatabase.close();
+    }
+
+    final reopenedDatabase = NativeDatabase(file);
+    try {
+      final reopenedStore = TaskStore(executor: reopenedDatabase);
+      final reopenedCategories = await reopenedStore.loadCategoryOptions();
+      final canonical = reopenedCategories.singleWhere(
+        (item) => item.name == categoryName,
+      );
+      final taskRows = await reopenedDatabase.runSelect(
+        'SELECT category_id FROM tasks WHERE id = ?',
+        const <Object?>['legacy-category-task'],
+      );
+      expect(taskRows.single['category_id'], canonical.id);
+      expect((await reopenedStore.load()).single.id, 'legacy-category-task');
+    } finally {
+      await reopenedDatabase.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
 }
