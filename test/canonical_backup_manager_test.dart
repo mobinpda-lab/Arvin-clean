@@ -284,6 +284,7 @@ void main() {
     const category = TaskCategoryOption(
       id: 'category-stable-1',
       name: 'دسته پایدار',
+      legacyName: 'نام اولیه دسته',
       isArchived: false,
     );
     const link = ProjectCategoryLink(
@@ -298,7 +299,12 @@ void main() {
     );
 
     expect(service.writtenPayload?['categoryRecords'], [
-      {'id': category.id, 'name': category.name, 'isArchived': false},
+      {
+        'id': category.id,
+        'name': category.name,
+        'legacyName': 'نام اولیه دسته',
+        'isArchived': false,
+      },
     ]);
     expect(service.writtenPayload?['projectCategoryLinks'], [
       {'projectId': link.projectId, 'categoryId': link.categoryId},
@@ -308,6 +314,7 @@ void main() {
     final candidate = await manager.restoreCanonicalBackup();
     expect(candidate?.categoryRecords?.single.id, category.id);
     expect(candidate?.categoryRecords?.single.name, category.name);
+    expect(candidate?.categoryRecords?.single.legacyName, 'نام اولیه دسته');
     expect(candidate?.projectCategoryLinks?.single.projectId, link.projectId);
     expect(candidate?.projectCategoryLinks?.single.categoryId, link.categoryId);
   });
