@@ -73,11 +73,15 @@ class _TaskTaxonomyManagementPageState
           .map((category) => category.name)
           .toList(growable: false);
       final loadedProjects = await projectStore.load();
-      final categoryLinks = <String, List<String>>{};
-      for (final category in loadedCategoryOptions) {
-        categoryLinks[category.id] =
-            await projectCategoryStore.projectIdsForCategory(category.id);
-      }
+      final allLinks = await projectCategoryStore.loadAllLinks();
+      final categoryLinks = <String, List<String>>{
+        for (final category in loadedCategoryOptions)
+          category.id: List<String>.unmodifiable(
+            allLinks
+                .where((link) => link.categoryId == category.id)
+                .map((link) => link.projectId),
+          ),
+      };
       if (!mounted) return;
       setState(() {
         tasks = List<Task>.of(loaded);
