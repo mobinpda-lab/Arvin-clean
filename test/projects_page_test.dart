@@ -92,4 +92,36 @@ void main() {
     expect(changed.single.colorValue, 0xFF2F80ED);
     expect(changed.single.isArchived, isFalse);
   });
+  testWidgets('edits multiple Category links without changing Project identity',
+      (tester) async {
+    List<String>? savedCategoryIds;
+    var savedProjects = <ProjectPlan>[];
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsPage(
+        projects: [ProjectPlan(id: 'p1', title: 'پروژه پایدار')],
+        categories: const [
+          TaskCategoryOption(id: 'c1', name: 'کاری', isArchived: false),
+          TaskCategoryOption(id: 'c2', name: 'شخصی', isArchived: false),
+        ],
+        categoryIdsByProject: const {'p1': ['c1']},
+        onChanged: (value) async { savedProjects = value; },
+        onCategoryLinksChanged: (projectId, ids) async {
+          expect(projectId, 'p1');
+          savedCategoryIds = ids;
+        },
+      ),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('project-edit-p1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('project-category-c1')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('project-category-c2')));
+    await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
+    await tester.pumpAndSettle();
+
+    expect(savedProjects.single.id, 'p1');
+    expect(savedProjects.single.title, 'پروژه پایدار');
+    expect(savedCategoryIds, ['c1', 'c2']);
+  });
+
 }
