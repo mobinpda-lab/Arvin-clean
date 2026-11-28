@@ -253,6 +253,29 @@ class ArvinBackupManager {
     final categories = _decodeCatalog(document, 'categories', 'Category');
     final categoryRecords = _decodeCategoryRecords(document);
     final projectCategoryLinks = _decodeProjectCategoryLinks(document);
+    if (categoryRecords != null) {
+      final categoryIds = categoryRecords.map((category) => category.id).toSet();
+      for (final task in tasks) {
+        final categoryId = task.categoryId?.trim();
+        if (categoryId != null && categoryId.isNotEmpty &&
+            !categoryIds.contains(categoryId)) {
+          throw FormatException(
+            'Task ${task.id} references a Category missing from the backup catalog: $categoryId',
+          );
+        }
+      }
+      if (projectCategoryLinks != null) {
+        final projectIds = projects.map((project) => project.id).toSet();
+        for (final link in projectCategoryLinks) {
+          if (!projectIds.contains(link.projectId) ||
+              !categoryIds.contains(link.categoryId)) {
+            throw FormatException(
+              'Project↔Category backup link has a missing endpoint: ${link.projectId}/${link.categoryId}',
+            );
+          }
+        }
+      }
+    }
     final tags = _decodeCatalog(document, 'tags', 'Tag');
     final people = _decodePeopleDirectory(document);
     // Follow-up person IDs are historical identity references. A person may
