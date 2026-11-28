@@ -8,6 +8,33 @@ import 'g1_drift_schema.dart';
 import 'project_store.dart';
 import 'task_storage_lock.dart';
 
+/// Immutable identity for one canonical Project↔Category relationship.
+///
+/// The pair is an edge only: it never owns or duplicates either endpoint.
+class ProjectCategoryLink {
+  const ProjectCategoryLink({
+    required this.projectId,
+    required this.categoryId,
+  });
+
+  final String projectId;
+  final String categoryId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'projectId': projectId,
+        'categoryId': categoryId,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProjectCategoryLink &&
+      other.projectId == projectId &&
+      other.categoryId == categoryId;
+
+  @override
+  int get hashCode => Object.hash(projectId, categoryId);
+}
+
 /// Canonical access to the existing Project↔Category relation.
 ///
 /// This store owns only edges in the existing schema-v9 `project_categories`
