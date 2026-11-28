@@ -10,6 +10,9 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
 
@@ -244,6 +247,39 @@ void main() {
     expect(await store.loadCategories(), isNot(contains('بدون استفاده')));
     expect(await store.loadTags(), isNot(contains('برچسب مستقل')));
     expect(await store.load(), hasLength(1));
+  });
+
+  test('Category rename and archive preserve one stable identity and Project links', () async {
+    final database = NativeDatabase.memory();
+    try {
+      final store = TaskStore(executor: database);
+      final projects = ProjectStore(executor: database);
+      final links = ProjectCategoryStore(executor: database);
+      await store.save([
+        Task(id: 'category-task', title: 'کار دسته‌دار', category: 'دسته اول'),
+      ]);
+      final before = (await store.loadCategoryOptions()).single;
+      await projects.save([
+        ProjectPlan(id: 'category-project', title: 'پروژه مرتبط'),
+      ]);
+      await links.linkCategory('category-project', before.id);
+
+      await store.renameCategoryCatalog('دسته اول', 'دسته دوم');
+      final renamed = (await store.loadCategoryOptions()).single;
+      expect(renamed.id, before.id);
+      expect(renamed.name, 'دسته دوم');
+      expect((await store.load()).single.category, 'دسته دوم');
+      expect(await links.projectIdsForCategory(before.id), ['category-project']);
+
+      await store.deleteCategoryCatalog('دسته دوم');
+      final archived = (await store.loadCategoryOptions(includeArchived: true)).single;
+      expect(archived.id, before.id);
+      expect(archived.isArchived, isTrue);
+      expect(await links.projectIdsForCategory(before.id), ['category-project']);
+      expect((await projects.load()).single.id, 'category-project');
+    } finally {
+      await database.close();
+    }
   });
 
   test('TaskStore rejects malformed canonical document instead of empty fallback',
