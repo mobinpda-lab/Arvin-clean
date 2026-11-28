@@ -187,6 +187,56 @@ class TaskStore {
     });
   }
 
+  /// Merges stable Category identities from a portable backup. Existing
+  /// local Categories are retained; matching IDs are updated in place.
+  Future<void> mergeCategoryRecords(Iterable<TaskCategoryOption> incoming) async {
+    final values = List<TaskCategoryOption>.of(incoming);
+    final ids = values.map((category) => category.id).toSet();
+    final names = values.map((category) => category.name.trim().toLowerCase()).toSet();
+    if (ids.length != values.length || names.length != values.length ||
+        values.any((category) =>
+            category.id.trim().isEmpty || category.name.trim().isEmpty)) {
+      throw ArgumentError('Backup Category identities must be non-empty and unique.');
+    }
+    await TaskStorageLock.synchronized<void>(() async {
+      final executor = _database;
+      await _ensureReady();
+      await executor.runCustom('BEGIN');
+      try {
+        for (final category in values) {
+          final nameOwner = await executor.runSelect(
+            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE AND id <> ?',
+            <Object?>[category.name.trim(), category.id],
+          );
+          if (nameOwner.isNotEmpty) {
+            throw StateError('Category name conflicts with a different stable identity: ${category.name}');
+          }
+          final now = DateTime.now().toUtc().toIso8601String();
+          await executor.runInsert(
+            '''INSERT INTO categories
+               (id, name, legacy_name, is_archived, created_at, updated_at)
+               VALUES (?, ?, NULL, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 is_archived = excluded.is_archived,
+                 updated_at = excluded.updated_at''',
+            <Object?>[
+              category.id,
+              category.name.trim(),
+              category.isArchived ? 1 : 0,
+              now,
+              now,
+            ],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    });
+  }
+
   Future<String> createCategory(String value) async {
     final name = value.trim();
     if (name.isEmpty) throw ArgumentError.value(value, 'value');
