@@ -7,6 +7,7 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -126,6 +127,16 @@ void main() {
       await projectStoreA.upsert(<ProjectPlan>[projectA]);
       await storeA.createCategory('دسته مستقل بدون اتکا به UI');
       await storeA.createTag('برچسب مستقل');
+      final sourceCategoryRecords =
+          await storeA.loadCategoryOptions(includeArchived: true);
+      final projectCategory = sourceCategoryRecords.singleWhere(
+        (category) => category.name == 'دسته مستقل بدون اتکا به UI',
+      );
+      final taskCategory = sourceCategoryRecords.singleWhere(
+        (category) => category.name == 'پروژه مستقل',
+      );
+      final projectCategoryStoreA = ProjectCategoryStore(executor: databaseA);
+      await projectCategoryStoreA.linkCategory(projectA.id, projectCategory.id);
       await storeA.savePeopleDirectory(task.people);
 
       final sourceTasks = await storeA.load();
@@ -139,6 +150,8 @@ void main() {
         sourceTasks,
         projects: await projectStoreA.load(),
         categories: await storeA.loadCategories(),
+        categoryRecords: sourceCategoryRecords,
+        projectCategoryLinks: await projectCategoryStoreA.loadAllLinks(),
         tags: await storeA.loadTags(),
         people: await storeA.loadPeopleDirectory(),
       );
@@ -165,9 +178,14 @@ void main() {
         CanonicalBackupCandidate candidateToApply,
       ) async {
         final storeB = TaskStore(executor: databaseB);
+        if (candidateToApply.categoryRecords != null) {
+          await storeB.mergeCategoryRecords(candidateToApply.categoryRecords!);
+        }
         await storeB.save(candidateToApply.tasks);
         await storeB.mergeCatalogs(
-          categories: candidateToApply.categories ?? const <String>[],
+          categories: candidateToApply.categoryRecords == null
+              ? candidateToApply.categories ?? const <String>[]
+              : const <String>[],
           tags: candidateToApply.tags ?? const <String>[],
         );
         if (candidateToApply.people != null) {
@@ -176,6 +194,10 @@ void main() {
         await ProjectStore(executor: databaseB).replaceAll(
           candidateToApply.projects,
         );
+        if (candidateToApply.projectCategoryLinks != null) {
+          await ProjectCategoryStore(executor: databaseB)
+              .mergeLinks(candidateToApply.projectCategoryLinks!);
+        }
       }
 
       await applyCandidate(firstCandidate);
@@ -196,6 +218,7 @@ void main() {
         expect(restored.taskReminders.single.extensionData['futureReminderField'], {'retained': true, 'revision': 2});
         expect(restored.extensionData['futureTaskField'], {'retained': true, 'revision': 4});
         expect(restored.people.map((person) => person.id), <String>[personId]);
+        expect(restored.categoryId, taskCategory.id);
 
         // Compare the complete canonical Task envelope, not only selected
         // fields, so unknown/nullable/model-owned data cannot silently drift.
@@ -213,6 +236,32 @@ void main() {
 
         expect(await storeB.loadCategories(), contains('دسته مستقل بدون اتکا به UI'));
         expect(await storeB.loadTags(), contains('برچسب مستقل'));
+        final restoredCategoryRecords =
+            await storeB.loadCategoryOptions(includeArchived: true);
+        expect(
+          restoredCategoryRecords.singleWhere(
+            (category) => category.name == projectCategory.name,
+          ).id,
+          projectCategory.id,
+        );
+        expect(
+          restoredCategoryRecords.singleWhere(
+            (category) => category.name == taskCategory.name,
+          ).id,
+          taskCategory.id,
+        );
+        final restoredCategoryLinks =
+            ProjectCategoryStore(executor: databaseB);
+        expect(
+          await restoredCategoryLinks.categoryIdsForProject(
+            'independent-backup-project',
+          ),
+          <String>[projectCategory.id],
+        );
+        expect(
+          await restoredCategoryLinks.projectIdsForCategory(projectCategory.id),
+          <String>['independent-backup-project'],
+        );
         expect(
           (await TaskStore(executor: databaseB).loadPeopleDirectory())
               .map((person) => person.id),
@@ -280,6 +329,8 @@ void main() {
         secondSourceTasks,
         projects: await projectStoreA.load(),
         categories: await storeA.loadCategories(),
+        categoryRecords: await storeA.loadCategoryOptions(includeArchived: true),
+        projectCategoryLinks: await projectCategoryStoreA.loadAllLinks(),
         tags: await storeA.loadTags(),
         people: await storeA.loadPeopleDirectory(),
       );
