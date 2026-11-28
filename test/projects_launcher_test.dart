@@ -2,6 +2,8 @@ import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/projects_launcher.dart';
 import 'package:arvin/services/project_plan_codec.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
@@ -34,7 +36,11 @@ void main() {
     ]);
 
     await tester.pumpWidget(
-      MaterialApp(home: ProjectsLauncher(store: store)),
+      MaterialApp(home: ProjectsLauncher(
+        store: store,
+        taskStore: TaskStore(executor: database),
+        projectCategoryStore: ProjectCategoryStore(executor: database),
+      )),
     );
     await tester.pumpAndSettle();
 
@@ -74,7 +80,11 @@ void main() {
     // Reopen the management surface to prove it reads the durable state,
     // rather than merely retaining the previous widget's in-memory list.
     await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
-    await tester.pumpWidget(MaterialApp(home: ProjectsLauncher(store: store)));
+    await tester.pumpWidget(MaterialApp(home: ProjectsLauncher(
+      store: store,
+      taskStore: TaskStore(executor: database),
+      projectCategoryStore: ProjectCategoryStore(executor: database),
+    )));
     await tester.pumpAndSettle();
     expect(find.text('پروژه ویرایش‌شده'), findsOneWidget);
   });
