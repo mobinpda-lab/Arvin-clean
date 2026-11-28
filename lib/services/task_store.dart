@@ -263,16 +263,23 @@ class TaskStore {
     await TaskStorageLock.synchronized<void>(() async {
       final executor = _database;
       await _ensureReady();
-      final rows = await executor.runSelect('SELECT id FROM categories', const []);
-      final now = DateTime.now().toUtc().toIso8601String();
-      for (final row in rows) {
-        final id = row['id'] as String;
-        if (!retainedIds.contains(id)) {
-          await executor.runUpdate(
-            'UPDATE categories SET is_archived = 1, updated_at = ? WHERE id = ?',
-            <Object?>[now, id],
-          );
+      await executor.runCustom('BEGIN');
+      try {
+        final rows = await executor.runSelect('SELECT id FROM categories', const []);
+        final now = DateTime.now().toUtc().toIso8601String();
+        for (final row in rows) {
+          final id = row['id'] as String;
+          if (!retainedIds.contains(id)) {
+            await executor.runUpdate(
+              'UPDATE categories SET is_archived = 1, updated_at = ? WHERE id = ?',
+              <Object?>[now, id],
+            );
+          }
         }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
       }
     });
   }
