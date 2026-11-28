@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
+import 'package:arvin/services/task_storage_lock.dart';
+import 'package:drift/native.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/project_category_store.dart';
 import 'package:drift/native.dart';
@@ -8,6 +14,7 @@ import 'package:arvin/task_taxonomy_management_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/flutter_async_cleanup.dart';
 
 void main() {
   setUp(() async {
