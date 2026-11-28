@@ -125,11 +125,15 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> _deleteProject(ProjectPlan project) async {
-    if (!project.canDelete) {
+    final hasCategoryLinks =
+        (widget.categoryIdsByProject[project.id] ?? const <String>[]).isNotEmpty;
+    if (!project.canDelete || hasCategoryLinks) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'پروژه دارای مورد است و قابل حذف نیست؛ آن را بایگانی کنید یا ابتدا موارد را منتقل کنید.',
+            hasCategoryLinks
+                ? 'پروژه به دسته‌ها متصل است؛ ابتدا ارتباط دسته‌ها را بردارید یا پروژه را بایگانی کنید.'
+                : 'پروژه دارای کار است و قابل حذف نیست؛ آن را بایگانی کنید یا ابتدا کارها را منتقل کنید.',
           ),
         ),
       );
@@ -333,13 +337,21 @@ class _ProjectsPageState extends State<ProjectsPage> {
                         ),
                         IconButton(
                           key: ValueKey('project-delete-${project.id}'),
-                          tooltip: project.canDelete
+                          tooltip: project.canDelete &&
+                                  (widget.categoryIdsByProject[project.id] ??
+                                          const <String>[])
+                                      .isEmpty
                               ? 'حذف'
-                              : 'ابتدا موارد پروژه را منتقل کنید یا پروژه را بایگانی کنید',
+                              : 'ابتدا ارتباط‌ها را بردارید یا پروژه را بایگانی کنید',
                           onPressed: _saving ? null : () => _deleteProject(project),
                           icon: Icon(
                             Icons.delete_outline,
-                            color: project.canDelete ? null : Colors.grey,
+                            color: project.canDelete &&
+                                  (widget.categoryIdsByProject[project.id] ??
+                                          const <String>[])
+                                      .isEmpty
+                              ? null
+                              : Colors.grey,
                           ),
                         ),
                       ],
