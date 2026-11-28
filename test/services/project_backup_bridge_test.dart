@@ -208,8 +208,14 @@ void main() {
       ['old-project:${oldCategory.id}'],
     );
     final categories = await taskStore.loadCategoryOptions(includeArchived: true);
-    expect(categories.single.id, oldCategory.id);
-    expect(categories.where((category) => category.id == 'new-category').single.isArchived, isTrue);
+    expect(
+      categories.singleWhere((category) => category.id == oldCategory.id).isArchived,
+      isFalse,
+    );
+    expect(
+      categories.singleWhere((category) => category.id == 'new-category').isArchived,
+      isTrue,
+    );
   });
 
   test('restore writes candidate Projects through canonical ProjectStore', () async {
