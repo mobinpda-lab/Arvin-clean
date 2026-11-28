@@ -6,6 +6,8 @@ import 'models/person_reference.dart';
 import 'models/task.dart';
 import 'services/project_plan_codec.dart';
 import 'services/calendar_sync_plan_service.dart';
+import 'services/task_store.dart';
+import 'services/project_category_store.dart';
 
 typedef CanonicalBackupCandidate = ({
   List<Task> tasks,
@@ -14,6 +16,8 @@ typedef CanonicalBackupCandidate = ({
   bool hasProjects,
   List<ExternalCalendarEventLink>? calendarLinks,
   List<String>? categories,
+  List<TaskCategoryOption>? categoryRecords,
+  List<ProjectCategoryLink>? projectCategoryLinks,
   List<String>? tags,
   List<PersonReference>? people,
   bool hasPeople,
@@ -163,6 +167,8 @@ class ArvinBackupManager {
     List<Map<String, dynamic>>? projects,
     List<Map<String, dynamic>>? calendarLinks,
     List<String>? categories,
+    List<Map<String, dynamic>>? categoryRecords,
+    List<Map<String, dynamic>>? projectCategoryLinks,
     List<String>? tags,
     List<Map<String, dynamic>>? peopleDirectory,
     String? encryptionPassphrase,
@@ -179,6 +185,8 @@ class ArvinBackupManager {
         if (projects != null) 'projects': projects,
         if (calendarLinks != null) 'calendarLinks': calendarLinks,
         if (categories != null) 'categories': categories,
+        if (categoryRecords != null) 'categoryRecords': categoryRecords,
+        if (projectCategoryLinks != null) 'projectCategoryLinks': projectCategoryLinks,
         if (tags != null) 'tags': tags,
         if (peopleDirectory != null) 'peopleDirectory': peopleDirectory,
       },
@@ -197,6 +205,8 @@ class ArvinBackupManager {
     Iterable<ProjectPlan>? projects,
     Iterable<ExternalCalendarEventLink>? calendarLinks,
     Iterable<String>? categories,
+    Iterable<TaskCategoryOption>? categoryRecords,
+    Iterable<ProjectCategoryLink>? projectCategoryLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
     String? encryptionPassphrase,
@@ -207,6 +217,16 @@ class ArvinBackupManager {
       projects: projects == null ? null : projectCodec.encodeList(projects),
       calendarLinks: calendarLinks?.map(_encodeCalendarLink).toList(growable: false),
       categories: categories?.toList(growable: false),
+      categoryRecords: categoryRecords
+          ?.map((category) => <String, dynamic>{
+                'id': category.id,
+                'name': category.name,
+                'isArchived': category.isArchived,
+              })
+          .toList(growable: false),
+      projectCategoryLinks: projectCategoryLinks
+          ?.map((link) => link.toJson())
+          .toList(growable: false),
       tags: tags?.toList(growable: false),
       peopleDirectory: people?.map((person) => person.toJson()).toList(growable: false),
       encryptionPassphrase: encryptionPassphrase,
@@ -229,6 +249,8 @@ class ArvinBackupManager {
     final projects = _decodeCanonicalProjects(document);
     final calendarLinks = _decodeCalendarLinks(document);
     final categories = _decodeCatalog(document, 'categories', 'Category');
+    final categoryRecords = _decodeCategoryRecords(document);
+    final projectCategoryLinks = _decodeProjectCategoryLinks(document);
     final tags = _decodeCatalog(document, 'tags', 'Tag');
     final people = _decodePeopleDirectory(document);
     // Follow-up person IDs are historical identity references. A person may
@@ -248,6 +270,8 @@ class ArvinBackupManager {
       hasProjects: document['projects'] is List,
       calendarLinks: calendarLinks,
       categories: categories,
+      categoryRecords: categoryRecords,
+      projectCategoryLinks: projectCategoryLinks,
       tags: tags,
       people: people,
       hasPeople: document.containsKey('peopleDirectory'),
@@ -403,6 +427,70 @@ class ArvinBackupManager {
       values.add(value);
     }
     return List<String>.unmodifiable(values);
+  }
+
+  List<TaskCategoryOption>? _decodeCategoryRecords(
+    Map<String, dynamic> document,
+  ) {
+    if (!document.containsKey('categoryRecords')) return null;
+    final rawRecords = document['categoryRecords'];
+    if (rawRecords is! List) {
+      throw const FormatException('Arvin backup Category identities are invalid');
+    }
+    final ids = <String>{};
+    final names = <String>{};
+    final records = <TaskCategoryOption>[];
+    for (final raw in rawRecords) {
+      if (raw is! Map) {
+        throw const FormatException('Arvin backup Category identity entry is invalid');
+      }
+      final value = Map<String, dynamic>.from(raw);
+      final id = value['id'];
+      final name = value['name'];
+      final archived = value['isArchived'] ?? false;
+      if (id is! String || id.trim().isEmpty ||
+          name is! String || name.trim().isEmpty ||
+          archived is! bool || !ids.add(id) ||
+          !names.add(name.trim().toLowerCase())) {
+        throw const FormatException('Arvin backup Category identity fields are invalid or duplicated');
+      }
+      records.add(TaskCategoryOption(
+        id: id,
+        name: name.trim(),
+        isArchived: archived,
+      ));
+    }
+    return List<TaskCategoryOption>.unmodifiable(records);
+  }
+
+  List<ProjectCategoryLink>? _decodeProjectCategoryLinks(
+    Map<String, dynamic> document,
+  ) {
+    if (!document.containsKey('projectCategoryLinks')) return null;
+    final rawLinks = document['projectCategoryLinks'];
+    if (rawLinks is! List) {
+      throw const FormatException('Arvin backup Project↔Category links are invalid');
+    }
+    final keys = <String>{};
+    final links = <ProjectCategoryLink>[];
+    for (final raw in rawLinks) {
+      if (raw is! Map) {
+        throw const FormatException('Arvin backup Project↔Category link entry is invalid');
+      }
+      final value = Map<String, dynamic>.from(raw);
+      final projectId = value['projectId'];
+      final categoryId = value['categoryId'];
+      if (projectId is! String || projectId.trim().isEmpty ||
+          categoryId is! String || categoryId.trim().isEmpty ||
+          !keys.add('$projectId\\u0000$categoryId')) {
+        throw const FormatException('Arvin backup Project↔Category link fields are invalid or duplicated');
+      }
+      links.add(ProjectCategoryLink(
+        projectId: projectId,
+        categoryId: categoryId,
+      ));
+    }
+    return List<ProjectCategoryLink>.unmodifiable(links);
   }
 
   List<ProjectPlan> _decodeCanonicalProjects(Map<String, dynamic> document) {
