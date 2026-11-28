@@ -287,6 +287,7 @@ class _BackupPageState extends State<BackupPage> {
               .map((category) => <String, dynamic>{
                     'id': category.id,
                     'name': category.name,
+                    'legacyName': category.legacyName ?? category.name,
                     'isArchived': category.isArchived,
                   })
               .toList(growable: false),
