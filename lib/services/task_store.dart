@@ -22,11 +22,13 @@ class TaskCategoryOption {
     required this.id,
     required this.name,
     required this.isArchived,
+    this.legacyName,
   });
 
   final String id;
   final String name;
   final bool isArchived;
+  final String? legacyName;
 }
 
 class TaskStore {
@@ -83,8 +85,8 @@ class TaskStore {
       await _ensureReady();
       final rows = await executor.runSelect(
         includeArchived
-            ? 'SELECT id, name, is_archived FROM categories ORDER BY name COLLATE NOCASE, id'
-            : 'SELECT id, name, is_archived FROM categories WHERE is_archived = 0 ORDER BY name COLLATE NOCASE, id',
+            ? 'SELECT id, name, legacy_name, is_archived FROM categories ORDER BY name COLLATE NOCASE, id'
+            : 'SELECT id, name, legacy_name, is_archived FROM categories WHERE is_archived = 0 ORDER BY name COLLATE NOCASE, id',
         const [],
       );
       return List<TaskCategoryOption>.unmodifiable(rows.map((row) =>
@@ -92,6 +94,7 @@ class TaskStore {
             id: row['id'] as String,
             name: row['name'] as String,
             isArchived: (row['is_archived'] as num?)?.toInt() == 1,
+            legacyName: row['legacy_name'] as String?,
           )));
     });
   }
@@ -218,12 +221,16 @@ class TaskStore {
                VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  name = excluded.name,
+                 legacy_name = excluded.legacy_name,
                  is_archived = excluded.is_archived,
                  updated_at = excluded.updated_at''',
             <Object?>[
               category.id,
               category.name.trim(),
               category.name.trim(),
+              (category.legacyName?.trim().isNotEmpty == true
+                  ? category.legacyName!.trim()
+                  : category.name.trim()),
               category.isArchived ? 1 : 0,
               now,
               now,
