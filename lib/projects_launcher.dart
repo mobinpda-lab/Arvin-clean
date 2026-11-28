@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'category_management_page.dart';
+import 'task_taxonomy_management_page.dart';
 import 'models/goal_project.dart';
 import 'projects_page.dart';
 import 'services/project_category_store.dart';
@@ -116,8 +116,8 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
   Future<void> _manageCategories() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => CategoryManagementPage(
-          taskStore: _taskStore,
+        builder: (_) => TaskTaxonomyManagementPage(
+          store: _taskStore,
           projectStore: _store,
           projectCategoryStore: _categoryLinks,
         ),
