@@ -8,6 +8,7 @@ import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -248,6 +249,40 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     }
+  });
+
+  test('canonical backup round-trips stable Category IDs and Project links', () async {
+    final service = _FakeBackupService();
+    final manager = ArvinBackupManager(service: service);
+    const category = TaskCategoryOption(
+      id: 'category-stable-1',
+      name: 'دسته پایدار',
+      isArchived: false,
+    );
+    const link = ProjectCategoryLink(
+      projectId: 'project-stable-1',
+      categoryId: 'category-stable-1',
+    );
+
+    await manager.backupCanonicalTasks(
+      [_completeTask()],
+      categoryRecords: const [category],
+      projectCategoryLinks: const [link],
+    );
+
+    expect(service.writtenPayload?['categoryRecords'], [
+      {'id': category.id, 'name': category.name, 'isArchived': false},
+    ]);
+    expect(service.writtenPayload?['projectCategoryLinks'], [
+      {'projectId': link.projectId, 'categoryId': link.categoryId},
+    ]);
+
+    service.restoreDocument = service.writtenPayload;
+    final candidate = await manager.restoreCanonicalBackup();
+    expect(candidate?.categoryRecords?.single.id, category.id);
+    expect(candidate?.categoryRecords?.single.name, category.name);
+    expect(candidate?.projectCategoryLinks?.single.projectId, link.projectId);
+    expect(candidate?.projectCategoryLinks?.single.categoryId, link.categoryId);
   });
 
   test('canonical backup carries projects in the same document', () async {
