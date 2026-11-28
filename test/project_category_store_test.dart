@@ -43,6 +43,26 @@ void main() {
       await store.linkCategory('p-a', 'c-a');
 
       expect(await store.categoryIdsForProject('p-a'), <String>['c-a', 'c-b']);
+      expect(
+        (await store.loadAllLinks()).map((link) => '${link.projectId}:${link.categoryId}').toList(),
+        <String>['p-a:c-a', 'p-a:c-b', 'p-b:c-b'],
+      );
+      await expectLater(
+        store.replaceAllLinks(const [
+          ProjectCategoryLink(projectId: 'p-a', categoryId: 'c-a'),
+          ProjectCategoryLink(projectId: 'p-a', categoryId: 'missing'),
+        ]),
+        throwsA(anything),
+      );
+      // A failed backup restore rolls the entire relationship snapshot back.
+      expect(
+        (await store.loadAllLinks()).map((link) => '${link.projectId}:${link.categoryId}').toList(),
+        <String>['p-a:c-a', 'p-a:c-b', 'p-b:c-b'],
+      );
+      await store.mergeLinks(const [
+        ProjectCategoryLink(projectId: 'p-b', categoryId: 'c-a'),
+      ]);
+      expect(await store.projectIdsForCategory('c-a'), <String>['p-a', 'p-b']);
       expect(await store.projectIdsForCategory('c-b'), <String>['p-a', 'p-b']);
 
       await store.unlinkCategory('p-a', 'c-a');
@@ -126,6 +146,10 @@ void main() {
         expect(
           await store.projectIdsForCategory('persisted-category'),
           <String>['persisted-project'],
+        );
+        expect(
+          (await store.loadAllLinks()).single.projectId,
+          'persisted-project',
         );
         expect(
           (await ProjectStore(executor: reopened).load()).single.id,
