@@ -152,6 +152,66 @@ void main() {
     );
   });
 
+  test('failed restore rolls Project links back before Project endpoints', () async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final relationStore = ProjectCategoryStore(executor: database);
+    final oldProject = ProjectPlan(id: 'old-project', title: 'پروژه قبلی');
+    await projectStore.save([oldProject]);
+    await taskStore.createCategory('دسته قبلی');
+    final oldCategory = (await taskStore.loadCategoryOptions()).single;
+    await relationStore.linkCategory(oldProject.id, oldCategory.id);
+    final previousCategories =
+        await taskStore.loadCategoryOptions(includeArchived: true);
+    final previousLinks = await relationStore.loadAllLinks();
+
+    await expectLater(
+      runRestoreWithRollback<void>(
+        recoveryBackup: 'emergency.json',
+        apply: () async {
+          await taskStore.mergeCategoryRecords(const [
+            TaskCategoryOption(
+              id: 'new-category',
+              name: 'دسته واردشده',
+              isArchived: false,
+            ),
+          ]);
+          await projectStore.save([
+            oldProject,
+            ProjectPlan(id: 'new-project', title: 'پروژه واردشده'),
+          ]);
+          await relationStore.mergeLinks(const [
+            ProjectCategoryLink(
+              projectId: 'new-project',
+              categoryId: 'new-category',
+            ),
+          ]);
+          throw StateError('injected after Project-Category restore');
+        },
+        rollback: () async {
+          await relationStore.replaceAllLinks(previousLinks);
+          await projectStore.replaceAll([oldProject]);
+          await taskStore.restoreCategoryRecords(previousCategories);
+        },
+      ),
+      throwsA(isA<RestoreExecutionFailure>().having(
+        (failure) => failure.rolledBack,
+        'rolledBack',
+        isTrue,
+      )),
+    );
+
+    expect((await projectStore.load()).map((project) => project.id), ['old-project']);
+    expect(
+      (await relationStore.loadAllLinks())
+          .map((link) => '${link.projectId}:${link.categoryId}'),
+      ['old-project:${oldCategory.id}'],
+    );
+    final categories = await taskStore.loadCategoryOptions(includeArchived: true);
+    expect(categories.single.id, oldCategory.id);
+    expect(categories.where((category) => category.id == 'new-category').single.isArchived, isTrue);
+  });
+
   test('restore writes candidate Projects through canonical ProjectStore', () async {
     final store = ProjectStore(executor: database);
     final bridge = ProjectBackupBridge(
