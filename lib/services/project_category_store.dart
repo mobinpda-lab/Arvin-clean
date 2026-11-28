@@ -16,6 +16,7 @@ class ProjectCategoryStore {
   ProjectCategoryStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
   static QueryExecutor? _sharedDatabase;
+  static QueryExecutor? _testDatabase;
   static final Expando<Future<void>> _readyByExecutor =
       Expando<Future<void>>('project-category-store-ready');
 
@@ -25,7 +26,7 @@ class ProjectCategoryStore {
     final injected = _injectedExecutor;
     if (injected != null) return injected;
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return NativeDatabase.memory();
+      return _testDatabase ??= NativeDatabase.memory();
     }
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
