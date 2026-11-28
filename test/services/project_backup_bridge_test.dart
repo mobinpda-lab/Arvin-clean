@@ -4,6 +4,7 @@ import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/project_backup_bridge.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/task_store.dart';
@@ -16,6 +17,8 @@ class _RecordingBackupManager extends ArvinBackupManager {
   List<Task>? capturedTasks;
   List<ExternalCalendarEventLink>? capturedCalendarLinks;
   List<String>? capturedCategories;
+  List<TaskCategoryOption>? capturedCategoryRecords;
+  List<ProjectCategoryLink>? capturedProjectCategoryLinks;
   List<String>? capturedTags;
   List<PersonReference>? capturedPeople;
 
@@ -26,6 +29,8 @@ class _RecordingBackupManager extends ArvinBackupManager {
     Iterable<ProjectPlan>? projects,
     Iterable<ExternalCalendarEventLink>? calendarLinks,
     Iterable<String>? categories,
+    Iterable<TaskCategoryOption>? categoryRecords,
+    Iterable<ProjectCategoryLink>? projectCategoryLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
     String? encryptionPassphrase,
@@ -36,6 +41,8 @@ class _RecordingBackupManager extends ArvinBackupManager {
         ? null
         : List<ExternalCalendarEventLink>.of(calendarLinks);
     capturedCategories = categories == null ? null : List<String>.of(categories);
+    capturedCategoryRecords = categoryRecords == null ? null : List<TaskCategoryOption>.of(categoryRecords);
+    capturedProjectCategoryLinks = projectCategoryLinks == null ? null : List<ProjectCategoryLink>.of(projectCategoryLinks);
     capturedTags = tags == null ? null : List<String>.of(tags);
     capturedPeople = people == null ? null : List<PersonReference>.of(people);
     return 'arvin-test-backup.json';
@@ -81,6 +88,8 @@ void main() {
     expect(manager.capturedProjects?.single.itemIds, ['t1']);
     expect(manager.capturedCalendarLinks?.single.eventId, 'event-t1');
     expect(manager.capturedCategories, isNotNull);
+    expect(manager.capturedCategoryRecords, isNotNull);
+    expect(manager.capturedProjectCategoryLinks, isNotNull);
     expect(manager.capturedTags, isNotNull);
     expect(manager.capturedPeople, isNotNull);
   });
@@ -95,6 +104,8 @@ void main() {
       hasProjects: true,
       calendarLinks: null,
       categories: null,
+      categoryRecords: null,
+      projectCategoryLinks: null,
       tags: null,
       people: null,
       hasPeople: false,
