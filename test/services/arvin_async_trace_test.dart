@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -230,6 +231,25 @@ void main() {
       await trace.close();
     });
 
+    test('TW-05 observes an already-started failure while START is blocked',
+        () async {
+      final writer = _BlockingStartWriter();
+      final trace = ArvinAsyncTrace(writer: writer);
+      final productError = StateError('fast product failure');
+      final product = Completer<int>();
+
+      final traced = trace.traceFuture<int>('tw05', product.future);
+      await writer.startEntered.future;
+      product.completeError(productError, StackTrace.current);
+      await Future<void>.delayed(Duration.zero);
+      writer.releaseStart.complete();
+
+      await expectLater(traced, throwsA(same(productError)));
+      expect(writer.events, ['START', 'ERROR']);
+      expect(trace.missingEndOperationIds, isEmpty);
+      await trace.close();
+    });
+
     test('writes an independent file that parses line by line', () async {
       final configuredPath = Platform.environment['ARVIN_TRACE_OUTPUT'];
       final tempDirectory = configuredPath == null
@@ -346,6 +366,29 @@ void main() {
       expect(calls, 1);
     });
   });
+}
+
+class _BlockingStartWriter implements ArvinJsonlTraceWriter {
+  final Completer<void> startEntered = Completer<void>();
+  final Completer<void> releaseStart = Completer<void>();
+  final List<String> events = [];
+
+  @override
+  Future<void> writeLine(String line) async {
+    final event = jsonDecode(line) as Map<String, dynamic>;
+    final type = event['event'] as String;
+    events.add(type);
+    if (type == 'START') {
+      startEntered.complete();
+      await releaseStart.future;
+    }
+  }
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _SpecificFailureWriter implements ArvinJsonlTraceWriter {
