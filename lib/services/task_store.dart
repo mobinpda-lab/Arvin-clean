@@ -408,8 +408,10 @@ class TaskStore {
         );
         if (sourceRows.isEmpty) throw StateError('Unknown Category: $source');
         final duplicate = await executor.runSelect(
-          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE AND id <> ?',
-          <Object?>[target, sourceRows.single['id']],
+          '''SELECT id FROM categories
+             WHERE (name = ? COLLATE NOCASE OR legacy_name = ?)
+               AND id <> ?''',
+          <Object?>[target, target, sourceRows.single['id']],
         );
         if (duplicate.isNotEmpty) {
           throw ArgumentError('A Category with this name already exists.');
