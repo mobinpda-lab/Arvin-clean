@@ -347,7 +347,7 @@ class TaskStore {
             await executor.runInsert(
               '''INSERT INTO categories
                  (id, name, legacy_name, is_archived, created_at, updated_at)
-                 VALUES (?, ?, NULL, 0, ?, ?)''',
+                 VALUES (?, ?, ?, 0, ?, ?)''',
               <Object?>[_categoryId(category), category, category, now, now],
             );
           } else {
