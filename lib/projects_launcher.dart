@@ -69,11 +69,15 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
     try {
       final projects = await _store.load();
       final categories = await _taskStore.loadCategoryOptions();
-      final categoryLinks = <String, List<String>>{};
-      for (final project in projects) {
-        categoryLinks[project.id] =
-            await _categoryLinks.categoryIdsForProject(project.id);
-      }
+      final allLinks = await _categoryLinks.loadAllLinks();
+      final categoryLinks = <String, List<String>>{
+        for (final project in projects)
+          project.id: List<String>.unmodifiable(
+            allLinks
+                .where((link) => link.projectId == project.id)
+                .map((link) => link.categoryId),
+          ),
+      };
       if (!mounted) return;
       setState(() {
         _projects = List<ProjectPlan>.of(projects);
