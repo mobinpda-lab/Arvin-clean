@@ -88,4 +88,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('پروژه ویرایش‌شده'), findsOneWidget);
   });
+  testWidgets('Project editor and existing Category manager share the same links',
+      (tester) async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final categoryLinks = ProjectCategoryStore(executor: database);
+    await taskStore.createCategory('دسته روزانه');
+    final category = (await taskStore.loadCategoryOptions()).single;
+    await projectStore.save([
+      ProjectPlan(id: 'daily-project', title: 'پروژه روزانه'),
+    ]);
+    await categoryLinks.linkCategory('daily-project', category.id);
+
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsLauncher(
+        store: projectStore,
+        taskStore: taskStore,
+        projectCategoryStore: categoryLinks,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('project-edit-daily-project')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('project-category-${category.id}')), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('project-category-${category.id}')));
+    await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
+    await tester.pumpAndSettle();
+    expect(await categoryLinks.projectIdsForCategory(category.id), isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('projects-manage-categories')));
+    await tester.pumpAndSettle();
+    expect(find.text('دسته‌ها و برچسب‌ها'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-links-دسته روزانه')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-project-daily-project')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-projects-save')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      await categoryLinks.projectIdsForCategory(category.id),
+      ['daily-project'],
+    );
+    expect((await projectStore.load()).single.id, 'daily-project');
+  });
+
 }
