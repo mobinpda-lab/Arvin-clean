@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
