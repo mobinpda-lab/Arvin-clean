@@ -569,4 +569,108 @@ void main() {
     }
   });
 
+
+  test('reconciles post-v9 taxonomy writes on every open without unarchiving Categories', () async {
+    final directory =
+        await Directory.systemTemp.createTemp('arvin-post-v9-category-reconcile-');
+    final file = File('${directory.path}/arvin.sqlite');
+    var database = NativeDatabase(file);
+    final now = DateTime.utc(2026, 11, 28).toIso8601String();
+
+    try {
+      await G1DriftSchema.install(database);
+      await G1DriftSchema.markLegacyMigrationComplete(database);
+
+      for (final name in <String>['دسته قدیمی', 'دسته بدون کار', 'دسته بایگانی']) {
+        await database.runInsert(
+          'INSERT INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+          <Object?>[name, now],
+        );
+      }
+      await database.runInsert(
+        '''INSERT INTO categories
+           (id, name, legacy_name, is_archived, created_at, updated_at)
+           VALUES (?, ?, ?, 1, ?, ?)''',
+        <Object?>[
+          'archived-category-id',
+          'دسته بایگانی',
+          'دسته بایگانی',
+          now,
+          now,
+        ],
+      );
+      await database.runInsert(
+        '''INSERT INTO tasks
+           (id, storage_ordinal, title, description, follow_up_enabled,
+            priority, archived, trashed, completed, category)
+           VALUES (?, 0, ?, ?, 0, ?, 0, 0, 0, ?)''',
+        <Object?>[
+          'legacy-post-v9-task',
+          'کار قدیمی',
+          '',
+          'none',
+          'دسته قدیمی',
+        ],
+      );
+
+      final store = TaskStore(executor: database);
+      final tasks = await store.load();
+      final categories = await store.loadCategoryOptions(includeArchived: true);
+      final legacyCategory = categories.singleWhere(
+        (category) => category.name == 'دسته قدیمی',
+      );
+      final unusedCategory = categories.singleWhere(
+        (category) => category.name == 'دسته بدون کار',
+      );
+      final archivedCategory = categories.singleWhere(
+        (category) => category.name == 'دسته بایگانی',
+      );
+
+      expect(tasks.single.id, 'legacy-post-v9-task');
+      expect(tasks.single.categoryId, legacyCategory.id);
+      expect(legacyCategory.id, startsWith('category-legacy-'));
+      expect(unusedCategory.id, startsWith('category-legacy-'));
+      expect(archivedCategory.id, 'archived-category-id');
+      expect(archivedCategory.isArchived, isTrue);
+      expect(
+        await database.runSelect('SELECT * FROM project_categories', const []),
+        isEmpty,
+        reason: 'Legacy Task Category names must never infer Project↔Category links.',
+      );
+      expect(
+        (await database.runSelect(
+          'SELECT COUNT(*) AS count FROM categories',
+          const [],
+        )).single['count'],
+        3,
+      );
+
+      await database.close();
+      database = NativeDatabase(file);
+      final reopened = TaskStore(executor: database);
+      final reopenedCategories =
+          await reopened.loadCategoryOptions(includeArchived: true);
+      expect(
+        reopenedCategories.where((category) => category.name == 'دسته قدیمی'),
+        hasLength(1),
+      );
+      expect(
+        reopenedCategories.singleWhere(
+          (category) => category.id == 'archived-category-id',
+        ).isArchived,
+        isTrue,
+      );
+      expect(
+        (await database.runSelect(
+          'SELECT COUNT(*) AS count FROM categories',
+          const [],
+        )).single['count'],
+        3,
+      );
+    } finally {
+      await database.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
 }
