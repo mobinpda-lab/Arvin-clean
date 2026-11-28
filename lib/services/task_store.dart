@@ -16,6 +16,19 @@ import 'arvin_async_trace.dart';
 
 typedef TaskMutation<T> = T Function(List<Task> tasks);
 
+/// A stable Category identity from the canonical REV10 categories table.
+class TaskCategoryOption {
+  const TaskCategoryOption({
+    required this.id,
+    required this.name,
+    required this.isArchived,
+  });
+
+  final String id;
+  final String name;
+  final bool isArchived;
+}
+
 class TaskStore {
   static const key = 'arvin.tasks';
   static DatabaseConnection? _sharedDatabase;
@@ -56,14 +69,30 @@ class TaskStore {
       );
 
   Future<List<String>> loadCategories() async {
-    return TaskStorageLock.synchronized<List<String>>(() async {
+    final categories = await loadCategoryOptions();
+    return List<String>.unmodifiable(
+      categories.where((category) => !category.isArchived).map((category) => category.name),
+    );
+  }
+
+  Future<List<TaskCategoryOption>> loadCategoryOptions({
+    bool includeArchived = false,
+  }) async {
+    return TaskStorageLock.synchronized<List<TaskCategoryOption>>(() async {
       final executor = _database;
       await _ensureReady();
       final rows = await executor.runSelect(
-        'SELECT name FROM taxonomy_categories ORDER BY name',
+        includeArchived
+            ? 'SELECT id, name, is_archived FROM categories ORDER BY name COLLATE NOCASE, id'
+            : 'SELECT id, name, is_archived FROM categories WHERE is_archived = 0 ORDER BY name COLLATE NOCASE, id',
         const [],
       );
-      return rows.map((row) => row['name'] as String).toList(growable: false);
+      return List<TaskCategoryOption>.unmodifiable(rows.map((row) =>
+          TaskCategoryOption(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            isArchived: (row['is_archived'] as num?)?.toInt() == 1,
+          )));
     });
   }
 
@@ -164,10 +193,24 @@ class TaskStore {
     return TaskStorageLock.synchronized<String>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[name, DateTime.now().toIso8601String()],
+      final existing = await executor.runSelect(
+        'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
+        <Object?>[name],
       );
+      if (existing.isEmpty) {
+        final now = DateTime.now().toUtc().toIso8601String();
+        await executor.runInsert(
+          '''INSERT INTO categories
+             (id, name, legacy_name, is_archived, created_at, updated_at)
+             VALUES (?, ?, NULL, 0, ?, ?)''',
+          <Object?>[_categoryId(name), name, now, now],
+        );
+      } else {
+        await executor.runUpdate(
+          'UPDATE categories SET is_archived = 0, updated_at = ? WHERE id = ?',
+          <Object?>[DateTime.now().toUtc().toIso8601String(), existing.single['id']],
+        );
+      }
       return name;
     });
   }
@@ -210,10 +253,24 @@ class TaskStore {
       await executor.runCustom('BEGIN');
       try {
         for (final category in normalizedCategories) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
+          final existing = await executor.runSelect(
+            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
+            <Object?>[category],
           );
+          if (existing.isEmpty) {
+            final now = DateTime.now().toUtc().toIso8601String();
+            await executor.runInsert(
+              '''INSERT INTO categories
+                 (id, name, legacy_name, is_archived, created_at, updated_at)
+                 VALUES (?, ?, NULL, 0, ?, ?)''',
+              <Object?>[_categoryId(category), category, now, now],
+            );
+          } else {
+            await executor.runUpdate(
+              'UPDATE categories SET is_archived = 0, updated_at = ? WHERE id = ?',
+              <Object?>[DateTime.now().toUtc().toIso8601String(), existing.single['id']],
+            );
+          }
         }
         for (final tag in normalizedTags) {
           await executor.runInsert(
@@ -240,13 +297,25 @@ class TaskStore {
       await _ensureReady();
       await executor.runCustom('BEGIN');
       try {
-        await executor.runInsert(
-          'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-          <Object?>[target, DateTime.now().toIso8601String()],
-        );
-        await executor.runDelete(
-          'DELETE FROM taxonomy_categories WHERE name = ?',
+        final sourceRows = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
           <Object?>[source],
+        );
+        if (sourceRows.isEmpty) throw StateError('Unknown Category: $source');
+        final duplicate = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE AND id <> ?',
+          <Object?>[target, sourceRows.single['id']],
+        );
+        if (duplicate.isNotEmpty) {
+          throw ArgumentError('A Category with this name already exists.');
+        }
+        await executor.runUpdate(
+          'UPDATE categories SET name = ?, updated_at = ? WHERE id = ?',
+          <Object?>[target, DateTime.now().toUtc().toIso8601String(), sourceRows.single['id']],
+        );
+        await executor.runUpdate(
+          'UPDATE tasks SET category = ? WHERE category_id = ?',
+          <Object?>[target, sourceRows.single['id']],
         );
         await executor.runCustom('COMMIT');
       } catch (_) {
@@ -256,15 +325,17 @@ class TaskStore {
     });
   }
 
+  /// Archives a Category instead of deleting it, preserving Task assignments
+  /// and Project↔Category edges for history and future restoration.
   Future<void> deleteCategoryCatalog(String value) async {
     final name = value.trim();
     if (name.isEmpty) return;
     await TaskStorageLock.synchronized<void>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runDelete(
-        'DELETE FROM taxonomy_categories WHERE name = ?',
-        <Object?>[name],
+      await executor.runUpdate(
+        'UPDATE categories SET is_archived = 1, updated_at = ? WHERE name = ? COLLATE NOCASE',
+        <Object?>[DateTime.now().toUtc().toIso8601String(), name],
       );
     });
   }
@@ -620,7 +691,7 @@ class TaskStore {
             task.category,
             task.centerId,
             task.projectId,
-            task.categoryId,
+            await _resolveTaskCategoryId(executor, task),
             task.notebookKind?.name,
             task.reminderDate?.toIso8601String(),
             task.priority.name,
@@ -635,17 +706,6 @@ class TaskStore {
         await _writeRelations(executor, task);
       }
       await G1DriftSchema.migrateTaskPeople(executor);
-      // Keep categories used by canonical Tasks visible in the independent catalog.
-      for (final task in tasks) {
-        final category = task.category?.trim();
-        if (category != null && category.isNotEmpty) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
-          );
-        }
-      }
-
       await executor.runCustom('COMMIT');
     } catch (_) {
       try {
@@ -721,6 +781,42 @@ class TaskStore {
       );
     }
   }
+
+  Future<String?> _resolveTaskCategoryId(QueryExecutor executor, Task task) async {
+    final explicitId = task.categoryId?.trim();
+    if (explicitId != null && explicitId.isNotEmpty) {
+      final rows = await executor.runSelect(
+        'SELECT id FROM categories WHERE id = ?',
+        <Object?>[explicitId],
+      );
+      if (rows.isEmpty) {
+        throw StateError('Task ${task.id} references an unknown Category: $explicitId');
+      }
+      return explicitId;
+    }
+    final name = task.category?.trim();
+    if (name == null || name.isEmpty) return null;
+    final rows = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+      <Object?>[name, name],
+    );
+    if (rows.length > 1) {
+      throw StateError('Task ${task.id} has an ambiguous Category identity: $name');
+    }
+    if (rows.isNotEmpty) return rows.single['id'] as String;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final id = _categoryId(name);
+    await executor.runInsert(
+      '''INSERT INTO categories
+         (id, name, legacy_name, is_archived, created_at, updated_at)
+         VALUES (?, ?, ?, 0, ?, ?)''',
+      <Object?>[id, name, name, now, now],
+    );
+    return id;
+  }
+
+  static String _categoryId(String value) =>
+      'category-legacy-${base64UrlEncode(utf8.encode(value)).replaceAll('=', '')}';
 
   static String _tagId(String value) =>
       'legacy-tag-${base64UrlEncode(utf8.encode(value)).replaceAll('=', '')}';
