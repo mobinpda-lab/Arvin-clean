@@ -50,6 +50,23 @@ void main() {
     expect(changed.map((item) => item.id), ['work']);
   });
 
+  testWidgets('blocks Project deletion while Category links remain', (tester) async {
+    var changed = <ProjectPlan>[];
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsPage(
+        projects: [ProjectPlan(id: 'linked', title: 'پروژه متصل')],
+        categoryIdsByProject: const {'linked': ['category-a']},
+        onChanged: (value) async { changed = value; },
+      ),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('project-delete-linked')));
+    await tester.pump();
+
+    expect(changed, isEmpty);
+    expect(find.textContaining('به دسته‌ها متصل است'), findsOneWidget);
+  });
+
   testWidgets('can add a project with title and selected color', (tester) async {
     var changed = <ProjectPlan>[];
 
