@@ -270,9 +270,12 @@ class TaskStore {
       final executor = _database;
       await _ensureReady();
       final existing = await executor.runSelect(
-        'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+        'SELECT id, name FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
         <Object?>[name, name],
       );
+      if (existing.length > 1) {
+        throw StateError('Ambiguous canonical Category identity: $name');
+      }
       if (existing.isEmpty) {
         final now = DateTime.now().toUtc().toIso8601String();
         await executor.runInsert(
@@ -282,9 +285,14 @@ class TaskStore {
           <Object?>[_categoryId(name), name, now, now],
         );
       } else {
+        final id = existing.single['id'] as String;
         await executor.runUpdate(
-          'UPDATE categories SET is_archived = 0, updated_at = ? WHERE id = ?',
-          <Object?>[DateTime.now().toUtc().toIso8601String(), existing.single['id']],
+          'UPDATE categories SET name = ?, is_archived = 0, updated_at = ? WHERE id = ?',
+          <Object?>[name, DateTime.now().toUtc().toIso8601String(), id],
+        );
+        await executor.runUpdate(
+          'UPDATE tasks SET category = ? WHERE category_id = ?',
+          <Object?>[name, id],
         );
       }
       return name;
