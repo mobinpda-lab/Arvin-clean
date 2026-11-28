@@ -1,5 +1,9 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
+import 'package:drift/native.dart';
 import 'package:arvin/task_taxonomy_management_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +122,74 @@ void main() {
       find.byKey(const ValueKey('taxonomy-category-delete-دسته مستقل')),
       findsOneWidget,
     );
+  });
+
+
+  testWidgets('category management shows and updates related Projects without deleting endpoints',
+      (tester) async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    final taskStore = TaskStore(executor: database);
+    final projectStore = ProjectStore(executor: database);
+    final projectCategoryStore = ProjectCategoryStore(executor: database);
+
+    await taskStore.save(<Task>[
+      Task(id: 'category-task', title: 'کار دسته‌بندی‌شده', category: 'فروش'),
+    ]);
+    await projectStore.save(<ProjectPlan>[
+      ProjectPlan(id: 'project-a', title: 'پروژه الف'),
+      ProjectPlan(id: 'project-b', title: 'پروژه ب'),
+    ]);
+    final category = (await taskStore.loadCategoryOptions()).single;
+    await projectCategoryStore.linkCategory('project-a', category.id);
+    await projectCategoryStore.linkCategory('project-b', category.id);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TaskTaxonomyManagementPage(
+          store: taskStore,
+          projectStore: projectStore,
+          projectCategoryStore: projectCategoryStore,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('پروژه الف'), findsOneWidget);
+    expect(find.textContaining('پروژه ب'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-links-فروش')),
+    );
+    await tester.pumpAndSettle();
+
+    final projectBCheckbox = tester.widget<CheckboxListTile>(
+      find.byKey(const ValueKey('taxonomy-category-project-project-b')),
+    );
+    expect(projectBCheckbox.value, isTrue);
+
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-project-project-b')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-projects-save')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      await projectCategoryStore.projectIdsForCategory(category.id),
+      <String>['project-a'],
+    );
+    expect(
+      (await projectStore.load()).map((project) => project.id).toSet(),
+      <String>{'project-a', 'project-b'},
+    );
+    expect(
+      (await taskStore.load()).single.id,
+      'category-task',
+    );
+    expect(find.textContaining('پروژه الف'), findsOneWidget);
+    expect(find.textContaining('پروژه ب'), findsNothing);
   });
 
 }
