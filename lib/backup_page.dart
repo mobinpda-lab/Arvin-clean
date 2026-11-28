@@ -518,8 +518,10 @@ class _BackupPageState extends State<BackupPage> {
         },
         rollback: () async {
           await widget.replaceTasks(previousTasks!);
-          await ProjectStore().replaceAll(previousProjects!);
+          // Remove imported edges before deleting any imported Project
+          // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
+          await ProjectStore().replaceAll(previousProjects!);
           await TaskStore().restoreCategoryRecords(previousCategoryRecords!);
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await settingsService.restorePortableJson(previousSettings!);
