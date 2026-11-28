@@ -294,7 +294,7 @@ void main() {
 
     await manager.backupCanonicalTasks(
       [_completeTask()],
-      projects: const [
+      projects: [
         ProjectPlan(id: 'project-stable-1', title: 'پروژه پایدار'),
       ],
       categoryRecords: const [category],
