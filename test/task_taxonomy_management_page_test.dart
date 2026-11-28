@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/project_category_store.dart';
