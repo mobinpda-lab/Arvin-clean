@@ -530,15 +530,56 @@ class TaskStore {
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
     final rows = await executor.runSelect(
-      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ?',
+      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ? ORDER BY category',
       <Object?>[''],
     );
-    for (final row in rows) {
-      final category = (row['category'] as String).trim();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[category, DateTime.now().toIso8601String()],
-      );
+    final names = rows
+        .map((row) => (row['category'] as String).trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    // The legacy SharedPreferences import happens after the v8→v9 schema
+    // migration. Seed imported values into the canonical Category catalog and
+    // assign stable IDs; writing only to the historical taxonomy_categories
+    // table would leave the v9 catalog empty after its migration marker exists.
+    await executor.runCustom('BEGIN');
+    try {
+      for (final name in names) {
+        final existing = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+          <Object?>[name, name],
+        );
+        if (existing.length > 1) {
+          throw StateError('Ambiguous canonical Category identity for: $name');
+        }
+
+        final now = DateTime.now().toUtc().toIso8601String();
+        final categoryId = existing.isEmpty
+            ? _categoryId(name)
+            : existing.single['id'] as String;
+        if (existing.isEmpty) {
+          await executor.runInsert(
+            '''INSERT INTO categories
+               (id, name, legacy_name, is_archived, created_at, updated_at)
+               VALUES (?, ?, ?, 0, ?, ?)''',
+            <Object?>[categoryId, name, name, now, now],
+          );
+        }
+
+        // Do not overwrite an existing explicit Task→Category identity.
+        await executor.runUpdate(
+          'UPDATE tasks SET category_id = ? WHERE category_id IS NULL AND category = ?',
+          <Object?>[categoryId, name],
+        );
+      }
+      await executor.runCustom('COMMIT');
+    } catch (_) {
+      try {
+        await executor.runCustom('ROLLBACK');
+      } catch (_) {}
+      rethrow;
     }
   }
 
