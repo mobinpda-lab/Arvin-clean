@@ -227,7 +227,6 @@ class TaskStore {
             <Object?>[
               category.id,
               category.name.trim(),
-              category.name.trim(),
               (category.legacyName?.trim().isNotEmpty == true
                   ? category.legacyName!.trim()
                   : category.name.trim()),
