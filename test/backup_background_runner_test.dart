@@ -119,6 +119,8 @@ void main() {
     expect(portableSettings['dailyContentPreferences'], isA<Map>());
     expect(service.writtenPayload?['calendarLinks'], isA<List>());
     expect(service.writtenPayload?['categories'], isA<List>());
+    expect(service.writtenPayload?['categoryRecords'], isA<List>());
+    expect(service.writtenPayload?['projectCategoryLinks'], isA<List>());
     expect(service.writtenPayload?['tags'], isA<List>());
     expect(notifications.successes, ['test-backup.json']);
   });
