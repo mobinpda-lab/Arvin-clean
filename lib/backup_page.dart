@@ -10,6 +10,7 @@ import 'models/goal_project.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/calendar_sync_plan_service.dart';
 import 'services/project_store.dart';
+import 'services/project_category_store.dart';
 import 'services/task_store.dart';
 import 'services/arvin_async_trace.dart';
 
@@ -264,6 +265,14 @@ class _BackupPageState extends State<BackupPage> {
       final calendarLinks = await arvinTraceFutureFactory('backup.load_calendar_links', () => ExternalCalendarLinkStore().load());
       final projects = await arvinTraceFutureFactory('backup.load_projects', () => ProjectStore().load());
       final categories = await arvinTraceFutureFactory('backup.load_categories', () => TaskStore().loadCategories());
+      final categoryRecords = await arvinTraceFutureFactory(
+        'backup.load_category_records',
+        () => TaskStore().loadCategoryOptions(includeArchived: true),
+      );
+      final projectCategoryLinks = await arvinTraceFutureFactory(
+        'backup.load_project_category_links',
+        () => ProjectCategoryStore().loadAllLinks(),
+      );
       final tags = await arvinTraceFutureFactory('backup.load_tags', () => TaskStore().loadTags());
       final people = await arvinTraceFutureFactory('backup.load_people', () => TaskStore().loadPeopleDirectory());
       final fileName = await arvinTraceFutureFactory(
@@ -274,6 +283,15 @@ class _BackupPageState extends State<BackupPage> {
           calendarLinks: calendarLinks.map((link) => link.toJson()).toList(growable: false),
           projects: manager.projectCodec.encodeList(projects),
           categories: categories,
+          categoryRecords: categoryRecords
+              .map((category) => <String, dynamic>{
+                    'id': category.id,
+                    'name': category.name,
+                    'isArchived': category.isArchived,
+                  })
+              .toList(growable: false),
+          projectCategoryLinks:
+              projectCategoryLinks.map((link) => link.toJson()).toList(growable: false),
           tags: tags,
           peopleDirectory: people.map((person) => person.toJson()).toList(growable: false),
           encryptionPassphrase: passphrase,
@@ -342,6 +360,8 @@ class _BackupPageState extends State<BackupPage> {
     List<ProjectPlan>? previousProjects;
     List<ExternalCalendarEventLink>? previousCalendarLinks;
     List<String>? previousCategories;
+    List<TaskCategoryOption>? previousCategoryRecords;
+    List<ProjectCategoryLink>? previousProjectCategoryLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
@@ -387,6 +407,9 @@ class _BackupPageState extends State<BackupPage> {
       previousProjects = await ProjectStore().load();
       previousCalendarLinks = await ExternalCalendarLinkStore().load();
       previousCategories = await TaskStore().loadCategories();
+      previousCategoryRecords =
+          await TaskStore().loadCategoryOptions(includeArchived: true);
+      previousProjectCategoryLinks = await ProjectCategoryStore().loadAllLinks();
       previousTags = await TaskStore().loadTags();
       previousPeople = await TaskStore().loadPeopleDirectory();
       previousSettings = await _portableBackupSettings();
@@ -399,6 +422,8 @@ class _BackupPageState extends State<BackupPage> {
         projects: await ProjectStore().load(),
         calendarLinks: previousCalendarLinks,
         categories: previousCategories,
+        categoryRecords: previousCategoryRecords,
+        projectCategoryLinks: previousProjectCategoryLinks,
         tags: previousTags,
         people: previousPeople,
       );
@@ -437,12 +462,18 @@ class _BackupPageState extends State<BackupPage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          await TaskStore().mergeCategoryRecords(
+            candidate.categoryRecords ?? const <TaskCategoryOption>[],
+          );
           await widget.replaceTasks(
             reconciledTasks.map((task) => task.toJson()).toList(growable: false),
           );
           await widget.restoreStageHook?.call('tasks');
           if (candidate.hasProjects) {
             await ProjectStore().replaceAll(reconciledProjects);
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
           }
           await widget.restoreStageHook?.call('projects');
           await ExternalCalendarLinkStore().restoreForTasks(
@@ -474,7 +505,9 @@ class _BackupPageState extends State<BackupPage> {
           await widget.restoreStageHook?.call('settings');
           // TaskStore commits both catalogs together; they are applied last.
           await TaskStore().mergeCatalogs(
-            categories: candidate.categories ?? const <String>[],
+            categories: candidate.categoryRecords == null
+                ? candidate.categories ?? const <String>[]
+                : const <String>[],
             tags: candidate.tags ?? const <String>[],
           );
           await widget.restoreStageHook?.call('catalogs');
@@ -486,6 +519,8 @@ class _BackupPageState extends State<BackupPage> {
         rollback: () async {
           await widget.replaceTasks(previousTasks!);
           await ProjectStore().replaceAll(previousProjects!);
+          await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
+          await TaskStore().restoreCategoryRecords(previousCategoryRecords!);
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await settingsService.restorePortableJson(previousSettings!);
           final oldSchedule = previousSettings!['backupSchedule'];
