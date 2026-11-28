@@ -196,9 +196,16 @@ class TaskStore {
     final values = List<TaskCategoryOption>.of(incoming);
     final ids = values.map((category) => category.id).toSet();
     final names = values.map((category) => category.name.trim().toLowerCase()).toSet();
-    if (ids.length != values.length || names.length != values.length ||
+    final legacyNames = values
+        .map((category) => (category.legacyName ?? category.name).trim().toLowerCase())
+        .toSet();
+    if (ids.length != values.length ||
+        names.length != values.length ||
+        legacyNames.length != values.length ||
         values.any((category) =>
-            category.id.trim().isEmpty || category.name.trim().isEmpty)) {
+            category.id.trim().isEmpty ||
+            category.name.trim().isEmpty ||
+            (category.legacyName?.trim().isEmpty ?? false))) {
       throw ArgumentError('Backup Category identities must be non-empty and unique.');
     }
     await TaskStorageLock.synchronized<void>(() async {
