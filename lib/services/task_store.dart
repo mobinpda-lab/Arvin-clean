@@ -215,13 +215,14 @@ class TaskStore {
           await executor.runInsert(
             '''INSERT INTO categories
                (id, name, legacy_name, is_archived, created_at, updated_at)
-               VALUES (?, ?, NULL, ?, ?, ?)
+               VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  name = excluded.name,
                  is_archived = excluded.is_archived,
                  updated_at = excluded.updated_at''',
             <Object?>[
               category.id,
+              category.name.trim(),
               category.name.trim(),
               category.isArchived ? 1 : 0,
               now,
@@ -281,8 +282,8 @@ class TaskStore {
         await executor.runInsert(
           '''INSERT INTO categories
              (id, name, legacy_name, is_archived, created_at, updated_at)
-             VALUES (?, ?, NULL, 0, ?, ?)''',
-          <Object?>[_categoryId(name), name, now, now],
+             VALUES (?, ?, ?, 0, ?, ?)''',
+          <Object?>[_categoryId(name), name, name, now, now],
         );
       } else {
         final id = existing.single['id'] as String;
@@ -347,7 +348,7 @@ class TaskStore {
               '''INSERT INTO categories
                  (id, name, legacy_name, is_archived, created_at, updated_at)
                  VALUES (?, ?, NULL, 0, ?, ?)''',
-              <Object?>[_categoryId(category), category, now, now],
+              <Object?>[_categoryId(category), category, category, now, now],
             );
           } else {
             await executor.runUpdate(
