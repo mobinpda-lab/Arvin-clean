@@ -64,9 +64,14 @@ class _TaskTaxonomyManagementPageState
   Future<void> _load() async {
     try {
       final loaded = await store.load();
-      final loadedCategories = await store.loadCategories();
       final loadedTags = await store.loadTags();
-      final loadedCategoryOptions = await store.loadCategoryOptions();
+      // Management includes archived identities so users can restore them;
+      // Task/Notebook selectors continue to use the active-only catalog API.
+      final loadedCategoryOptions =
+          await store.loadCategoryOptions(includeArchived: true);
+      final loadedCategories = loadedCategoryOptions
+          .map((category) => category.name)
+          .toList(growable: false);
       final loadedProjects = await projectStore.load();
       final categoryLinks = <String, List<String>>{};
       for (final category in loadedCategoryOptions) {
@@ -293,6 +298,30 @@ class _TaskTaxonomyManagementPageState
     }
   }
 
+  Future<void> _restoreCategory(String category) async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      await store.createCategory(category);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('دسته دوباره فعال شد.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('فعال‌سازی دسته انجام نشد؛ اطلاعات قبلی حفظ شدند.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Future<void> _renameTag(String tag) async {
     if (saving) return;
     final next = await _askRename(
@@ -431,6 +460,8 @@ class _TaskTaxonomyManagementPageState
     required VoidCallback onDelete,
     String? detail,
     VoidCallback? onManageLinks,
+    bool isArchived = false,
+    VoidCallback? onRestore,
   }) {
     return ListTile(
       key: ValueKey('taxonomy-$kind-$value'),
@@ -453,12 +484,20 @@ class _TaskTaxonomyManagementPageState
               onPressed: saving ? null : onManageLinks,
               icon: const Icon(Icons.folder_open_outlined),
             ),
-          IconButton(
-            key: ValueKey('taxonomy-$kind-delete-$value'),
-            tooltip: 'در حال استفاده است؛ حذف مسدود است',
-            onPressed: saving ? null : onDelete,
-            icon: const Icon(Icons.delete_outline, color: Colors.grey),
-          ),
+          if (isArchived && onRestore != null)
+            IconButton(
+              key: ValueKey('taxonomy-$kind-restore-$value'),
+              tooltip: 'فعال‌سازی دوباره',
+              onPressed: saving ? null : onRestore,
+              icon: const Icon(Icons.restore),
+            )
+          else
+            IconButton(
+              key: ValueKey('taxonomy-$kind-delete-$value'),
+              tooltip: 'در حال استفاده است؛ حذف مسدود است',
+              onPressed: saving ? null : onDelete,
+              icon: const Icon(Icons.delete_outline, color: Colors.grey),
+            ),
         ],
       ),
     );
@@ -538,6 +577,8 @@ class _TaskTaxonomyManagementPageState
                             kind: 'category',
                             onRename: () => _renameCategory(entry.key),
                             onDelete: () => _deleteCategory(entry.key),
+                            isArchived: _categoryOption(entry.key)?.isArchived ?? false,
+                            onRestore: () => _restoreCategory(entry.key),
                             detail: _categoryOption(entry.key) == null
                                 ? null
                                 : _projectNamesForCategory(
