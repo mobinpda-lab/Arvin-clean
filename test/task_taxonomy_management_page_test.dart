@@ -2,14 +2,10 @@ import 'dart:async';
 
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
-import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/project_category_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
-import 'package:drift/native.dart';
-import 'package:arvin/services/project_store.dart';
-import 'package:arvin/services/project_category_store.dart';
 import 'package:drift/native.dart';
 import 'package:arvin/task_taxonomy_management_page.dart';
 import 'package:flutter/material.dart';
@@ -198,6 +194,71 @@ void main() {
     );
     expect(find.textContaining('پروژه الف'), findsOneWidget);
     expect(find.textContaining('پروژه ب'), findsNothing);
+  });
+
+
+  testWidgets('archived Category can be restored without losing Project links',
+      (tester) async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    final taskStore = TaskStore(executor: database);
+    final projectStore = ProjectStore(executor: database);
+    final projectCategoryStore = ProjectCategoryStore(executor: database);
+
+    await taskStore.save(const <Task>[]);
+    await projectStore.save(<ProjectPlan>[
+      ProjectPlan(id: 'archive-project', title: 'پروژه بایگانی'),
+    ]);
+    await taskStore.createCategory('دسته بایگانی');
+    final original = (await taskStore.loadCategoryOptions()).single;
+    await projectCategoryStore.linkCategory('archive-project', original.id);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TaskTaxonomyManagementPage(
+          store: taskStore,
+          projectStore: projectStore,
+          projectCategoryStore: projectCategoryStore,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-delete-دسته بایگانی')),
+    );
+    await tester.pumpAndSettle();
+
+    final archived = (await taskStore.loadCategoryOptions(includeArchived: true))
+        .singleWhere((category) => category.name == 'دسته بایگانی');
+    expect(archived.isArchived, isTrue);
+    expect(archived.id, original.id);
+    expect(
+      await projectCategoryStore.projectIdsForCategory(original.id),
+      <String>['archive-project'],
+    );
+    expect(
+      find.byKey(const ValueKey('taxonomy-category-restore-دسته بایگانی')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('taxonomy-category-restore-دسته بایگانی')),
+    );
+    await tester.pumpAndSettle();
+
+    final restored = (await taskStore.loadCategoryOptions(includeArchived: true))
+        .singleWhere((category) => category.name == 'دسته بایگانی');
+    expect(restored.isArchived, isFalse);
+    expect(restored.id, original.id);
+    expect(
+      await projectCategoryStore.projectIdsForCategory(original.id),
+      <String>['archive-project'],
+    );
+    expect(
+      (await projectStore.load()).single.id,
+      'archive-project',
+    );
   });
 
 }
