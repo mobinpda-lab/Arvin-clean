@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'models/task.dart';
 import 'services/task_store.dart';
 import 'services/task_taxonomy_mutation_service.dart';
+import 'services/project_store.dart';
+import 'services/project_category_store.dart';
+import 'models/goal_project.dart';
 
 /// User-facing management for the canonical Task category/tag fields.
 ///
@@ -15,10 +18,14 @@ class TaskTaxonomyManagementPage extends StatefulWidget {
     super.key,
     this.store,
     this.mutationService,
+    this.projectStore,
+    this.projectCategoryStore,
   });
 
   final TaskStore? store;
   final TaskTaxonomyMutationService? mutationService;
+  final ProjectStore? projectStore;
+  final ProjectCategoryStore? projectCategoryStore;
 
   @override
   State<TaskTaxonomyManagementPage> createState() =>
@@ -29,10 +36,15 @@ class _TaskTaxonomyManagementPageState
     extends State<TaskTaxonomyManagementPage> {
   late final TaskStore store;
   late final TaskTaxonomyMutationService mutationService;
+  late final ProjectStore projectStore;
+  late final ProjectCategoryStore projectCategoryStore;
 
   List<Task> tasks = const <Task>[];
   List<String> categoryNames = const <String>[];
   List<String> tagNames = const <String>[];
+  List<TaskCategoryOption> categoryOptions = const <TaskCategoryOption>[];
+  List<ProjectPlan> projectItems = const <ProjectPlan>[];
+  Map<String, List<String>> projectIdsByCategory = const {};
   bool loading = true;
   bool saving = false;
   Object? loadFailure;
@@ -43,6 +55,9 @@ class _TaskTaxonomyManagementPageState
     store = widget.store ?? TaskStore();
     mutationService =
         widget.mutationService ?? TaskTaxonomyMutationService();
+    projectStore = widget.projectStore ?? ProjectStore();
+    projectCategoryStore =
+        widget.projectCategoryStore ?? ProjectCategoryStore();
     _load();
   }
 
@@ -51,11 +66,21 @@ class _TaskTaxonomyManagementPageState
       final loaded = await store.load();
       final loadedCategories = await store.loadCategories();
       final loadedTags = await store.loadTags();
+      final loadedCategoryOptions = await store.loadCategoryOptions();
+      final loadedProjects = await projectStore.load();
+      final categoryLinks = <String, List<String>>{};
+      for (final category in loadedCategoryOptions) {
+        categoryLinks[category.id] =
+            await projectCategoryStore.projectIdsForCategory(category.id);
+      }
       if (!mounted) return;
       setState(() {
         tasks = List<Task>.of(loaded);
         categoryNames = List<String>.of(loadedCategories);
         tagNames = List<String>.of(loadedTags);
+        categoryOptions = loadedCategoryOptions;
+        projectItems = loadedProjects;
+        projectIdsByCategory = categoryLinks;
         loading = false;
         loadFailure = null;
       });
@@ -295,18 +320,98 @@ class _TaskTaxonomyManagementPageState
     return value;
   }
 
+  TaskCategoryOption? _categoryOption(String name) {
+    for (final category in categoryOptions) {
+      if (category.name == name) return category;
+    }
+    return null;
+  }
+
+  Future<void> _manageCategoryProjects(TaskCategoryOption category) async {
+    if (saving) return;
+    final chosen = <String>{
+      ...(projectIdsByCategory[category.id] ?? const <String>[]),
+    };
+    final selected = await showDialog<Set<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text('پروژه‌های دسته «${category.name}»'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 320,
+              child: projectItems.isEmpty
+                  ? const Center(child: Text('هنوز پروژه‌ای ثبت نشده است.'))
+                  : ListView(
+                      children: projectItems.map((project) => CheckboxListTile(
+                        key: ValueKey('taxonomy-category-project-${project.id}'),
+                        value: chosen.contains(project.id),
+                        title: Text(project.title),
+                        onChanged: saving ? null : (checked) => setDialogState(() {
+                          if (checked == true) {
+                            chosen.add(project.id);
+                          } else {
+                            chosen.remove(project.id);
+                          }
+                        }),
+                      )).toList(),
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('لغو'),
+              ),
+              FilledButton(
+                key: const ValueKey('taxonomy-category-projects-save'),
+                onPressed: () => Navigator.pop(dialogContext, chosen),
+                child: const Text('ذخیره ارتباط‌ها'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected == null) return;
+    setState(() => saving = true);
+    try {
+      await projectCategoryStore.replaceCategoryProjects(
+        category.id,
+        selected.toList()..sort(),
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ارتباط پروژه‌ها ذخیره شد؛ موجودیت‌ها حفظ شدند.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ذخیره ارتباط‌ها انجام نشد؛ ارتباط‌های قبلی حفظ شدند.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Widget _taxonomyRow({
     required String value,
     required int count,
     required String kind,
     required VoidCallback onRename,
     required VoidCallback onDelete,
+    String? detail,
+    VoidCallback? onManageLinks,
   }) {
     return ListTile(
       key: ValueKey('taxonomy-$kind-$value'),
       contentPadding: EdgeInsets.zero,
       title: Text(value),
-      subtitle: Text('$count مورد'),
+      subtitle: Text('$count مورد${detail == null || detail.isEmpty ? '' : ' • $detail'}'),
       trailing: Wrap(
         spacing: 2,
         children: [
@@ -316,6 +421,13 @@ class _TaskTaxonomyManagementPageState
             onPressed: saving ? null : onRename,
             icon: const Icon(Icons.edit_outlined),
           ),
+          if (onManageLinks != null)
+            IconButton(
+              key: ValueKey('taxonomy-category-links-$value'),
+              tooltip: 'مدیریت پروژه‌های مرتبط',
+              onPressed: saving ? null : onManageLinks,
+              icon: const Icon(Icons.folder_open_outlined),
+            ),
           IconButton(
             key: ValueKey('taxonomy-$kind-delete-$value'),
             tooltip: 'در حال استفاده است؛ حذف مسدود است',
@@ -401,6 +513,22 @@ class _TaskTaxonomyManagementPageState
                             kind: 'category',
                             onRename: () => _renameCategory(entry.key),
                             onDelete: () => _deleteCategory(entry.key),
+                            detail: _categoryOption(entry.key) == null
+                                ? null
+                                : (projectIdsByCategory[
+                                            _categoryOption(entry.key)!.id] ??
+                                        const <String>[])
+                                    .map((id) => projectItems
+                                        .where((project) => project.id == id)
+                                        .map((project) => project.title)
+                                        .firstOrNull)
+                                    .whereType<String>()
+                                    .join('، '),
+                            onManageLinks: _categoryOption(entry.key) == null
+                                ? null
+                                : () => _manageCategoryProjects(
+                                      _categoryOption(entry.key)!,
+                                    ),
                           ),
                         ),
                       const Divider(height: 32),
