@@ -533,6 +533,9 @@ class ArvinBackupManager {
       if (name.isNotEmpty) addLegacyCategory(name, explicitId: explicitId);
     }
     for (final name in legacyNames) {
+      // A Task may carry the stable pre-rename ID while the legacy catalog
+      // only carries its current display name. The Task mapping wins.
+      if (byName.containsKey(name.trim().toLowerCase())) continue;
       addLegacyCategory(name);
     }
     return List<TaskCategoryOption>.unmodifiable(
