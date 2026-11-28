@@ -2313,8 +2313,10 @@ class _HomePageState extends State<HomePage> {
         },
         rollback: () async {
           await taskStore.save(previousTasks!);
-          await ProjectStore().replaceAll(previousProjects!);
+          // Remove imported edges before deleting any imported Project
+          // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
+          await ProjectStore().replaceAll(previousProjects!);
           await taskStore.restoreCategoryRecords(previousCategoryRecords!);
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
