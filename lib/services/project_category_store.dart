@@ -1,0 +1,216 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import 'g1_drift_schema.dart';
+import 'project_store.dart';
+import 'task_storage_lock.dart';
+
+/// Canonical access to the existing Project↔Category relation.
+///
+/// This store owns only edges in the existing schema-v9 `project_categories`
+/// table. It does not create another Category catalog or database.
+class ProjectCategoryStore {
+  ProjectCategoryStore({QueryExecutor? executor}) : _injectedExecutor = executor;
+
+  static QueryExecutor? _sharedDatabase;
+  static final Expando<Future<void>> _readyByExecutor =
+      Expando<Future<void>>('project-category-store-ready');
+
+  final QueryExecutor? _injectedExecutor;
+
+  QueryExecutor get _database {
+    final injected = _injectedExecutor;
+    if (injected != null) return injected;
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      return NativeDatabase.memory();
+    }
+    return _sharedDatabase ??= driftDatabase(name: 'arvin');
+  }
+
+  Future<void> _ensureReady() async {
+    final executor = _database;
+    final pending = _readyByExecutor[executor];
+    if (pending != null) {
+      await pending;
+      return;
+    }
+    late final Future<void> shared;
+    shared = () async {
+      await TaskStorageLock.synchronized<void>(
+        () => G1DriftSchema.install(executor),
+        operationName: 'project_category_store.schema_install',
+      );
+      // ProjectStore owns Project identity and legacy migration. Reuse it;
+      // do not introduce a second Project catalog or migration path.
+      await ProjectStore(executor: executor).load();
+    }().catchError((Object error, StackTrace stackTrace) {
+      if (identical(_readyByExecutor[executor], shared)) {
+        _readyByExecutor[executor] = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+    _readyByExecutor[executor] = shared;
+    await shared;
+  }
+
+  /// Adds one edge idempotently. Existing SQL foreign keys validate both ends.
+  Future<void> linkCategory(String projectId, String categoryId) async {
+    _validateIds(projectId, categoryId);
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() => executor.runInsert(
+      '''INSERT OR IGNORE INTO project_categories (project_id, category_id)
+         VALUES (?, ?)''',
+      <Object?>[projectId, categoryId],
+    ), operationName: 'project_category_store.link');
+  }
+
+  /// Removes only this edge; Project and Category records remain untouched.
+  Future<void> unlinkCategory(String projectId, String categoryId) async {
+    _validateIds(projectId, categoryId);
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() => executor.runDelete(
+      'DELETE FROM project_categories WHERE project_id = ? AND category_id = ?',
+      <Object?>[projectId, categoryId],
+    ), operationName: 'project_category_store.unlink');
+  }
+
+  Future<List<String>> categoryIdsForProject(String projectId) async {
+    if (projectId.trim().isEmpty) {
+      throw ArgumentError('Project id cannot be empty.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    return TaskStorageLock.synchronized<List<String>>(() async {
+      final rows = await executor.runSelect(
+        'SELECT category_id FROM project_categories WHERE project_id = ? ORDER BY category_id',
+        <Object?>[projectId],
+      );
+      return List<String>.unmodifiable(
+        rows.map((row) => row['category_id'] as String),
+      );
+    }, operationName: 'project_category_store.categories_for_project');
+  }
+
+  Future<List<String>> projectIdsForCategory(String categoryId) async {
+    if (categoryId.trim().isEmpty) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    return TaskStorageLock.synchronized<List<String>>(() async {
+      final rows = await executor.runSelect(
+        'SELECT project_id FROM project_categories WHERE category_id = ? ORDER BY project_id',
+        <Object?>[categoryId],
+      );
+      return List<String>.unmodifiable(
+        rows.map((row) => row['project_id'] as String),
+      );
+    }, operationName: 'project_category_store.projects_for_category');
+  }
+
+  /// Replaces one Project's Category edges atomically, preserving all other
+  /// Projects' links. Unknown Categories fail via FK and roll back the change.
+  Future<void> replaceProjectCategories(
+    String projectId,
+    Iterable<String> categoryIds,
+  ) async {
+    if (projectId.trim().isEmpty) {
+      throw ArgumentError('Project id cannot be empty.');
+    }
+    final values = List<String>.of(categoryIds);
+    if (values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+    if (values.toSet().length != values.length) {
+      throw ArgumentError('Duplicate Category id in Project links.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        final projects = await executor.runSelect(
+          'SELECT id FROM projects WHERE id = ?',
+          <Object?>[projectId],
+        );
+        if (projects.isEmpty) throw StateError('Unknown Project: $projectId');
+        await executor.runDelete(
+          'DELETE FROM project_categories WHERE project_id = ?',
+          <Object?>[projectId],
+        );
+        for (final categoryId in values) {
+          await executor.runInsert(
+            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            <Object?>[projectId, categoryId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try {
+          await executor.runCustom('ROLLBACK');
+        } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_category_store.replace_project_categories');
+  }
+
+  /// Replaces one Category's Project edges atomically, preserving all other
+  /// Categories' links.
+  Future<void> replaceCategoryProjects(
+    String categoryId,
+    Iterable<String> projectIds,
+  ) async {
+    if (categoryId.trim().isEmpty) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+    final values = List<String>.of(projectIds);
+    if (values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Project id cannot be empty.');
+    }
+    if (values.toSet().length != values.length) {
+      throw ArgumentError('Duplicate Project id in Category links.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        final categories = await executor.runSelect(
+          'SELECT id FROM categories WHERE id = ?',
+          <Object?>[categoryId],
+        );
+        if (categories.isEmpty) throw StateError('Unknown Category: $categoryId');
+        await executor.runDelete(
+          'DELETE FROM project_categories WHERE category_id = ?',
+          <Object?>[categoryId],
+        );
+        for (final projectId in values) {
+          await executor.runInsert(
+            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            <Object?>[projectId, categoryId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try {
+          await executor.runCustom('ROLLBACK');
+        } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_category_store.replace_category_projects');
+  }
+
+  static void _validateIds(String projectId, String categoryId) {
+    if (projectId.trim().isEmpty) {
+      throw ArgumentError('Project id cannot be empty.');
+    }
+    if (categoryId.trim().isEmpty) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+  }
+}
