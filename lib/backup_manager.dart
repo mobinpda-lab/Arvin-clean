@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backup_service.dart';
@@ -432,35 +434,80 @@ class ArvinBackupManager {
   List<TaskCategoryOption>? _decodeCategoryRecords(
     Map<String, dynamic> document,
   ) {
-    if (!document.containsKey('categoryRecords')) return null;
-    final rawRecords = document['categoryRecords'];
-    if (rawRecords is! List) {
-      throw const FormatException('Arvin backup Category identities are invalid');
+    if (document.containsKey('categoryRecords')) {
+      final rawRecords = document['categoryRecords'];
+      if (rawRecords is! List) {
+        throw const FormatException('Arvin backup Category identities are invalid');
+      }
+      final ids = <String>{};
+      final names = <String>{};
+      final records = <TaskCategoryOption>[];
+      for (final raw in rawRecords) {
+        if (raw is! Map) {
+          throw const FormatException('Arvin backup Category identity entry is invalid');
+        }
+        final value = Map<String, dynamic>.from(raw);
+        final id = value['id'];
+        final name = value['name'];
+        final archived = value['isArchived'] ?? false;
+        if (id is! String || id.trim().isEmpty ||
+            name is! String || name.trim().isEmpty ||
+            archived is! bool || !ids.add(id) ||
+            !names.add(name.trim().toLowerCase())) {
+          throw const FormatException('Arvin backup Category identity fields are invalid or duplicated');
+        }
+        records.add(TaskCategoryOption(
+          id: id,
+          name: name.trim(),
+          isArchived: archived,
+        ));
+      }
+      return List<TaskCategoryOption>.unmodifiable(records);
     }
-    final ids = <String>{};
-    final names = <String>{};
-    final records = <TaskCategoryOption>[];
-    for (final raw in rawRecords) {
-      if (raw is! Map) {
-        throw const FormatException('Arvin backup Category identity entry is invalid');
+
+    // Backward compatibility: older v1 backups carried Category names and
+    // Task.categoryId, but not a separate identity catalog. Reconstruct the
+    // same deterministic legacy IDs when absent; honor explicit Task IDs.
+    final legacyNames = _decodeCatalog(document, 'categories', 'Category') ??
+        const <String>[];
+    final byId = <String, TaskCategoryOption>{};
+    final byName = <String, String>{};
+    void addLegacyCategory(String name, {String? explicitId}) {
+      final normalized = name.trim();
+      if (normalized.isEmpty) return;
+      final id = explicitId?.trim().isNotEmpty == true
+          ? explicitId!.trim()
+          : 'category-legacy-${base64Url.encode(utf8.encode(normalized)).replaceAll('=', '')}';
+      final existingIdForName = byName[normalized.toLowerCase()];
+      if (existingIdForName != null && existingIdForName != id) {
+        throw FormatException('Legacy backup contains conflicting Category identities for: $normalized');
       }
-      final value = Map<String, dynamic>.from(raw);
-      final id = value['id'];
-      final name = value['name'];
-      final archived = value['isArchived'] ?? false;
-      if (id is! String || id.trim().isEmpty ||
-          name is! String || name.trim().isEmpty ||
-          archived is! bool || !ids.add(id) ||
-          !names.add(name.trim().toLowerCase())) {
-        throw const FormatException('Arvin backup Category identity fields are invalid or duplicated');
+      final existing = byId[id];
+      if (existing != null && existing.name.toLowerCase() != normalized.toLowerCase()) {
+        throw FormatException('Legacy backup reuses a Category ID for different names: $id');
       }
-      records.add(TaskCategoryOption(
+      byName[normalized.toLowerCase()] = id;
+      byId[id] = TaskCategoryOption(
         id: id,
-        name: name.trim(),
-        isArchived: archived,
-      ));
+        name: normalized,
+        isArchived: false,
+      );
     }
-    return List<TaskCategoryOption>.unmodifiable(records);
+
+    for (final task in _decodeCanonicalTasks(document)) {
+      final name = task.category?.trim() ?? '';
+      final explicitId = task.categoryId?.trim();
+      if (explicitId != null && explicitId.isNotEmpty && name.isEmpty) {
+        throw FormatException('Task ${task.id} has a Category ID without a Category name.');
+      }
+      if (name.isNotEmpty) addLegacyCategory(name, explicitId: explicitId);
+    }
+    for (final name in legacyNames) {
+      addLegacyCategory(name);
+    }
+    return List<TaskCategoryOption>.unmodifiable(
+      byId.values.toList()..sort((a, b) => a.id.compareTo(b.id)),
+    );
   }
 
   List<ProjectCategoryLink>? _decodeProjectCategoryLinks(
