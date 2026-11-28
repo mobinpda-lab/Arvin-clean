@@ -74,6 +74,27 @@ class ArvinTraceDualFailure implements Exception {
   String toString() => 'Product failed: $productError; trace writer failed: $writerError';
 }
 
+/// Captures an already-started Future's outcome without allowing an early
+/// asynchronous error to become unhandled while the trace START event is written.
+class _TraceFutureOutcome<T> {
+  const _TraceFutureOutcome.value(this.value)
+      : error = null,
+        stackTrace = null;
+  const _TraceFutureOutcome.error(this.error, this.stackTrace) : value = null;
+
+  final T? value;
+  final Object? error;
+  final StackTrace? stackTrace;
+
+  T unwrap() {
+    final failure = error;
+    if (failure != null) {
+      Error.throwWithStackTrace(failure, stackTrace!);
+    }
+    return value as T;
+  }
+}
+
 /// A single operation that has emitted START but has not emitted a terminal
 /// event. This snapshot is intentionally value-free.
 class ArvinOpenTraceOperation {
@@ -290,10 +311,19 @@ class ArvinAsyncTrace {
   /// If the diagnostic writer fails, keep the product operation's original
   /// result/error while leaving the missing terminal trace visible.
   Future<T> traceFuture<T>(String operationName, Future<T> future) async {
+    // Attach an error observer synchronously: [future] is already running, but
+    // run() must await the START writer before it can await the product Future.
+    // Retaining the outcome as data prevents a fast failure in that gap from
+    // escaping the caller's Zone as an unhandled asynchronous error.
+    final observed = future.then<_TraceFutureOutcome<T>>(
+      _TraceFutureOutcome<T>.value,
+      onError: (Object error, StackTrace stackTrace) =>
+          _TraceFutureOutcome<T>.error(error, stackTrace),
+    );
     try {
       return await run<T>(
         operationName: operationName,
-        operation: () => future,
+        operation: () async => (await observed).unwrap(),
       );
     } catch (traceError, traceStackTrace) {
       // The Future was supplied already running. Observe it exactly once more
