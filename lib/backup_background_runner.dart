@@ -99,6 +99,7 @@ class BackupBackgroundRunner {
         'categoryRecords': categoryRecords.map((category) => <String, dynamic>{
           'id': category.id,
           'name': category.name,
+          'legacyName': category.legacyName ?? category.name,
           'isArchived': category.isArchived,
         }).toList(growable: false),
         'projectCategoryLinks': projectCategoryLinks.map((link) => link.toJson()).toList(growable: false),
