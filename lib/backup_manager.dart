@@ -223,6 +223,7 @@ class ArvinBackupManager {
           ?.map((category) => <String, dynamic>{
                 'id': category.id,
                 'name': category.name,
+                'legacyName': category.legacyName ?? category.name,
                 'isArchived': category.isArchived,
               })
           .toList(growable: false),
@@ -472,9 +473,11 @@ class ArvinBackupManager {
         final value = Map<String, dynamic>.from(raw);
         final id = value['id'];
         final name = value['name'];
+        final legacyName = value['legacyName'] ?? name;
         final archived = value['isArchived'] ?? false;
         if (id is! String || id.trim().isEmpty ||
             name is! String || name.trim().isEmpty ||
+            legacyName is! String || legacyName.trim().isEmpty ||
             archived is! bool || !ids.add(id) ||
             !names.add(name.trim().toLowerCase())) {
           throw const FormatException('Arvin backup Category identity fields are invalid or duplicated');
@@ -482,6 +485,7 @@ class ArvinBackupManager {
         records.add(TaskCategoryOption(
           id: id,
           name: name.trim(),
+          legacyName: legacyName.trim(),
           isArchived: archived,
         ));
       }
@@ -513,6 +517,7 @@ class ArvinBackupManager {
       byId[id] = TaskCategoryOption(
         id: id,
         name: normalized,
+        legacyName: normalized,
         isArchived: false,
       );
     }
