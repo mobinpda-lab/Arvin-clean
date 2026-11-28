@@ -65,6 +65,11 @@ void main() {
     await store.save([
       ProjectPlan(id: 'p1', title: 'پروژه', itemIds: ['t1']),
     ]);
+    final taskStore = TaskStore(executor: database);
+    await taskStore.createCategory('دسته پروژه');
+    final category = (await taskStore.loadCategoryOptions()).single;
+    final categoryLinks = ProjectCategoryStore(executor: database);
+    await categoryLinks.linkCategory('p1', category.id);
     final link = ExternalCalendarEventLink(
       reminderId: 'task-due:t1',
       calendarId: '42',
@@ -76,7 +81,8 @@ void main() {
     final bridge = ProjectBackupBridge(
       projectStore: store,
       backupManager: manager,
-      taskStore: TaskStore(executor: database),
+      taskStore: taskStore,
+      projectCategoryStore: categoryLinks,
     );
     final task = Task(id: 't1', title: 'کار');
 
@@ -89,14 +95,20 @@ void main() {
     expect(manager.capturedCalendarLinks?.single.eventId, 'event-t1');
     expect(manager.capturedCategories, isNotNull);
     expect(manager.capturedCategoryRecords, isNotNull);
-    expect(manager.capturedProjectCategoryLinks, isNotNull);
+    expect(manager.capturedProjectCategoryLinks?.single.projectId, 'p1');
+    expect(manager.capturedProjectCategoryLinks?.single.categoryId, category.id);
+    expect(manager.capturedCategoryRecords?.single.id, category.id);
     expect(manager.capturedTags, isNotNull);
     expect(manager.capturedPeople, isNotNull);
   });
 
   test('restore writes candidate Projects through canonical ProjectStore', () async {
     final store = ProjectStore(executor: database);
-    final bridge = ProjectBackupBridge(projectStore: store);
+    final bridge = ProjectBackupBridge(
+      projectStore: store,
+      taskStore: TaskStore(executor: database),
+      projectCategoryStore: ProjectCategoryStore(executor: database),
+    );
     final candidate = (
       tasks: <Task>[],
       settings: null,
