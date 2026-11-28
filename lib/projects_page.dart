@@ -73,8 +73,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
         colorValue: result.colorValue,
       ),
     ));
-    if (saved && widget.onCategoryLinksChanged != null) {
-      await widget.onCategoryLinksChanged!( 'project-$now', result.categoryIds);
+    if (saved &&
+        result.categoryIds.isNotEmpty &&
+        widget.onCategoryLinksChanged != null) {
+      await widget.onCategoryLinksChanged!('project-$now', result.categoryIds);
     }
   }
 
@@ -91,7 +93,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
       title: result.title,
       colorValue: result.colorValue,
     ));
-    if (saved && widget.onCategoryLinksChanged != null) {
+    final previousCategoryIds =
+        widget.categoryIdsByProject[project.id] ?? const <String>[];
+    final nextCategoryIds = result.categoryIds.toSet();
+    final linksChanged = previousCategoryIds.toSet().length != nextCategoryIds.length ||
+        !previousCategoryIds.toSet().containsAll(nextCategoryIds);
+    if (saved && linksChanged && widget.onCategoryLinksChanged != null) {
       try {
         await widget.onCategoryLinksChanged!(project.id, result.categoryIds);
       } catch (_) {
