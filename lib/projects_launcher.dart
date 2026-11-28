@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'category_management_page.dart';
 import 'models/goal_project.dart';
 import 'projects_page.dart';
+import 'services/project_category_store.dart';
 import 'services/project_store.dart';
+import 'services/task_store.dart';
 import 'services/arvin_route_observer.dart';
 
 /// Loads the canonical Project collection before opening the existing
@@ -23,7 +26,11 @@ class ProjectsLauncher extends StatefulWidget {
 class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
   ModalRoute<void>? _route;
   late final ProjectStore _store = widget.store ?? ProjectStore();
+  final TaskStore _taskStore = TaskStore();
+  final ProjectCategoryStore _categoryLinks = ProjectCategoryStore();
   List<ProjectPlan>? _projects;
+  List<TaskCategoryOption> _categories = const <TaskCategoryOption>[];
+  Map<String, List<String>> _categoryIdsByProject = const {};
   Object? _loadError;
 
   @override
@@ -56,9 +63,17 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
   Future<void> _load() async {
     try {
       final projects = await _store.load();
+      final categories = await _taskStore.loadCategoryOptions();
+      final categoryLinks = <String, List<String>>{};
+      for (final project in projects) {
+        categoryLinks[project.id] =
+            await _categoryLinks.categoryIdsForProject(project.id);
+      }
       if (!mounted) return;
       setState(() {
         _projects = List<ProjectPlan>.of(projects);
+        _categories = categories;
+        _categoryIdsByProject = categoryLinks;
         _loadError = null;
       });
     } catch (error) {
@@ -72,8 +87,8 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
 
   Future<void> _persist(List<ProjectPlan> projects) async {
     final snapshot = List<ProjectPlan>.of(projects);
-    // Do not publish the optimistic list as saved. The page awaits this
-    // Future and only commits its visible state after SQLite confirms success.
+    // ProjectStore is the sole writer of Project identity and membership.
+    // Unrelated Project edits never replace Project↔Category edges.
     final previousIds = (_projects ?? const <ProjectPlan>[])
         .map((project) => project.id)
         .toSet();
@@ -82,6 +97,33 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
     await _store.upsert(snapshot, deleteProjectIds: removedIds);
     if (!mounted) return;
     setState(() => _projects = snapshot);
+  }
+
+  Future<void> _persistCategoryLinks(
+    String projectId,
+    List<String> categoryIds,
+  ) async {
+    await _categoryLinks.replaceProjectCategories(projectId, categoryIds);
+    if (!mounted) return;
+    setState(() {
+      _categoryIdsByProject = {
+        ..._categoryIdsByProject,
+        projectId: List<String>.unmodifiable(categoryIds),
+      };
+    });
+  }
+
+  Future<void> _manageCategories() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CategoryManagementPage(
+          taskStore: _taskStore,
+          projectStore: _store,
+          projectCategoryStore: _categoryLinks,
+        ),
+      ),
+    );
+    await _load();
   }
 
   @override
@@ -116,6 +158,10 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
     return ProjectsPage(
       projects: projects,
       onChanged: _persist,
+      categories: _categories,
+      categoryIdsByProject: _categoryIdsByProject,
+      onCategoryLinksChanged: _persistCategoryLinks,
+      onManageCategories: _manageCategories,
     );
   }
 }
