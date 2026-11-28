@@ -323,9 +323,19 @@ Future<void> main() async {
           const ['task-single'],
         );
         expect(single.single['project_id'], 'project-a');
-        // A legacy Task category does not prove a Project↔Category edge.
-        // Keep the original category text and record the unresolved edge.
-        expect(single.single['category_id'], isNull);
+        // Task→Category is an independent direct assignment. Preserve it
+        // without inferring a separate Project↔Category membership.
+        final personalCategory = await migrated.runSelect(
+          'SELECT id FROM categories WHERE legacy_name = ?',
+          const ['شخصی'],
+        );
+        expect(personalCategory, hasLength(1));
+        expect(single.single['category_id'], personalCategory.single['id']);
+        final inferredProjectCategories = await migrated.runSelect(
+          'SELECT project_id, category_id FROM project_categories',
+          const [],
+        );
+        expect(inferredProjectCategories, isEmpty);
         final multi = await migrated.runSelect(
           'SELECT project_id, category_id FROM tasks WHERE id = ?',
           const ['task-multi'],
