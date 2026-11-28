@@ -277,7 +277,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('پروژه‌ها'),
         actions: [
@@ -377,6 +379,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 );
               },
             ),
+      ),
     );
   }
 }
