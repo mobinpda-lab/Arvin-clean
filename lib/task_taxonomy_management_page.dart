@@ -327,6 +327,20 @@ class _TaskTaxonomyManagementPageState
     return null;
   }
 
+  String _projectNamesForCategory(String categoryId) {
+    final names = <String>[];
+    final ids = projectIdsByCategory[categoryId] ?? const <String>[];
+    for (final id in ids) {
+      for (final project in projectItems) {
+        if (project.id == id) {
+          names.add(project.title);
+          break;
+        }
+      }
+    }
+    return names.join('، ');
+  }
+
   Future<void> _manageCategoryProjects(TaskCategoryOption category) async {
     if (saving) return;
     final chosen = <String>{
@@ -515,15 +529,9 @@ class _TaskTaxonomyManagementPageState
                             onDelete: () => _deleteCategory(entry.key),
                             detail: _categoryOption(entry.key) == null
                                 ? null
-                                : (projectIdsByCategory[
-                                            _categoryOption(entry.key)!.id] ??
-                                        const <String>[])
-                                    .map((id) => projectItems
-                                        .where((project) => project.id == id)
-                                        .map((project) => project.title)
-                                        .firstOrNull)
-                                    .whereType<String>()
-                                    .join('، '),
+                                : _projectNamesForCategory(
+                                    _categoryOption(entry.key)!.id,
+                                  ),
                             onManageLinks: _categoryOption(entry.key) == null
                                 ? null
                                 : () => _manageCategoryProjects(
