@@ -270,8 +270,8 @@ class TaskStore {
       final executor = _database;
       await _ensureReady();
       final existing = await executor.runSelect(
-        'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
-        <Object?>[name],
+        'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+        <Object?>[name, name],
       );
       if (existing.isEmpty) {
         final now = DateTime.now().toUtc().toIso8601String();
@@ -330,8 +330,8 @@ class TaskStore {
       try {
         for (final category in normalizedCategories) {
           final existing = await executor.runSelect(
-            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
-            <Object?>[category],
+            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+            <Object?>[category, category],
           );
           if (existing.isEmpty) {
             final now = DateTime.now().toUtc().toIso8601String();
