@@ -57,6 +57,78 @@ class ProjectCategoryStore {
     await shared;
   }
 
+  Future<List<ProjectCategoryLink>> loadAllLinks() async {
+    await _ensureReady();
+    final executor = _database;
+    return TaskStorageLock.synchronized<List<ProjectCategoryLink>>(() async {
+      final rows = await executor.runSelect(
+        'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
+        const [],
+      );
+      return List<ProjectCategoryLink>.unmodifiable(rows.map((row) =>
+          ProjectCategoryLink(
+            projectId: row['project_id'] as String,
+            categoryId: row['category_id'] as String,
+          )));
+    }, operationName: 'project_category_store.load_all_links');
+  }
+
+  /// Adds backup relationships without removing device-local relationships.
+  Future<void> mergeLinks(Iterable<ProjectCategoryLink> links) async {
+    final values = List<ProjectCategoryLink>.of(links);
+    final keys = values.map((link) => '${link.projectId}\u0000${link.categoryId}').toSet();
+    if (keys.length != values.length) {
+      throw ArgumentError('Duplicate Project↔Category relationship in backup.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        for (final link in values) {
+          _validateIds(link.projectId, link.categoryId);
+          await executor.runInsert(
+            'INSERT OR IGNORE INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            <Object?>[link.projectId, link.categoryId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_category_store.merge_links');
+  }
+
+  /// Restores an exact relationship snapshot. It never deletes Project or
+  /// Category endpoints and is used only by restore rollback.
+  Future<void> replaceAllLinks(Iterable<ProjectCategoryLink> links) async {
+    final values = List<ProjectCategoryLink>.of(links);
+    final keys = values.map((link) => '${link.projectId}\u0000${link.categoryId}').toSet();
+    if (keys.length != values.length) {
+      throw ArgumentError('Duplicate Project↔Category relationship in snapshot.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        await executor.runCustom('DELETE FROM project_categories');
+        for (final link in values) {
+          _validateIds(link.projectId, link.categoryId);
+          await executor.runInsert(
+            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            <Object?>[link.projectId, link.categoryId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_category_store.replace_all_links');
+  }
+
   /// Adds one edge idempotently. Existing SQL foreign keys validate both ends.
   Future<void> linkCategory(String projectId, String categoryId) async {
     _validateIds(projectId, categoryId);
