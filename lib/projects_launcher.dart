@@ -15,9 +15,13 @@ class ProjectsLauncher extends StatefulWidget {
   const ProjectsLauncher({
     super.key,
     this.store,
+    this.taskStore,
+    this.projectCategoryStore,
   });
 
   final ProjectStore? store;
+  final TaskStore? taskStore;
+  final ProjectCategoryStore? projectCategoryStore;
 
   @override
   State<ProjectsLauncher> createState() => _ProjectsLauncherState();
@@ -26,8 +30,9 @@ class ProjectsLauncher extends StatefulWidget {
 class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
   ModalRoute<void>? _route;
   late final ProjectStore _store = widget.store ?? ProjectStore();
-  final TaskStore _taskStore = TaskStore();
-  final ProjectCategoryStore _categoryLinks = ProjectCategoryStore();
+  late final TaskStore _taskStore = widget.taskStore ?? TaskStore();
+  late final ProjectCategoryStore _categoryLinks =
+      widget.projectCategoryStore ?? ProjectCategoryStore();
   List<ProjectPlan>? _projects;
   List<TaskCategoryOption> _categories = const <TaskCategoryOption>[];
   Map<String, List<String>> _categoryIdsByProject = const {};
