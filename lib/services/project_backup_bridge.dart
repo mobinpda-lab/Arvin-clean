@@ -53,9 +53,25 @@ class ProjectBackupBridge {
 
   Future<void> restoreProjects(CanonicalBackupCandidate candidate) async {
     if (!candidate.hasProjects) return;
-    await taskStore.mergeCategoryRecords(candidate.categoryRecords ?? const <TaskCategoryOption>[]);
-    await projectStore.replaceAll(candidate.projects);
-    await projectCategoryStore.mergeLinks(candidate.projectCategoryLinks ?? const <ProjectCategoryLink>[]);
+    await taskStore.mergeCategoryRecords(
+      candidate.categoryRecords ?? const <TaskCategoryOption>[],
+    );
+    final currentProjects = await projectStore.load();
+    final currentTasks = await taskStore.load();
+    final backupTaskIds = candidate.tasks.map((task) => task.id).toSet();
+    final localOnlyTaskIds = currentTasks
+        .map((task) => task.id)
+        .where((id) => !backupTaskIds.contains(id))
+        .toSet();
+    final mergedProjects = ArvinBackupManager.reconcileProjectsById(
+      current: currentProjects,
+      backup: candidate.projects,
+      localOnlyTaskIds: localOnlyTaskIds,
+    );
+    await projectStore.replaceAll(mergedProjects);
+    await projectCategoryStore.mergeLinks(
+      candidate.projectCategoryLinks ?? const <ProjectCategoryLink>[],
+    );
   }
 
   Future<List<ProjectPlan>> loadProjects() => projectStore.load();
