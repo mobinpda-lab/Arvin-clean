@@ -465,6 +465,7 @@ class ArvinBackupManager {
       }
       final ids = <String>{};
       final names = <String>{};
+      final legacyNames = <String>{};
       final records = <TaskCategoryOption>[];
       for (final raw in rawRecords) {
         if (raw is! Map) {
@@ -479,7 +480,8 @@ class ArvinBackupManager {
             name is! String || name.trim().isEmpty ||
             legacyName is! String || legacyName.trim().isEmpty ||
             archived is! bool || !ids.add(id) ||
-            !names.add(name.trim().toLowerCase())) {
+            !names.add(name.trim().toLowerCase()) ||
+            !legacyNames.add(legacyName.trim().toLowerCase())) {
           throw const FormatException('Arvin backup Category identity fields are invalid or duplicated');
         }
         records.add(TaskCategoryOption(
