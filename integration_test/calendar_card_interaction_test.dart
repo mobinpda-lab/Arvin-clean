@@ -154,12 +154,12 @@ void main() {
       );
       expect(legacyFollowUpCard, findsNothing);
       expect(find.text('پیگیری دارای یادآور'), findsNothing);
-      // The selected-day ListView is lazy and may contain official calendar
-      // items before the canonical Task reminder. Scroll the actual list until
-      // the target text is built; checking its Key before scrolling incorrectly
-      // treats an off-screen, not-yet-built child as a missing projection.
+      // The selected-day ListView is lazy. Scroll for the canonical keyed
+      // card itself rather than matching its title globally: the same title can
+      // be rendered by another route/overlay and would otherwise stop scrolling
+      // before this list has built the target child.
       await tester.scrollUntilVisible(
-        find.text('یادآور آزمایشی'),
+        card,
         320,
         scrollable: calendarScrollable,
       );
@@ -167,7 +167,10 @@ void main() {
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
-      expect(find.text('یادآور آزمایشی'), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('یادآور آزمایشی')),
+        findsOneWidget,
+      );
       expect(Directionality.of(tester.element(card)), TextDirection.rtl);
       expect(
         Theme.of(tester.element(card)).textTheme.bodyMedium?.fontFamily,
