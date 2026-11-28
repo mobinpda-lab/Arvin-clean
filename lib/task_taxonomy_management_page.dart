@@ -245,17 +245,28 @@ class _TaskTaxonomyManagementPageState
       inputKey: 'taxonomy-category-rename-input',
     );
     if (next == null || next == category || !mounted) return;
-    setState(() {
-      final changed = mutationService.renameCategory(
-        tasks,
-        from: category,
-        to: next,
-      );
-      _pendingChanged = changed;
-    });
-    final changed = _takePendingChanged();
-    await _persistMutation(changed, '$changed مورد به «$next» منتقل شد');
-    await store.renameCategoryCatalog(category, next);
+    try {
+      // Rename the stable Category identity first. Its ID and Project links
+      // remain unchanged; the subsequent Task save updates presentation data.
+      await store.renameCategoryCatalog(category, next);
+      setState(() {
+        final changed = mutationService.renameCategory(
+          tasks,
+          from: category,
+          to: next,
+        );
+        _pendingChanged = changed;
+      });
+      final changed = _takePendingChanged();
+      await _persistMutation(changed, '$changed مورد به «$next» منتقل شد');
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تغییر نام دسته انجام نشد: $error')),
+        );
+      }
+    }
   }
 
   void _showDeleteBlocked(TaskTaxonomyDeleteBlocked error) {
