@@ -76,7 +76,17 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (saved &&
         result.categoryIds.isNotEmpty &&
         widget.onCategoryLinksChanged != null) {
-      await widget.onCategoryLinksChanged!('project-$now', result.categoryIds);
+      try {
+        await widget.onCategoryLinksChanged!('project-$now', result.categoryIds);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('پروژه ذخیره شد؛ اتصال دسته‌ها انجام نشد و می‌توانید دوباره تلاش کنید.'),
+            ),
+          );
+        }
+      }
     }
   }
 
