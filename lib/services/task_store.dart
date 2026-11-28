@@ -534,6 +534,10 @@ class TaskStore {
 
   Future<void> _initialize(QueryExecutor executor) async {
     await G1DriftSchema.install(executor);
+    // Reconcile legacy rows on every open, including databases that already
+    // carry the v9 completion marker. Older app builds could still write to
+    // taxonomy_categories after that marker had been set.
+    await _seedCategoryCatalog(executor);
     if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
       await G1DriftSchema.migrateTaskPeople(executor);
       return;
@@ -546,31 +550,42 @@ class TaskStore {
     );
     await G1DriftSchema.migrateTaskPeople(executor);
     await _verifyLegacySourceBeforeCutover(executor, preferences);
+    // The SharedPreferences import runs after schema installation, so reconcile
+    // once more to include its newly inserted Task category values.
     await _seedCategoryCatalog(executor);
     await G1DriftSchema.markLegacyMigrationComplete(executor);
   }
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
-    final rows = await executor.runSelect(
-      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ? ORDER BY category',
+    final legacyRows = await executor.runSelect(
+      'SELECT name FROM taxonomy_categories WHERE TRIM(name) <> ? ORDER BY name COLLATE NOCASE',
       <Object?>[''],
     );
-    final names = rows
-        .map((row) => (row['category'] as String).trim())
-        .where((name) => name.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final taskRows = await executor.runSelect(
+      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ? ORDER BY category COLLATE NOCASE',
+      <Object?>[''],
+    );
+    final namesByKey = <String, String>{};
+    for (final row in <Map<String, Object?>>[
+      ...legacyRows,
+      ...taskRows.map((row) => <String, Object?>{'name': row['category']}),
+    ]) {
+      final name = (row['name'] as String).trim();
+      if (name.isNotEmpty) namesByKey.putIfAbsent(name.toLowerCase(), () => name);
+    }
+    final names = namesByKey.values.toList()..sort();
 
-    // The legacy SharedPreferences import happens after the v8→v9 schema
-    // migration. Seed imported values into the canonical Category catalog and
-    // assign stable IDs; writing only to the historical taxonomy_categories
-    // table would leave the v9 catalog empty after its migration marker exists.
+    // This additive reconciliation runs on every open. It covers both
+    // SharedPreferences imports that occur after v9 installation and legacy
+    // app builds that wrote taxonomy_categories after the v9 marker existed.
+    // The historical table is retained as migration evidence; it is no longer
+    // a runtime write target.
     await executor.runCustom('BEGIN');
     try {
       for (final name in names) {
         final existing = await executor.runSelect(
-          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+          '''SELECT id FROM categories
+             WHERE name = ? COLLATE NOCASE OR legacy_name = ? COLLATE NOCASE''',
           <Object?>[name, name],
         );
         if (existing.length > 1) {
@@ -590,9 +605,11 @@ class TaskStore {
           );
         }
 
-        // Do not overwrite an existing explicit Task→Category identity.
+        // Preserve explicit Task→Category IDs and archived state. Only fill
+        // missing direct links from an unambiguous legacy Category name.
         await executor.runUpdate(
-          'UPDATE tasks SET category_id = ? WHERE category_id IS NULL AND category = ?',
+          '''UPDATE tasks SET category_id = ?
+             WHERE category_id IS NULL AND category = ? COLLATE NOCASE''',
           <Object?>[categoryId, name],
         );
       }
