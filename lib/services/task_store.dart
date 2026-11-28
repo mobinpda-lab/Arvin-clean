@@ -237,6 +237,32 @@ class TaskStore {
     });
   }
 
+  /// Restores the previous Category identity snapshot after a failed
+  /// multi-stage restore. Categories introduced by the failed import are
+  /// archived rather than physically deleted.
+  Future<void> restoreCategoryRecords(
+    Iterable<TaskCategoryOption> previous,
+  ) async {
+    final values = List<TaskCategoryOption>.of(previous);
+    await mergeCategoryRecords(values);
+    final retainedIds = values.map((category) => category.id).toSet();
+    await TaskStorageLock.synchronized<void>(() async {
+      final executor = _database;
+      await _ensureReady();
+      final rows = await executor.runSelect('SELECT id FROM categories', const []);
+      final now = DateTime.now().toUtc().toIso8601String();
+      for (final row in rows) {
+        final id = row['id'] as String;
+        if (!retainedIds.contains(id)) {
+          await executor.runUpdate(
+            'UPDATE categories SET is_archived = 1, updated_at = ? WHERE id = ?',
+            <Object?>[now, id],
+          );
+        }
+      }
+    });
+  }
+
   Future<String> createCategory(String value) async {
     final name = value.trim();
     if (name.isEmpty) throw ArgumentError.value(value, 'value');
