@@ -102,6 +102,56 @@ void main() {
     expect(manager.capturedPeople, isNotNull);
   });
 
+  test('restore recreates stable Category and Project links after a clean import', () async {
+    final store = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final relationStore = ProjectCategoryStore(executor: database);
+    final bridge = ProjectBackupBridge(
+      projectStore: store,
+      taskStore: taskStore,
+      projectCategoryStore: relationStore,
+    );
+    final candidate = (
+      tasks: <Task>[],
+      settings: null,
+      projects: [ProjectPlan(id: 'restore-project', title: 'پروژه بازیابی')],
+      hasProjects: true,
+      calendarLinks: null,
+      categories: null,
+      categoryRecords: const [
+        TaskCategoryOption(
+          id: 'restore-category-id',
+          name: 'دسته بازیابی',
+          isArchived: false,
+        ),
+      ],
+      projectCategoryLinks: const [
+        ProjectCategoryLink(
+          projectId: 'restore-project',
+          categoryId: 'restore-category-id',
+        ),
+      ],
+      tags: null,
+      people: null,
+      hasPeople: false,
+    );
+
+    await bridge.restoreProjects(candidate);
+
+    expect(
+      (await taskStore.loadCategoryOptions()).single.id,
+      'restore-category-id',
+    );
+    expect(
+      await relationStore.categoryIdsForProject('restore-project'),
+      ['restore-category-id'],
+    );
+    expect(
+      await relationStore.projectIdsForCategory('restore-category-id'),
+      ['restore-project'],
+    );
+  });
+
   test('restore writes candidate Projects through canonical ProjectStore', () async {
     final store = ProjectStore(executor: database);
     final bridge = ProjectBackupBridge(
