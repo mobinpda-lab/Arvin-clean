@@ -228,6 +228,33 @@ void main() {
     expect(candidate?.tags, ['مهم', 'مشتری']);
   });
 
+  test('legacy backup reconstructs Category identity from Task.categoryId', () async {
+    final legacyTask = Task.fromJson({
+      ..._completeTask().toJson(),
+      'category': 'دسته قدیمی',
+      'categoryId': 'legacy-stable-category-id',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [legacyTask.toJson()],
+        'categories': ['دسته قدیمی', 'دسته بدون کار'],
+      };
+
+    final candidate = await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate?.categoryRecords, hasLength(2));
+    expect(
+      candidate!.categoryRecords!.singleWhere((item) => item.name == 'دسته قدیمی').id,
+      'legacy-stable-category-id',
+    );
+    expect(
+      candidate.categoryRecords!.singleWhere((item) => item.name == 'دسته بدون کار').id,
+      startsWith('category-legacy-'),
+    );
+  });
+
   test('canonical restore rejects duplicate Category and Tag catalog entries', () async {
     for (final document in [
       {
