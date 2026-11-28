@@ -43,6 +43,7 @@ import 'services/task_move_to_today_service.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/center_store.dart';
 import 'services/project_store.dart';
+import 'services/project_category_store.dart';
 import 'services/arvin_route_observer.dart';
 import 'services/task_edit_apply_service.dart';
 import 'services/task_bulk_mutation_service.dart';
@@ -2096,6 +2097,8 @@ class _HomePageState extends State<HomePage> {
         projects: await ProjectStore().load(),
         calendarLinks: await ExternalCalendarLinkStore().load(),
         categories: await taskStore.loadCategories(),
+        categoryRecords: await taskStore.loadCategoryOptions(includeArchived: true),
+        projectCategoryLinks: await ProjectCategoryStore().loadAllLinks(),
         tags: await taskStore.loadTags(),
         people: await taskStore.loadPeopleDirectory(),
       );
@@ -2123,6 +2126,8 @@ class _HomePageState extends State<HomePage> {
     List<ProjectPlan>? previousProjects;
     List<ExternalCalendarEventLink>? previousCalendarLinks;
     List<String>? previousCategories;
+    List<TaskCategoryOption>? previousCategoryRecords;
+    List<ProjectCategoryLink>? previousProjectCategoryLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
@@ -2161,6 +2166,10 @@ class _HomePageState extends State<HomePage> {
       final calendarLinksBeforeRestore = await ExternalCalendarLinkStore().load();
       previousCalendarLinks = calendarLinksBeforeRestore;
       previousCategories = await taskStore.loadCategories();
+      previousCategoryRecords =
+          await taskStore.loadCategoryOptions(includeArchived: true);
+      previousProjectCategoryLinks =
+          await ProjectCategoryStore().loadAllLinks();
       previousTags = await taskStore.loadTags();
       previousPeople = await taskStore.loadPeopleDirectory();
       final settingsBeforeRestore = await _portableBackupSettings();
@@ -2171,6 +2180,8 @@ class _HomePageState extends State<HomePage> {
         projects: projectsBeforeRestore,
         calendarLinks: calendarLinksBeforeRestore,
         categories: previousCategories,
+        categoryRecords: previousCategoryRecords,
+        projectCategoryLinks: previousProjectCategoryLinks,
         tags: previousTags,
         people: previousPeople,
       );
@@ -2238,6 +2249,11 @@ class _HomePageState extends State<HomePage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          // Stable Category IDs must exist before Tasks and Project links are
+          // restored; names alone are not sufficient relationship identity.
+          await taskStore.mergeCategoryRecords(
+            candidate.categoryRecords ?? const <TaskCategoryOption>[],
+          );
           await taskStore.save(List<Task>.of(reconciledTasks));
           await widget.restoreStageHook?.call('tasks');
           try {
@@ -2248,6 +2264,9 @@ class _HomePageState extends State<HomePage> {
           }
           if (candidate.hasProjects) {
             await ProjectStore().replaceAll(reconciledProjects);
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
           }
           await widget.restoreStageHook?.call('projects');
           await ExternalCalendarLinkStore().restoreForTasks(
@@ -2281,7 +2300,9 @@ class _HomePageState extends State<HomePage> {
           await widget.restoreStageHook?.call('settings');
           // Catalog writes are last and transactional within TaskStore.
           await taskStore.mergeCatalogs(
-            categories: candidate.categories ?? const <String>[],
+            categories: candidate.categoryRecords == null
+                ? candidate.categories ?? const <String>[]
+                : const <String>[],
             tags: candidate.tags ?? const <String>[],
           );
           await widget.restoreStageHook?.call('catalogs');
@@ -2293,6 +2314,8 @@ class _HomePageState extends State<HomePage> {
         rollback: () async {
           await taskStore.save(previousTasks!);
           await ProjectStore().replaceAll(previousProjects!);
+          await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
+          await taskStore.restoreCategoryRecords(previousCategoryRecords!);
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
           final oldSchedule = previousSettings!['backupSchedule'];
