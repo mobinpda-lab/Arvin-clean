@@ -161,3 +161,37 @@ Product acceptance remains NOT ACCEPTED. Release remains NO-GO. No Main write, m
 - No migration implementation, schema, user data, production source, timeout, test selection or assertion strength was weakened. The old assertion was inconsistent with the approved Task→Category optional relation and with the migration code already in place.
 - This is a test-contract correction only. No local Flutter/Dart SDK is available in this environment; the change is COMMITTED / NOT YET VERIFIED. All CI evidence from source SHA `1b73d77866b5ba4d106158f4125e94b2cd698937` is historical and does not transfer.
 - Next: finish this docs-inclusive checkpoint, poll the exact new HEAD Build, all six quality shards, COMMAND 20-E, Device Smoke, Follow-up Persistence and Governance. Keep the separate failure-injection test errors and UI/Async timeouts open; do not infer they are fixed by this assertion correction.
+
+
+## Live continuation checkpoint — 2026-11-29 — REV10 / REV10.1
+
+- Canonical route: PR #3495, branch `recovery-02/main-based-integration`, OPEN / DRAFT / UNMERGED. Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`. No merge, release or deployment.
+- Starting candidate before this documentation reconciliation: `0b6bc8af9ae6cab721d4282af4ae986e86c32a0b`. Diagnostic-only Calendar instrumentation is present in `integration_test/calendar_card_interaction_test.dart`; it does not constitute a Calendar fix.
+- Exact-SHA runs at the starting candidate: Build `46279802509` (Debug APK SUCCESS; quality shards 2, 3, 4, 0 IN_PROGRESS; shards 1 and 5 QUEUED; Analyze and Release APK QUEUED); Device Smoke `46279802507` (Quick Capture SUCCESS; Home, Calendar, SQL migration, SQL persistence, People and Backup/Restore QUEUED); COMMAND 20-E `46279802489` (storage-persistence SUCCESS; complete-evidence QUEUED); Governance `46279802504` SUCCESS; Follow-up File Persistence `46279802462` SUCCESS. All these workflow results belong only to the starting candidate and do not transfer to later documentation commits.
+- The live PR description still reports #3495 as OPEN / DRAFT / UNMERGED and current HEAD `0b6bc8af...`; re-fetch after this handoff commit and re-run exact-SHA checks.
+
+### REV10.1 source reconciliation
+- `lib/task_detail_page.dart` contains Task detail and canonical Follow-up flow, but the inspected current source has no Quick Preset/field-specific preset implementation. The required three-pattern UX is therefore not verified.
+- `lib/follow_up_reminder_notification_service.dart` posts a high-importance notification with Task ID payload; `lib/services/follow_up_reminder_delivery_service.dart` projects canonical TaskReminder candidates. Issue #3646's latest recorded audit found no dedicated four-action UI/controller or validated overlay flow. Reuse these foundations; do not add parallel storage or scheduler.
+- Product decisions from REV10.1 have been added to `PRODUCT_DECISIONS.md`; this records the owner's decision, not implementation acceptance.
+
+### Highest-priority open work — reuse existing Issues
+1. **P0 exact-head regression recovery:** finish Build six shards and Device Smoke on the current SHA; inspect Calendar diagnostic logs for the first actual rendered-list/finder failure. Preserve all assertions and timeouts. If the evidence identifies a production defect, fix it; if it proves a test interaction defect, correct only that test contract without weakening acceptance.
+2. **P0 data preservation / Task envelope — #3641:** exact file-backed round-trip for omitted vs explicit NULL/empty values, unknown nested metadata, stable IDs and Reminder identity; SQLite integrity/FK checks on the exact SHA.
+3. **P0 independent physical backup/restore — #3619:** real backup from disposable SQLite A and restore to separate SQLite B; verify IDs, relations, catalogs, NULLs, integrity/FKs, repeated-restore idempotency and injected-write rollback. Current integration test `test/integration_task_reminders_migration_backup_test.dart` uses `NativeDatabase.memory()` and same-store restore; it does not satisfy independent A→B acceptance.
+4. **P0 schema and relation ownership — #3458 / #3550:** reconcile actual Main-v7 to canonical branch schema path (current branch previously recorded as v9), establish a sequential auditable migration and one write owner for each relationship. Complete Center domain/store/management and Center↔Project + Project↔Category M2M runtime consumers while preserving optional direct Task links. No destructive migration until file-backed parity/rollback passes.
+5. **P0 Reminder engine and Floating Reminder — #3646:** implement the four ordered actions over canonical Task/Reminder/Follow-up identities, same-Reminder snooze, duplicate prevention, completion semantics, Android permission/background/reboot fallbacks and real-device acceptance.
+6. **P1 Task Details REV10.1:** one-column composition, actionable field rows, contextual field-specific presets, custom selection and independent field writes; preserve Auto-Save, no lost update and process-restart persistence.
+7. **P1 Home / entity management:** finish the five official filters (Time, Center, Project, Category, Tag), OR within dimensions / AND across dimensions, multi-select Project and Category, canonical CRUD/archive/restore/dependency-safe management for Center, Project, Category, Tag and Person.
+8. **P1 Calendar — #2685 plus current smoke:** complete current Calendar interaction diagnostic and prove tap/long-press semantics, reminder-only behavior, four views/date systems and provider boundaries; physical device evidence remains separate.
+9. **P1 Repeat — #2254 / #2605:** occurrence-level completion/checklist/history/progress, immutable past history and boundary correctness, using the existing Task recurrence model.
+10. **P1 Notebook / Templates:** independent Note persistence/search/filter/backup; Template scope and deep-clone isolation, checklist reset, Person/Reminder/Recurrence rules.
+11. **P1 Reports / PDF — #2385:** extend existing report projection/selection/renderer; complete cross-center aggregation and real Persian RTL PDF/print/share rendering.
+12. **P1 design/device acceptance:** Vazirmatn registration and 300/400/500/600/700 typography, brand/card/navigation tokens, 48dp targets, accessibility and seven Device Smoke scenarios on recorded Android hardware/OS.
+13. **P1 repository/governance closure:** audit unique commits/open PRs/branches and worker workflow; preserve history; review NIRA independently without modifying it. Main protection and exact-SHA acceptance remain to be evidenced.
+
+### Execution rules
+- One canonical route only: PR #3495. Do not create parallel feature PRs or duplicate issues; attach work to the existing issue owners above.
+- Main read-only. No merge, release, deployment, production-user DB mutation, destructive deletion or history rewrite.
+- Continue independent safe work while unrelated CI lanes run. Do not wait idly for CI; never claim PASS from queued/running or stale-SHA evidence.
+- No test weakening, timeout inflation, skipped tests or synthetic production data. Every code result must identify exact SHA, focused tests and remaining risk.
