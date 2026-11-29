@@ -189,6 +189,43 @@ class ProjectStore {
     });
   }
 
+  /// Creates or updates one Project and its Category edges in one SQLite
+  /// transaction. A failed edge validation rolls back the Project write too.
+  Future<void> upsertWithCategories(
+    ProjectPlan project,
+    Iterable<String> categoryIds,
+  ) async {
+    final values = List<String>.of(categoryIds);
+    if (values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+    if (values.toSet().length != values.length) {
+      throw ArgumentError('Duplicate Category id in Project links.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        await _upsertProject(executor, project);
+        await executor.runDelete(
+          'DELETE FROM project_categories WHERE project_id = ?',
+          <Object?>[project.id],
+        );
+        for (final categoryId in values) {
+          await executor.runInsert(
+            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            <Object?>[project.id, categoryId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_store.upsert_with_categories');
+  }
+
   /// Explicit full-snapshot replacement, reserved for restore/clear flows.
   /// Ordinary editing and assignment must use [upsert].
   Future<void> replaceAll(Iterable<ProjectPlan> projects) async {
