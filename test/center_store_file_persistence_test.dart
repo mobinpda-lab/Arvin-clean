@@ -225,4 +225,83 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+
+  test('Center backup graph merge is atomic and preserves local-only relationships',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final database = NativeDatabase.memory();
+    try {
+      final projects = ProjectStore(executor: database);
+      await projects.save(<ProjectPlan>[
+        ProjectPlan(id: 'merge-project', title: 'پروژه موجود'),
+      ]);
+      final centers = CenterStore(executor: database);
+      await centers.create(id: 'local-center', name: 'مرکز محلی');
+      await centers.linkProject('local-center', 'merge-project');
+
+      final importedCenter = Center(
+        id: 'imported-center',
+        name: 'مرکز واردشده',
+        createdAt: DateTime.utc(2026, 11, 29),
+        updatedAt: DateTime.utc(2026, 11, 29),
+      );
+      await centers.mergeGraph(
+        centers: <Center>[importedCenter],
+        projectLinks: const <Map<String, String>>[
+          <String, String>{
+            'centerId': 'imported-center',
+            'projectId': 'merge-project',
+          },
+        ],
+      );
+
+      expect(
+        (await centers.load()).map((center) => center.id).toSet(),
+        <String>{'local-center', 'imported-center'},
+      );
+      expect(
+        await centers.projectIdsForCenter('local-center'),
+        <String>['merge-project'],
+      );
+      expect(
+        await centers.projectIdsForCenter('imported-center'),
+        <String>['merge-project'],
+      );
+
+      final invalidCenter = Center(
+        id: 'must-rollback',
+        name: 'نباید ذخیره شود',
+        createdAt: DateTime.utc(2026, 11, 29),
+        updatedAt: DateTime.utc(2026, 11, 29),
+      );
+      await expectLater(
+        centers.mergeGraph(
+          centers: <Center>[invalidCenter],
+          projectLinks: const <Map<String, String>>[
+            <String, String>{
+              'centerId': 'must-rollback',
+              'projectId': 'missing-project',
+            },
+          ],
+        ),
+        throwsA(anything),
+      );
+      expect(await centers.findById('must-rollback'), isNull);
+      expect(
+        (await centers.load()).map((center) => center.id).toSet(),
+        <String>{'local-center', 'imported-center'},
+      );
+      expect(
+        await centers.projectIdsForCenter('local-center'),
+        <String>['merge-project'],
+      );
+      expect(
+        await database.runSelect('PRAGMA foreign_key_check', const <Object?>[]),
+        isEmpty,
+      );
+    } finally {
+      await database.close();
+    }
+  });
+
 }
