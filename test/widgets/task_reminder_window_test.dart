@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,12 +13,18 @@ import 'package:arvin/widgets/task_reminder_window.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  const reminderAlarmAudioChannel = MethodChannel('arvin/reminder_alarm_audio');
+
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(reminderAlarmAudioChannel, (call) async => true);
     SharedPreferences.setMockInitialValues({});
     await TaskStore.resetTestDatabase();
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(reminderAlarmAudioChannel, null);
     await TaskStore.resetTestDatabase();
   });
 
