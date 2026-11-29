@@ -660,3 +660,27 @@ Shard totals: test-0 272/6 failed; test-1 173/4; test-2 199/5; test-3 128/4; tes
 Issue #3646 / COMMAND 97-R remains OPEN / NOT ACCEPTED. Stop, Follow-up, Snooze and Complete semantics are defined in the Issue, but the dedicated four-action UI and device acceptance are not proven.
 
 **Acceptance:** NOT ACCEPTED. **Release:** NO-GO. These results are tied to the stated source SHA and do not transfer to later commits. The following audit-document commits do not constitute a product fix or acceptance. Main remains unchanged; no merge, release, deployment, branch deletion, PR closure, force push or production-data migration was performed.
+
+
+## REV10.1 — Owner-approved Task Details and Floating Reminder UX decisions (2026-11-29)
+
+**Decision source:** `ARVIN-MASTER-CHARTER-REV10.1-UX-ADDENDUM`, explicitly supplied by Product Owner in the 2026-11-29 continuation.  
+**Scope:** Task Details composition and the Floating Reminder presentation/actions only. REV10 remains the parent charter; unrelated REV10 decisions are not replaced.
+
+### Approved product decisions
+- Task Details is one coordinated composition: Single-Column Focus Detail View (structure) + Actionable Linear List / Action Rows (field interactions) + Contextual Quick Presets (field-specific quick actions). These are not parallel pages.
+- Each field action changes only its own semantic value. Custom selection remains available. Due Date, Reminder, Recurrence and Follow-up remain independent.
+- Existing canonical Task/Reminder/Follow-up stores and services remain the only persistence owners. No parallel model, store, repository, service, scheduler or database.
+- Floating Reminder visual layout follows the owner's supplied reference, styled with Arvin tokens, RTL and Vazirmatn. It displays the same Task and active Reminder identity and project information only when real project data exists.
+- Exactly four ordered actions: Stop Alarm, Follow-up, Snooze, Complete.
+- Stop affects only current alarm audio; Follow-up opens the canonical Add Follow-up flow; Snooze reschedules the same Reminder without duplication; Complete completes the same Task through the canonical Task path. Persistence success must precede success UI.
+- Android restrictions must be respected. If a true full-screen/overlay surface is unavailable, use the supported notification entry route and document the limitation rather than claiming universal overlay support.
+
+### Implementation and verification status at the time of registration
+- Task Details source exists at `lib/task_detail_page.dart` and contains canonical Follow-up history/reminder display, but the inspected source contains no Quick Preset implementation. Full three-pattern acceptance is **NOT VERIFIED**.
+- The current reminder notification service at `lib/follow_up_reminder_notification_service.dart` posts a high-importance notification with Task ID payload. The delivery projection is in `lib/services/follow_up_reminder_delivery_service.dart`. Issue #3646 records that no dedicated four-action floating/full-screen UI or validated overlay flow was found in its latest source audit. Floating Reminder is **NOT IMPLEMENTED / NOT ACCEPTED** pending fresh source and device proof.
+- No Android device acceptance for these new requirements is claimed.
+
+### Governance
+- This addendum does not approve Main modification, merge, release, deployment, destructive data operations or history rewrite.
+- Product decision approval is not implementation or verification. Keep all three statuses separate.
