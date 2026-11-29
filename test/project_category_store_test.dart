@@ -101,7 +101,11 @@ void main() {
       await store.replaceCategoryProjects('c-a', <String>['p-b']);
       expect(await store.projectIdsForCategory('c-a'), <String>['p-b']);
       expect(await store.categoryIdsForProject('p-a'), <String>['c-b']);
-      expect(await store.categoryIdsForProject('p-b'), <String>['c-a']);
+      // Replacing the Project set for c-a must not erase p-b's unrelated c-b edge.
+      expect(
+        await store.categoryIdsForProject('p-b'),
+        unorderedEquals(<String>['c-a', 'c-b']),
+      );
 
       final violations = await database.runSelect(
         'PRAGMA foreign_key_check',
