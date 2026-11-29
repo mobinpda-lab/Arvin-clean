@@ -818,18 +818,49 @@ class TaskStore {
       // Read them before deleting the task rows; otherwise _canonicalEnvelope
       // cannot recover the previous envelope after the DELETE.
       final legacyPayloads = <String, Map<String, dynamic>>{};
+      final existingAssignments = <String, Map<String, Object?>>{};
+      final categoryIdsByTaskId = <String, String?>{};
       final existingTasks = await executor.runSelect(
-        'SELECT id, legacy_payload_json FROM tasks',
+        'SELECT id, category, center_id, project_id, category_id, legacy_payload_json FROM tasks',
         const [],
       );
       for (final row in existingTasks) {
+        final id = row['id'];
+        if (id is String) {
+          existingAssignments[id] = <String, Object?>{
+            'category': row['category'],
+            'center_id': row['center_id'],
+            'project_id': row['project_id'],
+            'category_id': row['category_id'],
+          };
+        }
         final raw = row['legacy_payload_json'];
-        if (row['id'] is String && raw is String && raw.trim().isNotEmpty) {
+        if (id is String && raw is String && raw.trim().isNotEmpty) {
           final decoded = jsonDecode(raw);
           if (decoded is Map) {
-            legacyPayloads[row['id'] as String] =
-                Map<String, dynamic>.from(decoded);
+            legacyPayloads[id] = Map<String, dynamic>.from(decoded);
           }
+        }
+      }
+
+      // Validate only new or changed assignments. Existing legacy combinations
+      // are grandfathered so an ordinary edit cannot make older user data
+      // unsavable; every newly selected relationship must follow the canonical
+      // Center↔Project↔Category graph.
+      for (final task in tasks) {
+        final categoryId = await _resolveTaskCategoryId(executor, task);
+        categoryIdsByTaskId[task.id] = categoryId;
+        final previous = existingAssignments[task.id];
+        final categoryChanged = previous == null ||
+            (task.categoryId != null
+                ? task.categoryId != previous['category_id']
+                : task.category != previous['category']);
+        final assignmentChanged = previous == null ||
+            task.centerId != previous['center_id'] ||
+            task.projectId != previous['project_id'] ||
+            categoryChanged;
+        if (assignmentChanged) {
+          await _validateTaskAssignmentEdges(executor, task, categoryId);
         }
       }
       await executor.runCustom('DELETE FROM task_tags');
@@ -865,7 +896,7 @@ class TaskStore {
             task.category,
             task.centerId,
             task.projectId,
-            await _resolveTaskCategoryId(executor, task),
+            categoryIdsByTaskId[task.id],
             task.notebookKind?.name,
             task.reminderDate?.toIso8601String(),
             task.priority.name,
@@ -886,6 +917,58 @@ class TaskStore {
         await executor.runCustom('ROLLBACK');
       } catch (_) {}
       rethrow;
+    }
+  }
+
+  Future<void> _validateTaskAssignmentEdges(
+    QueryExecutor executor,
+    Task task,
+    String? categoryId,
+  ) async {
+    final centerId = task.centerId?.trim();
+    final projectId = task.projectId?.trim();
+    final hasCenter = centerId != null && centerId.isNotEmpty;
+    final hasProject = projectId != null && projectId.isNotEmpty;
+    final hasCategory = categoryId != null && categoryId.trim().isNotEmpty;
+
+    if (hasCenter && hasProject) {
+      final edges = await executor.runSelect(
+        'SELECT 1 FROM center_projects WHERE center_id = ? AND project_id = ? LIMIT 1',
+        <Object?>[centerId, projectId],
+      );
+      if (edges.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Center $centerId with Project $projectId: the relationship does not exist.',
+        );
+      }
+    }
+
+    if (hasProject && hasCategory) {
+      final edges = await executor.runSelect(
+        'SELECT 1 FROM project_categories WHERE project_id = ? AND category_id = ? LIMIT 1',
+        <Object?>[projectId, categoryId],
+      );
+      if (edges.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Project $projectId with Category $categoryId: the relationship does not exist.',
+        );
+      }
+    }
+
+    if (hasCenter && hasCategory && !hasProject) {
+      final paths = await executor.runSelect(
+        '''SELECT 1
+           FROM center_projects cp
+           INNER JOIN project_categories pc ON pc.project_id = cp.project_id
+           WHERE cp.center_id = ? AND pc.category_id = ?
+           LIMIT 1''',
+        <Object?>[centerId, categoryId],
+      );
+      if (paths.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Center $centerId with Category $categoryId without a related Project path.',
+        );
+      }
     }
   }
 
