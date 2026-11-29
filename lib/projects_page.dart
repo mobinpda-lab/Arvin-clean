@@ -12,6 +12,7 @@ class ProjectsPage extends StatefulWidget {
     this.categoryIdsByProject = const <String, List<String>>{},
     this.onCategoryLinksChanged,
     this.onCreateProjectWithCategories,
+    this.onEditProjectWithCategories,
     this.onManageCategories,
   });
 
