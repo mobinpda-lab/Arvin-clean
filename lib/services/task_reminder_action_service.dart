@@ -3,8 +3,7 @@ import '../models/task.dart';
 import 'follow_up_reminder_projection.dart';
 import 'task_store.dart';
 
-/// Executes the four Task-reminder actions against the existing canonical
-/// TaskStore. It never creates a second reminder store or scheduler.
+/// Executes reminder actions against the existing canonical TaskStore.
 class TaskReminderActionService {
   const TaskReminderActionService({
     TaskStore? taskStore,
@@ -18,19 +17,9 @@ class TaskReminderActionService {
 
   final TaskStore? _taskStore;
   final FollowUpRepository? _followUpRepository;
-
-  /// Platform audio control is injected by the notification presentation layer.
-  /// It must not mutate Task or TaskReminder state.
-  final Future<void> Function(FollowUpReminderCandidate candidate)?
-      stopAlarmAudio;
-
-  /// Dismisses only the active notification after a successful Task completion.
-  final Future<void> Function(FollowUpReminderCandidate candidate)?
-      cancelNotification;
-
-  /// Re-arms the existing canonical Android reminder scheduler.
+  final Future<void> Function(FollowUpReminderCandidate candidate)? stopAlarmAudio;
+  final Future<void> Function(FollowUpReminderCandidate candidate)? cancelNotification;
   final Future<void> Function()? reminderReschedule;
-
   final DateTime Function()? now;
 
   TaskStore get _store => _taskStore ?? TaskStore();
@@ -38,10 +27,7 @@ class TaskReminderActionService {
       _followUpRepository ?? const FollowUpRepository();
   DateTime get _now => (now ?? DateTime.now).call();
 
-  /// Stops the currently playing alert only. Canonical Task data is untouched.
-  Future<void> stopCurrentAudio(
-    FollowUpReminderCandidate candidate,
-  ) async {
+  Future<void> stopCurrentAudio(FollowUpReminderCandidate candidate) async {
     final stop = stopAlarmAudio;
     if (stop == null) {
       throw StateError('Reminder audio control is not connected.');
@@ -49,7 +35,6 @@ class TaskReminderActionService {
     await stop(candidate);
   }
 
-  /// Adds history to the same Task through the canonical FollowUp repository.
   Future<void> addFollowUp(
     FollowUpReminderCandidate candidate,
     FollowUp followUp,
@@ -61,13 +46,14 @@ class TaskReminderActionService {
     await _reschedule();
   }
 
-  /// Moves exactly the selected Reminder; the old timestamp is replaced.
-  /// A legacy singular reminder remains supported until its canonical
-  /// TaskReminder migration has completed.
+  /// Rejects stale notifications rather than overwriting a newer Reminder edit.
   Future<void> snooze(
     FollowUpReminderCandidate candidate,
     DateTime newDateTime,
   ) async {
+    if (!candidate.isTaskReminder) {
+      throw StateError('Only a Task Reminder can be snoozed here.');
+    }
     final nowValue = _now;
     if (!newDateTime.isAfter(nowValue)) {
       throw ArgumentError.value(
@@ -79,53 +65,65 @@ class TaskReminderActionService {
 
     await _store.mutate<void>((tasks) {
       final task = _requiredActiveTask(tasks, candidate.taskId);
-      if (candidate.taskReminderId != null) {
-        final index = task.taskReminders.indexWhere(
-          (item) => item.id == candidate.taskReminderId,
-        );
-        if (index < 0) {
-          throw StateError('Reminder not found: ${candidate.taskReminderId}');
-        }
-        task.taskReminders[index] = task.taskReminders[index].copyWith(
-          date: newDateTime,
-          isAllDay: false,
-        );
-      } else {
-        final legacyIndex = task.taskReminders.indexWhere(
-          (item) => item.isLegacyTaskReminder,
-        );
-        if (legacyIndex >= 0) {
-          task.taskReminders[legacyIndex] =
-              task.taskReminders[legacyIndex].copyWith(
-            date: newDateTime,
-            isAllDay: false,
-          );
-        } else if (task.legacyTaskReminderMigrationVersion < 1 &&
-            task.reminderDate != null) {
-          task.reminderDate = newDateTime;
-        } else {
-          throw StateError('Legacy Reminder no longer exists.');
-        }
-      }
+      final reminder = _currentReminder(task, candidate);
+      final index = task.taskReminders.indexOf(reminder);
+      task.taskReminders[index] = reminder.copyWith(
+        date: newDateTime,
+        isAllDay: false,
+      );
       task.updatedAt = nowValue;
     });
     await _reschedule();
   }
 
-  /// Completes the same Task without deleting its Reminder history.
-  /// The scheduler excludes completed Tasks; the active notification is
-  /// dismissed only after the canonical completion has been persisted.
-  Future<void> completeTask(
-    FollowUpReminderCandidate candidate,
-  ) async {
+  /// Completes the same Task and retains Reminder history.
+  /// Repeated delivery for an already-completed Task is safely idempotent.
+  Future<void> completeTask(FollowUpReminderCandidate candidate) async {
     final nowValue = _now;
     await _store.mutate<void>((tasks) {
-      final task = _requiredActiveTask(tasks, candidate.taskId);
+      final index = tasks.indexWhere((task) => task.id == candidate.taskId);
+      if (index < 0) throw StateError('Task not found: ${candidate.taskId}');
+      final task = tasks[index];
+      if (task.archived || task.trashed) {
+        throw StateError('Task is no longer active: ${candidate.taskId}');
+      }
+      if (task.completed) return;
+      if (candidate.isTaskReminder) {
+        _currentReminder(task, candidate);
+      }
       task.setCompleted(true, at: nowValue);
       task.updatedAt = nowValue;
     });
     await cancelNotification?.call(candidate);
     await _reschedule();
+  }
+
+  TaskReminder _currentReminder(
+    Task task,
+    FollowUpReminderCandidate candidate,
+  ) {
+    final TaskReminder? reminder;
+    if (candidate.taskReminderId != null) {
+      final matches = task.taskReminders.where(
+        (item) => item.id == candidate.taskReminderId,
+      );
+      reminder = matches.isEmpty ? null : matches.first;
+    } else {
+      final matches = task.taskReminders.where(
+        (item) => item.isLegacyTaskReminder,
+      );
+      reminder = matches.isEmpty ? null : matches.first;
+    }
+    if (reminder == null) {
+      throw StateError('Reminder no longer exists for ${candidate.stableKey}.');
+    }
+    final scheduledAt = reminder.isAllDay
+        ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
+        : reminder.date;
+    if (scheduledAt != candidate.scheduledAt) {
+      throw StateError('Reminder changed after notification was scheduled.');
+    }
+    return reminder;
   }
 
   Task _requiredActiveTask(List<Task> tasks, String taskId) {

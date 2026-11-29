@@ -31,13 +31,14 @@ void main() {
   FollowUpReminderCandidate candidate({
     String taskId = 'task-1',
     String? reminderId = 'reminder-1',
+    DateTime? scheduledAt,
   }) =>
       FollowUpReminderCandidate.task(
         taskId: taskId,
         taskTitle: 'کار اصلی',
         taskReminderId: reminderId,
         label: 'یادآور تماس',
-        scheduledAt: DateTime(2026, 11, 29, 11),
+        scheduledAt: scheduledAt ?? DateTime(2026, 11, 29, 13),
       );
 
   test('snooze replaces only the selected canonical Reminder timestamp', () async {
@@ -45,13 +46,13 @@ void main() {
     final first = TaskReminder(
       id: 'reminder-1',
       title: 'یادآور تماس',
-      date: DateTime(2026, 11, 29, 11),
+      date: DateTime(2026, 11, 29, 13),
       sequence: 1,
     );
     final second = TaskReminder(
       id: 'reminder-2',
       title: 'یادآور دوم',
-      date: DateTime(2026, 11, 29, 13),
+      date: DateTime(2026, 11, 29, 15),
       sequence: 2,
     );
     await store.save(<Task>[seedTask(reminders: <TaskReminder>[first, second])]);
@@ -80,7 +81,7 @@ void main() {
     final store = TaskStore();
     await store.save(<Task>[
       seedTask(
-        legacyDate: DateTime(2026, 11, 29, 11),
+        legacyDate: DateTime(2026, 11, 29, 13),
         migrationVersion: 0,
       ),
     ]);
@@ -99,19 +100,34 @@ void main() {
     expect(updated.legacyTaskReminderMigrationVersion, 1);
   });
 
+  test('stale snooze cannot overwrite a Reminder changed after scheduling', () async {
+    final store = TaskStore();
+    final reminder = TaskReminder(
+      id: 'reminder-1',
+      title: 'یادآور تماس',
+      date: DateTime(2026, 11, 29, 14),
+      sequence: 1,
+    );
+    await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
+    final service = TaskReminderActionService(taskStore: store, now: () => now);
+
+    await expectLater(
+      service.snooze(candidate(), DateTime(2026, 11, 29, 16)),
+      throwsStateError,
+    );
+    expect((await store.load()).single.taskReminders.single.date, reminder.date);
+  });
+
   test('snooze rejects past time and leaves canonical data unchanged', () async {
     final store = TaskStore();
     final reminder = TaskReminder(
       id: 'reminder-1',
       title: 'یادآور تماس',
-      date: DateTime(2026, 11, 29, 11),
+      date: DateTime(2026, 11, 29, 13),
       sequence: 1,
     );
     await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
-    final service = TaskReminderActionService(
-      taskStore: store,
-      now: () => now,
-    );
+    final service = TaskReminderActionService(taskStore: store, now: () => now);
 
     await expectLater(
       service.snooze(candidate(), DateTime(2026, 11, 29, 10)),
@@ -125,7 +141,7 @@ void main() {
     final reminder = TaskReminder(
       id: 'reminder-1',
       title: 'یادآور تماس',
-      date: DateTime(2026, 11, 29, 11),
+      date: DateTime(2026, 11, 29, 13),
       sequence: 1,
     );
     await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
@@ -151,12 +167,59 @@ void main() {
     expect(rescheduled, 1);
   });
 
+  test('stale notification cannot complete a Task after its Reminder changed', () async {
+    final store = TaskStore();
+    final reminder = TaskReminder(
+      id: 'reminder-1',
+      title: 'یادآور تماس',
+      date: DateTime(2026, 11, 29, 14),
+      sequence: 1,
+    );
+    await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
+    final service = TaskReminderActionService(taskStore: store, now: () => now);
+
+    await expectLater(
+      service.completeTask(candidate()),
+      throwsStateError,
+    );
+    final unchanged = (await store.load()).single;
+    expect(unchanged.completed, isFalse);
+    expect(unchanged.taskReminders.single.date, reminder.date);
+  });
+
+  test('repeated completion is idempotent and still dismisses the notification', () async {
+    final store = TaskStore();
+    final reminder = TaskReminder(
+      id: 'reminder-1',
+      title: 'یادآور تماس',
+      date: DateTime(2026, 11, 29, 13),
+      sequence: 1,
+    );
+    final completedAt = DateTime(2026, 11, 29, 11);
+    final task = seedTask(reminders: <TaskReminder>[reminder]);
+    task.setCompleted(true, at: completedAt);
+    await store.save(<Task>[task]);
+
+    var cancelled = 0;
+    final service = TaskReminderActionService(
+      taskStore: store,
+      now: () => now,
+      cancelNotification: (_) async { cancelled++; },
+    );
+
+    await service.completeTask(candidate());
+    final unchanged = (await store.load()).single;
+    expect(unchanged.completedAt, completedAt);
+    expect(unchanged.taskReminders.single.id, reminder.id);
+    expect(cancelled, 1);
+  });
+
   test('stop current audio delegates without mutating the Task or Reminder', () async {
     final store = TaskStore();
     final reminder = TaskReminder(
       id: 'reminder-1',
       title: 'یادآور تماس',
-      date: DateTime(2026, 11, 29, 11),
+      date: DateTime(2026, 11, 29, 13),
       sequence: 1,
     );
     await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
