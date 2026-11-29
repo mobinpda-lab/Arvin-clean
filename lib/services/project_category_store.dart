@@ -53,7 +53,7 @@ class ProjectCategoryStore {
     final injected = _injectedExecutor;
     if (injected != null) return injected;
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= NativeDatabase.memory();
+      return TaskStore.sharedTestExecutor;
     }
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
