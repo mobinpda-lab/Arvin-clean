@@ -111,7 +111,11 @@ class _SettingsTextScaler extends TextScaler {
   int get hashCode => Object.hash(systemScaler, userScale);
 }
 
-Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await ReminderNotificationRouter.initialize();\n  runApp(const ArvinApp());\n}
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ReminderNotificationRouter.initialize();
+  runApp(const ArvinApp());
+}
 
 class ArvinApp extends StatefulWidget {
   const ArvinApp({super.key, this.onHomeLoadComplete});
@@ -136,7 +140,8 @@ class _ArvinAppState extends State<ArvinApp> {
     super.initState();
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      StartupPermissionService().requestOnStartup();\n      ReminderNotificationRouter.openPending();
+      StartupPermissionService().requestOnStartup();
+      ReminderNotificationRouter.openPending();
     });
   }
 
@@ -2213,9 +2218,13 @@ class _HomePageState extends State<HomePage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('بازیابی اطلاعات'),
           content: Text(
-            'تعداد ${list.length} کار از پشتیبان بررسی می‌شود؛ موارد هم‌شناسه به‌روز، موارد پشتیبان اضافه و موارد فقط-محلی حفظ می‌شوند.\n'
-            '${restoredSettings == null ? 'این پشتیبان تنظیمات ندارد و تنظیمات فعلی حفظ می‌شوند.' : 'فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.'}\n'
-            '${candidate.calendarLinks == null ? 'این فایل قدیمی اطلاعات پیوند تقویم گوشی را ندارد؛ پیوندهای فعلیِ کارهای بازیابی‌شده حفظ می‌شوند.' : 'پیوندهای فایل با پیوندهای فعلی ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند و پیش از همگام‌سازی بررسی می‌شوند.'}\n\n'
+            'تعداد ${list.length} کار از پشتیبان بررسی می‌شود؛ موارد هم‌شناسه به‌روز، موارد پشتیبان اضافه و موارد فقط-محلی حفظ می‌شوند.
+'
+            '${restoredSettings == null ? 'این پشتیبان تنظیمات ندارد و تنظیمات فعلی حفظ می‌شوند.' : 'فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.'}
+'
+            '${candidate.calendarLinks == null ? 'این فایل قدیمی اطلاعات پیوند تقویم گوشی را ندارد؛ پیوندهای فعلیِ کارهای بازیابی‌شده حفظ می‌شوند.' : 'پیوندهای فایل با پیوندهای فعلی ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند و پیش از همگام‌سازی بررسی می‌شوند.'}
+
+'
             'قبل از بازیابی، یک پشتیبان اضطراری کامل نیز ساخته شد.',
           ),
           actions: [
