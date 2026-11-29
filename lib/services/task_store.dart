@@ -525,7 +525,7 @@ class TaskStore {
     // executor per test so every TaskStore instance in the test sees the same
     // SQL state, regardless of async callback Zone changes.
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= NativeDatabase.memory();
+      return sharedTestExecutor;
     }
 
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
