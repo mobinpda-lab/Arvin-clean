@@ -47,7 +47,8 @@ class FollowUpReminderNotificationService
   );
 
   Future<void> _ensureInitialized() async {
-    if (identical(_plugin, _sharedPlugin) && _sharedInitialized) return;\n    if (_initialized) return;
+    if (identical(_plugin, _sharedPlugin) && _sharedInitialized) return;
+    if (_initialized) return;
     const settings = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       settings: const InitializationSettings(android: settings),
@@ -55,7 +56,11 @@ class FollowUpReminderNotificationService
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(_channel);
-    if (identical(_plugin, _sharedPlugin)) {\n      _sharedInitialized = true;\n    } else {\n      _initialized = true;\n    }
+    if (identical(_plugin, _sharedPlugin)) {
+      _sharedInitialized = true;
+    } else {
+      _initialized = true;
+    }
   }
 
   int notificationIdFor(FollowUpReminderCandidate candidate) {
