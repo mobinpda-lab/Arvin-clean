@@ -51,6 +51,30 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
 
   late Task _task;
 
+  /// The detail screen presents the canonical TaskReminder collection.
+  /// A pre-migration singular date remains visible only until its legacy
+  /// record has been migrated; migrated records are never shown twice.
+  List<TaskReminder> get _detailReminders {
+    final reminders = List<TaskReminder>.of(_task.taskReminders);
+    final hasLegacyRecord = reminders.any((item) => item.isLegacyTaskReminder);
+    final legacyDate = _task.reminderDate;
+    if (_task.legacyTaskReminderMigrationVersion < 1 &&
+        legacyDate != null &&
+        !hasLegacyRecord) {
+      reminders.insert(
+        0,
+        TaskReminder(
+          id: 'legacy-task-reminder',
+          title: 'یادآور',
+          date: legacyDate,
+          sequence: 0,
+          isLegacyTaskReminder: true,
+        ),
+      );
+    }
+    return reminders;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -261,7 +285,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
-              if (_task.reminderDate != null)
+              if (_detailReminders.isNotEmpty)
                 const Icon(Icons.notifications_none_outlined, size: 18, color: _muted),
             ],
           ),
@@ -555,17 +579,38 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               const SizedBox(height: 10),
               _timeline(history),
             ],
-            if (_task.reminderDate != null) ...[
+            if (_detailReminders.isNotEmpty) ...[
               const SizedBox(height: 10),
               _card(
-                key: const ValueKey('task-detail-reminder-date'),
-                child: Row(
+                key: const ValueKey('task-detail-reminders'),
+                child: Column(
                   children: [
-                    const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
-                    const SizedBox(width: 9),
-                    const Text('یادآور', style: TextStyle(color: _muted, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Text(_dateTime(_task.reminderDate!), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    for (var index = 0; index < _detailReminders.length; index++) ...[
+                      if (index > 0)
+                        const Divider(height: 18, color: ArvinColors.border),
+                      Row(
+                        key: ValueKey('task-detail-reminder-${_detailReminders[index].id}'),
+                        children: [
+                          const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              _detailReminders[index].title.trim().isEmpty
+                                  ? 'یادآور'
+                                  : _detailReminders[index].title.trim(),
+                              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _detailReminders[index].isAllDay
+                                ? _date(_detailReminders[index].date)
+                                : _dateTime(_detailReminders[index].date),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
