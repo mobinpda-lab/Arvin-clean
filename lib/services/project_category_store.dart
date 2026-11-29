@@ -37,7 +37,9 @@ class ProjectCategoryLink {
 /// Canonical access to the existing Project↔Category relation.
 ///
 /// This store owns only edges in the existing schema-v9 `project_categories`
-/// table. It does not create another Category catalog or database.
+/// table. It does not create another Category catalog or database. Its default
+/// Flutter-test executor is the same executor owned by TaskStore, so Task,
+/// Project and Project↔Category operations exercise one canonical SQL state.
 class ProjectCategoryStore {
   ProjectCategoryStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
