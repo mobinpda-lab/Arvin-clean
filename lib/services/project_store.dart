@@ -189,6 +189,62 @@ class ProjectStore {
     });
   }
 
+  /// Assigns one canonical Task to at most one Project.
+  ///
+  /// The Task's direct project_id and the Project's historical itemIds edge
+  /// are kept in sync in the same SQLite transaction. This is the single
+  /// persistence boundary for the user-facing Task → Project assignment.
+  Future<void> assignTaskMembership({
+    required String taskId,
+    required String? projectId,
+  }) async {
+    final normalizedTaskId = taskId.trim();
+    if (normalizedTaskId.isEmpty) {
+      throw ArgumentError.value(taskId, 'taskId', 'Task id cannot be empty.');
+    }
+    await _ensureReady();
+    final executor = _database;
+    await TaskStorageLock.synchronized<void>(() async {
+      await executor.runCustom('BEGIN');
+      try {
+        final taskRows = await executor.runSelect(
+          'SELECT id FROM tasks WHERE id = ?',
+          <Object?>[normalizedTaskId],
+        );
+        if (taskRows.isEmpty) {
+          throw ArgumentError.value(normalizedTaskId, 'taskId', 'Unknown Task');
+        }
+        if (projectId != null) {
+          final projectRows = await executor.runSelect(
+            'SELECT id FROM projects WHERE id = ?',
+            <Object?>[projectId],
+          );
+          if (projectRows.isEmpty) {
+            throw ArgumentError.value(projectId, 'projectId', 'Unknown Project');
+          }
+        }
+        await executor.runDelete(
+          'DELETE FROM project_items WHERE task_id = ?',
+          <Object?>[normalizedTaskId],
+        );
+        await executor.runUpdate(
+          'UPDATE tasks SET project_id = ? WHERE id = ?',
+          <Object?>[projectId, normalizedTaskId],
+        );
+        if (projectId != null) {
+          await executor.runInsert(
+            'INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, 0)',
+            <Object?>[projectId, normalizedTaskId],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'project_store.assign_task_membership');
+  }
+
   /// Creates or updates one Project and its Category edges in one SQLite
   /// transaction. A failed edge validation rolls back the Project write too.
   Future<void> upsertWithCategories(
