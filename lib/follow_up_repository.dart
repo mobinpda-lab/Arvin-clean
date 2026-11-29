@@ -69,6 +69,9 @@ class FollowUpRepository {
         completed: completed,
         waitingForResponse: current.waitingForResponse,
         personIds: current.personIds,
+        // Unknown fields may belong to a newer app version or an integration.
+        // Preserve them when changing lifecycle state to avoid destructive edits.
+        extensionData: current.extensionData,
       );
       final updated = List<FollowUp>.of(existing)..[index] = updatedFollowUp;
       task.followUps = updated;
