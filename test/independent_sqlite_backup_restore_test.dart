@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:arvin/backup_manager.dart';
 import 'package:arvin/backup_service.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/services/center_store.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/project_store.dart';
@@ -70,6 +72,14 @@ void main() {
 
       final storeA = TaskStore(executor: databaseA);
       final projectStoreA = ProjectStore(executor: databaseA);
+      final centerStoreA = CenterStore(executor: databaseA);
+      final centerA = domain.Center(
+        id: 'independent-backup-center',
+        name: 'مرکز مستقل',
+        createdAt: DateTime.utc(2026, 11, 20),
+        updatedAt: DateTime.utc(2026, 11, 21),
+      );
+      await centerStoreA.upsert(<domain.Center>[centerA]);
       const taskId = 'independent-backup-task';
       final projectA = ProjectPlan(
         id: 'independent-backup-project',
@@ -83,6 +93,7 @@ void main() {
       const followUpId = 'independent-backup-follow-up';
       final task = Task.fromJson(<String, dynamic>{
         'id': taskId,
+        'centerId': 'independent-backup-center',
         'title': 'داده مستقل پایگاه A',
         'description': 'رابطه‌ها و فیلدهای nullable باید حفظ شوند',
         'category': 'پروژه مستقل',
@@ -125,6 +136,7 @@ void main() {
 
       await storeA.save(<Task>[task]);
       await projectStoreA.upsert(<ProjectPlan>[projectA]);
+      await centerStoreA.linkProject(centerA.id, projectA.id);
       await storeA.createCategory('دسته مستقل بدون اتکا به UI');
       await storeA.createTag('برچسب مستقل');
       final sourceCategoryRecords =
@@ -154,6 +166,8 @@ void main() {
         projectCategoryLinks: await projectCategoryStoreA.loadAllLinks(),
         tags: await storeA.loadTags(),
         people: await storeA.loadPeopleDirectory(),
+        centers: await centerStoreA.load(),
+        centerProjectLinks: await centerStoreA.loadAllProjectLinks(),
       );
 
       expect(backupName, 'database-a-backup.json');
@@ -169,6 +183,11 @@ void main() {
       expect(firstCandidate.tasks, hasLength(1));
       expect(firstCandidate.tasks.single.id, taskId);
       expect(firstCandidate.projects, hasLength(1));
+      expect(firstCandidate.hasCenters, isTrue);
+      expect(firstCandidate.centers?.single.id, centerA.id);
+      expect(firstCandidate.centerProjectLinks, <Map<String, dynamic>>[
+        <String, dynamic>{'centerId': centerA.id, 'projectId': projectA.id},
+      ]);
       expect(
         firstCandidate.projects.single.legacyFields['legacyCenterId'],
         'historical-center-42',
@@ -178,6 +197,9 @@ void main() {
         CanonicalBackupCandidate candidateToApply,
       ) async {
         final storeB = TaskStore(executor: databaseB);
+        if (candidateToApply.hasCenters) {
+          await CenterStore(executor: databaseB).upsert(candidateToApply.centers!);
+        }
         if (candidateToApply.categoryRecords != null) {
           await storeB.mergeCategoryRecords(candidateToApply.categoryRecords!);
         }
@@ -198,6 +220,10 @@ void main() {
           await ProjectCategoryStore(executor: databaseB)
               .mergeLinks(candidateToApply.projectCategoryLinks!);
         }
+        if (candidateToApply.centerProjectLinks != null) {
+          await CenterStore(executor: databaseB)
+              .mergeProjectLinks(candidateToApply.centerProjectLinks!);
+        }
       }
 
       await applyCandidate(firstCandidate);
@@ -208,6 +234,7 @@ void main() {
         expect(restoredTasks, hasLength(1));
         final restored = restoredTasks.single;
         expect(restored.id, taskId);
+        expect(restored.centerId, 'independent-backup-center');
         expect(restored.title, expectedTask.title);
         expect(restored.description, expectedTask.description);
         expect(restored.checklist, <String>['مرحله اول', 'مرحله دوم']);
@@ -266,6 +293,15 @@ void main() {
           (await TaskStore(executor: databaseB).loadPeopleDirectory())
               .map((person) => person.id),
           contains(personId),
+        );
+        final restoredCenters = await CenterStore(executor: databaseB).load();
+        expect(restoredCenters, hasLength(1));
+        expect(restoredCenters.single.id, 'independent-backup-center');
+        expect(restoredCenters.single.name, 'مرکز مستقل');
+        expect(
+          await CenterStore(executor: databaseB)
+              .projectIdsForCenter('independent-backup-center'),
+          <String>['independent-backup-project'],
         );
         final restoredProjects = await ProjectStore(executor: databaseB).load();
         expect(restoredProjects, hasLength(1));
@@ -333,6 +369,8 @@ void main() {
         projectCategoryLinks: await projectCategoryStoreA.loadAllLinks(),
         tags: await storeA.loadTags(),
         people: await storeA.loadPeopleDirectory(),
+        centers: await centerStoreA.load(),
+        centerProjectLinks: await centerStoreA.loadAllProjectLinks(),
       );
       expect(secondBackupName, 'database-a-backup-second.json');
       expect(await secondBackupFile.exists(), isTrue);
@@ -349,6 +387,9 @@ void main() {
       expect(secondCandidate, isNotNull);
       expect(secondCandidate!.tasks.single.description, 'نسخه دوم مستقل پایگاه A');
       expect(secondCandidate.projects, hasLength(1));
+      expect(secondCandidate.hasCenters, isTrue);
+      expect(secondCandidate.centers?.single.id, centerA.id);
+      expect(secondCandidate.centerProjectLinks, isNotEmpty);
       expect(
         secondCandidate.projects.single.legacyFields['legacyCenterId'],
         'historical-center-42',
