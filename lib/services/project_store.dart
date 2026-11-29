@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,48 +25,25 @@ class ProjectStore {
 
   static const String key = 'arvin.projects';
   static QueryExecutor? _sharedDatabase;
-  static QueryExecutor? _testDatabase;
   static final Expando<Future<void>> _readyByExecutor =
       Expando<Future<void>>('project-store-ready');
-  static final Expando<bool> _closingByExecutor =
-      Expando<bool>('project-store-closing');
 
   final ProjectPlanCodec codec;
   final QueryExecutor? _injectedExecutor;
 
-  static Future<void> resetTestDatabase() async {
-    final executor = _testDatabase;
-    if (executor == null) return;
-    _closingByExecutor[executor] = true;
-    final pending = _readyByExecutor[executor];
-    if (pending != null) {
-      try { await pending; } catch (_) {}
-    }
-    // TaskStore owns the single shared test executor; close it exactly once.
-    await TaskStore.resetTestDatabase();
-    _testDatabase = null;
-    _readyByExecutor[executor] = null;
-    _closingByExecutor[executor] = null;
-  }
+  static Future<void> resetTestDatabase() => TaskStore.resetTestDatabase();
 
   QueryExecutor get _database {
     final injected = _injectedExecutor;
     if (injected != null) return injected;
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= TaskStore.sharedTestExecutor;
+      return TaskStore.sharedTestExecutor;
     }
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
 
-  void _ensureNotClosing(QueryExecutor executor) {
-    if (_closingByExecutor[executor] == true) {
-      throw StateError('ProjectStore database shutdown has begun');
-    }
-  }
-
   Future<void> _ensureReady() {
     final executor = _database;
-    _ensureNotClosing(executor);
     final pending = _readyByExecutor[executor];
     if (pending != null) return pending;
 
@@ -127,7 +103,6 @@ class ProjectStore {
   Future<List<ProjectPlan>> load() async {
     await _ensureReady();
     final executor = _database;
-    _ensureNotClosing(executor);
     return TaskStorageLock.synchronized<List<ProjectPlan>>(() async {
       final rows = await executor.runSelect(
         'SELECT * FROM projects ORDER BY id',
@@ -179,7 +154,6 @@ class ProjectStore {
   }) async {
     await _ensureReady();
     final executor = _database;
-    _ensureNotClosing(executor);
     await TaskStorageLock.synchronized<void>(() async {
     final values = List<ProjectPlan>.of(projects);
     final ids = values.map((project) => project.id).toSet();
@@ -220,7 +194,6 @@ class ProjectStore {
   Future<void> replaceAll(Iterable<ProjectPlan> projects) async {
     await _ensureReady();
     final executor = _database;
-    _ensureNotClosing(executor);
     await TaskStorageLock.synchronized<void>(() async {
     final values = List<ProjectPlan>.of(projects);
     final ids = values.map((project) => project.id).toSet();
