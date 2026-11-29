@@ -305,6 +305,22 @@ class CenterStore {
     });
   }
 
+  Future<List<Map<String,String>>> loadAllProjectLinks() async {
+    await _ensureReady(); final db=_database; _ensureNotClosing(db);
+    return TaskStorageLock.synchronized<List<Map<String,String>>>(() async {final rows=await db.runSelect('SELECT center_id,project_id FROM center_projects ORDER BY center_id,project_id',const <Object?>[]);return List<Map<String,String>>.unmodifiable(rows.map((r)=><String,String>{'centerId':r['center_id'] as String,'projectId':r['project_id'] as String}));});
+  }
+  Future<void> mergeProjectLinks(Iterable<Map<String,dynamic>> links) async {
+    await _ensureReady(); final db=_database; _ensureNotClosing(db);
+    await TaskStorageLock.synchronized<void>(() async {final values=links.map((v){final c=v['centerId'],p=v['projectId'];if(c is! String||c.trim().isEmpty||p is! String||p.trim().isEmpty)throw const FormatException('Invalid Center↔Project link');return (c:c,p:p);}).toList(growable:false);final keys=values.map((v)=>'${v.c}\\u0000${v.p}').toSet();if(keys.length!=values.length)throw const FormatException('Duplicate Center↔Project link');await db.runCustom('BEGIN');try{for(final v in values){await db.runInsert('INSERT OR IGNORE INTO center_projects(center_id,project_id) VALUES(?,?)',<Object?>[v.c,v.p]);}await db.runCustom('COMMIT');}catch(_){try{await db.runCustom('ROLLBACK');}catch(_){}rethrow;}});
+  }
+  Future<void> restoreGraph({required Iterable<Center> centers,required Iterable<Map<String,String>> projectLinks}) async {
+    await _ensureReady(); final db=_database; _ensureNotClosing(db);
+    await TaskStorageLock.synchronized<void>(() async {final values=List<Center>.of(centers);final ids=values.map((v)=>v.id).toSet();if(ids.length!=values.length)throw ArgumentError('Duplicate Center id');final links=List<Map<String,String>>.of(projectLinks);final keys=links.map((v)=>'${v['centerId']}\\u0000${v['projectId']}').toSet();if(keys.length!=links.length||links.any((v)=>(v['centerId']??'').isEmpty||(v['projectId']??'').isEmpty))throw ArgumentError('Invalid Center graph snapshot');
+      await db.runCustom('BEGIN');try{await db.runCustom('DELETE FROM center_projects');final rows=await db.runSelect('SELECT id FROM centers',const <Object?>[]);for(final row in rows){final id=row['id'] as String;if(ids.contains(id))continue;final tasks=await db.runSelect('SELECT COUNT(*) AS count FROM tasks WHERE center_id=?',<Object?>[id]);if((tasks.single['count'] as num).toInt()>0)throw StateError('Center still referenced by Tasks: $id');await db.runDelete('DELETE FROM centers WHERE id=?',<Object?>[id]);}
+        for(final c in values){await db.runInsert('''INSERT INTO centers(id,name,is_archived,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,is_archived=excluded.is_archived,created_at=excluded.created_at,updated_at=excluded.updated_at''',<Object?>[c.id,c.name,c.isArchived?1:0,c.createdAt.toUtc().toIso8601String(),c.updatedAt.toUtc().toIso8601String()]);}
+        for(final v in links){await db.runInsert('INSERT INTO center_projects(center_id,project_id) VALUES(?,?)',<Object?>[v['centerId'],v['projectId']]);}await db.runCustom('COMMIT');}catch(_){try{await db.runCustom('ROLLBACK');}catch(_){}rethrow;}});
+  }
+
   Future<List<String>> projectIdsForCenter(String centerId) async {
     await _ensureReady();
     final executor = _database;

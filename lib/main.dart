@@ -2099,6 +2099,8 @@ class _HomePageState extends State<HomePage> {
         categories: await taskStore.loadCategories(),
         categoryRecords: await taskStore.loadCategoryOptions(includeArchived: true),
         projectCategoryLinks: await ProjectCategoryStore().loadAllLinks(),
+        centers: await CenterStore().load(),
+        centerProjectLinks: await CenterStore().loadAllProjectLinks(),
         tags: await taskStore.loadTags(),
         people: await taskStore.loadPeopleDirectory(),
       );
@@ -2128,6 +2130,8 @@ class _HomePageState extends State<HomePage> {
     List<String>? previousCategories;
     List<TaskCategoryOption>? previousCategoryRecords;
     List<ProjectCategoryLink>? previousProjectCategoryLinks;
+    List<arvin_center.Center>? previousCenters;
+    List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
@@ -2168,8 +2172,9 @@ class _HomePageState extends State<HomePage> {
       previousCategories = await taskStore.loadCategories();
       previousCategoryRecords =
           await taskStore.loadCategoryOptions(includeArchived: true);
-      previousProjectCategoryLinks =
-          await ProjectCategoryStore().loadAllLinks();
+      previousProjectCategoryLinks = await ProjectCategoryStore().loadAllLinks();
+      previousCenters = await CenterStore().load();
+      previousCenterProjectLinks = await CenterStore().loadAllProjectLinks();
       previousTags = await taskStore.loadTags();
       previousPeople = await taskStore.loadPeopleDirectory();
       final settingsBeforeRestore = await _portableBackupSettings();
@@ -2182,6 +2187,8 @@ class _HomePageState extends State<HomePage> {
         categories: previousCategories,
         categoryRecords: previousCategoryRecords,
         projectCategoryLinks: previousProjectCategoryLinks,
+        centers: previousCenters,
+        centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
       );
@@ -2239,6 +2246,7 @@ class _HomePageState extends State<HomePage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : projectsBeforeRestore;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters!,backup:candidate.centers!) : previousCenters!;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
@@ -2249,6 +2257,7 @@ class _HomePageState extends State<HomePage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          if(candidate.hasCenters) await CenterStore().upsert(reconciledCenters);
           // Stable Category IDs must exist before Tasks and Project links are
           // restored; names alone are not sufficient relationship identity.
           await taskStore.mergeCategoryRecords(
@@ -2265,9 +2274,8 @@ class _HomePageState extends State<HomePage> {
           if (candidate.hasProjects) {
             await ProjectStore().replaceAll(reconciledProjects);
           }
-          if (candidate.projectCategoryLinks != null) {
-            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
-          }
+          if (candidate.projectCategoryLinks != null) await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
+          if (candidate.centerProjectLinks != null) await CenterStore().mergeProjectLinks(candidate.centerProjectLinks!);
           await widget.restoreStageHook?.call('projects');
           await ExternalCalendarLinkStore().restoreForTasks(
             restoredTaskIds: list.map((task) => task.id),
@@ -2313,6 +2321,7 @@ class _HomePageState extends State<HomePage> {
         },
         rollback: () async {
           await taskStore.save(previousTasks!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters!,projectLinks:previousCenterProjectLinks!);
           // Remove imported edges before deleting any imported Project
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);

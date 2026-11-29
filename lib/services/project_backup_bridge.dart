@@ -1,10 +1,12 @@
 import '../backup_manager.dart';
 import '../models/goal_project.dart';
+import '../models/center.dart';
 import '../models/task.dart';
 import 'project_store.dart';
 import 'external_calendar_link_store.dart';
 import 'task_store.dart';
 import 'project_category_store.dart';
+import 'center_store.dart';
 
 /// Thin bridge that keeps Home/backup UI from duplicating Project persistence
 /// rules. Tasks remain owned by the existing backup document; Projects are
@@ -15,15 +17,18 @@ class ProjectBackupBridge {
     ArvinBackupManager? backupManager,
     TaskStore? taskStore,
     ProjectCategoryStore? projectCategoryStore,
+    CenterStore? centerStore,
   })  : projectStore = projectStore ?? ProjectStore(),
         backupManager = backupManager ?? ArvinBackupManager(),
         taskStore = taskStore ?? TaskStore(),
-        projectCategoryStore = projectCategoryStore ?? ProjectCategoryStore();
+        projectCategoryStore = projectCategoryStore ?? ProjectCategoryStore(),
+        centerStore = centerStore ?? CenterStore();
 
   final ProjectStore projectStore;
   final ArvinBackupManager backupManager;
   final TaskStore taskStore;
   final ProjectCategoryStore projectCategoryStore;
+  final CenterStore centerStore;
 
   Future<String?> backup(
     Iterable<Task> tasks, {
@@ -37,6 +42,8 @@ class ProjectBackupBridge {
     final people = await taskStore.loadPeopleDirectory();
     final categoryRecords = await taskStore.loadCategoryOptions(includeArchived: true);
     final projectCategoryLinks = await projectCategoryStore.loadAllLinks();
+    final centers = await centerStore.load();
+    final centerProjectLinks = await centerStore.loadAllProjectLinks();
     return backupManager.backupCanonicalTasks(
       tasks,
       settings: settings,
@@ -45,6 +52,8 @@ class ProjectBackupBridge {
       categories: categories,
       categoryRecords: categoryRecords,
       projectCategoryLinks: projectCategoryLinks,
+      centers: centers,
+      centerProjectLinks: centerProjectLinks,
       tags: tags,
       people: people,
       encryptionPassphrase: encryptionPassphrase,
@@ -52,7 +61,7 @@ class ProjectBackupBridge {
   }
 
   Future<void> restoreProjects(CanonicalBackupCandidate candidate) async {
-    if (!candidate.hasProjects) return;
+    if (!candidate.hasProjects && !candidate.hasCenters) return;
     await taskStore.mergeCategoryRecords(
       candidate.categoryRecords ?? const <TaskCategoryOption>[],
     );
@@ -68,10 +77,9 @@ class ProjectBackupBridge {
       backup: candidate.projects,
       localOnlyTaskIds: localOnlyTaskIds,
     );
-    await projectStore.replaceAll(mergedProjects);
-    await projectCategoryStore.mergeLinks(
-      candidate.projectCategoryLinks ?? const <ProjectCategoryLink>[],
-    );
+    if(candidate.hasProjects) await projectStore.replaceAll(mergedProjects);
+    if(candidate.projectCategoryLinks!=null) await projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
+    if(candidate.hasCenters){await centerStore.upsert(candidate.centers??const <Center>[]);await centerStore.mergeProjectLinks(candidate.centerProjectLinks??const <Map<String,dynamic>>[]);}
   }
 
   Future<List<ProjectPlan>> loadProjects() => projectStore.load();

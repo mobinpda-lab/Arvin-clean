@@ -3,6 +3,7 @@ import 'package:arvin/backup_service.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/task_store.dart';
@@ -144,6 +145,12 @@ void main() {
     expect(restored.updatedAt, DateTime(2026, 8, 26, 12));
     expect(restored.completed, isTrue);
     expect(restored.completedAt, completedAt);
+  });
+
+  test('canonical backup round-trips Center identity and Center↔Project links', () async {
+    final service=_FakeBackupService();final manager=ArvinBackupManager(service:service);final created=DateTime.utc(2026,8,20,8);
+    await manager.backupCanonicalTasks([_completeTask()],projects:[ProjectPlan(id:'portable-project',title:'پروژه')],centers:[Center(id:'portable-center',name:'مرکز',createdAt:created,updatedAt:DateTime.utc(2026,8,21),isArchived:true)],centerProjectLinks:const [{'centerId':'portable-center','projectId':'portable-project'}]);
+    service.restoreDocument=service.writtenPayload;final restored=await manager.restoreCanonicalBackup();expect(restored,isNotNull);expect(restored!.hasCenters,isTrue);expect(restored.centers.single.id,'portable-center');expect(restored.centers.single.isArchived,isTrue);expect(restored.centers.single.createdAt,created);expect(restored.centerProjectLinks!.single['projectId'],'portable-project');
   });
 
   test('canonical backup preserves unassigned Category and Tag catalog entries', () async {

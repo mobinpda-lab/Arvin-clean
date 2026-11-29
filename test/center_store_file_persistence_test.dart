@@ -160,6 +160,11 @@ void main() {
     }
   });
 
+  test('Center graph restore removes imported rows and reinstates the prior graph', () async {
+    SharedPreferences.setMockInitialValues(<String,Object>{});final dir=await Directory.systemTemp.createTemp('arvin-center-graph-');final file=File('${dir.path}/graph.sqlite');NativeDatabase? db;
+    try{db=NativeDatabase(file);final projects=ProjectStore(executor:db);await projects.save([ProjectPlan(id:'ga',title:'الف'),ProjectPlan(id:'gb',title:'ب')]);final store=CenterStore(executor:db);await store.create(id:'ca',name:'مرکز الف');await store.linkProject('ca','ga');final centers=await store.load();final links=await store.loadAllProjectLinks();await store.create(id:'new-center',name:'واردشده');await store.linkProject('new-center','gb');await store.restoreGraph(centers:centers,projectLinks:links);expect((await store.load()).map((c)=>c.id),['ca']);expect(await store.loadAllProjectLinks(),[{'centerId':'ca','projectId':'ga'}]);expect((await db.runSelect('PRAGMA integrity_check',const <Object?>[])).single['integrity_check'],'ok');expect(await db.runSelect('PRAGMA foreign_key_check',const <Object?>[]),isEmpty);}finally{await db?.close();await dir.delete(recursive:true);}
+  });
+
   test('Center Project replacement is scoped and rolls back atomically',
       () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

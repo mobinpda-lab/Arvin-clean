@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backup_service.dart';
 import 'models/goal_project.dart';
+import 'models/center.dart';
 import 'models/person_reference.dart';
 import 'models/task.dart';
 import 'services/project_plan_codec.dart';
@@ -20,6 +21,9 @@ typedef CanonicalBackupCandidate = ({
   List<String>? categories,
   List<TaskCategoryOption>? categoryRecords,
   List<ProjectCategoryLink>? projectCategoryLinks,
+  List<Center>? centers,
+  List<Map<String, dynamic>>? centerProjectLinks,
+  bool hasCenters,
   List<String>? tags,
   List<PersonReference>? people,
   bool hasPeople,
@@ -171,6 +175,8 @@ class ArvinBackupManager {
     List<String>? categories,
     List<Map<String, dynamic>>? categoryRecords,
     List<Map<String, dynamic>>? projectCategoryLinks,
+    List<Map<String, dynamic>>? centers,
+    List<Map<String, dynamic>>? centerProjectLinks,
     List<String>? tags,
     List<Map<String, dynamic>>? peopleDirectory,
     String? encryptionPassphrase,
@@ -189,6 +195,8 @@ class ArvinBackupManager {
         if (categories != null) 'categories': categories,
         if (categoryRecords != null) 'categoryRecords': categoryRecords,
         if (projectCategoryLinks != null) 'projectCategoryLinks': projectCategoryLinks,
+        if (centers != null) 'centers': centers,
+        if (centerProjectLinks != null) 'centerProjectLinks': centerProjectLinks,
         if (tags != null) 'tags': tags,
         if (peopleDirectory != null) 'peopleDirectory': peopleDirectory,
       },
@@ -209,6 +217,8 @@ class ArvinBackupManager {
     Iterable<String>? categories,
     Iterable<TaskCategoryOption>? categoryRecords,
     Iterable<ProjectCategoryLink>? projectCategoryLinks,
+    Iterable<Center>? centers,
+    Iterable<Map<String, dynamic>>? centerProjectLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
     String? encryptionPassphrase,
@@ -227,9 +237,9 @@ class ArvinBackupManager {
                 'isArchived': category.isArchived,
               })
           .toList(growable: false),
-      projectCategoryLinks: projectCategoryLinks
-          ?.map((link) => link.toJson())
-          .toList(growable: false),
+      projectCategoryLinks: projectCategoryLinks?.map((link)=>link.toJson()).toList(growable:false),
+      centers: centers?.map((c)=><String,dynamic>{'id':c.id,'name':c.name,'isArchived':c.isArchived,'createdAt':c.createdAt.toUtc().toIso8601String(),'updatedAt':c.updatedAt.toUtc().toIso8601String()}).toList(growable:false),
+      centerProjectLinks: centerProjectLinks?.map((v)=>Map<String,dynamic>.from(v)).toList(growable:false),
       tags: tags?.toList(growable: false),
       peopleDirectory: people?.map((person) => person.toJson()).toList(growable: false),
       encryptionPassphrase: encryptionPassphrase,
@@ -254,6 +264,12 @@ class ArvinBackupManager {
     final categories = _decodeCatalog(document, 'categories', 'Category');
     final categoryRecords = _decodeCategoryRecords(document);
     final projectCategoryLinks = _decodeProjectCategoryLinks(document);
+    final centers = _decodeCenters(document);
+    final centerProjectLinks = _decodeCenterProjectLinks(document);
+    if (centerProjectLinks != null) {
+      final centerIds=centers.map((c)=>c.id).toSet(); final projectIds=projects.map((v)=>v.id).toSet();
+      for(final link in centerProjectLinks){if(!centerIds.contains(link['centerId'])||!projectIds.contains(link['projectId'])) throw const FormatException('Center↔Project backup link has a missing endpoint');}
+    }
     if (categoryRecords != null) {
       final categoryIds = categoryRecords.map((category) => category.id).toSet();
       for (final task in tasks) {
@@ -298,6 +314,9 @@ class ArvinBackupManager {
       categories: categories,
       categoryRecords: categoryRecords,
       projectCategoryLinks: projectCategoryLinks,
+      centers: centers,
+      centerProjectLinks: centerProjectLinks,
+      hasCenters: document.containsKey('centers'),
       tags: tags,
       people: people,
       hasPeople: document.containsKey('peopleDirectory'),
@@ -336,6 +355,25 @@ class ArvinBackupManager {
 
     return List<Task>.unmodifiable(tasks);
   }
+
+  List<Center> _decodeCenters(Map<String,dynamic> document){
+    if(!document.containsKey('centers')) return const <Center>[];
+    final raw=document['centers']; if(raw is! List) throw const FormatException('Center catalog invalid');
+    final ids=<String>{}; final out=<Center>[];
+    for(final entry in raw){if(entry is! Map) throw const FormatException('Center entry invalid'); final v=Map<String,dynamic>.from(entry);
+      final id=v['id'],name=v['name'],archived=v['isArchived']??false,created=v['createdAt'],updated=v['updatedAt']??created;
+      if(id is! String||id.trim().isEmpty||name is! String||name.trim().isEmpty||archived is! bool||created is! String||updated is! String||!ids.add(id)) throw const FormatException('Center fields invalid or duplicated');
+      try{out.add(Center(id:id,name:name.trim(),isArchived:archived,createdAt:DateTime.parse(created),updatedAt:DateTime.parse(updated)));}catch(_){throw const FormatException('Center timestamps invalid');}
+    } return List<Center>.unmodifiable(out);
+  }
+  List<Map<String,dynamic>>? _decodeCenterProjectLinks(Map<String,dynamic> document){
+    if(!document.containsKey('centerProjectLinks')) return null; final raw=document['centerProjectLinks'];
+    if(raw is! List) throw const FormatException('Center↔Project links invalid'); final keys=<String>{}; final out=<Map<String,dynamic>>[];
+    for(final entry in raw){if(entry is! Map) throw const FormatException('Center↔Project link invalid'); final v=Map<String,dynamic>.from(entry); final c=v['centerId'],p=v['projectId'];
+      if(c is! String||c.trim().isEmpty||p is! String||p.trim().isEmpty||!keys.add('$c\\u0000$p')) throw const FormatException('Center↔Project link fields invalid or duplicated'); out.add({'centerId':c,'projectId':p});}
+    return List<Map<String,dynamic>>.unmodifiable(out);
+  }
+  static List<Center> reconcileCentersById({required Iterable<Center> current,required Iterable<Center> backup}){final out=<String,Center>{for(final c in current)c.id:c};for(final c in backup){out[c.id]=c;}return List<Center>.unmodifiable(out.values);}
 
   List<PersonReference>? _decodePeopleDirectory(Map<String, dynamic> document) {
     if (!document.containsKey('peopleDirectory')) return null;

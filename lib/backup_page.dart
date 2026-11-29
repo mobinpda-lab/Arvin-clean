@@ -5,12 +5,14 @@ import 'backup_manager.dart';
 import 'services/app_settings_service.dart';
 import 'services/daily_content_preferences_service.dart';
 import 'models/person_reference.dart';
+import 'models/center.dart';
 import 'models/task.dart';
 import 'models/goal_project.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/calendar_sync_plan_service.dart';
 import 'services/project_store.dart';
 import 'services/project_category_store.dart';
+import 'services/center_store.dart';
 import 'services/task_store.dart';
 import 'services/arvin_async_trace.dart';
 
@@ -275,6 +277,8 @@ class _BackupPageState extends State<BackupPage> {
       );
       final tags = await arvinTraceFutureFactory('backup.load_tags', () => TaskStore().loadTags());
       final people = await arvinTraceFutureFactory('backup.load_people', () => TaskStore().loadPeopleDirectory());
+      final centers = await arvinTraceFutureFactory('backup.load_centers', () => CenterStore().load());
+      final centerProjectLinks = await arvinTraceFutureFactory('backup.load_center_project_links', () => CenterStore().loadAllProjectLinks());
       final fileName = await arvinTraceFutureFactory(
         'backup.manager_write',
         () => manager.backupTasks(
@@ -291,8 +295,9 @@ class _BackupPageState extends State<BackupPage> {
                     'isArchived': category.isArchived,
                   })
               .toList(growable: false),
-          projectCategoryLinks:
-              projectCategoryLinks.map((link) => link.toJson()).toList(growable: false),
+          projectCategoryLinks: projectCategoryLinks.map((link)=>link.toJson()).toList(growable:false),
+          centers: centers.map((c)=><String,dynamic>{'id':c.id,'name':c.name,'isArchived':c.isArchived,'createdAt':c.createdAt.toUtc().toIso8601String(),'updatedAt':c.updatedAt.toUtc().toIso8601String()}).toList(growable:false),
+          centerProjectLinks: centerProjectLinks,
           tags: tags,
           peopleDirectory: people.map((person) => person.toJson()).toList(growable: false),
           encryptionPassphrase: passphrase,
@@ -363,6 +368,8 @@ class _BackupPageState extends State<BackupPage> {
     List<String>? previousCategories;
     List<TaskCategoryOption>? previousCategoryRecords;
     List<ProjectCategoryLink>? previousProjectCategoryLinks;
+    List<Center>? previousCenters;
+    List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
@@ -411,6 +418,8 @@ class _BackupPageState extends State<BackupPage> {
       previousCategoryRecords =
           await TaskStore().loadCategoryOptions(includeArchived: true);
       previousProjectCategoryLinks = await ProjectCategoryStore().loadAllLinks();
+      previousCenters = await CenterStore().load();
+      previousCenterProjectLinks = await CenterStore().loadAllProjectLinks();
       previousTags = await TaskStore().loadTags();
       previousPeople = await TaskStore().loadPeopleDirectory();
       previousSettings = await _portableBackupSettings();
@@ -425,6 +434,8 @@ class _BackupPageState extends State<BackupPage> {
         categories: previousCategories,
         categoryRecords: previousCategoryRecords,
         projectCategoryLinks: previousProjectCategoryLinks,
+        centers: previousCenters,
+        centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
       );
@@ -453,6 +464,7 @@ class _BackupPageState extends State<BackupPage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : previousProjects;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters!,backup:candidate.centers!) : previousCenters!;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
@@ -463,6 +475,7 @@ class _BackupPageState extends State<BackupPage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          if(candidate.hasCenters) await CenterStore().upsert(reconciledCenters);
           await TaskStore().mergeCategoryRecords(
             candidate.categoryRecords ?? const <TaskCategoryOption>[],
           );
@@ -473,9 +486,8 @@ class _BackupPageState extends State<BackupPage> {
           if (candidate.hasProjects) {
             await ProjectStore().replaceAll(reconciledProjects);
           }
-          if (candidate.projectCategoryLinks != null) {
-            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
-          }
+          if (candidate.projectCategoryLinks != null) await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
+          if (candidate.centerProjectLinks != null) await CenterStore().mergeProjectLinks(candidate.centerProjectLinks!);
           await widget.restoreStageHook?.call('projects');
           await ExternalCalendarLinkStore().restoreForTasks(
             restoredTaskIds: candidate.tasks.map((task) => task.id),
@@ -519,6 +531,7 @@ class _BackupPageState extends State<BackupPage> {
         },
         rollback: () async {
           await widget.replaceTasks(previousTasks!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters!,projectLinks:previousCenterProjectLinks!);
           // Remove imported edges before deleting any imported Project
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);

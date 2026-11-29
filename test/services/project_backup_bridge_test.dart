@@ -1,10 +1,12 @@
 import 'package:arvin/backup_manager.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/person_reference.dart';
+import 'package:arvin/models/center.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/project_backup_bridge.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/project_category_store.dart';
+import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/task_store.dart';
@@ -21,6 +23,8 @@ class _RecordingBackupManager extends ArvinBackupManager {
   List<ProjectCategoryLink>? capturedProjectCategoryLinks;
   List<String>? capturedTags;
   List<PersonReference>? capturedPeople;
+  List<Center>? capturedCenters;
+  List<Map<String,dynamic>>? capturedCenterProjectLinks;
 
   @override
   Future<String?> backupCanonicalTasks(
@@ -31,6 +35,8 @@ class _RecordingBackupManager extends ArvinBackupManager {
     Iterable<String>? categories,
     Iterable<TaskCategoryOption>? categoryRecords,
     Iterable<ProjectCategoryLink>? projectCategoryLinks,
+    Iterable<Center>? centers,
+    Iterable<Map<String,dynamic>>? centerProjectLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
     String? encryptionPassphrase,
@@ -45,6 +51,7 @@ class _RecordingBackupManager extends ArvinBackupManager {
     capturedProjectCategoryLinks = projectCategoryLinks == null ? null : List<ProjectCategoryLink>.of(projectCategoryLinks);
     capturedTags = tags == null ? null : List<String>.of(tags);
     capturedPeople = people == null ? null : List<PersonReference>.of(people);
+    capturedCenters=centers==null?null:List<Center>.of(centers);capturedCenterProjectLinks=centerProjectLinks?.map((v)=>Map<String,dynamic>.from(v)).toList();
     return 'arvin-test-backup.json';
   }
 }
@@ -70,6 +77,7 @@ void main() {
     final category = (await taskStore.loadCategoryOptions()).single;
     final categoryLinks = ProjectCategoryStore(executor: database);
     await categoryLinks.linkCategory('p1', category.id);
+    final centerStore=CenterStore(executor:database);await centerStore.create(id:'center-p1',name:'مرکز پروژه');await centerStore.linkProject('center-p1','p1');
     final link = ExternalCalendarEventLink(
       reminderId: 'task-due:t1',
       calendarId: '42',
@@ -83,6 +91,7 @@ void main() {
       backupManager: manager,
       taskStore: taskStore,
       projectCategoryStore: categoryLinks,
+      centerStore: centerStore,
     );
     final task = Task(id: 't1', title: 'کار');
 
@@ -100,6 +109,7 @@ void main() {
     expect(manager.capturedCategoryRecords?.single.id, category.id);
     expect(manager.capturedTags, isNotNull);
     expect(manager.capturedPeople, isNotNull);
+    expect(manager.capturedCenters?.single.id,'center-p1');expect(manager.capturedCenterProjectLinks?.single['centerId'],'center-p1');
   });
 
   test('restore recreates stable Category and Project links after a clean import', () async {
@@ -131,6 +141,7 @@ void main() {
           categoryId: 'restore-category-id',
         ),
       ],
+      centers: const [], centerProjectLinks: const [], hasCenters: false,
       tags: null,
       people: null,
       hasPeople: false,
@@ -234,6 +245,7 @@ void main() {
       categories: null,
       categoryRecords: null,
       projectCategoryLinks: null,
+      centers: const [], centerProjectLinks: const [], hasCenters: false,
       tags: null,
       people: null,
       hasPeople: false,
