@@ -149,7 +149,11 @@ void main() {
 
   test('canonical backup round-trips Center identity and Center↔Project links', () async {
     final service=_FakeBackupService();final manager=ArvinBackupManager(service:service);final created=DateTime.utc(2026,8,20,8);
-    await manager.backupCanonicalTasks([_completeTask()],projects:[ProjectPlan(id:'portable-project',title:'پروژه')],centers:[Center(id:'portable-center',name:'مرکز',createdAt:created,updatedAt:DateTime.utc(2026,8,21),isArchived:true)],centerProjectLinks:const [{'centerId':'portable-center','projectId':'portable-project'}]);
+    final taskWithCenter = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'portable-center',
+    });
+    await manager.backupCanonicalTasks([taskWithCenter],projects:[ProjectPlan(id:'portable-project',title:'پروژه')],centers:[Center(id:'portable-center',name:'مرکز',createdAt:created,updatedAt:DateTime.utc(2026,8,21),isArchived:true)],centerProjectLinks:const [{'centerId':'portable-center','projectId':'portable-project'}]);
     service.restoreDocument=service.writtenPayload;
     final restored=await manager.restoreCanonicalBackup();
     expect(restored,isNotNull);
@@ -161,6 +165,7 @@ void main() {
     expect(centers.single.isArchived,isTrue);
     expect(centers.single.createdAt,created);
     expect(links.single['projectId'],'portable-project');
+    expect(candidate.tasks.single.centerId, 'portable-center');
   });
 
   test('canonical restore rejects Task references to missing Centers when the catalog is present', () async {
