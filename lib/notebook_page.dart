@@ -1019,12 +1019,9 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
     if (widget.focusChecklistOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_description.text.trim().isEmpty) {
-          _description.text = '[ ] ';
-          _description.selection = TextSelection.collapsed(
-            offset: _description.text.length,
-          );
-        }
+        // Keep blank presets truly empty; focusing the editor is enough.
+        // Plain lines entered here are normalized into unchecked checklist
+        // entries by the canonical save path.
         _descriptionFocus.requestFocus();
       });
     }
