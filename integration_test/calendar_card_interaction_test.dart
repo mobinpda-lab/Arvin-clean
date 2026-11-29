@@ -133,9 +133,12 @@ void main() {
       expect(find.text('تقویم پیگیری'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-selected-day-list')), findsOneWidget);
 
-      final cardKey = const ValueKey(
-        'reminder-card-task-reminder-item:calendar-smoke-task:calendar-smoke-reminder',
-      );
+      // The Calendar presentation identity is namespaced by the canonical
+      // Task and Reminder IDs. Keep the raw reminderId for Task-editor keys,
+      // but target the projected Calendar row with its actual stable identity.
+      final calendarReminderId =
+          'task-reminder-item:${Uri.encodeComponent(taskId)}:${Uri.encodeComponent(reminderId)}';
+      final cardKey = ValueKey('reminder-card-$calendarReminderId');
       final card = find.byKey(cardKey);
       final calendarList = find.byKey(
         const ValueKey('calendar-selected-day-list'),
