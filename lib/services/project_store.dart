@@ -38,21 +38,14 @@ class ProjectStore {
   static Future<void> resetTestDatabase() async {
     final executor = _testDatabase;
     if (executor == null) return;
-
     _closingByExecutor[executor] = true;
     final pending = _readyByExecutor[executor];
     if (pending != null) {
-      try {
-        await pending;
-      } catch (_) {
-        // A failed initialization still has to be drained before close.
-      }
+      try { await pending; } catch (_) {}
     }
-    await TaskStorageLock.synchronized<void>(() async {
-      if (!identical(_testDatabase, executor)) return;
-      await executor.close();
-      _testDatabase = null;
-    });
+    // TaskStore owns the single shared test executor; close it exactly once.
+    await TaskStore.resetTestDatabase();
+    _testDatabase = null;
     _readyByExecutor[executor] = null;
     _closingByExecutor[executor] = null;
   }
@@ -61,7 +54,7 @@ class ProjectStore {
     final injected = _injectedExecutor;
     if (injected != null) return injected;
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= NativeDatabase.memory();
+      return _testDatabase ??= TaskStore.sharedTestExecutor;
     }
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
