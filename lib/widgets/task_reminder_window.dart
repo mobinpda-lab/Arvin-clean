@@ -11,10 +11,27 @@ import '../services/task_store.dart';
 import 'persian_date_picker.dart';
 import 'universal_arvin_time_picker.dart';
 
+typedef ReminderWindowDatePicker = Future<DateTime?> Function(
+  BuildContext context,
+  DateTime initialDate,
+);
+typedef ReminderWindowTimePicker = Future<TimeOfDay?> Function(
+  BuildContext context,
+  TimeOfDay initialTime,
+);
+
 class TaskReminderWindow extends StatefulWidget {
-  const TaskReminderWindow({super.key, required this.candidate, this.actionService});
+  const TaskReminderWindow({
+    super.key,
+    required this.candidate,
+    this.actionService,
+    this.datePicker,
+    this.timePicker,
+  });
   final FollowUpReminderCandidate candidate;
   final TaskReminderActionService? actionService;
+  final ReminderWindowDatePicker? datePicker;
+  final ReminderWindowTimePicker? timePicker;
 
   @override
   State<TaskReminderWindow> createState() => _TaskReminderWindowState();
@@ -106,18 +123,23 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
   Future<void> _snooze() async {
     if (_busy || _stale) return;
     final now = DateTime.now();
-    final date = await showPersianDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      helpText: 'تاریخ یادآوری دوباره',
-    );
+    final date = await (widget.datePicker ??
+        (context, initialDate) => showPersianDatePicker(
+              context: context,
+              initialDate: initialDate,
+              firstDate: DateTime(2020),
+              lastDate: DateTime(2100),
+              helpText: 'تاریخ یادآوری دوباره',
+            ))(context, now);
     if (date == null || !mounted) return;
-    final time = await showUniversalArvinTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 15))),
-      helpText: 'ساعت یادآوری دوباره',
+    final time = await (widget.timePicker ??
+        (context, initialTime) => showUniversalArvinTimePicker(
+              context: context,
+              initialTime: initialTime,
+              helpText: 'ساعت یادآوری دوباره',
+            ))(
+      context,
+      TimeOfDay.fromDateTime(now.add(const Duration(minutes: 15))),
     );
     if (time == null || !mounted) return;
     final next = DateTime(date.year, date.month, date.day, time.hour, time.minute);
