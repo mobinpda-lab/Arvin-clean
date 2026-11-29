@@ -11,6 +11,8 @@ void main() {
     expect(workflow, contains('workflow_dispatch:'));
     expect(workflow, contains('target_sha:'));
     expect(workflow, contains('run_calendar:'));
+    expect(workflow, contains('run_reminder_window:'));
+    expect(workflow, contains(r'RUN_REMINDER_WINDOW: ${{ inputs.run_reminder_window }}'));
     expect(workflow, contains('run_sql_persistence:'));
     expect(workflow, contains('run_sql_migration:'));
     expect(workflow, contains(r'RUN_SQL_MIGRATION: ${{ inputs.run_sql_migration }}'));
@@ -62,6 +64,7 @@ void main() {
     final homeTest = File('integration_test/android_home_smoke_test.dart').readAsStringSync();
     final quickCaptureTest = File('integration_test/android_quick_capture_smoke_test.dart').readAsStringSync();
     final peopleTest = File('integration_test/android_people_smoke_test.dart').readAsStringSync();
+    final reminderWindowTest = File('integration_test/android_reminder_window_smoke_test.dart').readAsStringSync();
     expect(homeTest, contains("takeScreenshot('home')"));
     final homeRouteAssertionIndex = homeTest.indexOf(
       "expect(find.text('مدیریت کارها و پیگیری آروین'), findsOneWidget);",
@@ -74,6 +77,7 @@ void main() {
     expect(homeTest, contains('quickCaptureCancel'));
     expect(quickCaptureTest, contains("takeScreenshot('quick-capture')"));
     expect(peopleTest, contains("takeScreenshot('people')"));
+    expect(reminderWindowTest, contains("takeScreenshot('reminder-window')"));
     expect(workflow, contains('Upload Android smoke screenshot evidence'));
     expect(
       workflow,
@@ -113,10 +117,11 @@ void main() {
         'sql-migration:integration_test/android_upgrade_migration_smoke_test.dart',
         'backup-restore:integration_test/android_backup_restore_sql_smoke_test.dart',
         'people:integration_test/android_people_smoke_test.dart',
+        'reminder-window:integration_test/android_reminder_window_smoke_test.dart',
         'calendar:integration_test/calendar_card_interaction_test.dart',
       }),
       reason:
-          'All seven canonical smoke scenarios must map to their corresponding integration test files',
+          'All eight canonical smoke scenarios must map to their corresponding integration test files',
     );
   });
 }
