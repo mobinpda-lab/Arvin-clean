@@ -238,6 +238,7 @@ void main() {
             'dateTime': '2026-09-21T10:00:00.000Z',
             'note': 'پیگیری اول',
             'result': 'منتظر پاسخ',
+            'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
             'completed': false,
           },
           {
@@ -287,6 +288,9 @@ void main() {
       'پیگیری اول',
       'پیگیری دوم',
     ]);
+    expect(loaded.first.followUps.first.extensionData, {
+      'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
+    });
   });
 
   test('preserves complete Follow-up history across closing and reopening SQLite', () async {
