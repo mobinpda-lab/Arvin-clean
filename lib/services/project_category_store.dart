@@ -286,13 +286,26 @@ class ProjectCategoryStore {
           <Object?>[categoryId],
         );
         if (categories.isEmpty) throw StateError('Unknown Category: $categoryId');
-        await executor.runDelete(
-          'DELETE FROM project_categories WHERE category_id = ?',
+        // Apply only the edge delta. Pair-scoped deletes use the same
+        // primitive as unlinkCategory, while unchanged relationships remain
+        // untouched. This avoids rebuilding every edge for a Category and
+        // keeps the operation strictly scoped to the requested endpoint.
+        final existingRows = await executor.runSelect(
+          'SELECT project_id FROM project_categories WHERE category_id = ?',
           <Object?>[categoryId],
         );
+        final desiredProjects = values.toSet();
+        for (final row in existingRows) {
+          final projectId = row['project_id'] as String;
+          if (desiredProjects.contains(projectId)) continue;
+          await executor.runDelete(
+            'DELETE FROM project_categories WHERE project_id = ? AND category_id = ?',
+            <Object?>[projectId, categoryId],
+          );
+        }
         for (final projectId in values) {
           await executor.runInsert(
-            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+            'INSERT OR IGNORE INTO project_categories (project_id, category_id) VALUES (?, ?)',
             <Object?>[projectId, categoryId],
           );
         }
