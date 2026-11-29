@@ -134,6 +134,43 @@ void main() {
     });
   });
 
+  test('Project creation and Category edges commit or roll back together', () async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    final tasks = TaskStore(executor: database);
+    await tasks.createCategory('دسته معتبر');
+    final category = (await tasks.loadCategoryOptions()).single;
+    final store = ProjectStore(executor: database);
+
+    await store.upsertWithCategories(
+      ProjectPlan(id: 'atomic-project', title: 'پروژه اتمی'),
+      <String>[category.id],
+    );
+    expect((await store.load()).single.id, 'atomic-project');
+    final links = await database.runSelect(
+      'SELECT category_id FROM project_categories WHERE project_id = ?',
+      const <Object?>['atomic-project'],
+    );
+    expect(links.map((row) => row['category_id']).toList(), <String>[category.id]);
+
+    await expectLater(
+      store.upsertWithCategories(
+        ProjectPlan(id: 'must-rollback', title: 'نباید باقی بماند'),
+        const <String>['missing-category'],
+      ),
+      throwsA(anything),
+    );
+    expect(
+      (await store.load()).map((project) => project.id),
+      <String>['atomic-project'],
+    );
+    final retainedLinks = await database.runSelect(
+      'SELECT category_id FROM project_categories WHERE project_id = ?',
+      const <Object?>['atomic-project'],
+    );
+    expect(retainedLinks.map((row) => row['category_id']).toList(), <String>[category.id]);
+  });
+
   test('explicit deletion is transactional and blocks Projects with Task links', () async {
     final database = NativeDatabase.memory();
     addTearDown(database.close);
