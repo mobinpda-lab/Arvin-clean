@@ -1016,7 +1016,12 @@ void main() {
       final candidate = await manager.restoreCanonicalBackup();
       expect(candidate, isNotNull);
       final cleanStore = TaskStore();
-      await cleanStore.save(candidate!.tasks);
+      // Mirror the canonical restore sequence: stable Category identities
+      // must exist before Tasks with explicit categoryId values are saved.
+      await cleanStore.mergeCategoryRecords(
+        candidate!.categoryRecords ?? const <TaskCategoryOption>[],
+      );
+      await cleanStore.save(candidate.tasks);
       await cleanStore.savePeopleDirectory(candidate.people!);
 
       final restoredTask = (await cleanStore.load()).single;
