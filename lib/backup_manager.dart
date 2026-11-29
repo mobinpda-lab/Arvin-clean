@@ -265,10 +265,34 @@ class ArvinBackupManager {
     final categoryRecords = _decodeCategoryRecords(document);
     final projectCategoryLinks = _decodeProjectCategoryLinks(document);
     final centers = _decodeCenters(document);
+    // When a backup explicitly carries the Center catalog, every incoming
+    // Task reference must resolve inside that same portable graph. Older
+    // backups without the catalog remain backward-compatible and untouched.
+    if (document.containsKey('centers')) {
+      final centerIds = centers.map((center) => center.id).toSet();
+      for (final task in tasks) {
+        final centerId = task.centerId?.trim();
+        if (centerId != null &&
+            centerId.isNotEmpty &&
+            !centerIds.contains(centerId)) {
+          throw FormatException(
+            'Task ${task.id} references a Center missing from the backup catalog: $centerId',
+          );
+        }
+      }
+    }
     final centerProjectLinks = _decodeCenterProjectLinks(document);
     if (centerProjectLinks != null) {
-      final centerIds=centers.map((c)=>c.id).toSet(); final projectIds=projects.map((v)=>v.id).toSet();
-      for(final link in centerProjectLinks){if(!centerIds.contains(link['centerId'])||!projectIds.contains(link['projectId'])) throw const FormatException('Center↔Project backup link has a missing endpoint');}
+      final centerIds = centers.map((center) => center.id).toSet();
+      final projectIds = projects.map((project) => project.id).toSet();
+      for (final link in centerProjectLinks) {
+        if (!centerIds.contains(link['centerId']) ||
+            !projectIds.contains(link['projectId'])) {
+          throw const FormatException(
+            'Center↔Project backup link has a missing endpoint',
+          );
+        }
+      }
     }
     if (categoryRecords != null) {
       final categoryIds = categoryRecords.map((category) => category.id).toSet();
