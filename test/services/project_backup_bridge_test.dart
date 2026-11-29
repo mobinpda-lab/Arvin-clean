@@ -121,7 +121,7 @@ void main() {
       taskStore: taskStore,
       projectCategoryStore: relationStore,
     );
-    final candidate = (
+    final CanonicalBackupCandidate candidate = (
       tasks: <Task>[],
       settings: null,
       projects: [ProjectPlan(id: 'restore-project', title: 'پروژه بازیابی')],
@@ -236,7 +236,7 @@ void main() {
       taskStore: TaskStore(executor: database),
       projectCategoryStore: ProjectCategoryStore(executor: database),
     );
-    final candidate = (
+    final CanonicalBackupCandidate candidate = (
       tasks: <Task>[],
       settings: null,
       projects: [ProjectPlan(id: 'p2', title: 'بازیابی')],
