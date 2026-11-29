@@ -89,7 +89,13 @@ void main() {
       final stopButton =
           find.byKey(const ValueKey('reminder-window-stop'));
       await waitFor(stopButton);
-      expect(find.text(taskTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TaskReminderWindow),
+          matching: find.text(taskTitle),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('توقف زنگ'), findsOneWidget);
       expect(find.text('پیگیری'), findsOneWidget);
       expect(find.text('تعویق'), findsOneWidget);
