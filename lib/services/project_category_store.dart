@@ -5,6 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'g1_drift_schema.dart';
 import 'project_store.dart';
+import 'task_store.dart';
 import 'task_storage_lock.dart';
 
 /// Immutable identity for one canonical Project↔Category relationship.
@@ -44,7 +45,6 @@ class ProjectCategoryStore {
   ProjectCategoryStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
   static QueryExecutor? _sharedDatabase;
-  static QueryExecutor? _testDatabase;
   static final Expando<Future<void>> _readyByExecutor =
       Expando<Future<void>>('project-category-store-ready');
 
