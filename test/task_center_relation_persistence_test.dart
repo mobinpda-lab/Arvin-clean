@@ -134,6 +134,7 @@ void main() {
     } finally {
       await database.close();
     }
+  });
 
   test('TaskStore rejects new hierarchy assignments without canonical relationship edges', () async {
     final directory = await Directory.systemTemp.createTemp('arvin-task-hierarchy-validation-');
@@ -219,6 +220,5 @@ void main() {
     } finally {
       await database.close();
     }
-  });
   });
 }
