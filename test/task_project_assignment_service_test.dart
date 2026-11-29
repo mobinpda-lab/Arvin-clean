@@ -113,6 +113,7 @@ void main() {
     final category = (await taskStore.loadCategoryOptions())
         .singleWhere((item) => item.name == 'دسته پیوند');
     await taskStore.save([
+      Task(id: 'task-center-guard', title: 'کار مرکز', centerId: 'center-guard'),
       Task(
         id: 'task-category-guard',
         title: 'کار دسته',
