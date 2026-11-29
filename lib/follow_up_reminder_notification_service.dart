@@ -12,7 +12,28 @@ class FollowUpReminderNotificationService
     implements FollowUpReminderNotificationSink {
   FollowUpReminderNotificationService({
     FlutterLocalNotificationsPlugin? plugin,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  }) : _plugin = plugin ?? _sharedPlugin;
+
+  static final FlutterLocalNotificationsPlugin _sharedPlugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _sharedInitialized = false;
+
+  static FlutterLocalNotificationsPlugin get sharedPlugin => _sharedPlugin;
+
+  static Future<void> initializeForApp({
+    required DidReceiveNotificationResponseCallback onResponse,
+  }) async {
+    if (_sharedInitialized) return;
+    const settings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _sharedPlugin.initialize(
+      settings: const InitializationSettings(android: settings),
+      onDidReceiveNotificationResponse: onResponse,
+    );
+    final android = _sharedPlugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(_channel);
+    _sharedInitialized = true;
+  }
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -26,7 +47,7 @@ class FollowUpReminderNotificationService
   );
 
   Future<void> _ensureInitialized() async {
-    if (_initialized) return;
+    if (identical(_plugin, _sharedPlugin) && _sharedInitialized) return;\n    if (_initialized) return;
     const settings = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       settings: const InitializationSettings(android: settings),
@@ -34,7 +55,7 @@ class FollowUpReminderNotificationService
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(_channel);
-    _initialized = true;
+    if (identical(_plugin, _sharedPlugin)) {\n      _sharedInitialized = true;\n    } else {\n      _initialized = true;\n    }
   }
 
   int notificationIdFor(FollowUpReminderCandidate candidate) {
