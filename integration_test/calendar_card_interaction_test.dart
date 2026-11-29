@@ -178,9 +178,10 @@ void main() {
         'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
         'targetFound=${card.evaluate().length}',
       );
-      expect(card, findsOneWidget);
-      await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
+      // scrollUntilVisible above already brought this exact Card into view.
+      // A second ensureVisible/pump cycle can recycle the lazy ListView child
+      // after the first strict presence assertion, making the test inspect a
+      // detached finder instead of the rendered card.
       expect(card, findsOneWidget);
       expect(
         find.descendant(of: card, matching: find.text('یادآور آزمایشی')),
