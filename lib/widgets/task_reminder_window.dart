@@ -60,6 +60,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
   bool _busy = false;
   bool _stale = false;
   bool _alarmAudioStarted = false;
+  bool _audioUnavailable = false;
 
   @override
   void initState() {
@@ -115,10 +116,13 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
       });
       try {
         await ReminderAlarmAudio.start();
+        if (!mounted) {
+          await ReminderAlarmAudio.stop();
+          return;
+        }
         _alarmAudioStarted = true;
       } catch (_) {
-        // The reminder actions remain available if this device has no usable
-        // alarm tone; the Stop action will report native control failures.
+        if (mounted) setState(() => _audioUnavailable = true);
       }
     } catch (_) {
       if (mounted) setState(() => _stale = true);
@@ -351,6 +355,14 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
                           ),
                         ),
                         const SizedBox(height: 18),
+                        if (_audioUnavailable) ...[
+                          const Text(
+                            'صدای زنگ در این دستگاه فعال نشد؛ عملیات یادآور همچنان در دسترس است.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: ArvinColors.textSecondary),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         const SizedBox(height: 16),
                         _button('توقف زنگ', Icons.volume_off_outlined, ArvinColors.neutral,
                             () => _run(() => _actions.stopCurrentAudio(widget.candidate)),
