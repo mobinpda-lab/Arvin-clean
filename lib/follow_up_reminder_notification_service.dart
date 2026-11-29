@@ -44,6 +44,11 @@ class FollowUpReminderNotificationService
     return hash == 0 ? 42002 : hash;
   }
 
+  Future<void> dismiss(FollowUpReminderCandidate candidate) async {
+    await _ensureInitialized();
+    await _plugin.cancel(id: notificationIdFor(candidate));
+  }
+
   @override
   Future<void> showDue(FollowUpReminderCandidate candidate) async {
     await _ensureInitialized();
