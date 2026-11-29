@@ -88,6 +88,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('پروژه ویرایش‌شده'), findsOneWidget);
   });
+  testWidgets('new Project and selected Category links persist atomically',
+      (tester) async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final categoryLinks = ProjectCategoryStore(executor: database);
+    await taskStore.createCategory('دسته انتخابی');
+    final category = (await taskStore.loadCategoryOptions()).single;
+
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsLauncher(
+        store: projectStore,
+        taskStore: taskStore,
+        projectCategoryStore: categoryLinks,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('projects-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('project-title-input')),
+      'پروژه با دسته',
+    );
+    await tester.tap(find.byKey(ValueKey('project-category-${category.id}')));
+    await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
+    await tester.pumpAndSettle();
+
+    final saved = (await projectStore.load()).single;
+    expect(saved.title, 'پروژه با دسته');
+    expect(await categoryLinks.categoryIdsForProject(saved.id), <String>[category.id]);
+    expect(await categoryLinks.projectIdsForCategory(category.id), <String>[saved.id]);
+  });
+
   testWidgets('Project editor and existing Category manager share the same links',
       (tester) async {
     final projectStore = ProjectStore(executor: database);
