@@ -158,10 +158,22 @@ void main() {
       // card itself rather than matching its title globally: the same title can
       // be rendered by another route/overlay and would otherwise stop scrolling
       // before this list has built the target child.
+      debugPrint(
+        'CALENDAR_WIDGET_DIAG_BEFORE: listSize=${tester.getSize(calendarList)} '
+        'scrollables=${calendarScrollable.evaluate().length} '
+        'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
+        'targetKey=${cardKey.value}',
+      );
       await tester.scrollUntilVisible(
         card,
         320,
         scrollable: calendarScrollable,
+      );
+      debugPrint(
+        'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '
+        'scrollables=${calendarScrollable.evaluate().length} '
+        'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
+        'targetFound=${card.evaluate().length}',
       );
       expect(card, findsOneWidget);
       await tester.ensureVisible(card);
