@@ -12,8 +12,9 @@ import 'persian_date_picker.dart';
 import 'universal_arvin_time_picker.dart';
 
 class TaskReminderWindow extends StatefulWidget {
-  const TaskReminderWindow({super.key, required this.candidate});
+  const TaskReminderWindow({super.key, required this.candidate, this.actionService});
   final FollowUpReminderCandidate candidate;
+  final TaskReminderActionService? actionService;
 
   @override
   State<TaskReminderWindow> createState() => _TaskReminderWindowState();
@@ -23,7 +24,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
   final _store = TaskStore();
   final _notifications = FollowUpReminderNotificationService();
   static const _format = PersianDateFormatter();
-  late final _actions = TaskReminderActionService(
+  late final _actions = widget.actionService ?? TaskReminderActionService(
     taskStore: _store,
     stopAlarmAudio: _notifications.dismiss,
     cancelNotification: _notifications.dismiss,
