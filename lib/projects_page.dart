@@ -23,6 +23,8 @@ class ProjectsPage extends StatefulWidget {
       onCategoryLinksChanged;
   final Future<void> Function(ProjectPlan project, List<String> categoryIds)?
       onCreateProjectWithCategories;
+  final Future<void> Function(ProjectPlan project, List<String> categoryIds)?
+      onEditProjectWithCategories;
   final VoidCallback? onManageCategories;
 
   @override
@@ -122,12 +124,42 @@ class _ProjectsPageState extends State<ProjectsPage> {
           widget.categoryIdsByProject[project.id] ?? const <String>[],
     );
     if (result == null) return;
-    final saved = await _commit(_service.edit(
+
+    final editedProjects = _service.edit(
       _projects,
       projectId: project.id,
       title: result.title,
       colorValue: result.colorValue,
-    ));
+    );
+    final editedProject = editedProjects.singleWhere(
+      (item) => item.id == project.id,
+    );
+    final atomicEdit = widget.onEditProjectWithCategories;
+    if (atomicEdit != null) {
+      if (_saving) return;
+      setState(() => _saving = true);
+      try {
+        await atomicEdit(editedProject, result.categoryIds);
+        if (mounted) {
+          setState(() => _projects = List<ProjectPlan>.of(editedProjects));
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('ویرایش پروژه و دسته‌های آن انجام نشد؛ اطلاعات قبلی حفظ شد.'),
+              ),
+            );
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+
+    final saved = await _commit(editedProjects);
     final previousCategoryIds =
         widget.categoryIdsByProject[project.id] ?? const <String>[];
     final nextCategoryIds = result.categoryIds.toSet();
