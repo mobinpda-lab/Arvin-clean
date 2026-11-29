@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'services/reminder_notification_router.dart';
+
 import 'arvin_colors.dart';
 import 'services/arvin_async_trace.dart';
 
@@ -109,7 +111,11 @@ class _SettingsTextScaler extends TextScaler {
   int get hashCode => Object.hash(systemScaler, userScale);
 }
 
-void main() => runApp(const ArvinApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ReminderNotificationRouter.initialize();
+  runApp(const ArvinApp());
+}
 
 class ArvinApp extends StatefulWidget {
   const ArvinApp({super.key, this.onHomeLoadComplete});
@@ -135,6 +141,7 @@ class _ArvinAppState extends State<ArvinApp> {
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       StartupPermissionService().requestOnStartup();
+      ReminderNotificationRouter.openPending();
     });
   }
 
@@ -178,6 +185,7 @@ class _ArvinAppState extends State<ArvinApp> {
       labelLarge: darkBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
     );
     return MaterialApp(
+      navigatorKey: ReminderNotificationRouter.navigatorKey,
       debugShowCheckedModeBanner: false,
       navigatorObservers: [arvinRouteObserver],
       title: 'مدیریت کارها و پیگیری آروین',
