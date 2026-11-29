@@ -258,4 +258,118 @@ void main() {
     expect(restored.single.id, 'p2');
     expect(restored.single.title, 'بازیابی');
   });
+
+  test('restore merges Center graph atomically without deleting local Centers or links',
+      () async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final centerStore = CenterStore(executor: database);
+    await projectStore.save(<ProjectPlan>[
+      ProjectPlan(id: 'local-project', title: 'پروژه محلی'),
+      ProjectPlan(id: 'imported-project', title: 'پروژه واردشده'),
+    ]);
+    await centerStore.create(id: 'local-center', name: 'مرکز محلی');
+    await centerStore.linkProject('local-center', 'local-project');
+
+    final bridge = ProjectBackupBridge(
+      projectStore: projectStore,
+      taskStore: taskStore,
+      projectCategoryStore: ProjectCategoryStore(executor: database),
+      centerStore: centerStore,
+    );
+    final importedCenter = Center(
+      id: 'imported-center',
+      name: 'مرکز واردشده',
+      createdAt: DateTime.utc(2026, 11, 29),
+      updatedAt: DateTime.utc(2026, 11, 29),
+    );
+    CanonicalBackupCandidate candidate({
+      required List<Map<String, dynamic>> links,
+    }) => (
+      tasks: <Task>[],
+      settings: null,
+      projects: <ProjectPlan>[
+        ProjectPlan(id: 'imported-project', title: 'پروژه واردشده'),
+      ],
+      hasProjects: false,
+      calendarLinks: null,
+      categories: null,
+      categoryRecords: null,
+      projectCategoryLinks: null,
+      centers: <Center>[importedCenter],
+      centerProjectLinks: links,
+      hasCenters: true,
+      tags: null,
+      people: null,
+      hasPeople: false,
+    );
+
+    await bridge.restoreProjects(candidate(
+      links: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'centerId': 'imported-center',
+          'projectId': 'imported-project',
+        },
+      ],
+    ));
+
+    expect(
+      (await centerStore.load()).map((center) => center.id).toSet(),
+      <String>{'local-center', 'imported-center'},
+    );
+    expect(
+      await centerStore.projectIdsForCenter('local-center'),
+      <String>['local-project'],
+    );
+    expect(
+      await centerStore.projectIdsForCenter('imported-center'),
+      <String>['imported-project'],
+    );
+
+    final invalidCenter = Center(
+      id: 'center-must-rollback',
+      name: 'مرکز نامعتبر',
+      createdAt: DateTime.utc(2026, 11, 29),
+      updatedAt: DateTime.utc(2026, 11, 29),
+    );
+    final invalidCandidate = (
+      tasks: <Task>[],
+      settings: null,
+      projects: <ProjectPlan>[],
+      hasProjects: false,
+      calendarLinks: null,
+      categories: null,
+      categoryRecords: null,
+      projectCategoryLinks: null,
+      centers: <Center>[invalidCenter],
+      centerProjectLinks: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'centerId': 'center-must-rollback',
+          'projectId': 'missing-project',
+        },
+      ],
+      hasCenters: true,
+      tags: null,
+      people: null,
+      hasPeople: false,
+    );
+    await expectLater(
+      bridge.restoreProjects(invalidCandidate),
+      throwsA(anything),
+    );
+    expect(await centerStore.findById('center-must-rollback'), isNull);
+    expect(
+      (await centerStore.load()).map((center) => center.id).toSet(),
+      <String>{'local-center', 'imported-center'},
+    );
+    expect(
+      await centerStore.projectIdsForCenter('local-center'),
+      <String>['local-project'],
+    );
+    expect(
+      await centerStore.projectIdsForCenter('imported-center'),
+      <String>['imported-project'],
+    );
+  });
+
 }
