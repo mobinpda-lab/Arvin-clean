@@ -108,6 +108,21 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
     setState(() => _projects = snapshot);
   }
 
+  Future<void> _createProjectWithCategories(
+    ProjectPlan project,
+    List<String> categoryIds,
+  ) async {
+    await _store.upsertWithCategories(project, categoryIds);
+    if (!mounted) return;
+    setState(() {
+      _projects = <ProjectPlan>[...?_projects, project];
+      _categoryIdsByProject = {
+        ..._categoryIdsByProject,
+        project.id: List<String>.unmodifiable(categoryIds),
+      };
+    });
+  }
+
   Future<void> _persistCategoryLinks(
     String projectId,
     List<String> categoryIds,
@@ -170,6 +185,7 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
       categories: _categories,
       categoryIdsByProject: _categoryIdsByProject,
       onCategoryLinksChanged: _persistCategoryLinks,
+      onCreateProjectWithCategories: _createProjectWithCategories,
       onManageCategories: _manageCategories,
     );
   }
