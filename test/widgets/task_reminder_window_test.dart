@@ -208,4 +208,57 @@ void main() {
     expect(saved.taskReminders.single.date, scheduledAt);
   });
 
+
+  testWidgets('Snooze action updates the same Reminder through the picker flow',
+      (tester) async {
+    final scheduledAt = DateTime(2026, 11, 30, 9);
+    final nextDate = DateTime(2026, 12, 1);
+    final store = TaskStore();
+    await store.save([
+      Task(
+        id: 'snooze-task-1',
+        title: 'کار برای تعویق',
+        taskReminders: [
+          TaskReminder(
+            id: 'snooze-reminder-1',
+            title: 'یادآور تعویق',
+            date: scheduledAt,
+            sequence: 7,
+          ),
+        ],
+      ),
+    ]);
+    final actions = TaskReminderActionService(
+      taskStore: store,
+      reminderReschedule: () async {},
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TaskReminderWindow(
+          candidate: FollowUpReminderCandidate.task(
+            taskId: 'snooze-task-1',
+            taskTitle: 'کار برای تعویق',
+            taskReminderId: 'snooze-reminder-1',
+            scheduledAt: scheduledAt,
+          ),
+          actionService: actions,
+          datePicker: (_, __) async => nextDate,
+          timePicker: (_, __) async => const TimeOfDay(hour: 10, minute: 30),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder-window-snooze')));
+    await tester.pumpAndSettle();
+
+    final snoozed = (await store.load()).single;
+    expect(snoozed.id, 'snooze-task-1');
+    expect(snoozed.taskReminders, hasLength(1));
+    expect(snoozed.taskReminders.single.id, 'snooze-reminder-1');
+    expect(snoozed.taskReminders.single.sequence, 7);
+    expect(snoozed.taskReminders.single.date, DateTime(2026, 12, 1, 10, 30));
+    expect(snoozed.completed, isFalse);
+  });
+
 }
