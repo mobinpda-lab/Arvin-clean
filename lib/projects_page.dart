@@ -11,6 +11,7 @@ class ProjectsPage extends StatefulWidget {
     this.categories = const <TaskCategoryOption>[],
     this.categoryIdsByProject = const <String, List<String>>{},
     this.onCategoryLinksChanged,
+    this.onCreateProjectWithCategories,
     this.onManageCategories,
   });
 
@@ -20,6 +21,8 @@ class ProjectsPage extends StatefulWidget {
   final Map<String, List<String>> categoryIdsByProject;
   final Future<void> Function(String projectId, List<String> categoryIds)?
       onCategoryLinksChanged;
+  final Future<void> Function(ProjectPlan project, List<String> categoryIds)?
+      onCreateProjectWithCategories;
   final VoidCallback? onManageCategories;
 
   @override
@@ -65,19 +68,41 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final result = await _editDialog();
     if (result == null) return;
     final now = DateTime.now().microsecondsSinceEpoch.toString();
-    final saved = await _commit(_service.add(
-      _projects,
-      ProjectPlan(
-        id: 'project-$now',
-        title: result.title,
-        colorValue: result.colorValue,
-      ),
-    ));
+    final project = ProjectPlan(
+      id: 'project-$now',
+      title: result.title,
+      colorValue: result.colorValue,
+    );
+    final atomicCreate = widget.onCreateProjectWithCategories;
+    if (atomicCreate != null) {
+      if (_saving) return;
+      setState(() => _saving = true);
+      try {
+        await atomicCreate(project, result.categoryIds);
+        if (mounted) {
+          setState(() => _projects = <ProjectPlan>[..._projects, project]);
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('ذخیره پروژه و دسته‌های آن انجام نشد؛ اطلاعات قبلی حفظ شد.'),
+              ),
+            );
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+    final saved = await _commit(_service.add(_projects, project));
     if (saved &&
         result.categoryIds.isNotEmpty &&
         widget.onCategoryLinksChanged != null) {
       try {
-        await widget.onCategoryLinksChanged!('project-$now', result.categoryIds);
+        await widget.onCategoryLinksChanged!(project.id, result.categoryIds);
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
