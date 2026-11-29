@@ -68,7 +68,7 @@ void main() {
 
       await store.unlinkCategory('p-a', 'c-a');
       expect(await store.categoryIdsForProject('p-a'), <String>['c-b']);
-      expect(await store.projectIdsForCategory('c-a'), isEmpty);
+      expect(await store.projectIdsForCategory('c-a'), <String>['p-b']);
 
       // Unlinking an edge never deletes either endpoint or another edge.
       expect(
