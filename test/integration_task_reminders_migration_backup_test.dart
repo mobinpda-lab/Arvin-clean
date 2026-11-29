@@ -282,7 +282,7 @@ void main() {
               },
             },
           ).toJson(),
-          // Exercise omitted-vs-explicit-NULL preservation through both files.
+          // Keep nullable SQL fields NULL through the portable backup and restore.
           'notebookKind': null,
           'recurrence': null,
         });
@@ -316,10 +316,11 @@ void main() {
 
         final candidate = await backupManager.restoreCanonicalBackup();
         expect(candidate, isNotNull);
-        expect(candidate!.tasks.single.id, 'portable-task-a');
-        expect(candidate.people!.single.id, 'portable-person-1');
-        expect(candidate.categoryRecords!.single.name, 'دسته پشتیبان');
-        expect(candidate.tags, contains('برچسب پشتیبان'));
+        final restoredCandidate = candidate!;
+        expect(restoredCandidate.tasks.single.id, 'portable-task-a');
+        expect(restoredCandidate.people!.single.id, 'portable-person-1');
+        expect(restoredCandidate.categoryRecords!.single.name, 'دسته پشتیبان');
+        expect(restoredCandidate.tags, contains('برچسب پشتیبان'));
 
         final target = await _openIndependentTaskStore(
           '${directory.path}/database-b.sqlite',
@@ -331,23 +332,23 @@ void main() {
         ]);
 
         Future<void> applyCandidate() async {
-          if (candidate.people != null) {
-            await targetStore.savePeopleDirectory(candidate.people!);
+          if (restoredCandidate.people != null) {
+            await targetStore.savePeopleDirectory(restoredCandidate.people!);
           }
           await targetStore.mergeCategoryRecords(
-            candidate.categoryRecords ?? const <TaskCategoryOption>[],
+            restoredCandidate.categoryRecords ?? const <TaskCategoryOption>[],
           );
           await targetStore.mergeCatalogs(
-            categories: candidate.categoryRecords == null
-                ? candidate.categories ?? const <String>[]
+            categories: restoredCandidate.categoryRecords == null
+                ? restoredCandidate.categories ?? const <String>[]
                 : const <String>[],
-            tags: candidate.tags ?? const <String>[],
+            tags: restoredCandidate.tags ?? const <String>[],
           );
           final current = await targetStore.load();
           await targetStore.save(
             ArvinBackupManager.reconcileTasksById(
               current: current,
-              backup: candidate.tasks,
+              backup: restoredCandidate.tasks,
             ),
           );
         }
@@ -375,8 +376,14 @@ void main() {
             <String, dynamic>{
               'nested': <String, dynamic>{'keep': true},
             });
-        expect(restored.toJson(), containsPair('notebookKind', isNull));
-        expect(restored.toJson(), containsPair('recurrence', isNull));
+        expect(restored.people.single.id, 'portable-person-1');
+        final nullColumns = await targetExecutor.runSelect(
+          'SELECT notebook_kind, recurrence_json FROM tasks WHERE id = ?',
+          const <Object?>['portable-task-a'],
+        );
+        expect(nullColumns, hasLength(1));
+        expect(nullColumns.single['notebook_kind'], isNull);
+        expect(nullColumns.single['recurrence_json'], isNull);
         expect(await targetStore.loadCategories(), contains('دسته پشتیبان'));
         expect(await targetStore.loadTags(), contains('برچسب پشتیبان'));
         expect((await targetStore.loadPeopleDirectory()).single.id,
@@ -447,6 +454,7 @@ void main() {
           (task) => task.id == 'portable-task-a',
         );
         expect(reopenedTask.followUps.single.id, 'portable-follow-up-a');
+        expect(reopenedTask.people.single.id, 'portable-person-1');
         expect(reopenedTask.taskReminders.single.id, 'portable-reminder-a');
         expect(reopenedTask.extensionData['futureTaskField'],
             restored.extensionData['futureTaskField']);
