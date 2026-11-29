@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../android_follow_up_reminder_scheduler.dart';
 import '../arvin_colors.dart';
@@ -6,6 +7,7 @@ import '../models/task.dart';
 import '../follow_up_reminder_notification_service.dart';
 import '../services/follow_up_reminder_projection.dart';
 import '../services/persian_date_formatter.dart';
+import '../services/reminder_alarm_audio.dart';
 import '../services/task_reminder_action_service.dart';
 import '../services/task_store.dart';
 import 'persian_date_picker.dart';
@@ -43,13 +45,18 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
   static const _format = PersianDateFormatter();
   late final _actions = widget.actionService ?? TaskReminderActionService(
     taskStore: _store,
-    stopAlarmAudio: _notifications.dismiss,
+    stopAlarmAudio: (candidate) async {
+      await ReminderAlarmAudio.stop();
+      _alarmAudioStarted = false;
+      await _notifications.dismiss(candidate);
+    },
     cancelNotification: _notifications.dismiss,
     reminderReschedule: AndroidFollowUpReminderScheduler().reschedule,
   );
   Task? _task;
   bool _busy = false;
   bool _stale = false;
+  bool _alarmAudioStarted = false;
 
   @override
   void initState() {
@@ -84,6 +91,13 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
         return;
       }
       setState(() => _task = task);
+      try {
+        await ReminderAlarmAudio.start();
+        _alarmAudioStarted = true;
+      } catch (_) {
+        // The reminder actions remain available if this device has no usable
+        // alarm tone; the Stop action will report native control failures.
+      }
     } catch (_) {
       if (mounted) setState(() => _stale = true);
     }
@@ -174,6 +188,15 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
                 padding: const EdgeInsets.symmetric(vertical: 13),
               ), child: child),
     );
+  }
+
+  @override
+  void dispose() {
+    if (_alarmAudioStarted) {
+      unawaited(ReminderAlarmAudio.stop());
+      _alarmAudioStarted = false;
+    }
+    super.dispose();
   }
 
   @override
