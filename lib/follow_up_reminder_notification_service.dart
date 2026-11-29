@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'services/follow_up_reminder_projection.dart';
@@ -44,6 +46,20 @@ class FollowUpReminderNotificationService
     return hash == 0 ? 42002 : hash;
   }
 
+  Future<void> dismiss(FollowUpReminderCandidate candidate) async {
+    await _ensureInitialized();
+    await _plugin.cancel(id: notificationIdFor(candidate));
+  }
+
+  String _payload(FollowUpReminderCandidate candidate) => jsonEncode({
+        'taskId': candidate.taskId,
+        'taskTitle': candidate.taskTitle,
+        'taskReminderId': candidate.taskReminderId,
+        'followUpId': candidate.followUpId,
+        'label': candidate.label,
+        'scheduledAt': candidate.scheduledAt.toIso8601String(),
+      });
+
   @override
   Future<void> showDue(FollowUpReminderCandidate candidate) async {
     await _ensureInitialized();
@@ -60,7 +76,7 @@ class FollowUpReminderNotificationService
           priority: Priority.high,
         ),
       ),
-      payload: candidate.taskId,
+      payload: _payload(candidate),
     );
   }
 }
