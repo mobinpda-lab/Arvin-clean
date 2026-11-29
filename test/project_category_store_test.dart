@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/project_category_store.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -110,6 +111,31 @@ void main() {
     } finally {
       await database.close();
     }
+  });
+
+  test('default Task, Project and ProjectCategory stores share one canonical test database', () async {
+    await TaskStore.resetTestDatabase();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    addTearDown(TaskStore.resetTestDatabase);
+
+    final tasks = TaskStore();
+    final projects = ProjectStore();
+    final links = ProjectCategoryStore();
+
+    await projects.save(<ProjectPlan>[
+      ProjectPlan(id: 'shared-project', title: 'پروژه مشترک'),
+    ]);
+    await tasks.createCategory('دسته مشترک');
+    final category = (await tasks.loadCategoryOptions()).singleWhere(
+      (item) => item.name == 'دسته مشترک',
+    );
+
+    await links.linkCategory('shared-project', category.id);
+
+    expect(await links.categoryIdsForProject('shared-project'), <String>[category.id]);
+    expect(await links.projectIdsForCategory(category.id), <String>['shared-project']);
+    expect((await projects.load()).single.id, 'shared-project');
+    expect((await tasks.loadCategoryOptions()).single.name, 'دسته مشترک');
   });
 
   test('Project–Category links survive physical SQLite close and reopen',
