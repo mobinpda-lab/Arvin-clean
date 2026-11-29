@@ -223,6 +223,51 @@ class ProjectStore {
             throw ArgumentError.value(projectId, 'projectId', 'Unknown Project');
           }
         }
+
+        final assignmentRows = await executor.runSelect(
+          'SELECT center_id, category_id FROM tasks WHERE id = ?',
+          <Object?>[normalizedTaskId],
+        );
+        final centerId = assignmentRows.single['center_id'] as String?;
+        final categoryId = assignmentRows.single['category_id'] as String?;
+        if (projectId != null && centerId != null) {
+          final centerEdges = await executor.runSelect(
+            'SELECT 1 FROM center_projects WHERE center_id = ? AND project_id = ? LIMIT 1',
+            <Object?>[centerId, projectId],
+          );
+          if (centerEdges.isEmpty) {
+            throw StateError(
+              'Task $normalizedTaskId cannot join Center $centerId to Project $projectId: the relationship does not exist.',
+            );
+          }
+        }
+        if (projectId != null && categoryId != null) {
+          final categoryEdges = await executor.runSelect(
+            'SELECT 1 FROM project_categories WHERE project_id = ? AND category_id = ? LIMIT 1',
+            <Object?>[projectId, categoryId],
+          );
+          if (categoryEdges.isEmpty) {
+            throw StateError(
+              'Task $normalizedTaskId cannot join Project $projectId to Category $categoryId: the relationship does not exist.',
+            );
+          }
+        }
+        if (projectId == null && centerId != null && categoryId != null) {
+          final paths = await executor.runSelect(
+            '''SELECT 1
+               FROM center_projects cp
+               INNER JOIN project_categories pc ON pc.project_id = cp.project_id
+               WHERE cp.center_id = ? AND pc.category_id = ?
+               LIMIT 1''',
+            <Object?>[centerId, categoryId],
+          );
+          if (paths.isEmpty) {
+            throw StateError(
+              'Task $normalizedTaskId cannot clear its Project while Center $centerId and Category $categoryId have no shared Project path.',
+            );
+          }
+        }
+
         await executor.runDelete(
           'DELETE FROM project_items WHERE task_id = ?',
           <Object?>[normalizedTaskId],
