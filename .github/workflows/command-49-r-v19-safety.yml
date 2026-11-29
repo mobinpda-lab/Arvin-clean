@@ -58,6 +58,27 @@ jobs:
             grep -m1 'static const int version' lib/services/g1_drift_schema.dart
           } | tee command49-source-identity.txt
 
+      - name: Add failure-only occurrence parity diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('lib/services/occurrence_sql_codec.dart')
+          source = path.read_text()
+          old = "throw StateError('Occurrence migration parity mismatch for Task $taskId');"
+          new = """throw StateError(
+            'Occurrence migration parity mismatch for Task $taskId; '
+            'expectedHistory=${_canonicalJson(history)}; '
+            'actualHistory=${_canonicalJson(restored.history)}; '
+            'expectedChecklists=${_canonicalJson(checklists)}; '
+            'actualChecklists=${_canonicalJson(restored.checklists)}',
+          );"""
+          if source.count(old) != 1:
+              raise SystemExit('Expected unique parity assertion was not found; refusing instrumentation.')
+          path.write_text(source.replace(old, new))
+          PY
+          echo "DIAGNOSTIC_ONLY=parity mismatch now reports exact expected/actual payloads"
       - name: Install SQLite and Flutter runtime
         shell: bash
         run: |
