@@ -198,8 +198,9 @@ void main() {
 
       // The independent Reminder opens the canonical Task editor, never a
       // Follow-up editor. Canceling the time picker must not alter its time.
-      await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
+      // The card was already scrolled into view and asserted above. A second
+      // ensureVisible/pump cycle can recycle the lazy-list child on Android;
+      // tap the still-rendered canonical card directly.
       await tester.tap(card);
       // Calendar editing awaits canonical editor preparation (storage and
       // project metadata). pumpAndSettle alone can return before that Future
