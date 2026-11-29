@@ -219,6 +219,13 @@ void main() {
       tester.widget<TextField>(find.byKey(const ValueKey('notebook-description'))).focusNode!.hasFocus,
       isTrue,
     );
+    await tester.enterText(
+      find.byKey(const ValueKey('notebook-description')),
+      'گرفتن دارو\\nخرید نان',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    note = (await repository.loadNotes()).firstWhere((item) => item.id == note.id);
+    expect(note.checklist, ['[ ] گرفتن دارو', '[ ] خرید نان']);
   });
 
   testWidgets('cancelling checklist template chooser creates no item', (tester) async {
