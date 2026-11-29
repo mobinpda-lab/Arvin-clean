@@ -15,7 +15,10 @@ abstract final class ReminderNotificationRouter {
 
   static Future<void> initialize() async {
     if (_initialized) return;
-    await FollowUpReminderNotificationService.initializeForApp(\n      onResponse: (response) => _open(response.payload),\n    );\n    final launch = await _plugin.getNotificationAppLaunchDetails();
+    await FollowUpReminderNotificationService.initializeForApp(
+      onResponse: (response) => _open(response.payload),
+    );
+    final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
       _pending = launch?.notificationResponse?.payload;
     }
