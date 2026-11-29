@@ -58,4 +58,100 @@ void main() {
     expect(find.byKey(const ValueKey('reminder-window-snooze')), findsOneWidget);
     expect(find.byKey(const ValueKey('reminder-window-complete')), findsOneWidget);
   });
+  testWidgets('Stop action delegates audio stop and preserves the same Task and Reminder',
+      (tester) async {
+    final scheduledAt = DateTime(2026, 11, 30, 9);
+    final store = TaskStore();
+    await store.save([
+      Task(
+        id: 'stop-task-1',
+        title: 'کار برای توقف زنگ',
+        taskReminders: [
+          TaskReminder(
+            id: 'stop-reminder-1',
+            title: 'یادآور توقف',
+            date: scheduledAt,
+            sequence: 1,
+          ),
+        ],
+      ),
+    ]);
+    var stopCalls = 0;
+    final actions = TaskReminderActionService(
+      taskStore: store,
+      stopAlarmAudio: (_) async { stopCalls++; },
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TaskReminderWindow(
+          candidate: FollowUpReminderCandidate.task(
+            taskId: 'stop-task-1',
+            taskTitle: 'کار برای توقف زنگ',
+            taskReminderId: 'stop-reminder-1',
+            scheduledAt: scheduledAt,
+          ),
+          actionService: actions,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder-window-stop')));
+    await tester.pumpAndSettle();
+
+    final unchanged = (await store.load()).single;
+    expect(stopCalls, 1);
+    expect(unchanged.completed, isFalse);
+    expect(unchanged.taskReminders.single.id, 'stop-reminder-1');
+    expect(unchanged.taskReminders.single.date, scheduledAt);
+  });
+
+  testWidgets('Complete action changes the same Task and retains Reminder history',
+      (tester) async {
+    final scheduledAt = DateTime(2026, 11, 30, 9);
+    final store = TaskStore();
+    await store.save([
+      Task(
+        id: 'complete-task-1',
+        title: 'کار برای تکمیل',
+        taskReminders: [
+          TaskReminder(
+            id: 'complete-reminder-1',
+            title: 'یادآور تکمیل',
+            date: scheduledAt,
+            sequence: 1,
+          ),
+        ],
+      ),
+    ]);
+    final actions = TaskReminderActionService(
+      taskStore: store,
+      cancelNotification: (_) async {},
+      reminderReschedule: () async {},
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TaskReminderWindow(
+          candidate: FollowUpReminderCandidate.task(
+            taskId: 'complete-task-1',
+            taskTitle: 'کار برای تکمیل',
+            taskReminderId: 'complete-reminder-1',
+            scheduledAt: scheduledAt,
+          ),
+          actionService: actions,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder-window-complete')));
+    await tester.pumpAndSettle();
+
+    final completed = (await store.load()).single;
+    expect(completed.id, 'complete-task-1');
+    expect(completed.completed, isTrue);
+    expect(completed.taskReminders.single.id, 'complete-reminder-1');
+    expect(completed.taskReminders.single.date, scheduledAt);
+  });
+
 }
