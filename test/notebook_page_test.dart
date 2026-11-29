@@ -140,6 +140,99 @@ void main() {
     expect(notes.single.checklist, isEmpty);
   });
 
+  testWidgets('shopping checklist template persists canonical starter items and edits', (tester) async {
+    final repository = repositoryAt(DateTime.utc(2026, 11, 29, 12));
+    await pumpNotebook(tester, repository);
+
+    await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notebook-template-shopping')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('notebook-template-shopping')));
+    await tester.pumpAndSettle();
+
+    final note = (await repository.loadNotes()).single;
+    expect(note.title, 'لیست خرید');
+    expect(note.isNotebookChecklist, isTrue);
+    expect(note.checklist, ['[ ] نان', '[ ] شیر', '[ ] میوه']);
+
+    final description = tester.widget<TextField>(
+      find.byKey(const ValueKey('notebook-description')),
+    );
+    expect(description.controller!.text, '[ ] نان\\n[ ] شیر\\n[ ] میوه');
+    expect(description.focusNode!.hasFocus, isTrue);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('notebook-description')),
+      '[x] نان\\n[ ] شیرینی',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final updated = await repository.loadNote(note.id);
+    expect(updated?.id, note.id);
+    expect(updated?.checklist, ['[x] نان', '[ ] شیرینی']);
+    expect(updated?.notebookKind, NotebookItemKind.checklist);
+  });
+
+  testWidgets('travel checklist template uses canonical checklist storage', (tester) async {
+    final repository = repositoryAt(DateTime.utc(2026, 11, 29, 12));
+    await pumpNotebook(tester, repository);
+
+    await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notebook-template-travel')));
+    await tester.pumpAndSettle();
+
+    final note = (await repository.loadNotes()).single;
+    expect(note.title, 'وسایل سفر');
+    expect(note.checklist, ['[ ] مدارک', '[ ] شارژر', '[ ] لباس']);
+    expect(note.isNotebookChecklist, isTrue);
+  });
+
+  testWidgets('today and blank checklist templates start empty and focus the editor', (tester) async {
+    final repository = repositoryAt(DateTime.utc(2026, 11, 29, 12));
+    await pumpNotebook(tester, repository);
+
+    await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notebook-template-today')));
+    await tester.pumpAndSettle();
+
+    var note = (await repository.loadNotes()).single;
+    expect(note.title, 'کارهای امروز');
+    expect(note.checklist, isEmpty);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('notebook-description'))).focusNode!.hasFocus,
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('notebook-editor-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notebook-template-blank')));
+    await tester.pumpAndSettle();
+
+    note = (await repository.loadNotes()).firstWhere((item) => item.title == 'چک‌لیست جدید');
+    expect(note.checklist, isEmpty);
+    expect(note.isNotebookChecklist, isTrue);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('notebook-description'))).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('cancelling checklist template chooser creates no item', (tester) async {
+    final repository = repositoryAt(DateTime.utc(2026, 11, 29, 12));
+    await pumpNotebook(tester, repository);
+
+    await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    expect(await repository.loadNotes(), isEmpty);
+  });
+
   testWidgets('inline tools insert and continue number tick checklist text', (tester) async {
     final repository = repositoryAt(DateTime.utc(2026, 8, 27, 7, 30));
     await pumpNotebook(tester, repository);
