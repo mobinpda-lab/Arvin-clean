@@ -2246,7 +2246,7 @@ class _HomePageState extends State<HomePage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : projectsBeforeRestore;
-      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters!,backup:candidate.centers!) : previousCenters!;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters,backup:candidate.centers!) : previousCenters;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
@@ -2321,7 +2321,7 @@ class _HomePageState extends State<HomePage> {
         },
         rollback: () async {
           await taskStore.save(previousTasks!);
-          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters!,projectLinks:previousCenterProjectLinks!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
           // Remove imported edges before deleting any imported Project
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
