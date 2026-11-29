@@ -313,6 +313,78 @@ class CenterStore {
     await _ensureReady(); final db=_database; _ensureNotClosing(db);
     await TaskStorageLock.synchronized<void>(() async {final values=links.map((v){final c=v['centerId'],p=v['projectId'];if(c is! String||c.trim().isEmpty||p is! String||p.trim().isEmpty)throw const FormatException('Invalid Center↔Project link');return (c:c,p:p);}).toList(growable:false);final keys=values.map((v)=>'${v.c}\\u0000${v.p}').toSet();if(keys.length!=values.length)throw const FormatException('Duplicate Center↔Project link');await db.runCustom('BEGIN');try{for(final v in values){await db.runInsert('INSERT OR IGNORE INTO center_projects(center_id,project_id) VALUES(?,?)',<Object?>[v.c,v.p]);}await db.runCustom('COMMIT');}catch(_){try{await db.runCustom('ROLLBACK');}catch(_){}rethrow;}});
   }
+  /// Merges imported Centers and their Project edges atomically.
+  /// Existing local Centers and edges are preserved; an invalid endpoint rolls
+  /// back every Center and edge written by this import.
+  Future<void> mergeGraph({
+    required Iterable<Center> centers,
+    required Iterable<Map<String, String>> projectLinks,
+  }) async {
+    await _ensureReady();
+    final db = _database;
+    _ensureNotClosing(db);
+    final centerValues = List<Center>.of(centers);
+    final centerIds = centerValues.map((center) => center.id).toSet();
+    if (centerIds.length != centerValues.length ||
+        centerValues.any((center) =>
+            center.id.trim().isEmpty || center.name.trim().isEmpty)) {
+      throw ArgumentError('Invalid or duplicate Center in imported graph.');
+    }
+    final links = List<Map<String, String>>.of(projectLinks);
+    final keys = links
+        .map((link) => '${link['centerId']}\\u0000${link['projectId']}')
+        .toSet();
+    if (keys.length != links.length ||
+        links.any((link) =>
+            (link['centerId'] ?? '').trim().isEmpty ||
+            (link['projectId'] ?? '').trim().isEmpty)) {
+      throw ArgumentError('Invalid or duplicate Center↔Project link.');
+    }
+
+    await TaskStorageLock.synchronized<void>(() async {
+      await db.runCustom('BEGIN');
+      try {
+        for (final center in centerValues) {
+          final existing = await db.runSelect(
+            'SELECT created_at FROM centers WHERE id = ?',
+            <Object?>[center.id],
+          );
+          final createdAt = existing.isEmpty
+              ? center.createdAt.toUtc().toIso8601String()
+              : existing.single['created_at'] as String;
+          await db.runInsert(
+            '''INSERT INTO centers
+               (id, name, is_archived, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 is_archived = excluded.is_archived,
+                 updated_at = excluded.updated_at''',
+            <Object?>[
+              center.id,
+              center.name.trim(),
+              center.isArchived ? 1 : 0,
+              createdAt,
+              center.updatedAt.toUtc().toIso8601String(),
+            ],
+          );
+        }
+        for (final link in links) {
+          await db.runInsert(
+            'INSERT OR IGNORE INTO center_projects(center_id, project_id) VALUES(?, ?)',
+            <Object?>[link['centerId'], link['projectId']],
+          );
+        }
+        await db.runCustom('COMMIT');
+      } catch (_) {
+        try {
+          await db.runCustom('ROLLBACK');
+        } catch (_) {}
+        rethrow;
+      }
+    }, operationName: 'center_store.merge_graph');
+  }
+
   Future<void> restoreGraph({required Iterable<Center> centers,required Iterable<Map<String,String>> projectLinks}) async {
     await _ensureReady(); final db=_database; _ensureNotClosing(db);
     await TaskStorageLock.synchronized<void>(() async {final values=List<Center>.of(centers);final ids=values.map((v)=>v.id).toSet();if(ids.length!=values.length)throw ArgumentError('Duplicate Center id');final links=List<Map<String,String>>.of(projectLinks);final keys=links.map((v)=>'${v['centerId']}\\u0000${v['projectId']}').toSet();if(keys.length!=links.length||links.any((v)=>(v['centerId']??'').isEmpty||(v['projectId']??'').isEmpty))throw ArgumentError('Invalid Center graph snapshot');
