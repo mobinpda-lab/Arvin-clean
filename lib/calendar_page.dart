@@ -1303,7 +1303,7 @@ class _ReminderCardState extends State<_ReminderCard> {
     return GestureDetector(
       onHorizontalDragEnd: _handleHorizontalSwipe,
       child: Card(
-      key: ValueKey('calendar-pastel-card-${item.id}'),
+      key: ValueKey('reminder-card-${item.id}'),
       color: _calendarStatusBackground(item),
       elevation: 1,
       shadowColor: statusColor.withValues(alpha: 0.12),
@@ -1320,7 +1320,6 @@ class _ReminderCardState extends State<_ReminderCard> {
         child: Column(
         children: [
           ListTile(
-            key: ValueKey('reminder-card-${item.id}'),
             dense: true,
             visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
             minVerticalPadding: 2,
