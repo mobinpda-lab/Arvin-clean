@@ -134,7 +134,7 @@ void main() {
     });
   });
 
-  test('Project creation and Category edges commit or roll back together', () async {
+  test('Project creation and editing with Category edges commit or roll back together', () async {
     final database = NativeDatabase.memory();
     addTearDown(database.close);
     final tasks = TaskStore(executor: database);
@@ -155,20 +155,34 @@ void main() {
 
     await expectLater(
       store.upsertWithCategories(
-        ProjectPlan(id: 'must-rollback', title: 'نباید باقی بماند'),
+        ProjectPlan(id: 'atomic-project', title: 'ویرایش ناموفق'),
         const <String>['missing-category'],
       ),
       throwsA(anything),
     );
-    expect(
-      (await store.load()).map((project) => project.id),
-      <String>['atomic-project'],
-    );
+    final afterRollback = (await store.load()).single;
+    expect(afterRollback.title, 'پروژه اتمی');
     final retainedLinks = await database.runSelect(
       'SELECT category_id FROM project_categories WHERE project_id = ?',
       const <Object?>['atomic-project'],
     );
     expect(retainedLinks.map((row) => row['category_id']).toList(), <String>[category.id]);
+
+    await tasks.createCategory('دسته جایگزین');
+    final replacement = (await tasks.loadCategoryOptions())
+        .singleWhere((item) => item.name == 'دسته جایگزین');
+    await store.upsertWithCategories(
+      afterRollback.copyWith(title: 'ویرایش موفق'),
+      <String>[replacement.id],
+    );
+    final updated = (await store.load()).single;
+    expect(updated.title, 'ویرایش موفق');
+    expect(await database.runSelect(
+      'SELECT category_id FROM project_categories WHERE project_id = ?',
+      const <Object?>['atomic-project'],
+    ).then((rows) => rows.map((row) => row['category_id']).toList()),
+      <String>[replacement.id],
+    );
   });
 
   test('explicit deletion is transactional and blocks Projects with Task links', () async {
