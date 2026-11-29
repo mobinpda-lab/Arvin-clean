@@ -64,6 +64,20 @@ void main() {
     expect(find.byKey(const ValueKey('reminder-window-follow-up')), findsOneWidget);
     expect(find.byKey(const ValueKey('reminder-window-snooze')), findsOneWidget);
     expect(find.byKey(const ValueKey('reminder-window-complete')), findsOneWidget);
+    final actionKeys = <ValueKey<String>>[
+      const ValueKey('reminder-window-stop'),
+      const ValueKey('reminder-window-follow-up'),
+      const ValueKey('reminder-window-snooze'),
+      const ValueKey('reminder-window-complete'),
+    ];
+    final actionTopPositions = actionKeys
+        .map((key) => tester.getTopLeft(find.byKey(key)).dy)
+        .toList(growable: false);
+    expect(
+      actionTopPositions,
+      orderedEquals(actionTopPositions.toList()..sort()),
+      reason: 'The four actions must remain in the owner-approved order.',
+    );
   });
   testWidgets('Stop action delegates audio stop and preserves the same Task and Reminder',
       (tester) async {
