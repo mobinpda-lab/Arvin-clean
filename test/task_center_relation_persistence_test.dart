@@ -35,6 +35,14 @@ void main() {
         'INSERT INTO centers (id, name, is_archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
         <Object?>['center-rev10-1', 'مرکز آزمایشی', 0, '2026-11-21T00:00:00.000Z', '2026-11-21T00:00:00.000Z'],
       );
+      await database.runInsert(
+        'INSERT INTO center_projects (center_id, project_id) VALUES (?, ?)',
+        <Object?>['center-rev10-1', 'project-rev10-1'],
+      );
+      await database.runInsert(
+        'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+        <Object?>['project-rev10-1', 'category-rev10-1'],
+      );
 
       final linked = Task(
         id: 'task-hierarchy-linked',
@@ -64,6 +72,17 @@ void main() {
       await database.runInsert(
         'INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, ?)',
         <Object?>['project-rev10-1', linked.id, 0],
+      );
+      // Legacy direct assignments remain readable/editable even if their
+      // historical graph edge is absent; only new or changed assignments
+      // must satisfy the current relationship graph.
+      await database.runDelete(
+        'DELETE FROM center_projects WHERE center_id = ? AND project_id = ?',
+        <Object?>['center-rev10-1', 'project-rev10-1'],
+      );
+      await database.runDelete(
+        'DELETE FROM project_categories WHERE project_id = ? AND category_id = ?',
+        <Object?>['project-rev10-1', 'category-rev10-1'],
       );
       await store.save(await store.load());
 
@@ -115,5 +134,91 @@ void main() {
     } finally {
       await database.close();
     }
+
+  test('TaskStore rejects new hierarchy assignments without canonical relationship edges', () async {
+    final directory = await Directory.systemTemp.createTemp('arvin-task-hierarchy-validation-');
+    final databaseFile = File('${directory.path}/hierarchy.sqlite');
+    addTearDown(() => directory.delete(recursive: true));
+
+    final database = NativeDatabase(databaseFile);
+    try {
+      await G1DriftSchema.install(database);
+      await database.runCustom('PRAGMA foreign_keys = ON');
+      await database.runInsert(
+        'INSERT INTO projects (id, name, color_value, is_archived, legacy_payload_json) VALUES (?, ?, ?, ?, ?)',
+        <Object?>['project-validation', 'پروژه اعتبارسنجی', 4283059371, 0, '{}'],
+      );
+      await database.runInsert(
+        'INSERT INTO categories (id, name, legacy_name, is_archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        <Object?>['category-validation', 'دسته اعتبارسنجی', null, 0, '2026-11-21T00:00:00.000Z', '2026-11-21T00:00:00.000Z'],
+      );
+      await database.runInsert(
+        'INSERT INTO centers (id, name, is_archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        <Object?>['center-validation', 'مرکز اعتبارسنجی', 0, '2026-11-21T00:00:00.000Z', '2026-11-21T00:00:00.000Z'],
+      );
+
+      final store = TaskStore(executor: database);
+      final invalidCenterProject = Task(
+        id: 'invalid-center-project',
+        title: 'ارتباط نامعتبر مرکز و پروژه',
+        centerId: 'center-validation',
+        projectId: 'project-validation',
+      );
+      await expectLater(
+        store.save(<Task>[invalidCenterProject]),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        await database.runSelect('SELECT id FROM tasks', const []),
+        isEmpty,
+      );
+
+      await database.runInsert(
+        'INSERT INTO center_projects (center_id, project_id) VALUES (?, ?)',
+        <Object?>['center-validation', 'project-validation'],
+      );
+      final invalidProjectCategory = Task(
+        id: 'invalid-project-category',
+        title: 'ارتباط نامعتبر پروژه و دسته',
+        projectId: 'project-validation',
+        categoryId: 'category-validation',
+      );
+      await expectLater(
+        store.save(<Task>[invalidProjectCategory]),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        await database.runSelect('SELECT id FROM tasks', const []),
+        isEmpty,
+      );
+
+      await database.runInsert(
+        'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+        <Object?>['project-validation', 'category-validation'],
+      );
+      await store.save(<Task>[
+        Task(
+          id: 'valid-hierarchy',
+          title: 'ارتباط معتبر',
+          centerId: 'center-validation',
+          projectId: 'project-validation',
+          categoryId: 'category-validation',
+        ),
+      ]);
+      final persisted = await database.runSelect(
+        'SELECT center_id, project_id, category_id FROM tasks WHERE id = ?',
+        <Object?>['valid-hierarchy'],
+      );
+      expect(persisted.single['center_id'], 'center-validation');
+      expect(persisted.single['project_id'], 'project-validation');
+      expect(persisted.single['category_id'], 'category-validation');
+      expect(
+        await database.runSelect('PRAGMA foreign_key_check', const []),
+        isEmpty,
+      );
+    } finally {
+      await database.close();
+    }
+  });
   });
 }
