@@ -163,6 +163,51 @@ void main() {
     expect(links.single['projectId'],'portable-project');
   });
 
+  test('canonical restore rejects Task references to missing Centers when the catalog is present', () async {
+    final task = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'missing-center-id',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [task.toJson()],
+        'centers': <Map<String, dynamic>>[],
+        'projects': <Map<String, dynamic>>[],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('missing-center-id'),
+        ),
+      ),
+    );
+  });
+
+  test('legacy backup without a Center catalog preserves historical Task references', () async {
+    final task = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'legacy-center-reference',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [task.toJson()],
+      };
+
+    final candidate = await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate, isNotNull);
+    expect(candidate!.hasCenters, isFalse);
+    expect(candidate.tasks.single.centerId, 'legacy-center-reference');
+  });
+
   test('canonical backup preserves unassigned Category and Tag catalog entries', () async {
     final service = _FakeBackupService();
     final manager = ArvinBackupManager(service: service);
