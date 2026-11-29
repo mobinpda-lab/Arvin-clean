@@ -79,7 +79,17 @@ class ProjectBackupBridge {
     );
     if(candidate.hasProjects) await projectStore.replaceAll(mergedProjects);
     if(candidate.projectCategoryLinks!=null) await projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
-    if(candidate.hasCenters){await centerStore.upsert(candidate.centers??const <Center>[]);await centerStore.mergeProjectLinks(candidate.centerProjectLinks??const <Map<String,dynamic>>[]);}
+    if (candidate.hasCenters) {
+      await centerStore.mergeGraph(
+        centers: candidate.centers ?? const <Center>[],
+        projectLinks: (candidate.centerProjectLinks ??
+                const <Map<String, dynamic>>[])
+            .map((link) => <String, String>{
+                  'centerId': link['centerId'] as String,
+                  'projectId': link['projectId'] as String,
+                }),
+      );
+    }
   }
 
   Future<List<ProjectPlan>> loadProjects() => projectStore.load();
