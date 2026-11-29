@@ -16,6 +16,8 @@ import 'widgets/taxonomy_icon_row.dart';
 
 enum _NotebookInlineTool { none, number, tick, checklist }
 
+enum _NotebookChecklistTemplate { blank, shopping, travel, today }
+
 class NotebookPage extends StatefulWidget {
   NotebookPage({
     super.key,
@@ -371,6 +373,70 @@ class _NotebookPageState extends State<NotebookPage> {
     final note = await widget.repository.createNote(title: 'یادداشت جدید', notebookKind: NotebookItemKind.note, category: _activeCategory == 'همه' ? null : _activeCategory);
     if (!mounted) return;
     await _open(note, startEditing: true);
+  }
+
+  Future<void> _createChecklistTemplate() async {
+    final template = await showModalBottomSheet<_NotebookChecklistTemplate>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          children: [
+            Text('قالب چک‌لیست', style: Theme.of(sheetContext).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            ListTile(
+              key: const ValueKey('notebook-template-shopping'),
+              leading: const Icon(Icons.shopping_basket_outlined),
+              title: const Text('لیست خرید'),
+              subtitle: const Text('نان، شیر و میوه'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.shopping),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-travel'),
+              leading: const Icon(Icons.luggage_outlined),
+              title: const Text('وسایل سفر'),
+              subtitle: const Text('مدارک، شارژر و لباس'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.travel),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-today'),
+              leading: const Icon(Icons.today_outlined),
+              title: const Text('کارهای امروز'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.today),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-blank'),
+              leading: const Icon(Icons.add_task_outlined),
+              title: const Text('چک‌لیست جدید'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.blank),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || template == null) return;
+
+    final (title, items) = switch (template) {
+      _NotebookChecklistTemplate.shopping => (
+          'لیست خرید',
+          <String>['[ ] نان', '[ ] شیر', '[ ] میوه'],
+        ),
+      _NotebookChecklistTemplate.travel => (
+          'وسایل سفر',
+          <String>['[ ] مدارک', '[ ] شارژر', '[ ] لباس'],
+        ),
+      _NotebookChecklistTemplate.today => ('کارهای امروز', <String>[]),
+      _NotebookChecklistTemplate.blank => ('چک‌لیست جدید', <String>[]),
+    };
+    final note = await widget.repository.createNote(
+      title: title,
+      checklist: items,
+      notebookKind: NotebookItemKind.checklist,
+      category: _activeCategory == 'همه' ? null : _activeCategory,
+    );
+    if (!mounted) return;
+    await _open(note, startEditing: true, focusChecklistOnOpen: true);
   }
 
   @override
@@ -740,11 +806,26 @@ class _NotebookPageState extends State<NotebookPage> {
           : null,
       floatingActionButton: _selectionMode || _showTrash
           ? null
-          : FloatingActionButton(
-              key: const ValueKey('notebook-create'),
-              onPressed: _loading ? null : _create,
-              tooltip: 'یادداشت جدید',
-              child: const Icon(Icons.add),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.small(
+                  key: const ValueKey('notebook-create-checklist-template'),
+                  heroTag: 'notebook-checklist-template',
+                  onPressed: _loading ? null : _createChecklistTemplate,
+                  tooltip: 'قالب چک‌لیست',
+                  child: const Icon(Icons.checklist_rounded),
+                ),
+                const SizedBox(height: 10),
+                FloatingActionButton(
+                  key: const ValueKey('notebook-create'),
+                  heroTag: 'notebook-create-note',
+                  onPressed: _loading ? null : _create,
+                  tooltip: 'یادداشت جدید',
+                  child: const Icon(Icons.add),
+                ),
+              ],
             ),
     );
   }
@@ -935,6 +1016,32 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
     _title.addListener(_scheduleAutosave);
     _description.addListener(_scheduleAutosave);
     setState(() => _loading = false);
+    if (widget.focusChecklistOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_description.text.trim().isEmpty) {
+          _description.text = '[ ] ';
+          _description.selection = TextSelection.collapsed(
+            offset: _description.text.length,
+          );
+        }
+        _descriptionFocus.requestFocus();
+      });
+    }
+  }
+
+  static List<String> _checklistFromEditorText(String value) {
+    final result = <String>[];
+    for (final rawLine in value.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('[x]') || line.startsWith('[ ]')) {
+        result.add(line);
+      } else {
+        result.add('[ ] $line');
+      }
+    }
+    return result;
   }
 
   void _scheduleAutosave() {
@@ -952,7 +1059,9 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
         id: widget.noteId,
         title: _title.text,
         description: _description.text,
-        checklist: List<String>.of(_legacyChecklist),
+        checklist: _note?.isNotebookChecklist == true
+            ? _checklistFromEditorText(_description.text)
+            : List<String>.of(_legacyChecklist),
       );
     } finally {
       _saving = false;
