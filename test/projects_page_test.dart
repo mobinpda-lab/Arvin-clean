@@ -124,4 +124,46 @@ void main() {
     expect(savedCategoryIds, ['c1', 'c2']);
   });
 
+  testWidgets('failed atomic Project and Category edit does not save Project alone',
+      (tester) async {
+    var ordinarySaveCalls = 0;
+    ProjectPlan? attemptedProject;
+    List<String>? attemptedCategoryIds;
+
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsPage(
+        projects: [ProjectPlan(id: 'atomic-edit', title: 'عنوان قبلی')],
+        categories: const [
+          TaskCategoryOption(id: 'category-new', name: 'دسته جدید', isArchived: false),
+        ],
+        onChanged: (_) async { ordinarySaveCalls++; },
+        categoryIdsByProject: const {'atomic-edit': []},
+        onEditProjectWithCategories: (project, categoryIds) async {
+          attemptedProject = project;
+          attemptedCategoryIds = categoryIds;
+          throw StateError('injected category persistence failure');
+        },
+      ),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('project-edit-atomic-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('project-title-input')),
+      'عنوان جدید',
+    );
+    await tester.tap(find.byKey(const ValueKey('project-category-category-new')));
+    await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
+    await tester.pumpAndSettle();
+
+    expect(attemptedProject?.title, 'عنوان جدید');
+    expect(attemptedCategoryIds, ['category-new']);
+    expect(ordinarySaveCalls, 0);
+    expect(find.text('عنوان قبلی'), findsOneWidget);
+    expect(
+      find.text('ویرایش پروژه و دسته‌های آن انجام نشد؛ اطلاعات قبلی حفظ شد.'),
+      findsOneWidget,
+    );
+  });
+
 }
