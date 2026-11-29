@@ -62,6 +62,15 @@ class TaskStore {
 
   TaskStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
+  /// Shared in-memory executor for all canonical stores in Flutter tests.
+  /// Production continues to use the persistent Drift database.
+  static QueryExecutor get sharedTestExecutor {
+    if (Platform.environment['FLUTTER_TEST'] != 'true') {
+      throw StateError('The shared test executor is available only in Flutter tests.');
+    }
+    return _testDatabase ??= NativeDatabase.memory();
+  }
+
   Future<List<Task>> load() => arvinTraceFuture(
         'task.store.load_and_lock',
         TaskStorageLock.synchronized<List<Task>>(
