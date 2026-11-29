@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/task_project_assignment_service.dart';
@@ -94,4 +96,44 @@ void main() {
     );
     expect((await projectStore.load()).single.itemIds, isEmpty);
   });
+
+  test('Task and Project assignment survives file database close and reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('arvin-project-assignment-');
+    final databaseFile = File('${directory.path}/arvin.sqlite');
+    NativeDatabase? firstDatabase;
+    NativeDatabase? reopenedDatabase;
+    try {
+      firstDatabase = NativeDatabase(databaseFile);
+      final taskStore = TaskStore(executor: firstDatabase);
+      final projectStore = ProjectStore(executor: firstDatabase);
+      await taskStore.save([Task(id: 'persistent-task', title: 'کار پایدار')]);
+      await projectStore.save([
+        ProjectPlan(id: 'persistent-project', title: 'پروژه پایدار'),
+      ]);
+
+      await TaskProjectAssignmentService(store: projectStore).assign(
+        taskId: 'persistent-task',
+        projectId: 'persistent-project',
+      );
+      await firstDatabase.close();
+      firstDatabase = null;
+
+      reopenedDatabase = NativeDatabase(databaseFile);
+      final reopenedTasks = TaskStore(executor: reopenedDatabase);
+      final reopenedProjects = ProjectStore(executor: reopenedDatabase);
+
+      expect((await reopenedTasks.load()).single.projectId, 'persistent-project');
+      expect((await reopenedProjects.load()).single.itemIds, ['persistent-task']);
+      expect(
+        await TaskProjectAssignmentService(store: reopenedProjects)
+            .projectIdForTask('persistent-task'),
+        'persistent-project',
+      );
+    } finally {
+      if (firstDatabase != null) await firstDatabase.close();
+      if (reopenedDatabase != null) await reopenedDatabase.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
 }
