@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../follow_up_reminder_notification_service.dart';
 import '../services/follow_up_reminder_projection.dart';
 import '../widgets/task_reminder_window.dart';
 
@@ -8,20 +8,14 @@ import '../widgets/task_reminder_window.dart';
 /// bypass Android full-screen or lock-screen restrictions.
 abstract final class ReminderNotificationRouter {
   static final navigatorKey = GlobalKey<NavigatorState>();
-  static final _plugin = FlutterLocalNotificationsPlugin();
+  static final _plugin = FollowUpReminderNotificationService.sharedPlugin;
   static String? _pending;
   static bool _opening = false;
   static bool _initialized = false;
 
   static Future<void> initialize() async {
     if (_initialized) return;
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      ),
-      onDidReceiveNotificationResponse: (response) => _open(response.payload),
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
+    await FollowUpReminderNotificationService.initializeForApp(\n      onResponse: (response) => _open(response.payload),\n    );\n    final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
       _pending = launch?.notificationResponse?.payload;
     }
