@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/follow_up_reminder_projection.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/widgets/task_reminder_window.dart';
 
 void main() {
@@ -152,6 +153,58 @@ void main() {
     expect(completed.completed, isTrue);
     expect(completed.taskReminders.single.id, 'complete-reminder-1');
     expect(completed.taskReminders.single.date, scheduledAt);
+  });
+
+
+  testWidgets('Follow-up action saves a record against the same Task',
+      (tester) async {
+    final scheduledAt = DateTime(2026, 11, 30, 9);
+    final store = TaskStore();
+    await store.save([
+      Task(
+        id: 'followup-task-1',
+        title: 'کار برای پیگیری',
+        taskReminders: [
+          TaskReminder(
+            id: 'followup-reminder-1',
+            title: 'یادآور پیگیری',
+            date: scheduledAt,
+            sequence: 1,
+          ),
+        ],
+      ),
+    ]);
+    final actions = TaskReminderActionService(
+      taskStore: store,
+      followUpRepository: FollowUpRepository(store: store),
+      reminderReschedule: () async {},
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TaskReminderWindow(
+          candidate: FollowUpReminderCandidate.task(
+            taskId: 'followup-task-1',
+            taskTitle: 'کار برای پیگیری',
+            taskReminderId: 'followup-reminder-1',
+            scheduledAt: scheduledAt,
+          ),
+          actionService: actions,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder-window-follow-up')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('follow-up-entry-save')));
+    await tester.pumpAndSettle();
+
+    final saved = (await store.load()).single;
+    expect(saved.id, 'followup-task-1');
+    expect(saved.followUps, hasLength(1));
+    expect(saved.followUps.single.id, isNotEmpty);
+    expect(saved.taskReminders.single.id, 'followup-reminder-1');
+    expect(saved.taskReminders.single.date, scheduledAt);
   });
 
 }
