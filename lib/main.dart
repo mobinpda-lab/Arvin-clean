@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'services/reminder_notification_router.dart';
+
 import 'arvin_colors.dart';
 import 'services/arvin_async_trace.dart';
 
@@ -109,7 +111,7 @@ class _SettingsTextScaler extends TextScaler {
   int get hashCode => Object.hash(systemScaler, userScale);
 }
 
-void main() => runApp(const ArvinApp());
+Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await ReminderNotificationRouter.initialize();\n  runApp(const ArvinApp());\n}
 
 class ArvinApp extends StatefulWidget {
   const ArvinApp({super.key, this.onHomeLoadComplete});
@@ -134,7 +136,7 @@ class _ArvinAppState extends State<ArvinApp> {
     super.initState();
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      StartupPermissionService().requestOnStartup();
+      StartupPermissionService().requestOnStartup();\n      ReminderNotificationRouter.openPending();
     });
   }
 
