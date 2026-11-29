@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/native.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/center_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 
 void main() {
   late NativeDatabase database;
@@ -95,6 +97,76 @@ void main() {
       throwsArgumentError,
     );
     expect((await projectStore.load()).single.itemIds, isEmpty);
+  });
+
+  test('Project assignment enforces Center and Category graph edges atomically', () async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    final centerStore = CenterStore(executor: database);
+    final categoryStore = ProjectCategoryStore(executor: database);
+
+    await centerStore.create(id: 'center-guard', name: 'مرکز');
+    await taskStore.save([
+      Task(id: 'task-center-guard', title: 'کار مرکز', centerId: 'center-guard'),
+    ]);
+    await taskStore.createCategory('دسته پیوند');
+    final category = (await taskStore.loadCategoryOptions())
+        .singleWhere((item) => item.name == 'دسته پیوند');
+    await taskStore.save([
+      Task(
+        id: 'task-category-guard',
+        title: 'کار دسته',
+        categoryId: category.id,
+      ),
+    ]);
+    await projectStore.save([
+      ProjectPlan(id: 'project-center-guard', title: 'پروژه مرکز'),
+      ProjectPlan(id: 'project-category-guard', title: 'پروژه دسته'),
+    ]);
+    final service = TaskProjectAssignmentService(store: projectStore);
+
+    await expectLater(
+      service.assign(
+        taskId: 'task-center-guard',
+        projectId: 'project-center-guard',
+      ),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      service.assign(
+        taskId: 'task-category-guard',
+        projectId: 'project-category-guard',
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      (await taskStore.load()).map((task) => task.projectId),
+      everyElement(isNull),
+    );
+    expect((await projectStore.load()).every((project) => project.itemIds.isEmpty), isTrue);
+
+    await centerStore.linkProject('center-guard', 'project-center-guard');
+    await categoryStore.linkCategory('project-category-guard', category.id);
+    await service.assign(
+      taskId: 'task-center-guard',
+      projectId: 'project-center-guard',
+    );
+    await service.assign(
+      taskId: 'task-category-guard',
+      projectId: 'project-category-guard',
+    );
+
+    final persisted = {
+      for (final task in await taskStore.load()) task.id: task.projectId,
+    };
+    expect(persisted['task-center-guard'], 'project-center-guard');
+    expect(persisted['task-category-guard'], 'project-category-guard');
+    expect(
+      (await projectStore.load())
+          .singleWhere((project) => project.id == 'project-center-guard')
+          .itemIds,
+      ['task-center-guard'],
+    );
   });
 
   test('Task and Project assignment survives file database close and reopen', () async {
