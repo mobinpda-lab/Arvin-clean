@@ -5,7 +5,7 @@ import 'backup_manager.dart';
 import 'services/app_settings_service.dart';
 import 'services/daily_content_preferences_service.dart';
 import 'models/person_reference.dart';
-import 'models/center.dart';
+import 'models/center.dart' as arvin_center;
 import 'models/task.dart';
 import 'models/goal_project.dart';
 import 'services/external_calendar_link_store.dart';
@@ -368,7 +368,7 @@ class _BackupPageState extends State<BackupPage> {
     List<String>? previousCategories;
     List<TaskCategoryOption>? previousCategoryRecords;
     List<ProjectCategoryLink>? previousProjectCategoryLinks;
-    List<Center>? previousCenters;
+    List<arvin_center.Center>? previousCenters;
     List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
@@ -464,7 +464,7 @@ class _BackupPageState extends State<BackupPage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : previousProjects;
-      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters!,backup:candidate.centers!) : previousCenters!;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters,backup:candidate.centers!) : previousCenters;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
@@ -531,7 +531,7 @@ class _BackupPageState extends State<BackupPage> {
         },
         rollback: () async {
           await widget.replaceTasks(previousTasks!);
-          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters!,projectLinks:previousCenterProjectLinks!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
           // Remove imported edges before deleting any imported Project
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
