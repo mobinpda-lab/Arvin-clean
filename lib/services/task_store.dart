@@ -361,7 +361,27 @@ class TaskStore {
       try {
         final taskCount = await _taskCategoryReferenceCount(executor, name);
         final templateCounts = await _loadTemplateCategoryReferenceCountsUnlocked(executor);
-        final count = taskCount + (templateCounts[name] ?? 0);
+        final categoryRows = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+          <Object?>[name, name],
+        );
+        var projectReferences = 0;
+        var directTaskReferences = 0;
+        if (categoryRows.isNotEmpty) {
+          final categoryId = categoryRows.single['id'] as String;
+          final projectRows = await executor.runSelect(
+            'SELECT COUNT(*) AS count FROM project_categories WHERE category_id = ?',
+            <Object?>[categoryId],
+          );
+          final directTaskRows = await executor.runSelect(
+            'SELECT COUNT(*) AS count FROM tasks WHERE category_id = ?',
+            <Object?>[categoryId],
+          );
+          projectReferences = (projectRows.single['count'] as num).toInt();
+          directTaskReferences = (directTaskRows.single['count'] as num).toInt();
+        }
+        final count = (taskCount > directTaskReferences ? taskCount : directTaskReferences) +
+            (templateCounts[name] ?? 0) + projectReferences;
         if (count > 0) {
           throw TaskTaxonomyDeleteBlocked(
             kind: 'category',
@@ -373,6 +393,12 @@ class TaskStore {
           'DELETE FROM taxonomy_categories WHERE name = ?',
           <Object?>[name],
         );
+        if (categoryRows.isNotEmpty) {
+          await executor.runDelete(
+            'DELETE FROM categories WHERE id = ?',
+            <Object?>[categoryRows.single['id']],
+          );
+        }
         await executor.runCustom('COMMIT');
       } catch (_) {
         try { await executor.runCustom('ROLLBACK'); } catch (_) {}
