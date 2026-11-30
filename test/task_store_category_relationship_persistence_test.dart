@@ -1,4 +1,6 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,4 +59,65 @@ void main() {
     expect(taskRows.single['category_id'], categoryRows.single['id']);
     expect(await database.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
   });
+  test('Category rename transfers Project links and deletion protects them', () async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    final categories = TaskStore(executor: database);
+    final projects = ProjectStore(executor: database);
+
+    await categories.createCategory('قدیمی');
+    final oldCategory = await database.runSelect(
+      'SELECT id FROM categories WHERE name = ?',
+      const ['قدیمی'],
+    );
+    final oldId = oldCategory.single['id'] as String;
+    await projects.save([
+      ProjectPlan(id: 'project-category', title: 'پروژه دسته', categoryIds: [oldId]),
+    ]);
+    await categories.save([
+      Task(id: 'task-rename-category', title: 'کار', category: 'قدیمی'),
+    ]);
+
+    final renamedTask = (await categories.load()).single..category = 'جدید';
+    await categories.renameCategoryAndTasks(
+      [renamedTask],
+      from: 'قدیمی',
+      to: 'جدید',
+    );
+
+    final newCategory = await database.runSelect(
+      'SELECT id FROM categories WHERE name = ?',
+      const ['جدید'],
+    );
+    expect(newCategory, hasLength(1));
+    final newId = newCategory.single['id'];
+    expect(
+      await database.runSelect(
+        'SELECT category_id FROM tasks WHERE id = ?',
+        const ['task-rename-category'],
+      ),
+      [{'category_id': newId}],
+    );
+    expect(
+      await database.runSelect(
+        'SELECT category_id FROM project_categories WHERE project_id = ?',
+        const ['project-category'],
+      ),
+      [{'category_id': newId}],
+    );
+    expect(await database.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
+
+    await categories.save(const []);
+    await expectLater(
+      categories.deleteCategoryCatalog('جدید'),
+      throwsA(isA<TaskTaxonomyDeleteBlocked>()),
+    );
+    await projects.removeCategoryRelationship('project-category', newId as String);
+    await categories.deleteCategoryCatalog('جدید');
+    expect(
+      await database.runSelect('SELECT id FROM categories WHERE id = ?', [newId]),
+      isEmpty,
+    );
+  });
+
 }
