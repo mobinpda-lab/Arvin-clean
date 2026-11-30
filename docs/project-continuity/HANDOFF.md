@@ -195,3 +195,26 @@ Product acceptance remains NOT ACCEPTED. Release remains NO-GO. No Main write, m
 - Main read-only. No merge, release, deployment, production-user DB mutation, destructive deletion or history rewrite.
 - Continue independent safe work while unrelated CI lanes run. Do not wait idly for CI; never claim PASS from queued/running or stale-SHA evidence.
 - No test weakening, timeout inflation, skipped tests or synthetic production data. Every code result must identify exact SHA, focused tests and remaining risk.
+
+
+---
+
+## HANDOFF — live audit 2026-11-30 — do not restart from stale PR #3463
+
+**Canonical path:** PR #3495 / `recovery-02/main-based-integration` only. Main `45e4202b03a434459e4c021a04efa7e8396359db` remains read-only. PR #3495 was OPEN / DRAFT / UNMERGED at the audit. Code SHA inspected: `6be012daa2415af1a8c2d263999a1dcb27d3fe8c`. Registry update commit: `df3c60a4d68ad839cdee90b9c966c57131ccc181`.
+
+### First actions for the next session
+1. Fetch live PR #3495 HEAD and Main HEAD; do not assume the recorded SHA is still current.
+2. Poll Build run 46387904004 and COMMAND 20-E run 46387903802; inspect every failed shard/log and finish complete-evidence. Device Smoke 46387904112, Calendar Provider 46387903952, Follow-up Persistence 46387903819 and Governance 46387903875 succeeded on code SHA 6be012d only.
+3. Continue the highest-risk product lane: ordered historical migration + M2M repository/backup parity, using disposable file-backed databases only. Existing work owners: #3458, #3550, #3619, #3671.
+4. Wire the real Home Center filter and complete Center UX in Quick Capture and Task Detail; reuse current CenterStore/TaskStore. Do not create another store.
+5. Continue only through existing owner Issues: taxonomy #2580, four-action Reminder #3646, Report Center #2385, Repeat/Checklist #2254, regression #1901 and release gate #2102.
+6. Templates have no runtime implementation found in the canonical branch; register/define their acceptance before implementation. Do not invent a second storage model.
+7. Append new evidence to the existing Master Execution Registry and update this handoff after a meaningful code/test result.
+
+### Important source corrections
+CenterStore, Center Management, ProjectCategoryStore, Person Directory, Notebook and Report Center already exist; do not recreate them. ProjectStore still hydrates Task membership from legacy `project_items`; Project/Center/Category relation reads, UI consumers and backup restore are not yet accepted end-to-end. Quick Capture lacks Center selection; Task Detail lacks Center presentation; Report filters lack Center; Home Center enum alone is not proof of a working filter.
+
+PR #3463 is based on a non-Main feature branch and is not the authorized development route. Its commits are not accepted as PR #3495 delivery evidence.
+
+No Main write, merge, release, deployment, production database operation, branch deletion, force-push, history rewrite or test weakening. Product acceptance NOT ACCEPTED; Release NO-GO.
