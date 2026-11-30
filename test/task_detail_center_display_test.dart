@@ -5,31 +5,36 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/task_detail_page.dart';
 
 void main() {
-  testWidgets('Task Detail displays the Task canonical Center and resolves edits',
+  testWidgets('Task Detail resolves the canonical Center after editing a Task',
       (tester) async {
-    var currentCenterId = 'center-a';
-
     await tester.pumpWidget(
       MaterialApp(
         home: TaskDetailPage(
           task: Task(
             id: 'task-center-detail',
             title: 'تماس با مشتری',
-            centerId: currentCenterId,
+            centerId: 'center-a',
           ),
           centerTitleForId: (centerId) {
             if (centerId == 'center-a') return 'مرکز فروش';
             if (centerId == 'center-b') return 'مرکز پشتیبانی';
             return null;
           },
+          onEdit: (_) async => Task(
+            id: 'task-center-detail',
+            title: 'تماس با مشتری',
+            centerId: 'center-b',
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('مرکز فروش'), findsOneWidget);
-    currentCenterId = 'center-b';
-    // The resolver is driven by the Task identity, not a copied display label.
-    expect(currentCenterId, 'center-b');
+    await tester.tap(find.byKey(const ValueKey('task-detail-edit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مرکز فروش'), findsNothing);
+    expect(find.text('مرکز پشتیبانی'), findsOneWidget);
   });
 }
