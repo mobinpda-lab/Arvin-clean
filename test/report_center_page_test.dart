@@ -327,7 +327,7 @@ void main() {
       MaterialApp(
         home: ReportCenterPage(
           now: now,
-          centers: const [
+          centers: [
             domain.Center(
               id: 'report-center-a',
               name: 'مرکز الف',
