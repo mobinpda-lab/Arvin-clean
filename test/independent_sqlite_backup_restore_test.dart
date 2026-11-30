@@ -700,6 +700,56 @@ void main() {
         ['restore-project-a'],
       );
 
+      // Reapply the exact same source backup through BackupPage's production
+      // restore path. Identity-based reconciliation and idempotent relation
+      // merges must not duplicate any destination rows.
+      completion = Completer<void>();
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Repeat production restore of the same source backup',
+      );
+      await tester.pumpAndSettle();
+
+      final repeatedTasks = await storage(taskB.load(), 'Verify repeated Task restore');
+      expect(repeatedTasks.map((task) => task.id).toList()..sort(),
+          ['restore-local-task', 'restore-task-a']);
+      final repeatedFollowUps = await databaseB.runSelect(
+        'SELECT id FROM follow_ups WHERE id = ?',
+        const <Object?>['restore-follow-up-a'],
+      );
+      expect(repeatedFollowUps, hasLength(1));
+      final repeatedProjects = await storage(projectB.load(), 'Verify repeated Project restore');
+      expect(repeatedProjects.map((project) => project.id).toList()..sort(),
+          ['restore-local-project', 'restore-project-a']);
+      final repeatedCenters = await storage(centerB.load(), 'Verify repeated Center restore');
+      expect(repeatedCenters, hasLength(1));
+      final repeatedCenterLinks = await databaseB.runSelect(
+        'SELECT center_id, project_id FROM center_projects WHERE center_id = ? AND project_id = ?',
+        <Object?>[center.id, sourceProject.id],
+      );
+      expect(repeatedCenterLinks, hasLength(1));
+      final repeatedTaskPeople = await databaseB.runSelect(
+        'SELECT task_id, person_id FROM task_people WHERE task_id = ? AND person_id = ?',
+        const <Object?>['restore-task-a', 'restore-person-a'],
+      );
+      expect(repeatedTaskPeople, hasLength(1));
+      final repeatedFollowUpPeople = await databaseB.runSelect(
+        'SELECT follow_up_id, person_id FROM follow_up_people WHERE follow_up_id = ? AND person_id = ?',
+        const <Object?>['restore-follow-up-a', 'restore-person-a'],
+      );
+      expect(repeatedFollowUpPeople, hasLength(1));
+      final repeatedIntegrity = await databaseB.runSelect(
+        'PRAGMA integrity_check',
+        const [],
+      );
+      expect(repeatedIntegrity.single.values.single, 'ok');
+      expect(await databaseB.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
+
       // Update the source file and inject failure after the production restore
       // has written Tasks, Centers, Projects and relationship edges into B.
       final changedTask = Task.fromJson(<String, dynamic>{
