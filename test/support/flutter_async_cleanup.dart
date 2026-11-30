@@ -16,36 +16,56 @@ var _cleanupRunSequence = 0;
 /// not simulated frames. This preserves a bounded wait without starving
 /// native I/O by rapidly pumping fake frames.
 Future<T> waitForRealAsync<T>(
+  WidgetTester tester,
   Future<T> future, {
   required Duration timeout,
   required String operation,
 }) async {
-  final completion = Completer<T>();
+  var settled = false;
+  late T value;
+  Object? failure;
+  StackTrace? failureStack;
   final timer = Zone.root.createTimer(timeout, () {
-    if (!completion.isCompleted) {
-      completion.completeError(TimeoutException(
-        '$operation did not complete within $timeout',
-        timeout,
-      ));
-    }
+    if (settled) return;
+    failure = TimeoutException(
+      '$operation did not complete within $timeout',
+      timeout,
+    );
+    failureStack = StackTrace.current;
+    settled = true;
   });
   future.then(
-    (value) {
-      if (!completion.isCompleted) completion.complete(value);
+    (result) {
+      if (settled) return;
+      value = result;
+      settled = true;
     },
     onError: (Object error, StackTrace stackTrace) {
-      if (!completion.isCompleted) {
-        completion.completeError(error, stackTrace);
-      }
+      if (settled) return;
+      failure = error;
+      failureStack = stackTrace;
+      settled = true;
     },
   );
   try {
-    return await completion.future;
+    // TaskStorageLock completes its caller Future after the native Runner has
+    // returned. That completion is queued in Flutter's FakeAsync Zone, so an
+    // ordinary await here deadlocks before the caller can pump. Keep pumping
+    // the binding while the Runner performs real I/O in runAsync.
+    while (!settled) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    if (failure != null) {
+      Error.throwWithStackTrace(
+        failure!,
+        failureStack ?? StackTrace.current,
+      );
+    }
+    return value;
   } finally {
     timer.cancel();
   }
 }
-
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
