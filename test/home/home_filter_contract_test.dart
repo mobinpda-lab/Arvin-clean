@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/main.dart';
+import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/models/task.dart';
+import 'package:arvin/services/center_store.dart';
 import 'package:arvin/home/home_filter_ui.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
@@ -118,4 +121,107 @@ void main() {
     expect(find.text('هر دو برچسب'), findsOneWidget);
     expect(find.text('برچسب نامرتبط'), findsNothing);
   });
+
+  testWidgets(
+      'Home combines multi-center OR and multi-tag OR with AND across dimensions',
+      (tester) async {
+    await TaskStore.resetTestDatabase();
+    addTearDown(() => TaskStore.resetTestDatabase());
+
+    final timestamp = DateTime.utc(2026, 11, 30);
+    await CenterStore().upsert(<domain.Center>[
+      domain.Center(
+        id: 'home-center-a',
+        name: 'مرکز الف',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+      domain.Center(
+        id: 'home-center-b',
+        name: 'مرکز ب',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+    ]);
+    await TaskStore().save(<Task>[
+      Task(
+        id: 'home-center-a-tag-a',
+        title: 'کار مرکز الف با برچسب الف',
+        centerId: 'home-center-a',
+        tags: const <String>['برچسب الف'],
+      ),
+      Task(
+        id: 'home-center-b-tag-b',
+        title: 'کار مرکز ب با برچسب ب',
+        centerId: 'home-center-b',
+        tags: const <String>['برچسب ب'],
+      ),
+      Task(
+        id: 'home-center-a-tag-other',
+        title: 'کار مرکز الف با برچسب دیگر',
+        centerId: 'home-center-a',
+        tags: const <String>['برچسب دیگر'],
+      ),
+      Task(
+        id: 'home-no-center-tag-a',
+        title: 'کار بدون مرکز با برچسب الف',
+        tags: const <String>['برچسب الف'],
+      ),
+      Task(
+        id: 'home-center-b-tag-other',
+        title: 'کار مرکز ب با برچسب دیگر',
+        centerId: 'home-center-b',
+        tags: const <String>['برچسب دیگر'],
+      ),
+    ]);
+
+    await tester.pumpWidget(const ArvinApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-filter-card-center')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز الف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز ب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعمال فیلتر'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('برچسب الف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('برچسب ب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعمال فیلتر'));
+    await tester.pumpAndSettle();
+
+    // Two Centers are OR-combined, and two Tags are OR-combined. The
+    // Center and Tag dimensions are AND-combined in the actual Home list.
+    expect(find.text('کار مرکز الف با برچسب الف'), findsOneWidget);
+    expect(find.text('کار مرکز ب با برچسب ب'), findsOneWidget);
+    expect(find.text('کار مرکز الف با برچسب دیگر'), findsNothing);
+    expect(find.text('کار بدون مرکز با برچسب الف'), findsNothing);
+    expect(find.text('کار مرکز ب با برچسب دیگر'), findsNothing);
+
+    await tester.tap(find.text('پاک کردن فیلترها'));
+    await tester.pumpAndSettle();
+    expect(find.text('کار مرکز الف با برچسب الف'), findsOneWidget);
+    expect(find.text('کار مرکز ب با برچسب ب'), findsOneWidget);
+    expect(find.text('کار مرکز الف با برچسب دیگر'), findsOneWidget);
+    expect(find.text('کار بدون مرکز با برچسب الف'), findsOneWidget);
+    expect(find.text('کار مرکز ب با برچسب دیگر'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بدون مرکز'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعمال فیلتر'));
+    await tester.pumpAndSettle();
+    expect(find.text('کار بدون مرکز با برچسب الف'), findsOneWidget);
+    expect(find.text('کار مرکز الف با برچسب الف'), findsNothing);
+    expect(find.text('کار مرکز ب با برچسب ب'), findsNothing);
+  });
+
 }
