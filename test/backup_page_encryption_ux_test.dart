@@ -162,6 +162,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('plaintext_backup_warning')), findsOneWidget);
+    expect(
+      find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('backup_passphrase_field')), findsNothing);
     expect(
       tester.widget<SwitchListTile>(
