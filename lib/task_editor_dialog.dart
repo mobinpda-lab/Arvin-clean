@@ -5,6 +5,7 @@ import 'arvin_colors.dart';
 import 'follow_up_entry_page.dart';
 
 import 'models/goal_project.dart';
+import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
@@ -20,6 +21,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
     this.initialTitle,
     this.initialDescription,
     this.projects = const [],
+    this.centers = const <domain.Center>[],
     this.selectedProjectId,
     this.onProjectChanged,
     this.onCreateProject,
@@ -38,6 +40,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
   /// The editor owns no Project persistence; callers persist the selected id
   /// through canonical ProjectPlan.itemIds after a successful Task save.
   final List<ProjectPlan> projects;
+  final List<domain.Center> centers;
   final String? selectedProjectId;
   final ValueChanged<String?>? onProjectChanged;
   final Future<String?> Function(String title)? onCreateProject;
@@ -80,6 +83,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   late List<String> _knownCategories;
   late List<String> _knownTags;
   late List<ProjectPlan> _projects;
+  late List<domain.Center> _centers;
+  late String? _selectedCenterId;
   late String? _category;
   late String? _selectedProjectId;
   late RecurrenceRule? _recurrence;
@@ -138,6 +143,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _knownCategories = List<String>.of(widget.knownCategories);
     _knownTags = List<String>.of(widget.knownTags);
     _projects = List<ProjectPlan>.of(widget.projects);
+    _centers = List<domain.Center>.of(widget.centers);
+    _selectedCenterId = task?.centerId;
     _category = task?.category;
     _selectedProjectId = widget.selectedProjectId;
     _recurrence = task?.recurrence;
@@ -612,6 +619,15 @@ Future<void> _pickDueDate() async {
     });
   }
 
+  String get _selectedCenterLabel {
+    final selectedId = _selectedCenterId;
+    if (selectedId == null) return 'مرکز';
+    for (final center in _centers) {
+      if (center.id == selectedId) return center.name;
+    }
+    return 'مرکز نامشخص';
+  }
+
   bool get _hasChanges {
     final existing = widget.task;
     final title = _titleController.text;
@@ -626,6 +642,7 @@ Future<void> _pickDueDate() async {
           _checklist.isNotEmpty ||
           _checklistEnabled ||
           _category != null ||
+          _selectedCenterId != null ||
           _selectedProjectId != widget.selectedProjectId ||
           _dueDateTime != null ||
           _dueAllDay ||
@@ -644,6 +661,7 @@ Future<void> _pickDueDate() async {
         !listEquals(_checklist, existing.checklist) ||
         _checklistEnabled != existing.checklistEnabled ||
         _category != existing.category ||
+        _selectedCenterId != existing.centerId ||
         _selectedProjectId != widget.selectedProjectId ||
         _dueDateTime != existing.dueDate ||
         _dueAllDay != existing.allDay ||
@@ -908,7 +926,7 @@ Future<void> _pickDueDate() async {
         category: _category,
         // Preserve canonical optional hierarchy links during unrelated edits.
         // Explicit-null versus absent presence is retained in extensionData.
-        centerId: existing?.centerId,
+        centerId: _selectedCenterId,
         projectId: existing?.projectId,
         categoryId: existing?.categoryId,
         extensionData: existing?.extensionData ?? const <String, dynamic>{},
@@ -1261,6 +1279,30 @@ Future<void> _pickDueDate() async {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  ArvinRollBox<String>(
+                    key: const ValueKey('task-editor-center'),
+                    label: 'مرکز',
+                    valueLabel: _selectedCenterLabel,
+                    icon: Icons.business_outlined,
+                    color: ArvinColors.primary,
+                    emptyLabel: 'بدون مرکز',
+                    items: _centers
+                        .where((center) => !center.isArchived || center.id == _selectedCenterId)
+                        .map((center) => ArvinRollItem<String>(
+                              value: center.id,
+                              label: center.isArchived
+                                  ? '${center.name} (بایگانی‌شده)'
+                                  : center.name,
+                              icon: Icons.business_outlined,
+                              color: center.isArchived
+                                  ? ArvinColors.neutral
+                                  : ArvinColors.primary,
+                            ))
+                        .toList(growable: false),
+                    onSelected: (value) =>
+                        setState(() => _selectedCenterId = value),
                   ),
                   if (_tags.isNotEmpty) ...[
                     const SizedBox(height: 8),
