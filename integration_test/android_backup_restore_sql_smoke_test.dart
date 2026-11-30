@@ -8,6 +8,7 @@ import 'package:arvin/backup_schedule.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
@@ -149,6 +150,8 @@ void main() {
     var failAfterTaskWrite = false;
     var failAfterCalendarLinkWrite = false;
     var failAfterSettingsWrite = false;
+    var failAfterCatalogWrite = false;
+    var failAfterPeopleWrite = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -162,6 +165,14 @@ void main() {
             if (failAfterSettingsWrite && stage == 'settings') {
               failAfterSettingsWrite = false;
               throw StateError('injected failure after settings write');
+            }
+            if (failAfterCatalogWrite && stage == 'catalogs') {
+              failAfterCatalogWrite = false;
+              throw StateError('injected failure after catalog write');
+            }
+            if (failAfterPeopleWrite && stage == 'people-directory') {
+              failAfterPeopleWrite = false;
+              throw StateError('injected failure after people-directory write');
             }
           },
           loadTasks: () async =>
@@ -432,6 +443,101 @@ void main() {
       scheduleAfterFinalFailure.frequency,
       scheduleBeforeFinalFailure.frequency,
     );
+    expect(
+      find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
+      findsOneWidget,
+    );
+
+    // Exercise the taxonomy commit boundary. The incoming catalog is merged
+    // before the hook fails; rollback must remove only imported-only entries
+    // while preserving every catalog value that existed before Restore.
+    await store.createCategory('دسته محلی rollback');
+    await store.createTag('برچسب محلی rollback');
+    final categoriesBeforeCatalogFailure = await store.loadCategories();
+    final tagsBeforeCatalogFailure = await store.loadTags();
+    service.document = <String, dynamic>{
+      'type': ArvinBackupService.backupType,
+      'formatVersion': ArvinBackupService.backupFormatVersion,
+      'categories': <String>['دسته وارداتی rollback'],
+      'tags': <String>['برچسب وارداتی rollback'],
+      'tasks': <Map<String, dynamic>>[
+        Task(id: 'catalog-candidate-task', title: 'کار وارداتی').toJson(),
+      ],
+    };
+    failAfterCatalogWrite = true;
+    await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect((await store.load()).map((task) => task.id), ['old-late-runtime']);
+    expect(await store.loadCategories(), categoriesBeforeCatalogFailure);
+    expect(await store.loadTags(), tagsBeforeCatalogFailure);
+    expect(
+      await store.loadCategories(),
+      isNot(contains('دسته وارداتی rollback')),
+    );
+    expect(
+      await store.loadTags(),
+      isNot(contains('برچسب وارداتی rollback')),
+    );
+    expect(
+      find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
+      findsOneWidget,
+    );
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(BackupPage)),
+    ).clearSnackBars();
+    await tester.pump();
+
+    // Exercise the final Restore stage. An incoming Person with an existing
+    // ID overwrites its label during apply, and a backup-only Person is added.
+    // If the stage then fails, rollback must restore the old label and remove
+    // the imported-only identity without disturbing local Tasks or relations.
+    const localPersonId = 'local-person-rollback';
+    await store.savePeopleDirectory(<PersonReference>[
+      PersonReference(
+        id: localPersonId,
+        displayName: 'شخص محلی پیش از بازیابی',
+      ),
+    ]);
+    final peopleBeforeFailure = await store.loadPeopleDirectory();
+    service.document = <String, dynamic>{
+      'type': ArvinBackupService.backupType,
+      'formatVersion': ArvinBackupService.backupFormatVersion,
+      'peopleDirectory': <Map<String, dynamic>>[
+        PersonReference(
+          id: localPersonId,
+          displayName: 'نام جایگزین از پشتیبان',
+        ).toJson(),
+        PersonReference(
+          id: 'backup-only-person-rollback',
+          displayName: 'شخص فقط در پشتیبان',
+        ).toJson(),
+      ],
+      'tasks': <Map<String, dynamic>>[
+        Task(id: 'people-candidate-task', title: 'کار وارداتی اشخاص').toJson(),
+      ],
+    };
+    failAfterPeopleWrite = true;
+    await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump(const Duration(seconds: 1));
+
+    final peopleAfterRollback = await store.loadPeopleDirectory();
+    expect(
+      peopleAfterRollback.map((person) => person.toJson()).toList(),
+      peopleBeforeFailure.map((person) => person.toJson()).toList(),
+    );
+    expect(
+      peopleAfterRollback.map((person) => person.id),
+      isNot(contains('backup-only-person-rollback')),
+    );
+    expect((await store.load()).map((task) => task.id), ['old-late-runtime']);
     expect(
       find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
       findsOneWidget,
