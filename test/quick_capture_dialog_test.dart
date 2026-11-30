@@ -792,7 +792,6 @@ void main() {
     expect(captured!.id, 'quick-center-task');
     expect(captured!.centerId, centerId);
   });
-}
 
   testWidgets('Quick Capture assigns the selected canonical Center to the Task',
       (tester) async {
@@ -842,4 +841,4 @@ void main() {
     expect(captured.single.title, 'تماس با مشتری مرکز فروش');
     expect(captured.single.centerId, 'quick-center-a');
   });
-
+}
