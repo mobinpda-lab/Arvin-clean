@@ -250,10 +250,11 @@ void main() {
     );
     await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
     await store.mutate<void>((tasks) {
-      tasks.single.taskReminders.single =
-          tasks.single.taskReminders.single.copyWith(
-        date: DateTime(2026, 11, 29, 14),
-      );
+      tasks.single.taskReminders = <TaskReminder>[
+        tasks.single.taskReminders.single.copyWith(
+          date: DateTime(2026, 11, 29, 14),
+        ),
+      ];
     });
 
     var reschedules = 0;
