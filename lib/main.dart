@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'category_management_page.dart';
+
 import 'services/reminder_notification_router.dart';
 
 import 'arvin_colors.dart';
@@ -2800,6 +2802,14 @@ class _HomePageState extends State<HomePage> {
                     .pop(_HomeMoreAction.report),
               ),
               ListTile(
+                key: const ValueKey('home-more-categories'),
+                leading: const Icon(Icons.category_outlined),
+                title: const Text('مدیریت دسته‌ها'),
+                subtitle: const Text('ساخت، ویرایش و بایگانی دسته‌ها'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.categories),
+              ),
+              ListTile(
                 key: const ValueKey('home-more-centers'),
                 leading: const Icon(Icons.business_outlined),
                 title: const Text('مدیریت مراکز'),
@@ -2859,6 +2869,11 @@ class _HomePageState extends State<HomePage> {
         return;
       case _HomeMoreAction.backup:
         await _backupMenu();
+        return;
+      case _HomeMoreAction.categories:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CategoryManagementPage()),
+        );
         return;
       case _HomeMoreAction.centers:
         await Navigator.of(context).push<void>(
@@ -3405,6 +3420,7 @@ enum _HomeMoreAction {
   archive,
   trash,
   backup,
+  categories,
   centers,
   people,
   settings,
