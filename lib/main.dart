@@ -1505,6 +1505,7 @@ class _HomePageState extends State<HomePage> {
       useSafeArea: true,
       builder: (_) => QuickCaptureDialog(
         projects: editorContext.projects,
+        centers: availableCenters,
         knownCategories: editorContext.knownCategories,
         knownTags: editorContext.knownTags,
         onCreateCategory: _createCategory,

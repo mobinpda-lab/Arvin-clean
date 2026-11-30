@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'arvin_colors.dart';
 
 import 'models/goal_project.dart';
+import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
@@ -28,6 +29,8 @@ class QuickCaptureDialog extends StatefulWidget {
     this.onFullForm,
     this.projects = const <ProjectPlan>[],
     this.initialProjectId,
+    this.centers = const <domain.Center>[],
+    this.initialCenterId,
     this.onProjectChanged,
     this.knownCategories = const <String>[],
     this.knownTags = const <String>[],
@@ -43,6 +46,8 @@ class QuickCaptureDialog extends StatefulWidget {
   final Future<bool> Function(Task draft)? onFullForm;
   final List<ProjectPlan> projects;
   final String? initialProjectId;
+  final List<domain.Center> centers;
+  final String? initialCenterId;
   final ValueChanged<String?>? onProjectChanged;
   final List<String> knownCategories;
   final List<String> knownTags;
@@ -71,6 +76,8 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
   final TextEditingController _recurrenceIntervalController =
       TextEditingController(text: '1');
   String? _projectId;
+  String? _centerId;
+  late List<domain.Center> _knownCenters;
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _tagsController = TextEditingController();
@@ -83,6 +90,8 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
   void initState() {
     super.initState();
     _projectId = widget.initialProjectId;
+    _centerId = widget.initialCenterId;
+    _knownCenters = List<domain.Center>.of(widget.centers);
     _knownCategories = List<String>.of(widget.knownCategories);
     _knownTags = List<String>.of(widget.knownTags);
     _knownProjects = List<ProjectPlan>.of(widget.projects);
@@ -141,6 +150,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     );
     if (task == null) return null;
     task.description = _descriptionController.text.trim();
+    task.centerId = _centerId;
     _syncAutomaticReminder();
     task.dueDate = _dueDate;
     task.reminderDate = _reminderDate;
@@ -486,6 +496,46 @@ Future<DateTime?> _pickCustomDue() async {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  ArvinRollBox<String>(
+                    key: const ValueKey('quick-capture-center-rollbox'),
+                    label: 'مرکز',
+                    valueLabel: _centerId == null
+                        ? 'مرکز'
+                        : (_knownCenters
+                                .where((center) => center.id == _centerId)
+                                .isEmpty
+                            ? 'مرکز'
+                            : _knownCenters
+                                .singleWhere((center) => center.id == _centerId)
+                                .name),
+                    icon: Icons.business_outlined,
+                    color: ArvinColors.primary,
+                    emptyLabel: 'بدون مرکز',
+                    items: _knownCenters
+                        .where((center) =>
+                            !center.isArchived || center.id == _centerId)
+                        .where((center) {
+                          if (_projectId == null) return true;
+                          final project = _knownProjects.where(
+                            (item) => item.id == _projectId,
+                          );
+                          return project.isNotEmpty &&
+                              project.single.centerIds.contains(center.id);
+                        })
+                        .map((center) => ArvinRollItem<String>(
+                              value: center.id,
+                              label: center.isArchived
+                                  ? '\${center.name} (بایگانی‌شده)'
+                                  : center.name,
+                              icon: Icons.business_outlined,
+                              color: center.isArchived
+                                  ? ArvinColors.textSecondary
+                                  : ArvinColors.primary,
+                            ))
+                        .toList(),
+                    onSelected: (value) => setState(() => _centerId = value),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(child: ArvinRollBox<String>(
@@ -506,7 +556,9 @@ Future<DateTime?> _pickCustomDue() async {
                     createLabel: 'ایجاد جدید',
                     items: _knownProjects
                         .where((project) =>
-                            !project.isArchived || project.id == _projectId)
+                            (!project.isArchived || project.id == _projectId) &&
+                            (_centerId == null ||
+                                project.centerIds.contains(_centerId)))
                         .map(
                           (project) => ArvinRollItem<String>(
                             value: project.id,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/quick_capture_dialog.dart';
 
 void main() {
@@ -730,4 +731,65 @@ void main() {
     expect(find.text('دارای پیگیری'), findsNothing);
   });
 
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task draft',
+      (tester) async {
+    Task? captured;
+    const centerId = 'quick-capture-center';
+    final center = domain.Center(
+      id: centerId,
+      name: 'مرکز آزمون',
+      createdAt: DateTime.utc(2026, 11, 30),
+      updatedAt: DateTime.utc(2026, 11, 30),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => FilledButton(
+                onPressed: () async {
+                  captured = await showModalBottomSheet<Task>(
+                    context: context,
+                    builder: (_) => QuickCaptureDialog(
+                      idFactory: () => 'quick-center-task',
+                      centers: <domain.Center>[center],
+                    ),
+                  );
+                },
+                child: const Text('باز کردن'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    final centerPicker = find.byKey(
+      const ValueKey('quick-capture-center-rollbox'),
+    );
+    expect(centerPicker, findsOneWidget);
+    await tester.ensureVisible(centerPicker);
+    await tester.tap(centerPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز آزمون'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز مشخص',
+    );
+    final submit = find.byKey(const ValueKey('quick-capture-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.id, 'quick-center-task');
+    expect(captured!.centerId, centerId);
+  });
 }
