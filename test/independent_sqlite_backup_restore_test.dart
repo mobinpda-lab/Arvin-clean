@@ -77,12 +77,12 @@ class _DirectoryBackupService extends ArvinBackupService {
       payload,
       passphrase: encryptionPassphrase,
     );
-    await File('\${directory.path}/$fileName').writeAsBytes(bytes, flush: true);
+    await File('${directory.path}/$fileName').writeAsBytes(bytes, flush: true);
   }
 
   @override
   Future<Map<String, dynamic>?> readBackup({String? passphrase}) async {
-    final file = File('\${directory.path}/$sourceFileName');
+    final file = File('${directory.path}/$sourceFileName');
     if (!await file.exists()) return null;
     return decodeBackupBytes(
       Uint8List.fromList(await file.readAsBytes()),
@@ -509,8 +509,8 @@ void main() {
     final directory = await Directory.systemTemp.createTemp(
       'arvin-backup-page-independent-restore-',
     );
-    final fileA = File('\${directory.path}/database-a.sqlite');
-    final fileB = File('\${directory.path}/database-b.sqlite');
+    final fileA = File('${directory.path}/database-a.sqlite');
+    final fileB = File('${directory.path}/database-b.sqlite');
     final databaseA = NativeDatabase(fileA);
     final databaseB = NativeDatabase(fileB);
     final taskA = TaskStore(executor: databaseA);
