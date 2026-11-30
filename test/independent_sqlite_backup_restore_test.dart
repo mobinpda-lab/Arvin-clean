@@ -581,6 +581,22 @@ void main() {
       );
       await storage(projectA.upsert([sourceProject]), 'Save source Project');
       await storage(centerA.linkProject(center.id, sourceProject.id), 'Link source Center and Project');
+      final sourceCategoryRecords = await storage(
+        taskA.loadCategoryOptions(includeArchived: true),
+        'Load source Category records',
+      );
+      final sourceCategory = sourceCategoryRecords.singleWhere(
+        (category) => category.name == 'دسته پشتیبان',
+      );
+      final sourceProjectCategoryLinks =
+          ProjectCategoryStore(executor: databaseA);
+      await storage(
+        sourceProjectCategoryLinks.linkCategory(
+          sourceProject.id,
+          sourceCategory.id,
+        ),
+        'Link source Project and Category',
+      );
 
       service.nextWriteName = 'source.json';
       await storage(
@@ -588,9 +604,10 @@ void main() {
           await storage(taskA.load(), 'Load source Tasks'),
           projects: await storage(projectA.load(), 'Load source Projects'),
           categories: await storage(taskA.loadCategories(), 'Load source Categories'),
-          categoryRecords: await storage(
-            taskA.loadCategoryOptions(includeArchived: true),
-            'Load source Category records',
+          categoryRecords: sourceCategoryRecords,
+          projectCategoryLinks: await storage(
+            sourceProjectCategoryLinks.loadAllLinks(),
+            'Load source Project↔Category links',
           ),
           tags: await storage(taskA.loadTags(), 'Load source Tags'),
           people: await storage(taskA.loadPeopleDirectory(), 'Load source People'),
@@ -620,6 +637,21 @@ void main() {
           ),
         ]),
         'Seed destination Project',
+      );
+      await storage(
+        taskB.createCategory('دسته فقط محلی'),
+        'Seed destination local Category',
+      );
+      final localCategory = (await storage(
+        taskB.loadCategoryOptions(includeArchived: true),
+        'Load destination local Category',
+      )).singleWhere((category) => category.name == 'دسته فقط محلی');
+      await storage(
+        categoryLinksB.linkCategory(
+          'restore-local-project',
+          localCategory.id,
+        ),
+        'Link destination local Project and Category',
       );
 
       var failAfterProjects = false;
@@ -699,6 +731,20 @@ void main() {
         ),
         ['restore-project-a'],
       );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject(sourceProject.id),
+          'Verify restored Project↔Category link',
+        ),
+        [sourceCategory.id],
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject('restore-local-project'),
+          'Verify preserved local Project↔Category link',
+        ),
+        [localCategory.id],
+      );
 
       // Reapply the exact same source backup through BackupPage's production
       // restore path. Identity-based reconciliation and idempotent relation
@@ -733,6 +779,19 @@ void main() {
         <Object?>[center.id, sourceProject.id],
       );
       expect(repeatedCenterLinks, hasLength(1));
+      final repeatedProjectCategoryLinks = await databaseB.runSelect(
+        'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
+        const <Object?>[],
+      );
+      expect(repeatedProjectCategoryLinks, hasLength(2));
+      expect(
+        await categoryLinksB.categoryIdsForProject(sourceProject.id),
+        [sourceCategory.id],
+      );
+      expect(
+        await categoryLinksB.categoryIdsForProject('restore-local-project'),
+        [localCategory.id],
+      );
       final repeatedTaskPeople = await databaseB.runSelect(
         'SELECT task_id, person_id FROM task_people WHERE task_id = ? AND person_id = ?',
         const <Object?>['restore-task-a', 'restore-person-a'],
@@ -789,6 +848,10 @@ void main() {
           tags: await storage(taskA.loadTags(), 'Load changed Tags'),
           people: await storage(taskA.loadPeopleDirectory(), 'Load changed People'),
           centers: await storage(centerA.load(), 'Load changed Centers'),
+          projectCategoryLinks: await storage(
+            sourceProjectCategoryLinks.loadAllLinks(),
+            'Load changed Project↔Category links',
+          ),
           centerProjectLinks: await storage(
             centerA.loadAllProjectLinks(),
             'Load changed Center links',
@@ -835,6 +898,27 @@ void main() {
           'Verify Center link rollback',
         ),
         ['restore-project-a'],
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject(sourceProject.id),
+          'Verify imported Project↔Category link rollback',
+        ),
+        isEmpty,
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject('restore-local-project'),
+          'Verify local Project↔Category link rollback',
+        ),
+        [localCategory.id],
+      );
+      expect(
+        (await storage(
+          taskB.loadCategoryOptions(includeArchived: true),
+          'Verify Category catalog rollback',
+        )).map((category) => category.id),
+        [localCategory.id],
       );
       expect(await fileB.exists(), isTrue);
       expect(await fileA.exists(), isTrue);
