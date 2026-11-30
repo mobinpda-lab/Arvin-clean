@@ -221,3 +221,78 @@ Then continue with `ARC-DATA-001`: complete caller and test inventory before cha
 - No migration implementation, schema, user data, production source, timeout, test selection or assertion strength was weakened. The old assertion was inconsistent with the approved Task→Category optional relation and with the migration code already in place.
 - This is a test-contract correction only. No local Flutter/Dart SDK is available in this environment; the change is COMMITTED / NOT YET VERIFIED. All CI evidence from source SHA `1b73d77866b5ba4d106158f4125e94b2cd698937` is historical and does not transfer.
 - Next: finish this docs-inclusive checkpoint, poll the exact new HEAD Build, all six quality shards, COMMAND 20-E, Device Smoke, Follow-up Persistence and Governance. Keep the separate failure-injection test errors and UI/Async timeouts open; do not infer they are fixed by this assertion correction.
+
+
+---
+
+## LIVE AUDIT ADDENDUM — 2026-11-30 — canonical candidate 6be012daa2415af1a8c2d263999a1dcb27d3fe8c
+
+**This addendum supersedes older status snapshots above where they conflict.** It records source inspection and live GitHub evidence; it does not claim product acceptance.
+
+- Main: `45e4202b03a434459e4c021a04efa7e8396359db` (read-only).
+- Sole authorized development route: PR #3495 / `recovery-02/main-based-integration`.
+- Code candidate inspected: `6be012daa2415af1a8c2d263999a1dcb27d3fe8c`.
+- PR #3495: OPEN / DRAFT / UNMERGED, base `main`.
+- PR #3463 is stacked on a non-Main feature branch and is not an authorized delivery route. Its commits/tests are not accepted evidence for PR #3495; do not continue implementation there or transfer its claims without a reviewed Main-based adaptation.
+
+### Exact-SHA evidence on code candidate 6be012d
+
+| Gate | Run | Latest observed result |
+|---|---:|---|
+| Build | 46387904004 | IN PROGRESS; Analyze, Debug APK, Release APK and font packaging audit succeeded; six quality shards and trace evidence still running |
+| Device Smoke | 46387904112 | SUCCESS; seven scenarios completed, including Home, Quick Capture, Calendar, People, Reminder Window, SQL Persistence, SQL Migration and Backup/Restore |
+| Calendar Provider Acceptance | 46387903952 | SUCCESS |
+| Follow-up File Persistence | 46387903819 | SUCCESS |
+| COMMAND 20-E | 46387903802 | storage-persistence SUCCESS; complete-evidence still IN PROGRESS |
+| Governance Validation | 46387903875 | SUCCESS |
+| Zero Dollar Environment Smoke | 46387894169 | FAILURE at Flutter/Android SDK/KVM/emulator verification; classify as environment diagnostic failure, not product test failure |
+
+No aggregate Build PASS or COMMAND 20-E PASS is established. Emulator smoke is not physical-phone acceptance. After this documentation update, re-read the new branch HEAD; the above evidence remains attached to code SHA 6be012d and must not be represented as a PASS on a later docs-inclusive SHA.
+
+### Source-backed implementation snapshot
+
+- Center model, CenterStore and Center Management page exist. CenterStore owns `center_projects` link/unlink operations and guards Center deletion against linked Projects/Tasks.
+- ProjectCategoryStore exists and owns CRUD for `project_categories` edges. ProjectStore has `upsertWithCategories` and protects linked Project deletion.
+- TaskStore writes optional Task Center/Project/Category SQL fields and validates that combined assignments follow the Center↔Project↔Category graph.
+- Task Editor has a Center selector. Quick Capture has no Center selector in its current source. Task Detail does not yet present the associated Center.
+- ProjectStore.load still hydrates Task membership from legacy `project_items`; complete Project/Center/Category graph hydration and round-trip across every consumer are not accepted. The ProjectCategoryStore being present is not proof that all Project models, UI selectors, Notebook, Reports, Search and backup restore consume it.
+- Home filter UI declares a Center dimension, but the shared filter sheet still describes/reuses four filters and the membership helper only implements Project/Category semantics. A real Center query, selected-chip/clear behavior and OR-within / AND-between acceptance remain open.
+- Notebook page and CanonicalNotebookRepository exist; Notebook reuses the Task category catalog. Project filtering still relies on ProjectPlan.itemIds. Full taxonomy/relationship parity, data-preserving edit/move/delete and device acceptance remain open.
+- Person Directory page exists. Full CRUD/archive, history, backup/restore and report integration acceptance remain open.
+- Report Center page and combined filters exist for Project, Category, Tag and Person; its current filter model has no Center dimension. Distinct-Task aggregation, all required exports and complete product acceptance remain open.
+- No runtime Template implementation/store/page was found under `lib/` on this candidate; Templates remain an unimplemented product capability in this branch.
+- Calendar services/pages and Android Provider integration exist; the exact-candidate Provider workflow and Calendar smoke passed. Real-phone UX, two-writable-calendar destination migration and full restart/cleanup acceptance remain separate.
+- Portable backup is an encrypted JSON document through the existing backup service. The independent SQLite Database A→Database B restore, repeated restore, full relationship parity and rollback proof remain open.
+- The encrypted Backup completion timeout still has no verified root cause; do not change timeout or weaken assertions.
+
+### Durable remaining-work queue — one owner per capability
+
+| ID | Priority | Remaining work / exit condition | Existing owner |
+|---|---|---|---|
+| AUD-CI-001 | P0 | Finish all six Build shards and trace artifact; finish COMMAND 20-E complete-evidence; record exact run/job/logs on one final SHA | PR #3495; Issue #2102 |
+| AUD-DB-001 | P0 | Prove ordered Main v7→current-schema migration on genuine file-backed historical fixtures; verify IDs, absent/NULL/false/true, metadata, relations, FK, rollback, retry and idempotency | #3458; #3641 |
+| AUD-M2M-001 | P0 | Complete one canonical read/write path for Center↔Project and Project↔Category across ProjectStore/models/selectors/management/Task/Notebook/Search/Calendar/Reports; preserve legacy `project_items` until parity + backup proof | #3458; #3550; #2580 |
+| AUD-HOME-001 | P0 | Wire the fifth Home Center filter to real data/query; selected chips, clear, search composition, OR within dimension and AND across dimensions; add Center to Quick Capture and Center display/navigation to Task Detail | #3550; #1901 |
+| AUD-BACKUP-001 | P0 | Prove real portable backup from independent SQLite A to independent SQLite B; repeat without duplicates; injected failure rollback; preserve all entities, IDs, history and M2M edges | #3619 |
+| AUD-BACKUP-002 | P0 | Use privacy-safe trace from the failing encrypted Backup test to identify the first incomplete operation; prove invalid-password no-write, one write on success, exception recovery and busy-state release | #3671 |
+| AUD-REGRESSION-001 | P0 | Reconcile owner-reported Calendar/Home/Quick Add/Notebook/Taxonomy/typography defects against current canonical code and test the actual installed build; do not blindly merge the divergent historical regression PR | #1901 |
+| AUD-CENTER-001 | P1 | Finish Center lifecycle and Project relationship UX, archive/restore, selectors and real-device RTL acceptance; reuse existing CenterStore | #3550 |
+| AUD-REMINDER-001 | P1 | Implement and prove the four reminder-window actions using the existing TaskReminder/scheduler/notification foundation; app background/closed, snooze replacement, reboot and permissions | #3646 |
+| AUD-CALENDAR-001 | P1 | Complete real-phone Calendar create/edit/delete/sync, two-destination migration, no duplicates and restart/cleanup; keep Provider PASS separate from phone acceptance | #516; #2102 |
+| AUD-NOTEBOOK-001 | P1 | Complete Notebook editing, category/tag/project UX, shared canonical taxonomy, archive/trash/restore and data-preservation acceptance | #1901; #2580 |
+| AUD-TEMPLATE-001 | P1 | Define and implement the missing runtime Template/Template Task capability on the canonical data model; preserve template history and assignments; no parallel storage | Product requirement; register detailed acceptance before implementation |
+| AUD-REPORT-001 | P1 | Complete Report Center combined filters, Center-aware reporting, distinct Task counts, per-Center progress/delay and View/Share/Print/Export acceptance | #2385; #3550 |
+| AUD-PEOPLE-001 | P1 | Complete Person Directory lifecycle, Task/Follow-up links, historical tombstones, backup/restore and report filters | #1901; existing Person Directory source |
+| AUD-REPEAT-001 | P1 | Finalize recurrence/occurrence identity, timezone, rule edits, independent history/progress and checklist-per-occurrence semantics before changing the engine | #2254 |
+| AUD-CHECKLIST-001 | P1 | Prove same-Task checklist enable/disable and inline CRUD/reorder/check state, independent occurrence state, persistence and backup/restore | #2254; #1901 |
+| AUD-RTL-001 | P1 | Complete app-wide Persian RTL/Jalali/Vazirmatn visual and accessibility acceptance across supported widths, text scaling, empty/loading/error states and physical device | #1901; typography contracts |
+| AUD-RELEASE-001 | P0 final gate | One exact candidate SHA must pass Analyze, all tests, Debug/Release APK, Device Smoke, migration, backup/restore, regression and product/owner acceptance; only then request explicit release authorization | #2102; PR #3495 |
+
+### Non-duplication and safety
+
+- These are execution IDs in the existing Master Execution Registry, not new parallel Issues or implementations. Continue each capability through the linked existing owner.
+- Do not create another CenterStore, Category catalog, Notebook repository, Report engine, Reminder scheduler, Calendar engine or Backup format.
+- Do not infer historical Project↔Category edges from names or Task text.
+- Do not delete legacy tables/columns, branches, PRs or historical evidence as cleanup.
+- Main remains read-only. PR #3495 stays OPEN / DRAFT / UNMERGED. No merge, release, deployment or production-user-database migration without explicit owner approval.
+- Product acceptance and release remain NOT ACCEPTED / NO-GO.
