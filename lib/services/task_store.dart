@@ -442,6 +442,49 @@ class TaskStore {
     await TaskStorageLock.synchronized<void>(() => _saveUnlocked(
           tasks,
           beforeCommit: (executor) async {
+            final sourceRows = await executor.runSelect(
+              'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+              <Object?>[source, source],
+            );
+            final targetRows = await executor.runSelect(
+              'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+              <Object?>[target, target],
+            );
+            if (sourceRows.isNotEmpty) {
+              final sourceId = sourceRows.single['id'] as String;
+              if (targetRows.isNotEmpty) {
+                final targetId = targetRows.single['id'] as String;
+                if (sourceId != targetId) {
+                  final edges = await executor.runSelect(
+                    'SELECT project_id FROM project_categories WHERE category_id = ?',
+                    <Object?>[sourceId],
+                  );
+                  for (final edge in edges) {
+                    await executor.runInsert(
+                      'INSERT OR IGNORE INTO project_categories (project_id, category_id) VALUES (?, ?)',
+                      <Object?>[edge['project_id'], targetId],
+                    );
+                  }
+                  await executor.runDelete(
+                    'DELETE FROM project_categories WHERE category_id = ?',
+                    <Object?>[sourceId],
+                  );
+                  await executor.runUpdate(
+                    'UPDATE tasks SET category_id = ? WHERE category_id = ?',
+                    <Object?>[targetId, sourceId],
+                  );
+                  await executor.runDelete(
+                    'DELETE FROM categories WHERE id = ?',
+                    <Object?>[sourceId],
+                  );
+                }
+              } else {
+                await executor.runUpdate(
+                  'UPDATE categories SET name = ?, updated_at = ? WHERE id = ?',
+                  <Object?>[target, DateTime.now().toIso8601String(), sourceId],
+                );
+              }
+            }
             await executor.runInsert(
               'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
               <Object?>[target, DateTime.now().toIso8601String()],
