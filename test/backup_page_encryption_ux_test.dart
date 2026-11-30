@@ -285,6 +285,8 @@ void main() {
 
     expect(service.readCount, 1);
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
+    expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
     expect(replaceCount, 0);
 
     await tester.tap(find.byKey(const Key('restore_confirm_cancel')));
@@ -336,6 +338,7 @@ void main() {
     expect(service.readCount, 1);
     expect(service.lastReadPassphrase, 'restore-secret');
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    expect(find.byKey(const Key('restore_plaintext_warning')), findsNothing);
     expect(replaceCount, 0);
 
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
