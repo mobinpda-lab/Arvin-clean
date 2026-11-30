@@ -5,6 +5,7 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/services/follow_up_reminder_projection.dart';
 import 'package:arvin/services/task_reminder_action_service.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/follow_up_repository.dart';
 
 void main() {
   setUp(() async {
@@ -238,4 +239,48 @@ void main() {
     expect(unchanged.completed, isFalse);
     expect(unchanged.taskReminders.single.date, reminder.date);
   });
+
+  test('stale reminder cannot add a FollowUp after the Reminder was edited', () async {
+    final store = TaskStore();
+    final reminder = TaskReminder(
+      id: 'reminder-1',
+      title: 'یادآور تماس',
+      date: DateTime(2026, 11, 29, 13),
+      sequence: 1,
+    );
+    await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
+    await store.mutate<void>((tasks) {
+      tasks.single.taskReminders.single =
+          tasks.single.taskReminders.single.copyWith(
+        date: DateTime(2026, 11, 29, 14),
+      );
+    });
+
+    var reschedules = 0;
+    final service = TaskReminderActionService(
+      taskStore: store,
+      followUpRepository: FollowUpRepository(store: store),
+      now: () => now,
+      reminderReschedule: () async { reschedules++; },
+    );
+
+    await expectLater(
+      service.addFollowUp(
+        candidate(),
+        FollowUp(
+          id: 'stale-follow-up',
+          dateTime: now,
+          title: 'پیگیری قدیمی',
+        ),
+      ),
+      throwsStateError,
+    );
+
+    final unchanged = (await store.load()).single;
+    expect(unchanged.followUps, isEmpty);
+    expect(unchanged.taskReminders.single.date, DateTime(2026, 11, 29, 14));
+    expect(reschedules, 0);
+  });
+
+
 }

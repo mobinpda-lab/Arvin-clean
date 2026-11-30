@@ -42,7 +42,18 @@ class TaskReminderActionService {
     if (followUp.id.trim().isEmpty) {
       throw ArgumentError.value(followUp.id, 'followUp.id');
     }
-    await _followUps.add(candidate.taskId, followUp);
+    await _followUps.addValidated(
+      candidate.taskId,
+      followUp,
+      validate: (task) {
+        if (task.completed || task.archived || task.trashed) {
+          throw StateError('Task is no longer active: ${candidate.taskId}');
+        }
+        // Validate stable Reminder identity and scheduled time while holding
+        // the same TaskStore mutation lock used to append the FollowUp.
+        _currentReminder(task, candidate);
+      },
+    );
     await _reschedule();
   }
 
