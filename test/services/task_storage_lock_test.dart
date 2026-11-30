@@ -269,6 +269,7 @@ void main() {
 
       Future<T> pumpStorage<T>(Future<T> Function() operation) async {
         final value = await waitForRealAsync(
+          tester,
           operation(),
           timeout: const Duration(seconds: 20),
           operation: 'TaskStorageLock native I/O operation',
@@ -321,6 +322,7 @@ void main() {
 
       try {
         await waitForRealAsync(
+          tester,
           completed.future,
           timeout: const Duration(seconds: 20),
           operation: 'TaskStorageLock did not complete NativeDatabase I/O outside the caller Zone',
