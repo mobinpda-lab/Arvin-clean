@@ -27,7 +27,6 @@ void main() {
     expect(find.byKey(const ValueKey('home-more-report')), findsOneWidget);
     expect(find.text('گزارش‌ها'), findsWidgets);
   });
-}
 
   testWidgets('More opens canonical Center and Person management pages', (tester) async {
     await tester.pumpWidget(const ArvinApp());
@@ -81,4 +80,4 @@ void main() {
     expect(find.byType(CategoryManagementPage), findsOneWidget);
     expect(find.text('مدیریت دسته‌ها'), findsOneWidget);
   });
-
+}
