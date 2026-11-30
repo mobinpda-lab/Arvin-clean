@@ -358,6 +358,7 @@ class _BackupPageState extends State<BackupPage> {
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: const Text('تأیید بازیابی'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
