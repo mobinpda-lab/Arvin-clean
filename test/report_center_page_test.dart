@@ -1,3 +1,5 @@
+import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/services/task_report_filter.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/report_center_page.dart';
@@ -318,6 +320,83 @@ void main() {
     expect(find.byType(TaskDetailPage), findsOneWidget);
   });
 
+
+  testWidgets('Report Center filters by selected Centers and unassigned Tasks',
+      (tester) async {
+    final now = DateTime(2026, 11, 30, 10);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReportCenterPage(
+          now: now,
+          centers: const [
+            domain.Center(
+              id: 'report-center-a',
+              name: 'مرکز الف',
+              createdAt: DateTime.utc(2026, 1, 1),
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+            domain.Center(
+              id: 'report-center-b',
+              name: 'مرکز ب',
+              createdAt: DateTime.utc(2026, 1, 1),
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+          ],
+          tasks: [
+            Task(id: 'report-task-a', title: 'کار مرکز الف', centerId: 'report-center-a', category: 'عملیاتی'),
+            Task(id: 'report-task-b', title: 'کار مرکز ب', centerId: 'report-center-b', category: 'عملیاتی'),
+            Task(id: 'report-task-none', title: 'کار بدون مرکز', category: 'عملیاتی'),
+            Task(id: 'report-task-other', title: 'کار خارج از دسته', centerId: 'report-center-a', category: 'شخصی'),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('report-center-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-filter-section-مرکز')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-center-report-center-a')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-a')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-__report_no_center__')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-section-دسته')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('report-filter-section-دسته')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-category-عملیاتی')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('report-filter-category-عملیاتی')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-apply')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('کار مرکز الف'), findsOneWidget);
+    expect(find.text('کار مرکز ب'), findsOneWidget);
+    expect(find.text('کار بدون مرکز'), findsOneWidget);
+    expect(find.text('کار خارج از دسته'), findsNothing);
+    expect(find.byKey(const ValueKey('report-active-centers')), findsOneWidget);
+  });
 
 }
 
