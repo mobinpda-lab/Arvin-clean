@@ -185,8 +185,9 @@ void main() {
       ],
     };
 
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
     expect(
@@ -194,8 +195,9 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     final restored = await TaskStore().load();
     expect(restored.single.id, 'legacy-runtime');
@@ -227,11 +229,13 @@ void main() {
       ],
     };
     failAfterTaskWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     final rolledBack = await TaskStore().load();
     expect(rolledBack, hasLength(1));
@@ -285,11 +289,13 @@ void main() {
       ],
     };
     failAfterCalendarLinkWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     final lateRolledBackTasks = await TaskStore().load();
     expect(lateRolledBackTasks, hasLength(1));
@@ -348,11 +354,13 @@ void main() {
       ],
     };
     failAfterSettingsWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     expect((await TaskStore().load()).map((task) => task.id), ['old-late-runtime']);
     expect(
