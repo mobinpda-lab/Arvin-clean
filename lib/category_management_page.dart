@@ -106,8 +106,8 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
         child: AlertDialog(
           title: Text('$action دسته'),
           content: Text(archived
-            ? 'دسته «\${category.name}» بایگانی می‌شود؛ ارتباط‌های قبلی آن حفظ خواهند شد.'
-            : 'دسته «\${category.name}» دوباره فعال شود؟'),
+            ? 'دسته «${category.name}» بایگانی می‌شود؛ ارتباط‌های قبلی آن حفظ خواهند شد.'
+            : 'دسته «${category.name}» دوباره فعال شود؟'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
             FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(action)),
@@ -211,7 +211,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
                           final category = visible[index];
                           return Card(
                             child: ListTile(
-                              key: ValueKey('category-row-\${category.id}'),
+                              key: ValueKey('category-row-${category.id}'),
                               leading: const Icon(Icons.category_outlined),
                               title: Text(category.name),
                               subtitle: Text(category.isArchived ? 'بایگانی‌شده' : 'دسته فعال'),
