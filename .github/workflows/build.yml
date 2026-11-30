@@ -3,7 +3,7 @@ run-name: Arvin Build (${{ github.event_name == 'workflow_dispatch' && inputs.ta
 
 on:
   push:
-    branches: [main, master, recovery-02/main-based-integration]
+    branches: [main, master]
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
