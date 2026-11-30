@@ -300,7 +300,6 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
             if (_filter.isActive)
               _ActiveFilterChips(
                 filter: _filter,
-                centers: widget.centers,
                 people: _peopleDirectory,
                 onClear: _clear,
                 onChanged: (filter) => setState(() => _filter = filter),
@@ -426,14 +425,12 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
 class _ActiveFilterChips extends StatelessWidget {
   const _ActiveFilterChips({
     required this.filter,
-    required this.centers,
     required this.people,
     required this.onClear,
     required this.onChanged,
   });
 
   final TaskReportFilter filter;
-  final List<domain.Center> centers;
   final List<PersonReference> people;
   final VoidCallback onClear;
   final ValueChanged<TaskReportFilter> onChanged;
