@@ -1,7 +1,13 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:arvin/backup_manager.dart';
+import 'support/flutter_async_cleanup.dart';
+import 'package:flutter/material.dart';
+import 'package:arvin/services/task_storage_lock.dart';
+import 'package:arvin/services/external_calendar_link_store.dart';
+import 'package:arvin/backup_page.dart';
 import 'package:arvin/backup_service.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/center.dart' as domain;
@@ -47,6 +53,44 @@ class _FileBackedBackupService extends ArvinBackupService {
     );
   }
 }
+
+
+class _DirectoryBackupService extends ArvinBackupService {
+  _DirectoryBackupService(this.directory);
+
+  final Directory directory;
+  String sourceFileName = 'source.json';
+  String nextWriteName = 'backup.json';
+
+  @override
+  String createBackupFileName(DateTime dateTime) => nextWriteName;
+
+  @override
+  Future<void> writeBackup({
+    required String directoryUri,
+    required Map<String, dynamic> payload,
+    required String fileName,
+    bool uploadToCloud = true,
+    String? encryptionPassphrase,
+  }) async {
+    final bytes = await prepareBackupBytes(
+      payload,
+      passphrase: encryptionPassphrase,
+    );
+    await File('\${directory.path}/$fileName').writeAsBytes(bytes, flush: true);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> readBackup({String? passphrase}) async {
+    final file = File('\${directory.path}/$sourceFileName');
+    if (!await file.exists()) return null;
+    return decodeBackupBytes(
+      Uint8List.fromList(await file.readAsBytes()),
+      passphrase: passphrase,
+    );
+  }
+}
+
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -452,4 +496,292 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+  testWidgets('BackupPage restores through the production pipeline and rolls back all touched stores',
+      (tester) async {
+    TaskStorageLock.setWorkRunnerForTesting(
+      (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+    );
+    addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      ArvinBackupManager.directoryKey: 'unused',
+    });
+
+    final directory = await Directory.systemTemp.createTemp(
+      'arvin-backup-page-independent-restore-',
+    );
+    final fileA = File('\${directory.path}/database-a.sqlite');
+    final fileB = File('\${directory.path}/database-b.sqlite');
+    final databaseA = NativeDatabase(fileA);
+    final databaseB = NativeDatabase(fileB);
+    final taskA = TaskStore(executor: databaseA);
+    final taskB = TaskStore(executor: databaseB);
+    final projectA = ProjectStore(executor: databaseA);
+    final projectB = ProjectStore(executor: databaseB);
+    final centerA = CenterStore(executor: databaseA);
+    final centerB = CenterStore(executor: databaseB);
+    final categoryLinksB = ProjectCategoryStore(executor: databaseB);
+    final calendarLinksB = ExternalCalendarLinkStore(
+      preferencesKey: 'arvin.test.independent.restore.calendar',
+    );
+
+    Future<T> storage<T>(Future<T> future, String operation) =>
+        waitForRealAsync(
+          tester,
+          future,
+          timeout: const Duration(seconds: 30),
+          operation: operation,
+        );
+
+    final service = _DirectoryBackupService(directory);
+    final manager = ArvinBackupManager(service: service);
+    try {
+      await manager.setDirectory(directory.path);
+      final center = domain.Center(
+        id: 'restore-center-a',
+        name: 'مرکز نسخه پشتیبان',
+        createdAt: DateTime.utc(2026, 11, 20),
+        updatedAt: DateTime.utc(2026, 11, 21),
+      );
+      await storage(centerA.upsert([center]), 'Create source Center');
+      final sourceTask = Task.fromJson(<String, dynamic>{
+        'id': 'restore-task-a',
+        'title': 'کار موجود در پشتیبان',
+        'description': 'باید از پایگاه A به B منتقل شود',
+        'centerId': center.id,
+        'category': 'دسته پشتیبان',
+        'tags': <String>['برچسب پشتیبان'],
+        'checklist': <String>['مرحله حفظ اطلاعات'],
+        'people': <Map<String, dynamic>>[
+          <String, dynamic>{'id': 'restore-person-a', 'displayName': 'شخص پشتیبان'},
+        ],
+        'followUps': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'restore-follow-up-a',
+            'dateTime': '2026-11-20T08:00:00.000',
+            'title': 'پیگیری پشتیبان',
+            'note': 'رابطه شخص باید حفظ شود',
+            'completed': false,
+            'waitingForResponse': true,
+            'personIds': <String>['restore-person-a'],
+          },
+        ],
+      });
+      await storage(taskA.save([sourceTask]), 'Save source Task');
+      await storage(taskA.savePeopleDirectory(sourceTask.people), 'Save source People');
+      await storage(taskA.createCategory('دسته پشتیبان'), 'Create source Category');
+      await storage(taskA.createTag('برچسب پشتیبان'), 'Create source Tag');
+      final sourceProject = ProjectPlan(
+        id: 'restore-project-a',
+        title: 'پروژه نسخه پشتیبان',
+        itemIds: [sourceTask.id],
+      );
+      await storage(projectA.upsert([sourceProject]), 'Save source Project');
+      await storage(centerA.linkProject(center.id, sourceProject.id), 'Link source Center and Project');
+
+      service.nextWriteName = 'source.json';
+      await storage(
+        manager.backupCanonicalTasks(
+          await storage(taskA.load(), 'Load source Tasks'),
+          projects: await storage(projectA.load(), 'Load source Projects'),
+          categories: await storage(taskA.loadCategories(), 'Load source Categories'),
+          categoryRecords: await storage(
+            taskA.loadCategoryOptions(includeArchived: true),
+            'Load source Category records',
+          ),
+          tags: await storage(taskA.loadTags(), 'Load source Tags'),
+          people: await storage(taskA.loadPeopleDirectory(), 'Load source People'),
+          centers: await storage(centerA.load(), 'Load source Centers'),
+          centerProjectLinks: await storage(
+            centerA.loadAllProjectLinks(),
+            'Load source Center links',
+          ),
+        ),
+        'Write source backup file',
+      );
+      service.sourceFileName = 'source.json';
+      service.nextWriteName = 'emergency-1.json';
+
+      // Destination Database B already has local-only records. Restore must
+      // preserve those records while adding the source graph from Database A.
+      await storage(
+        taskB.save([Task(id: 'restore-local-task', title: 'کار فقط محلی')]),
+        'Seed destination Task',
+      );
+      await storage(
+        projectB.upsert([
+          ProjectPlan(
+            id: 'restore-local-project',
+            title: 'پروژه فقط محلی',
+            itemIds: const ['restore-local-task'],
+          ),
+        ]),
+        'Seed destination Project',
+      );
+
+      var failAfterProjects = false;
+      var completion = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BackupPage(
+            manager: manager,
+            taskStore: taskB,
+            projectStore: projectB,
+            centerStore: centerB,
+            projectCategoryStore: categoryLinksB,
+            calendarLinkStore: calendarLinksB,
+            loadTasks: () async => (await taskB.load())
+                .map((task) => task.toJson())
+                .toList(growable: false),
+            replaceTasks: (values) => taskB.save(
+              values.map((value) => Task.fromJson(value)).toList(growable: false),
+            ),
+            restoreStageHook: (stage) async {
+              if (failAfterProjects && stage == 'projects') {
+                failAfterProjects = false;
+                throw StateError('injected failure after real Project/Center writes');
+              }
+            },
+            onRestoreComplete: () {
+              if (!completion.isCompleted) completion.complete();
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Production BackupPage restore to independent Database B',
+      );
+      await tester.pumpAndSettle();
+
+      final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
+      expect(restoredTasks.map((task) => task.id),
+          containsAll(['restore-task-a', 'restore-local-task']));
+      final restored = restoredTasks.singleWhere((task) => task.id == sourceTask.id);
+      expect(restored.title, sourceTask.title);
+      expect(restored.checklist, sourceTask.checklist);
+      expect(restored.followUps.single.id, 'restore-follow-up-a');
+      expect(restored.followUps.single.personIds, ['restore-person-a']);
+      expect(
+        (await storage(taskB.loadPeopleDirectory(), 'Verify restored People'))
+            .map((person) => person.id),
+        contains('restore-person-a'),
+      );
+      final restoredProjects = await storage(projectB.load(), 'Verify restored Projects');
+      expect(restoredProjects.map((project) => project.id),
+          containsAll(['restore-project-a', 'restore-local-project']));
+      expect(
+        (await storage(centerB.load(), 'Verify restored Centers')).single.name,
+        'مرکز نسخه پشتیبان',
+      );
+      expect(
+        await storage(
+          centerB.projectIdsForCenter(center.id),
+          'Verify restored Center↔Project link',
+        ),
+        ['restore-project-a'],
+      );
+
+      // Update the source file and inject failure after the production restore
+      // has written Tasks, Centers, Projects and relationship edges into B.
+      final changedTask = Task.fromJson(<String, dynamic>{
+        ...sourceTask.toJson(),
+        'title': 'نسخه‌ای که باید Rollback شود',
+      });
+      await storage(taskA.save([changedTask]), 'Update source Task');
+      await storage(
+        projectA.upsert([
+          ProjectPlan(
+            id: sourceProject.id,
+            title: 'پروژه‌ای که باید Rollback شود',
+            itemIds: [sourceTask.id],
+          ),
+        ]),
+        'Update source Project',
+      );
+      await storage(
+        centerA.upsert([
+          center.copyWith(
+            name: 'مرکزی که باید Rollback شود',
+            updatedAt: DateTime.utc(2026, 11, 22),
+          ),
+        ]),
+        'Update source Center',
+      );
+      service.nextWriteName = 'failure-source.json';
+      await storage(
+        manager.backupCanonicalTasks(
+          await storage(taskA.load(), 'Load changed source Tasks'),
+          projects: await storage(projectA.load(), 'Load changed source Projects'),
+          categories: await storage(taskA.loadCategories(), 'Load changed Categories'),
+          categoryRecords: await storage(
+            taskA.loadCategoryOptions(includeArchived: true),
+            'Load changed Category records',
+          ),
+          tags: await storage(taskA.loadTags(), 'Load changed Tags'),
+          people: await storage(taskA.loadPeopleDirectory(), 'Load changed People'),
+          centers: await storage(centerA.load(), 'Load changed Centers'),
+          centerProjectLinks: await storage(
+            centerA.loadAllProjectLinks(),
+            'Load changed Center links',
+          ),
+        ),
+        'Write second source backup file',
+      );
+      service.sourceFileName = 'failure-source.json';
+      service.nextWriteName = 'emergency-2.json';
+      failAfterProjects = true;
+      completion = Completer<void>();
+
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Production restore rollback after injected Project-stage failure',
+      );
+      await tester.pumpAndSettle();
+
+      final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
+      final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
+      expect(rolledBackTask.title, sourceTask.title);
+      expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
+      final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
+      expect(
+        projectsAfterRollback.singleWhere((project) => project.id == sourceProject.id).title,
+        sourceProject.title,
+      );
+      expect(
+        projectsAfterRollback.map((project) => project.id),
+        contains('restore-local-project'),
+      );
+      expect(
+        (await storage(centerB.load(), 'Verify Center rollback')).single.name,
+        'مرکز نسخه پشتیبان',
+      );
+      expect(
+        await storage(
+          centerB.projectIdsForCenter(center.id),
+          'Verify Center link rollback',
+        ),
+        ['restore-project-a'],
+      );
+      expect(await fileB.exists(), isTrue);
+      expect(await fileA.exists(), isTrue);
+    } finally {
+      await databaseA.close();
+      await databaseB.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
 }
