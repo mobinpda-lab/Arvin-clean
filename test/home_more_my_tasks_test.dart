@@ -1,4 +1,5 @@
 import 'package:arvin/main.dart';
+import 'package:arvin/category_management_page.dart';
 import 'package:arvin/center_management_page.dart';
 import 'package:arvin/person_directory_page.dart';
 import 'package:flutter/material.dart';
@@ -60,5 +61,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PersonDirectoryPage), findsOneWidget);
     expect(find.text('دفترچه اشخاص'), findsOneWidget);
+  });
+
+  testWidgets('More opens canonical Category management page', (tester) async {
+    await tester.pumpWidget(const ArvinApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('home-menu')));
+    await tester.pumpAndSettle();
+    final moreSheet = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home-more-categories')),
+      250,
+      scrollable: moreSheet,
+    );
+    await tester.tap(find.byKey(const ValueKey('home-more-categories')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CategoryManagementPage), findsOneWidget);
+    expect(find.text('مدیریت دسته‌ها'), findsOneWidget);
   });
 
