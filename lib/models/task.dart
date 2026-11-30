@@ -219,7 +219,7 @@ class Task {
   List<String> tags;
   String? category;
   /// Optional direct REV10 hierarchy links; independent from legacy project_items.
-  final String? centerId;
+  String? centerId;
   final String? projectId;
   final String? categoryId;
   List<String> checklist;
