@@ -114,6 +114,17 @@ class ProjectStore {
           'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
           <Object?>[row['id']],
         );
+        // Hydrate the complete REV10 graph from its normalized relations.
+        // These are read projections only: CenterStore and ProjectCategoryStore
+        // remain the sole writers for their respective join tables.
+        final centerRows = await executor.runSelect(
+          'SELECT center_id FROM center_projects WHERE project_id = ? ORDER BY center_id',
+          <Object?>[row['id']],
+        );
+        final categoryRows = await executor.runSelect(
+          'SELECT category_id FROM project_categories WHERE project_id = ? ORDER BY category_id',
+          <Object?>[row['id']],
+        );
         final rawEnvelope = row['legacy_payload_json'];
         Map<String, dynamic> envelope = <String, dynamic>{};
         if (rawEnvelope is String && rawEnvelope.trim().isNotEmpty) {
@@ -135,7 +146,12 @@ class ProjectStore {
         if (legacyCenterId is String) {
           projectEnvelope['legacyCenterId'] = legacyCenterId;
         }
-        result.add(codec.decode(projectEnvelope));
+        result.add(
+          codec.decode(projectEnvelope).copyWith(
+            centerIds: centerRows.map((item) => item['center_id'] as String),
+            categoryIds: categoryRows.map((item) => item['category_id'] as String),
+          ),
+        );
       }
       return List<ProjectPlan>.unmodifiable(result);
     }, operationName: 'project_store.load');

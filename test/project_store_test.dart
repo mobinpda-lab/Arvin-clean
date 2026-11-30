@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/center_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:arvin/services/task_store.dart';
@@ -238,5 +240,45 @@ void main() {
     });
     final fresh = await ProjectStore().load();
     expect(fresh.single.title, 'قدیمی');
+  });
+
+  test('ProjectStore hydrates canonical Center and Category graph edges without owning writes', () async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+
+    final projects = ProjectStore(executor: database);
+    final centers = CenterStore(executor: database);
+    final categories = TaskStore(executor: database);
+    final categoryLinks = ProjectCategoryStore(executor: database);
+
+    await projects.save(<ProjectPlan>[
+      ProjectPlan(id: 'graph-project', title: 'پروژه گراف'),
+    ]);
+    await centers.create(id: 'graph-center-a', name: 'مرکز الف');
+    await centers.create(id: 'graph-center-b', name: 'مرکز ب');
+    await centers.linkProject('graph-center-a', 'graph-project');
+    await centers.linkProject('graph-center-b', 'graph-project');
+    await categories.createCategory('دسته گراف');
+    final category = (await categories.loadCategoryOptions()).single;
+    await categoryLinks.linkCategory('graph-project', category.id);
+
+    final loaded = (await projects.load()).single;
+    expect(loaded.centerIds, <String>['graph-center-a', 'graph-center-b']);
+    expect(loaded.categoryIds, <String>[category.id]);
+
+    // A normal Project edit must not replace or duplicate independently-owned
+    // graph edges; the same projection is returned after the edit.
+    await projects.upsert(<ProjectPlan>[
+      loaded.copyWith(title: 'پروژه گراف ویرایش‌شده'),
+    ]);
+    final edited = (await projects.load()).single;
+    expect(edited.title, 'پروژه گراف ویرایش‌شده');
+    expect(edited.centerIds, <String>['graph-center-a', 'graph-center-b']);
+    expect(edited.categoryIds, <String>[category.id]);
+    expect(await centers.centerIdsForProject('graph-project'),
+        <String>['graph-center-a', 'graph-center-b']);
+    expect(await categoryLinks.categoryIdsForProject('graph-project'),
+        <String>[category.id]);
   });
 }

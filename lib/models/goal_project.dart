@@ -6,9 +6,13 @@ class ProjectPlan {
     this.isArchived = false,
     Iterable<String>? itemIds,
     bool? itemIdsSpecified,
+    Iterable<String> centerIds = const <String>[],
+    Iterable<String> categoryIds = const <String>[],
     Map<String, dynamic> legacyFields = const {},
   })  : itemIds = List.unmodifiable(itemIds ?? const <String>[]),
         itemIdsSpecified = itemIdsSpecified ?? itemIds != null,
+        centerIds = List.unmodifiable(centerIds),
+        categoryIds = List.unmodifiable(categoryIds),
         legacyFields = Map.unmodifiable(Map<String, dynamic>.from(legacyFields));
 
   final String id;
@@ -35,6 +39,14 @@ class ProjectPlan {
   /// an explicit empty list means remove this Project's edges.
   final bool itemIdsSpecified;
 
+  /// Read-only projection of canonical Center↔Project edges loaded from
+  /// center_projects. Relationship writes remain owned by CenterStore.
+  final List<String> centerIds;
+
+  /// Read-only projection of canonical Project↔Category edges loaded from
+  /// project_categories. Relationship writes remain owned by ProjectCategoryStore.
+  final List<String> categoryIds;
+
   /// Unknown fields from older Project/backup envelopes survive round-trips.
   final Map<String, dynamic> legacyFields;
 
@@ -49,6 +61,8 @@ class ProjectPlan {
     bool? isArchived,
     Iterable<String>? itemIds,
     bool? itemIdsSpecified,
+    Iterable<String>? centerIds,
+    Iterable<String>? categoryIds,
     Map<String, dynamic>? legacyFields,
   }) {
     return ProjectPlan(
@@ -58,6 +72,8 @@ class ProjectPlan {
       isArchived: isArchived ?? this.isArchived,
       itemIds: itemIds ?? this.itemIds,
       itemIdsSpecified: itemIdsSpecified ?? (itemIds != null ? true : this.itemIdsSpecified),
+      centerIds: centerIds ?? this.centerIds,
+      categoryIds: categoryIds ?? this.categoryIds,
       legacyFields: legacyFields ?? this.legacyFields,
     );
   }
