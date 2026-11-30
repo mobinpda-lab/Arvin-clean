@@ -598,14 +598,27 @@ class TaskStore {
     });
   }
 
+  Future<String?> _canonicalCenterId(QueryExecutor executor, String? requestedId) async {
+    final id = requestedId?.trim();
+    if (id == null || id.isEmpty) return null;
+    final rows = await executor.runSelect(
+      'SELECT id FROM centers WHERE id = ?',
+      <Object?>[id],
+    );
+    // Keep unresolved legacy IDs in the compatibility envelope; never create
+    // a dangling FK or silently manufacture a Center during Task persistence.
+    return rows.isEmpty ? null : id;
+  }
+
   Future<void> _insertNewTask(QueryExecutor executor, Task task) async {
     final rows = await executor.runSelect('SELECT COALESCE(MAX(storage_ordinal), -1) + 1 AS next_ordinal FROM tasks', const []);
     final ordinal = (rows.single['next_ordinal'] as num).toInt();
+    final centerId = await _canonicalCenterId(executor, task.centerId);
     await executor.runInsert(
       '''INSERT INTO tasks (id, storage_ordinal, title, description, created_at, updated_at, due_date,
          category, notebook_kind, priority, archived, trashed, completed, completed_at,
-         is_favorite, recurrence_json, legacy_payload_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+         is_favorite, recurrence_json, legacy_payload_json, center_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       <Object?>[
         task.id, ordinal, task.title, task.description, task.createdAt?.toIso8601String(),
         task.updatedAt?.toIso8601String(), task.dueDateStorageValue, task.category,
@@ -613,7 +626,7 @@ class TaskStore {
         task.trashed ? 1 : 0, task.completed ? 1 : 0, task.completedAt?.toIso8601String(),
         task.isFavorite ? 1 : 0,
         task.recurrence == null ? null : jsonEncode(task.recurrence!.toJson()),
-        jsonEncode(_canonicalEnvelope(task)),
+        jsonEncode(_canonicalEnvelope(task)), centerId,
       ],
     );
     await _writeRelations(executor, task);
@@ -898,6 +911,11 @@ class TaskStore {
     envelope['createdAt'] = row['created_at'];
     envelope['updatedAt'] = row['updated_at'];
     envelope['dueDate'] = row['due_date'];
+    // SQL is authoritative for resolved Center relationships. Unresolved
+    // legacy values remain in the envelope until the user explicitly changes them.
+    if (row['center_id'] is String && (row['center_id'] as String).isNotEmpty) {
+      envelope['centerId'] = row['center_id'];
+    }
     envelope['category'] = row['category'];
     envelope['notebookKind'] = row['notebook_kind'];
     envelope['priority'] = row['priority'];
@@ -1107,8 +1125,8 @@ class TaskStore {
           '''INSERT INTO tasks (
             id, storage_ordinal, title, description, created_at, updated_at, due_date,
             category, notebook_kind, priority, archived, trashed, completed, completed_at,
-            is_favorite, recurrence_json, legacy_payload_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            is_favorite, recurrence_json, legacy_payload_json, center_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
           <Object?>[
             task.id,
             ordinal,
@@ -1127,6 +1145,7 @@ class TaskStore {
             task.isFavorite ? 1 : 0,
             legacyRecurrencePayloads[task.id],
             jsonEncode(envelope),
+            await _canonicalCenterId(executor, task.centerId),
           ],
         );
         await _writeRelations(executor, task);
@@ -1172,7 +1191,7 @@ class TaskStore {
   }) {
     final knownKeys = <String>{
       'id', 'title', 'description', 'createdAt', 'updatedAt', 'dueDate',
-      'followUpEnabled', 'followUpDate', 'tags', 'category', 'checklist',
+      'centerId', 'followUpEnabled', 'followUpDate', 'tags', 'category', 'checklist',
       'checklistOccurrences', 'occurrenceHistory', 'notebookKind', 'reminderDate', 'priority', 'archived', 'trashed',
       'completed', 'completedAt', 'isFavorite', 'isSelectedForToday', 'focusDate', 'templateTaskId', 'followUps', 'recurrence', 'people',
       'taskReminders', 'legacyFollowUpMetadata',
