@@ -188,6 +188,11 @@ void main() {
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
+    expect(
+      find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await tester.pump(const Duration(seconds: 1));
