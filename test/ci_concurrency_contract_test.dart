@@ -15,7 +15,7 @@ void main() {
       device,
       contains(r'github.event.pull_request.number || github.ref_name'),
     );
-    expect(build, contains('branches: [main, master]'));
+    expect(build, contains('branches: [main, master, recovery-02/main-based-integration]'));
     expect(build, contains('types: [opened, synchronize, reopened]'));
     expect(build, isNot(contains('ready_for_review')));
     expect(device, contains('branches: [main, master]'));
