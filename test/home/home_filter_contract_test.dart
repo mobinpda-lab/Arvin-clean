@@ -268,7 +268,7 @@ void main() {
 
     expect(find.text('کار مرکز ب'), findsOneWidget);
     expect(find.text('کار مرکز الف'), findsNothing);
-    expect(find.byKey(const ValueKey('home-filter-chip-center-search-b')), findsNothing);
+    expect(find.text('مرکز ب'), findsOneWidget); // Applied Center chip remains visible.
   });
 
 }
