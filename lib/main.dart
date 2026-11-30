@@ -1358,6 +1358,8 @@ class _HomePageState extends State<HomePage> {
       tasks: tasks,
     );
     if (!mounted) return null;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return null;
     String? selectedProjectId = editorContext.selectedProjectId;
     final rawTitle = reminder.title.split(' • ').first.trim();
     final task = await showDialog<Task>(
@@ -1367,6 +1369,7 @@ class _HomePageState extends State<HomePage> {
         initialDescription: reminder.description,
         initialDueDate: reminder.date,
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1419,12 +1422,15 @@ class _HomePageState extends State<HomePage> {
       tasks: tasks,
     );
     if (!mounted) return null;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return null;
     String? selectedProjectId = editorContext.selectedProjectId;
     final task = await showDialog<Task>(
       context: context,
       builder: (_) => ArvinTaskEditorDialog(
         initialDueDate: DateTime(date.year, date.month, date.day),
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1484,6 +1490,8 @@ class _HomePageState extends State<HomePage> {
 
     final editorContext = await wave2ProductFastTrack.prepareEditor(tasks: tasks);
     if (!mounted) return;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return;
     String? selectedProjectId = editorContext.selectedProjectId;
 
     await showModalBottomSheet<void>(
@@ -1510,6 +1518,7 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => ArvinTaskEditorDialog(
               task: draft,
               projects: editedContext.projects,
+              centers: availableCenters,
               selectedProjectId: selectedProjectId ?? editedContext.selectedProjectId,
               onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1575,12 +1584,15 @@ class _HomePageState extends State<HomePage> {
       task: old,
     );
     if (!mounted) return;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return;
     String? selectedProjectId = editorContext.selectedProjectId;
     final edited = await showDialog<Task>(
       context: context,
       builder: (_) => ArvinTaskEditorDialog(
         task: old,
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
