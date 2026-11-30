@@ -914,8 +914,11 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
                 allLabel: 'همه مراکز',
                 accentColor: ArvinColors.primary,
                 options: <MapEntry<String, String>>[
-                  for (final center in widget.centers.where((item) => !item.isArchived))
-                    MapEntry(center.id, center.name),
+                  for (final center in widget.centers)
+                    MapEntry(
+                      center.id,
+                      center.isArchived ? '${center.name} (بایگانی‌شده)' : center.name,
+                    ),
                   const MapEntry(reportNoCenterFilterOption, 'بدون مرکز'),
                 ],
                 selected: _centerIds,
