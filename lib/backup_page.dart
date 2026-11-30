@@ -655,6 +655,27 @@ class _BackupPageState extends State<BackupPage> {
               ),
             ),
           ),
+          if (!encryptBackup) ...[
+            const SizedBox(height: 8),
+            Card(
+              key: const Key('plaintext_backup_warning'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Icon(Icons.warning_amber_rounded),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'هشدار امنیتی: فایل پشتیبان در این حالت به‌صورت Plaintext (متنِ بدون رمزگذاری) ذخیره می‌شود و هر فردی که به فایل دسترسی داشته باشد ممکن است محتوای آن را بخواند. برای محافظت از فایل، رمزگذاری را فعال کنید.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (encryptBackup) ...[
             const SizedBox(height: 8),
             Card(
