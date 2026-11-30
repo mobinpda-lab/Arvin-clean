@@ -13,6 +13,8 @@ import 'backup_manager.dart';
 import 'backup_schedule_page.dart';
 import 'backup_schedule.dart';
 import 'calendar_page.dart';
+import 'center_management_page.dart';
+import 'person_directory_page.dart';
 import 'calendar_integration_settings_page.dart';
 import 'models/center.dart' as arvin_center;
 import 'models/goal_project.dart';
@@ -2798,6 +2800,22 @@ class _HomePageState extends State<HomePage> {
                     .pop(_HomeMoreAction.report),
               ),
               ListTile(
+                key: const ValueKey('home-more-centers'),
+                leading: const Icon(Icons.business_outlined),
+                title: const Text('مدیریت مراکز'),
+                subtitle: const Text('مراکز و ارتباط آن‌ها با پروژه‌ها'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.centers),
+              ),
+              ListTile(
+                key: const ValueKey('home-more-people'),
+                leading: const Icon(Icons.people_outline),
+                title: const Text('دفترچه اشخاص'),
+                subtitle: const Text('مدیریت اشخاص و سوابق ارتباط'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.people),
+              ),
+              ListTile(
                 leading: const Icon(Icons.settings_outlined),
                 title: const Text('تنظیمات'),
                 onTap: () =>
@@ -2841,6 +2859,16 @@ class _HomePageState extends State<HomePage> {
         return;
       case _HomeMoreAction.backup:
         await _backupMenu();
+        return;
+      case _HomeMoreAction.centers:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CenterManagementPage()),
+        );
+        return;
+      case _HomeMoreAction.people:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const PersonDirectoryPage()),
+        );
         return;
       case _HomeMoreAction.settings:
         await _openPrimarySettings();
@@ -3377,6 +3405,8 @@ enum _HomeMoreAction {
   archive,
   trash,
   backup,
+  centers,
+  people,
   settings,
   nextAction,
   about,
