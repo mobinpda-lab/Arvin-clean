@@ -219,7 +219,10 @@ void main() {
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
     expect(
-      find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      find.descendant(
+        of: find.byKey(const Key('restore_plaintext_warning')),
+        matching: find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      ),
       findsOneWidget,
     );
 
