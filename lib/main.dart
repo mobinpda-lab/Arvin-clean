@@ -1004,63 +1004,79 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showCenterFilterSheet() async {
+    String search = '';
     final selected = <String>{..._centerFilters};
     await HomeFilterSheet.show<void>(
       context,
       title: 'انتخاب مرکز',
       accent: ArvinColors.primary,
       child: StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * .58,
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.all_inclusive_rounded, color: ArvinColors.primary),
-                title: const Text('همه مراکز'),
-                trailing: Icon(selected.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.primary),
-                onTap: () => setSheetState(selected.clear),
-              ),
-              CheckboxListTile(
-                value: selected.contains(_noCenterFilter),
-                activeColor: ArvinColors.primary,
-                title: const Text('بدون مرکز'),
-                onChanged: (checked) => setSheetState(() {
-                  if (checked == true) selected.add(_noCenterFilter);
-                  else selected.remove(_noCenterFilter);
-                }),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final center in centers)
-                      CheckboxListTile(
-                        value: selected.contains(center.id),
-                        activeColor: ArvinColors.primary,
-                        title: Text(center.name),
-                        secondary: const Icon(Icons.business_outlined, color: ArvinColors.primary),
-                        onChanged: (checked) => setSheetState(() {
-                          if (checked == true) selected.add(center.id);
-                          else selected.remove(center.id);
-                        }),
-                      ),
-                  ],
+        builder: (sheetContext, setSheetState) {
+          final filteredCenters = centers
+              .where((center) => center.name.toLowerCase().contains(search.trim().toLowerCase()))
+              .toList(growable: false);
+          return SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * .58,
+            child: Column(
+              children: [
+                TextField(
+                  key: const ValueKey('home-center-filter-search'),
+                  onChanged: (value) => setSheetState(() => search = value),
+                  decoration: const InputDecoration(
+                    hintText: 'جستجو در مراکز...',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
                 ),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _centerFilters
-                      ..clear()
-                      ..addAll(selected);
-                  });
-                  Navigator.of(sheetContext).pop();
-                },
-                icon: const Icon(Icons.check_rounded),
-                label: const Text('اعمال فیلتر'),
-              ),
-            ],
-          ),
-        ),
+                ListTile(
+                  leading: const Icon(Icons.all_inclusive_rounded, color: ArvinColors.primary),
+                  title: const Text('همه مراکز'),
+                  trailing: Icon(selected.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.primary),
+                  onTap: () => setSheetState(selected.clear),
+                ),
+                CheckboxListTile(
+                  value: selected.contains(_noCenterFilter),
+                  activeColor: ArvinColors.primary,
+                  title: const Text('بدون مرکز'),
+                  onChanged: (checked) => setSheetState(() {
+                    if (checked == true) selected.add(_noCenterFilter);
+                    else selected.remove(_noCenterFilter);
+                  }),
+                ),
+                Expanded(
+                  child: filteredCenters.isEmpty
+                      ? const Center(child: Text('مرکزی پیدا نشد'))
+                      : ListView(
+                          children: [
+                            for (final center in filteredCenters)
+                              CheckboxListTile(
+                                value: selected.contains(center.id),
+                                activeColor: ArvinColors.primary,
+                                title: Text(center.name),
+                                secondary: const Icon(Icons.business_outlined, color: ArvinColors.primary),
+                                onChanged: (checked) => setSheetState(() {
+                                  if (checked == true) selected.add(center.id);
+                                  else selected.remove(center.id);
+                                }),
+                              ),
+                          ],
+                        ),
+                ),
+                FilledButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _centerFilters
+                        ..clear()
+                        ..addAll(selected);
+                    });
+                    Navigator.of(sheetContext).pop();
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('اعمال فیلتر'),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

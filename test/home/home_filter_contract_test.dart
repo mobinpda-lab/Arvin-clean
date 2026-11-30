@@ -224,4 +224,51 @@ void main() {
     expect(find.text('کار مرکز ب با برچسب ب'), findsNothing);
   });
 
+  testWidgets('Home Center filter searches Persian Center names before applying selection',
+      (tester) async {
+    await TaskStore.resetTestDatabase();
+    addTearDown(() => TaskStore.resetTestDatabase());
+    SharedPreferences.setMockInitialValues({});
+    final timestamp = DateTime.utc(2026, 11, 30);
+    await CenterStore().upsert(<domain.Center>[
+      domain.Center(
+        id: 'center-search-a',
+        name: 'مرکز الف',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+      domain.Center(
+        id: 'center-search-b',
+        name: 'مرکز ب',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      ),
+    ]);
+    await TaskStore().save(<Task>[
+      Task(id: 'center-search-task-a', title: 'کار مرکز الف', centerId: 'center-search-a'),
+      Task(id: 'center-search-task-b', title: 'کار مرکز ب', centerId: 'center-search-b'),
+    ]);
+
+    await tester.pumpWidget(const ArvinApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('home-center-filter-search'));
+    expect(search, findsOneWidget);
+    await tester.enterText(search, 'مرکز ب');
+    await tester.pumpAndSettle();
+    expect(find.text('مرکز ب'), findsOneWidget);
+    expect(find.text('مرکز الف'), findsNothing);
+
+    await tester.tap(find.text('مرکز ب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعمال فیلتر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('کار مرکز ب'), findsOneWidget);
+    expect(find.text('کار مرکز الف'), findsNothing);
+    expect(find.byKey(const ValueKey('home-filter-chip-center-search-b')), findsNothing);
+  });
+
 }
