@@ -793,3 +793,53 @@ void main() {
     expect(captured!.centerId, centerId);
   });
 }
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task',
+      (tester) async {
+    final captured = <Task>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-center-task',
+              now: () => timestamp,
+              centers: <domain.Center>[
+                domain.Center(
+                  id: 'quick-center-a',
+                  name: 'مرکز فروش',
+                  createdAt: timestamp,
+                  updatedAt: timestamp,
+                ),
+              ],
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز فروش').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'تماس با مشتری مرکز فروش',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-capture-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.id, 'quick-center-task');
+    expect(captured.single.title, 'تماس با مشتری مرکز فروش');
+    expect(captured.single.centerId, 'quick-center-a');
+  });
+
