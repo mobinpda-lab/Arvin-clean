@@ -724,3 +724,44 @@ This entry updates the existing ACC-CI-001, ACC-DEVICE-001, ARC-DATA-001 and DB-
 - Current HEAD does not configure per-shard `ARVIN_TRACE_OUTPUT` or always-upload a test-5 trace artifact; the Build artifact list contains only APKs and the separate aggregate trace artifact. The earlier per-shard trace implementation at `0426480...` is not active in current `build.yml`.
 - Next evidence action: restore privacy-safe per-shard trace output/upload on the same Build test shard, reproduce test-5, then repair the first proven incomplete operation. Keep existing assertions, six-shard selection, 10-minute test timeout and 20-second operation watchdog unchanged.
 - Status: ROOT CAUSE NOT VERIFIED; BACKUP ACCEPTANCE NOT ACCEPTED; NO-GO.
+
+
+---
+
+## LIVE SOURCE RECONCILIATION — 2026-11-30 — AUD-2026-11-30-001
+
+The older snapshots above are historical. Current canonical branch is PR #3495 / `recovery-02/main-based-integration`; code SHA audited: `6be012daa2415af1a8c2d263999a1dcb27d3fe8c`. Main is read-only at `45e4202b03a434459e4c021a04efa7e8396359db`.
+
+### Corrected implementation facts
+- Center model, CenterStore, Center Management and Center↔Project edge operations exist.
+- ProjectCategoryStore and ProjectStore.upsertWithCategories exist; TaskStore persists optional Center/Project/Category links and validates graph compatibility.
+- Task Editor exposes Center selection; Quick Capture does not; Task Detail does not show the linked Center.
+- ProjectStore still hydrates Task membership from legacy `project_items`; complete canonical graph hydration and consumer parity are not accepted.
+- Home filter enum contains Center, but the filter-sheet comment still specifies four dimensions and HomeFilterMembership has no Center matcher. End-to-end fifth filter remains open.
+- Notebook page/repository, Person Directory page and Report Center page exist. Notebook uses the canonical Category catalog; Report filters currently include Project/Category/Tag/Person but not Center.
+- No runtime Template implementation/store/page was found under `lib/` on this candidate.
+- Calendar Provider workflow and seven-scenario Device Smoke succeeded on code SHA 6be012d; real-phone acceptance and two-destination migration remain separate.
+- Production backup uses the existing encrypted portable JSON service. Independent SQLite A→B restore, repeated restore, rollback and full M2M parity remain unproven.
+
+### Current exact-SHA workflow snapshot — code SHA 6be012d
+- Build 46387904004: IN PROGRESS (Analyze + Debug/Release APK succeeded; six test shards and trace evidence pending).
+- Device Smoke 46387904112: SUCCESS (7 scenarios).
+- Calendar Provider 46387903952: SUCCESS.
+- Follow-up Persistence 46387903819: SUCCESS.
+- COMMAND 20-E 46387903802: storage-persistence SUCCESS; complete-evidence IN PROGRESS.
+- Governance 46387903875: SUCCESS.
+- Zero Dollar Environment Smoke 46387894169: environment verification FAILURE; not classified as product failure.
+
+### Active work — reuse these existing Issues
+- P0 CI/data safety: #2102, #3458, #3641.
+- P0 M2M/Center/Home/ontology: #3550, #2580.
+- P0 independent backup and encrypted timeout: #3619, #3671.
+- P0 installed-device regression: #1901.
+- P1 Reminder window: #3646.
+- P1 Repeat/Checklist architecture: #2254.
+- P1 Report Center: #2385.
+- Product-wide Calendar acceptance: #516 and #2102.
+
+The detailed ordered queue, IDs AUD-CI-001 through AUD-RELEASE-001, evidence boundaries and non-duplication rules are in `MASTER_EXECUTION_REGISTRY.md` (registration commit `df3c60a4d68ad839cdee90b9c966c57131ccc181`). Do not create parallel Issues or duplicate stores.
+
+PR #3463 is non-canonical (base is a non-Main feature branch); its changes must not be counted as accepted on PR #3495. Product acceptance remains NOT ACCEPTED; Release remains NO-GO.
