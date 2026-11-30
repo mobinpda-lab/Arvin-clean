@@ -186,6 +186,7 @@ void main() {
     };
 
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
@@ -196,6 +197,7 @@ void main() {
     );
 
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await tester.pumpAndSettle();
 
@@ -230,10 +232,12 @@ void main() {
     };
     failAfterTaskWrite = true;
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await tester.pumpAndSettle();
 
@@ -290,10 +294,12 @@ void main() {
     };
     failAfterCalendarLinkWrite = true;
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await tester.pumpAndSettle();
 
@@ -355,10 +361,12 @@ void main() {
     };
     failAfterSettingsWrite = true;
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await tester.pumpAndSettle();
 
