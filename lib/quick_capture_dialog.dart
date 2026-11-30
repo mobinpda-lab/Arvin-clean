@@ -525,7 +525,7 @@ Future<DateTime?> _pickCustomDue() async {
                         .map((center) => ArvinRollItem<String>(
                               value: center.id,
                               label: center.isArchived
-                                  ? '\${center.name} (بایگانی‌شده)'
+                                  ? '${center.name} (بایگانی‌شده)'
                                   : center.name,
                               icon: Icons.business_outlined,
                               color: center.isArchived
