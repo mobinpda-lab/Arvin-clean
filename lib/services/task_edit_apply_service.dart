@@ -16,6 +16,7 @@ class TaskEditApplyService {
     target.allDay = edited.allDay;
     target.tags = List<String>.of(edited.tags);
     target.category = edited.category;
+    target.centerId = edited.centerId;
     target.checklist = List<String>.of(edited.checklist);
     target.checklistEnabled = edited.checklistEnabled;
     // Per-occurrence checklist ticks belong to the existing canonical Task;
