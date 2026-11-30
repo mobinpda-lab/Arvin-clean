@@ -36,12 +36,7 @@ class _PersonDirectoryPageState extends State<PersonDirectoryPage> {
     super.dispose();
   }
 
-  String _normalize(String value) => value
-      .trim()
-      .toLowerCase()
-      .replaceAll('ي', 'ی')
-      .replaceAll('ك', 'ک')
-      .replaceAll(RegExp(r'\s+'), ' ');
+  String _normalize(String value) => PersonReference.normalizeDisplayName(value);
 
   List<PersonReference> get _visiblePeople {
     final query = _normalize(_search.text);

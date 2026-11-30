@@ -6,9 +6,10 @@ typedef PersonIdFactory = String Function();
 
 /// Task-facing People operations that reuse the existing canonical TaskStore.
 ///
-/// This service deliberately does not own a People repository, database, device
-/// Contacts provider, phone/email payload, or sync path. Person references live
-/// only inside the canonical Task JSON.
+/// Task links are stored in the canonical `task_people` relation with an offline
+/// `person_json` label snapshot; the editable directory is stored in `people`,
+/// and Follow-up links remain in `follow_up_people`. This service owns none of
+/// those stores and never creates a parallel People persistence path.
 class TaskPeopleService {
   TaskPeopleService({
     TaskStore? store,
@@ -53,7 +54,7 @@ class TaskPeopleService {
   }
 
   String _normalizeDisplayName(String value) =>
-      value.trim().replaceAll(RegExp(r'\\s+'), ' ').toLowerCase();
+      PersonReference.normalizeDisplayName(value);
 
   Future<Task> addLocalPerson({
     required String taskId,

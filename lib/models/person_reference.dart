@@ -35,6 +35,15 @@ class PersonReference {
   /// Offline-safe label for rendering the relation without provider access.
   final String displayName;
 
+  /// Shared comparison key for duplicate-name warnings across Task and directory flows.
+  /// Names remain labels only; this never creates or merges Person identities.
+  static String normalizeDisplayName(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'displayName': displayName,
