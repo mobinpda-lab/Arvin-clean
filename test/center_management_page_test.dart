@@ -62,6 +62,7 @@ void main() {
   ) async {
     try {
       final value = await waitForRealAsync(
+        tester,
         operation(),
         timeout: const Duration(seconds: 20),
         operation: 'Center database operation',
@@ -93,6 +94,7 @@ void main() {
   ) async {
     try {
       await waitForRealAsync(
+        tester,
         operation(),
         timeout: const Duration(seconds: 20),
         operation: 'Center database operation',
@@ -121,6 +123,7 @@ void main() {
       )));
     });
     await waitForRealAsync(
+      tester,
       loaded.future,
       timeout: const Duration(seconds: 20),
       operation: 'Center page did not report load completion',
