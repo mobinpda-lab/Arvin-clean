@@ -46,6 +46,7 @@ Future<T> _pumpFuture<T>(
 ) async {
   try {
     final value = await waitForRealAsync(
+      tester,
       operation(),
       timeout: const Duration(seconds: 20),
       operation: 'Home database operation',
@@ -71,6 +72,7 @@ Future<void> _pumpArvinApp(WidgetTester tester) async {
   });
   try {
     await waitForRealAsync(
+      tester,
       loaded.future,
       timeout: const Duration(seconds: 20),
       operation: 'Home did not report load completion',
