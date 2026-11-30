@@ -2030,3 +2030,32 @@ Product acceptance remains NOT ACCEPTED. Release remains NO-GO. No Main write, m
 - No migration implementation, schema, user data, production source, timeout, test selection or assertion strength was weakened. The old assertion was inconsistent with the approved Task→Category optional relation and with the migration code already in place.
 - This is a test-contract correction only. No local Flutter/Dart SDK is available in this environment; the change is COMMITTED / NOT YET VERIFIED. All CI evidence from source SHA `1b73d77866b5ba4d106158f4125e94b2cd698937` is historical and does not transfer.
 - Next: finish this docs-inclusive checkpoint, poll the exact new HEAD Build, all six quality shards, COMMAND 20-E, Device Smoke, Follow-up Persistence and Governance. Keep the separate failure-injection test errors and UI/Async timeouts open; do not infer they are fixed by this assertion correction.
+
+
+---
+
+## LIVE AUDIT — 2026-11-30 — code candidate 6be012d / registry commit df3c60a
+
+- Main HEAD: `45e4202b03a434459e4c021a04efa7e8396359db` (read-only).
+- Canonical route: PR #3495, branch `recovery-02/main-based-integration`, OPEN / DRAFT / UNMERGED.
+- Code candidate audited: `6be012daa2415af1a8c2d263999a1dcb27d3fe8c`.
+- Durable remaining-work register: `docs/project-continuity/MASTER_EXECUTION_REGISTRY.md`, audit ID prefix `AUD-*`, first registration commit `df3c60a4d68ad839cdee90b9c966c57131ccc181`.
+- PR #3463 is not the canonical route (its base is a non-Main feature branch); do not count its work as accepted on #3495.
+
+### Exact candidate evidence (only SHA 6be012d)
+- Build run 46387904004: IN PROGRESS. Analyze, Debug APK, Release APK and font packaging audit succeeded; all six test shards and trace evidence were still running.
+- Device Smoke run 46387904112: SUCCESS, seven scenarios.
+- Calendar Provider run 46387903952: SUCCESS.
+- Follow-up File Persistence run 46387903819: SUCCESS.
+- COMMAND 20-E run 46387903802: storage-persistence SUCCESS; complete-evidence IN PROGRESS.
+- Governance run 46387903875: SUCCESS.
+- Zero Dollar Environment Smoke run 46387894169: FAILURE at SDK/KVM/emulator environment verification; not a product-test failure.
+
+The documentation-only registry commit changes the branch SHA. The above results are historical evidence for code SHA 6be012d only; fetch the current PR HEAD and rerun required gates before claiming exact-head acceptance.
+
+### Current product disposition
+CenterStore, Center Management, ProjectCategoryStore, Task optional hierarchy persistence, Task Editor Center selector, Notebook repository/page, Person Directory page, Report Center and Calendar Provider services exist in the canonical branch. Their cross-product acceptance is incomplete. Quick Capture has no Center selector; Task Detail does not display the Center; Home Center filter is not proven end-to-end; ProjectStore still reads Task membership from legacy `project_items`; Project/Category/Center graph hydration and backup parity are incomplete. Report filters do not yet include Center. No runtime Template implementation was found under `lib/`.
+
+The complete source-backed remaining-work queue and existing Issue ownership are in MASTER_EXECUTION_REGISTRY.md under AUD-2026-11-30-001. Do not create duplicate Issues or stores.
+
+Product acceptance: NOT ACCEPTED. Release: NO-GO.
