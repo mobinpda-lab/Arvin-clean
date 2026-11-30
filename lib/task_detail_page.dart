@@ -18,6 +18,7 @@ class TaskDetailPage extends StatefulWidget {
     super.key,
     required this.task,
     this.projectTitle,
+    this.centerTitleForId,
     this.onEdit,
     this.onAddFollowUp,
     this.onEditFollowUp,
@@ -28,6 +29,7 @@ class TaskDetailPage extends StatefulWidget {
 
   final Task task;
   final String? projectTitle;
+  final String? Function(String? centerId)? centerTitleForId;
   final Future<Task?> Function(Task task)? onEdit;
   final Future<Task> Function(Task task, FollowUp followUp)? onAddFollowUp;
   final Future<FollowUp> Function(Task task, FollowUp followUp)? onEditFollowUp;
@@ -50,6 +52,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   static const _waitingService = WaitingForResponseService();
 
   late Task _task;
+
+  String? get _resolvedCenterTitle {
+    final resolver = widget.centerTitleForId;
+    return resolver == null ? null : resolver(_task.centerId);
+  }
 
   /// The detail screen presents the canonical TaskReminder collection.
   /// A pre-migration singular date remains visible only until its legacy
@@ -243,7 +250,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             Text(_task.description.trim(), key: const ValueKey('task-detail-description'), style: const TextStyle(color: Color(0xFF55566B), height: 1.55)),
           ],
           const SizedBox(height: 12),
-          if (_task.category?.trim().isNotEmpty == true || _task.tags.isNotEmpty || widget.projectTitle?.trim().isNotEmpty == true) ...[
+          if (_task.category?.trim().isNotEmpty == true ||
+              _task.tags.isNotEmpty ||
+              widget.projectTitle?.trim().isNotEmpty == true ||
+              _resolvedCenterTitle?.trim().isNotEmpty == true) ...[
             TaxonomyIconRow(
               project: widget.projectTitle,
               category: _task.category,
@@ -258,6 +268,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             children: [
               if (_task.category?.trim().isNotEmpty == true)
                 _badge(_task.category!.trim(), ArvinColors.category, icon: Icons.folder_outlined),
+              if (_resolvedCenterTitle?.trim().isNotEmpty == true)
+                _badge(
+                  _resolvedCenterTitle!.trim(),
+                  ArvinColors.primary,
+                  icon: Icons.business_outlined,
+                ),
               if (_task.priority != TaskPriority.none)
                 _badge(
                   switch (_task.priority) {

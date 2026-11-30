@@ -442,7 +442,7 @@ class _HomePageState extends State<HomePage> {
         try {
           final value = await arvinTraceFutureFactory('home.task_store_load', () => taskStore.load());
           final loadedProjects = await arvinTraceFutureFactory('home.project_store_load', () => projectStore.load());
-          final loadedCenters = await arvinTraceFutureFactory('home.center_store_load', () => centerStore.load(includeArchived: false));
+          final loadedCenters = await arvinTraceFutureFactory('home.center_store_load', () => centerStore.load(includeArchived: true));
           if (!mounted) return;
           await arvinTraceOperation<void>('home.state_update', () async {
             if (!mounted) return;
@@ -1766,6 +1766,13 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => TaskDetailPage(
           task: task,
           projectTitle: _projectTitleForTask(task),
+          centerTitleForId: (centerId) {
+            if (centerId == null) return null;
+            for (final center in centers) {
+              if (center.id == centerId) return center.name;
+            }
+            return 'مرکز حذف‌شده';
+          },
           onEdit: _editFromDetail,
           onAddFollowUp: _addFollowUpFromDetail,
           onComplete: _completeFromDetail,
