@@ -351,14 +351,35 @@ class _BackupPageState extends State<BackupPage> {
     int taskCount, {
     required bool hasSettings,
     required bool hasCalendarLinks,
+    required bool isPlaintext,
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: const Text('تأیید بازیابی'),
-        content: Text(
-          'از $taskCount مورد موجود در پشتیبان، ابتدا اطلاعات فعلی با فایل بر اساس شناسه‌های اصلی مقایسه می‌شود. موارد هم‌شناسه به‌روز می‌شوند، موارد موجود در پشتیبان اضافه می‌شوند و مواردی که فقط روی این دستگاه هستند حفظ می‌شوند؛ عنوان یا تاریخ مبنای تطبیق نیست.${hasSettings ? ' فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.' : ' چون این فایل تنظیمات ندارد، تنظیمات فعلی حفظ می‌شوند.'}${hasCalendarLinks ? ' پیوندهای تقویم ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند.' : ' پیوندهای فعلیِ تقویم حفظ می‌شوند.'} پیش از تغییر، از اطلاعات فعلی پشتیبان اضطراری ساخته می‌شود.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'از $taskCount مورد موجود در پشتیبان، ابتدا اطلاعات فعلی با فایل بر اساس شناسه‌های اصلی مقایسه می‌شود. موارد هم‌شناسه به‌روز می‌شوند، موارد موجود در پشتیبان اضافه می‌شوند و مواردی که فقط روی این دستگاه هستند حفظ می‌شوند؛ عنوان یا تاریخ مبنای تطبیق نیست.${hasSettings ? ' فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.' : ' چون این فایل تنظیمات ندارد، تنظیمات فعلی حفظ می‌شوند.'}${hasCalendarLinks ? ' پیوندهای تقویم ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند.' : ' پیوندهای فعلیِ تقویم حفظ می‌شوند.'} پیش از تغییر، از اطلاعات فعلی پشتیبان اضطراری ساخته می‌شود.',
+            ),
+            if (isPlaintext) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('restore_plaintext_warning'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(dialogContext).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'هشدار امنیتی: این فایل پشتیبان Plaintext (متنِ بدون رمزگذاری) است. محتوای آن بدون رمز قابل خواندن است. فقط در صورت اعتماد به فایل و پذیرش این خطر، بازیابی را ادامه دهید.',
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
@@ -421,6 +442,7 @@ class _BackupPageState extends State<BackupPage> {
         candidate.tasks.length,
         hasSettings: candidate.settings != null,
         hasCalendarLinks: candidate.calendarLinks != null,
+        isPlaintext: passphrase == null,
       );
       if (!confirmed || !mounted) return;
 
