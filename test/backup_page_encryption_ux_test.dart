@@ -79,12 +79,18 @@ void _installStorageRunner(WidgetTester tester) {
 }
 
 Future<void> _runAsyncAction(
+  WidgetTester tester,
   Future<void> Function() action,
 ) async {
-  // Native test I/O must use the same serialized Runner owner as stores.
-  // Calling tester.runAsync here can re-enter the runner installed above.
-  await TaskStorageLock.synchronized<void>(
-    () => action().timeout(const Duration(seconds: 30)),
+  // The storage Runner owns tester.runAsync; pump FakeAsync until the lock
+  // publishes its completion after Runner release.
+  await waitForRealAsync(
+    tester,
+    TaskStorageLock.synchronized<void>(
+      () => action().timeout(const Duration(seconds: 30)),
+    ),
+    timeout: const Duration(seconds: 30),
+    operation: 'Backup setup storage operation',
   );
 }
 
@@ -93,6 +99,7 @@ Future<T> _pumpFuture<T>(
   Future<T> Function() operation,
 ) async {
   final value = await waitForRealAsync(
+    tester,
     operation(),
     timeout: const Duration(seconds: 20),
     operation: 'Backup database operation',
@@ -106,6 +113,7 @@ Future<void> _pumpFutureVoid(
   Future<void> Function() operation,
 ) async {
   await waitForRealAsync(
+    tester,
     operation(),
     timeout: const Duration(seconds: 20),
     operation: 'Backup database operation',
@@ -119,6 +127,7 @@ Future<void> _pumpUntilComplete(
   required String operation,
 }) async {
   await waitForRealAsync(
+    tester,
     completion.future,
     timeout: const Duration(seconds: 20),
     operation: operation,
@@ -144,7 +153,7 @@ void main() {
       eventId: 'event-1',
       lastSyncedFingerprint: 'fingerprint-1',
     );
-    await _runAsyncAction(() => ExternalCalendarLinkStore().save([link]));
+    await _runAsyncAction(tester, () => ExternalCalendarLinkStore().save([link]));
     await tester.pumpWidget(_app(
       service: service,
       onBackupComplete: () {
