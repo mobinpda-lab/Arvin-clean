@@ -1,5 +1,4 @@
 import 'package:arvin/models/center.dart' as domain;
-import 'package:arvin/services/task_report_filter.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/report_center_page.dart';
@@ -363,8 +362,18 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-a')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-center-report-center-b')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-b')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-center-__report_no_center__')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.byKey(const ValueKey('report-filter-center-__report_no_center__')));
     await tester.pumpAndSettle();
 
