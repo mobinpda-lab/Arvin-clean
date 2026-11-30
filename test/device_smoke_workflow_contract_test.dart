@@ -81,7 +81,7 @@ void main() {
     expect(workflow, contains('Upload Android smoke screenshot evidence'));
     expect(
       workflow,
-      contains("if: always() && (matrix.scenario == 'home' || matrix.scenario == 'quick-capture' || matrix.scenario == 'people')"),
+      contains("if: always() && (matrix.scenario == 'home' || matrix.scenario == 'quick-capture' || matrix.scenario == 'people' || matrix.scenario == 'reminder-window')"),
     );
     expect(workflow, contains('actions/upload-artifact@v5'));
     expect(workflow, contains(r'arvin-device-smoke-${{ matrix.scenario }}-${{ env.TARGET_SHA }}'));
