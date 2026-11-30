@@ -75,6 +75,29 @@ class _FileBackedBackupService extends ArvinBackupService {
   }
 }
 
+Future<void> _pumpUntilVisible(
+  WidgetTester tester,
+  Finder finder, {
+  required String operation,
+}) async {
+  for (var attempt = 0; attempt < 100; attempt += 1) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  fail('Timed out waiting for $operation');
+}
+
+Future<void> _pumpUntilRestoreIdle(WidgetTester tester) async {
+  final restoreButton = find.byKey(const Key('restore_plain_backup_button'));
+  for (var attempt = 0; attempt < 600; attempt += 1) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.widget<OutlinedButton>(restoreButton).onPressed != null) {
+      return;
+    }
+  }
+  fail('Timed out waiting for the restore operation to finish');
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -188,7 +211,11 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
     expect(
@@ -197,9 +224,9 @@ void main() {
     );
 
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await _pumpUntilRestoreIdle(tester);
 
     final restored = await TaskStore().load();
     expect(restored.single.id, 'legacy-runtime');
@@ -234,12 +261,16 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await _pumpUntilRestoreIdle(tester);
 
     final rolledBack = await TaskStore().load();
     expect(rolledBack, hasLength(1));
@@ -296,12 +327,16 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await _pumpUntilRestoreIdle(tester);
 
     final lateRolledBackTasks = await TaskStore().load();
     expect(lateRolledBackTasks, hasLength(1));
@@ -363,12 +398,16 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pumpAndSettle();
+    await _pumpUntilRestoreIdle(tester);
 
     expect((await TaskStore().load()).map((task) => task.id), ['old-late-runtime']);
     expect(
