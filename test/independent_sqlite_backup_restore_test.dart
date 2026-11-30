@@ -570,6 +570,10 @@ void main() {
       await storage(taskA.savePeopleDirectory(sourceTask.people), 'Save source People');
       await storage(taskA.createCategory('دسته پشتیبان'), 'Create source Category');
       await storage(taskA.createTag('برچسب پشتیبان'), 'Create source Tag');
+      await storage(
+        taskA.createTag('برچسب مستقل بدون کار'),
+        'Create unused source Tag catalog entry',
+      );
       final sourceProject = ProjectPlan(
         id: 'restore-project-a',
         title: 'پروژه نسخه پشتیبان',
@@ -651,6 +655,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
+      expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
       expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await waitForRealAsync(
@@ -669,6 +675,11 @@ void main() {
       expect(restored.checklist, sourceTask.checklist);
       expect(restored.followUps.single.id, 'restore-follow-up-a');
       expect(restored.followUps.single.personIds, ['restore-person-a']);
+      expect(restored.tags, ['برچسب پشتیبان']);
+      expect(
+        await storage(taskB.loadTags(), 'Verify restored Tag catalog'),
+        containsAll(['برچسب پشتیبان', 'برچسب مستقل بدون کار']),
+      );
       expect(
         (await storage(taskB.loadPeopleDirectory(), 'Verify restored People'))
             .map((person) => person.id),
