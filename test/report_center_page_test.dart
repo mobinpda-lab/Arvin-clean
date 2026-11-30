@@ -342,10 +342,29 @@ void main() {
             ),
           ],
           tasks: [
-            Task(id: 'report-task-a', title: 'کار مرکز الف', centerId: 'report-center-a', category: 'عملیاتی'),
-            Task(id: 'report-task-b', title: 'کار مرکز ب', centerId: 'report-center-b', category: 'عملیاتی'),
-            Task(id: 'report-task-none', title: 'کار بدون مرکز', category: 'عملیاتی'),
-            Task(id: 'report-task-other', title: 'کار خارج از دسته', centerId: 'report-center-a', category: 'شخصی'),
+            Task(
+              id: 'report-task-a',
+              title: 'کار مرکز الف',
+              centerId: 'report-center-a',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-b',
+              title: 'کار مرکز ب',
+              centerId: 'report-center-b',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-none',
+              title: 'کار بدون مرکز',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-other',
+              title: 'کار خارج از دسته',
+              centerId: 'report-center-a',
+              category: 'شخصی',
+            ),
           ],
         ),
       ),
@@ -353,6 +372,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('report-filter-section-مرکز')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.byKey(const ValueKey('report-filter-section-مرکز')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
