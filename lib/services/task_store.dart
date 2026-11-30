@@ -48,7 +48,9 @@ class TaskStore {
       final executor = _database;
       await _ensureReady();
       final rows = await executor.runSelect(
-        'SELECT name FROM taxonomy_categories ORDER BY name',
+        '''SELECT name FROM taxonomy_categories
+           UNION SELECT name FROM categories
+           ORDER BY name''',
         const [],
       );
       return rows.map((row) => row['name'] as String).toList(growable: false);
@@ -263,10 +265,7 @@ class TaskStore {
     return TaskStorageLock.synchronized<String>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[name, DateTime.now().toIso8601String()],
-      );
+      await _canonicalCategoryId(executor, name);
       return name;
     });
   }
@@ -309,10 +308,7 @@ class TaskStore {
       await executor.runCustom('BEGIN');
       try {
         for (final category in normalizedCategories) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
-          );
+          await _canonicalCategoryId(executor, category);
         }
         for (final tag in normalizedTags) {
           await executor.runInsert(
@@ -610,15 +606,57 @@ class TaskStore {
     return rows.isEmpty ? null : id;
   }
 
+  /// Resolves the canonical Category identity shared by Task and Project.
+  /// The legacy text catalog remains mirrored until its consumers are retired.
+  Future<String?> _canonicalCategoryId(QueryExecutor executor, String? requestedName) async {
+    final name = requestedName?.trim();
+    if (name == null || name.isEmpty) return null;
+    final existing = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+      <Object?>[name, name],
+    );
+    if (existing.isNotEmpty) {
+      await executor.runInsert(
+        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+        <Object?>[name, DateTime.now().toIso8601String()],
+      );
+      return existing.single['id'] as String;
+    }
+    final ordinalRows = await executor.runSelect(
+      'SELECT COALESCE(MAX(storage_ordinal), -1) + 1 AS next_ordinal FROM categories',
+      const [],
+    );
+    final ordinal = (ordinalRows.single['next_ordinal'] as num).toInt();
+    final now = DateTime.now().toIso8601String();
+    final id = 'legacy-category-${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}';
+    await executor.runInsert(
+      '''INSERT OR IGNORE INTO categories
+         (id, name, legacy_name, storage_ordinal, is_archived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?)''',
+      <Object?>[id, name, name, ordinal, now, now],
+    );
+    await executor.runInsert(
+      'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+      <Object?>[name, now],
+    );
+    final resolved = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+      <Object?>[name, name],
+    );
+    if (resolved.isEmpty) throw StateError('Canonical Category could not be created: $name');
+    return resolved.single['id'] as String;
+  }
+
   Future<void> _insertNewTask(QueryExecutor executor, Task task) async {
     final rows = await executor.runSelect('SELECT COALESCE(MAX(storage_ordinal), -1) + 1 AS next_ordinal FROM tasks', const []);
     final ordinal = (rows.single['next_ordinal'] as num).toInt();
     final centerId = await _canonicalCenterId(executor, task.centerId);
+    final categoryId = await _canonicalCategoryId(executor, task.category);
     await executor.runInsert(
       '''INSERT INTO tasks (id, storage_ordinal, title, description, created_at, updated_at, due_date,
          category, notebook_kind, priority, archived, trashed, completed, completed_at,
-         is_favorite, recurrence_json, legacy_payload_json, center_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+         is_favorite, recurrence_json, legacy_payload_json, center_id, category_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       <Object?>[
         task.id, ordinal, task.title, task.description, task.createdAt?.toIso8601String(),
         task.updatedAt?.toIso8601String(), task.dueDateStorageValue, task.category,
@@ -626,15 +664,10 @@ class TaskStore {
         task.trashed ? 1 : 0, task.completed ? 1 : 0, task.completedAt?.toIso8601String(),
         task.isFavorite ? 1 : 0,
         task.recurrence == null ? null : jsonEncode(task.recurrence!.toJson()),
-        jsonEncode(_canonicalEnvelope(task)), centerId,
+        jsonEncode(_canonicalEnvelope(task)), centerId, categoryId,
       ],
     );
     await _writeRelations(executor, task);
-    final category = task.category?.trim();
-    if (category != null && category.isNotEmpty) {
-      await executor.runInsert('INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[category, DateTime.now().toIso8601String()]);
-    }
   }
 
   /// Updates only Task description metadata without rewriting relation tables.
@@ -1125,8 +1158,8 @@ class TaskStore {
           '''INSERT INTO tasks (
             id, storage_ordinal, title, description, created_at, updated_at, due_date,
             category, notebook_kind, priority, archived, trashed, completed, completed_at,
-            is_favorite, recurrence_json, legacy_payload_json, center_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            is_favorite, recurrence_json, legacy_payload_json, center_id, category_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
           <Object?>[
             task.id,
             ordinal,
@@ -1146,6 +1179,7 @@ class TaskStore {
             legacyRecurrencePayloads[task.id],
             jsonEncode(envelope),
             await _canonicalCenterId(executor, task.centerId),
+            await _canonicalCategoryId(executor, task.category),
           ],
         );
         await _writeRelations(executor, task);
