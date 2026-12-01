@@ -26,6 +26,8 @@ env:
 jobs:
   quality:
     # Draft PRs are valid product work and must receive real quality/build evidence.
+    # Bound a stuck Flutter test process; individual test/watchdog limits remain unchanged.
+    timeout-minutes: 60
     # Test execution is sharded across independent runners to reduce wall-clock time
     # without reducing coverage: every test shard is required by the quality gate.
     runs-on: ubuntu-latest
