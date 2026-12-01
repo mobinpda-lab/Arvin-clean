@@ -109,7 +109,9 @@ void main() {
         debugPrint('CALENDAR_DIAG_A: RESULT=TASK_NOT_FOUND_AFTER_LOAD');
       }
 
-      app.main();
+      // main() awaits notification-router initialization before runApp().
+      // Await it so the first widget assertion cannot race app startup.
+      await app.main();
       await tester.pumpAndSettle();
 
       final skipGuide = find.text('رد کردن');
