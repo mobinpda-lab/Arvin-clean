@@ -8,9 +8,9 @@
 
 This README is the navigation index. Live GitHub state is authoritative for branch heads, PR status, workflow runs and test evidence. Never reuse a stale SHA or report a PASS from another commit.
 
-## The nine active continuity authorities
+## Eight continuity authorities + one anti-forgetting index
 
-These nine files are the active continuity authorities. The Master Execution Registry is the anti-forgetting index; it points to the domain-specific canonical homes below and does not duplicate their contents.
+The eight canonical continuity authorities are the policy/domain sources below. The Master Execution Registry is a separate operational index: it points to these canonical homes, assigns stable execution IDs and records deduplication/next-action pointers. It is not a competing policy, requirements or defect database.
 
 1. [MASTER_GOVERNANCE.md](MASTER_GOVERNANCE.md) — governance, permissions and safety.
 2. [PRODUCT_DECISIONS.md](PRODUCT_DECISIONS.md) — current approved product and architecture decisions.
@@ -19,7 +19,9 @@ These nine files are the active continuity authorities. The Master Execution Reg
 5. [OPEN_ISSUES.md](OPEN_ISSUES.md) — verified blockers and unresolved work.
 6. [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) — dated implementation and evidence record.
 7. [HANDOFF.md](HANDOFF.md) — next safe actions.
-8. [MASTER_EXECUTION_REGISTRY.md](MASTER_EXECUTION_REGISTRY.md) — stable execution IDs, canonical-source pointers, deduplication gates and append-only checkpoints.\n9. [README.md](README.md) — this navigation index.
+8. [README.md](README.md) — this navigation index.
+
+**Anti-forgetting index:** [MASTER_EXECUTION_REGISTRY.md](MASTER_EXECUTION_REGISTRY.md) — stable execution IDs, canonical-source pointers, deduplication gates and append-only checkpoints.
 
 All other specifications, ADRs, audit files, ledgers, root agent files and historical snapshots are supporting references only. Detailed requirements remain in REV10-MASTER-REQUIREMENT-LEDGER.md; the new Master Execution Registry indexes active work and must not become a competing requirements or defect database. Historical PR #3448 continuity documents are preserved under `archive/pr-3448-source-2026-11-13/`; the REV9 governance archive is under `archive/`. These copies preserve evidence and do not create additional active documents. They cannot create a competing policy or override these eight documents. If a decision remains active, its current form must be recorded in PRODUCT_DECISIONS.md.
 

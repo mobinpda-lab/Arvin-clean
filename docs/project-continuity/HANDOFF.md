@@ -218,3 +218,31 @@ CenterStore, Center Management, ProjectCategoryStore, Person Directory, Notebook
 PR #3463 is based on a non-Main feature branch and is not the authorized development route. Its commits are not accepted as PR #3495 delivery evidence.
 
 No Main write, merge, release, deployment, production database operation, branch deletion, force-push, history rewrite or test weakening. Product acceptance NOT ACCEPTED; Release NO-GO.
+
+
+---
+
+## Superseding handoff — 2026-12-01 — current code SHA \`acb9263140c648910de5106d6db1e377e8161802\`
+
+Re-fetch the live PR/branch head before acting. Main remains \`45e4202b03a434459e4c021a04efa7e8396359db\`; PR #3495 remains OPEN / DRAFT / UNMERGED.
+
+### First actions for the next session
+1. Read \`README.md\`, \`MASTER_GOVERNANCE.md\`, \`PRODUCT_DECISIONS.md\`, \`CURRENT_STATE.md\`, \`OPEN_ISSUES.md\`, \`ROADMAP.md\`, \`IMPLEMENTATION_LOG.md\`, this file, and \`MASTER_EXECUTION_REGISTRY.md\`. The Registry is the anti-forgetting index; use existing AUD IDs.
+2. Fetch the live PR #3495 HEAD and Main HEAD. Do not assume \`acb926...\` remains current after the documentation checkpoint commit.
+3. Poll current exact-SHA runs: Build \`46722326965\`, Device Smoke \`46722327268\`, Calendar Provider \`46722327262\`, Follow-up Persistence \`46722326936\`, COMMAND 20-E \`46722327000\`, Governance \`46722326998\`. If HEAD has advanced, these are historical.
+4. Inspect each Build shard and trace independently. Previous SHA \`3632a277...\` Analyze failure was the unused SQL-writer import, fixed by \`acb926...\`; its Release failure was Maven HTTP 429. Do not conflate infrastructure failure with product test failure.
+5. Continue P0 migration/relationship/backup gates through #3458, #3550, #3619, #3641 and #3671. The restore-order and rollback commits exist, but independent physical A→B restore and complete rollback acceptance are still open.
+6. Continue Reminder #3646, Calendar #516, Report Center #2385, ontology #2580, Repeat/Checklist #2254, historical regression #1901 and release gate #2102. Do not create parallel Issues.
+7. Do not recreate already-present Center selectors, Task Detail Center display, five Home filter controls, Next Action navigation, Report Center Center filters, Reminder Window or Project creation coordinator. Their end-to-end acceptance remains separate.
+8. Treat Templates as a genuine missing runtime capability. Reconcile owner-approved contract before implementation.
+9. Fix release signing before any official release candidate: current Gradle release variant uses the debug signing config.
+10. Audit the unusually large PR scope (1,092 commits ahead; PR metadata 420 changed files) and historical unique commits before considering merge/cleanup.
+
+### Exact-SHA status at this handoff
+- Governance and Follow-up file persistence succeeded on \`acb926...\`.
+- Build Analyze succeeded; all six shards and both APK jobs plus trace were in progress at last poll.
+- Device Smoke preparation passed; Home and Quick Capture were running; other lanes were queued.
+- Calendar Provider and COMMAND 20-E were running.
+- No aggregate Build, Device Smoke, COMMAND 20-E, product acceptance or release PASS is claimed.
+
+Product acceptance remains NOT ACCEPTED. Release remains NO-GO. Main remains read-only. No merge, release, deployment, destructive user-data operation, branch deletion or history rewrite.

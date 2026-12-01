@@ -765,3 +765,29 @@ The older snapshots above are historical. Current canonical branch is PR #3495 /
 The detailed ordered queue, IDs AUD-CI-001 through AUD-RELEASE-001, evidence boundaries and non-duplication rules are in `MASTER_EXECUTION_REGISTRY.md` (registration commit `df3c60a4d68ad839cdee90b9c966c57131ccc181`). Do not create parallel Issues or duplicate stores.
 
 PR #3463 is non-canonical (base is a non-Main feature branch); its changes must not be counted as accepted on PR #3495. Product acceptance remains NOT ACCEPTED; Release remains NO-GO.
+
+
+---
+
+## LIVE SUPERSEDING BLOCKERS — 2026-12-01 — code SHA \`acb9263140c648910de5106d6db1e377e8161802\`
+
+Older entries above are historical where their source claims conflict with this update.
+
+### Corrected source facts (do not duplicate implementation)
+- Project creation duplication in #3458 is superseded: Wave2 delegates to TaskProjectAssignmentService.
+- Quick Capture Center selector, Task Detail Center display, Home five filters and Next Action primary navigation exist in current source.
+- Report Center Center filters exist.
+- Reminder Window/four actions exist; actual notification-origin OS launch and physical-device lifecycle acceptance remain open.
+- Project↔Category writer alias/recursive dispatch was corrected in \`acb926...\`; exact-SHA regression proof pending.
+- Main v7 → canonical branch v9 migration remains NOT ACCEPTED.
+- Release variant still uses debug signing; official signer/keystore and release artifact acceptance remain BLOCKED.
+
+### Current exact-SHA gate state
+See the superseding exact-SHA record in \`CURRENT_STATE.md\` and \`MASTER_EXECUTION_REGISTRY.md\`: Build, Device Smoke, Calendar Provider and COMMAND 20-E are not complete on \`acb926...\`. Governance and Follow-up Persistence succeeded only for their named gates. No aggregate PASS.
+
+### Remaining work owners — existing Issues only
+- **P0:** exact-SHA Build/Device/COMMAND 20-E and release gate #2102; sequential v7→v9 migration/data parity #3458/#3641; M2M and ontology #3458/#3550/#2580; independent physical A→B backup/restore and rollback #3619; encrypted backup trace/completion #3671; historical regression reconciliation #1901; official APK signer.
+- **P1:** Center lifecycle/physical RTL #3550; Reminder OS-origin/lifecycle #3646; Calendar two-destination/physical acceptance #516; Repeat/Checklist #2254; Report Center #2385; Notebook/People taxonomy and persistence #2580/#1901; missing runtime Templates (REV10 TEMPLATE-001); app-wide RTL/Vazirmatn/accessibility.
+- **P1 governance:** reconcile PR #3495's 1,092 commits ahead / 0 behind and metadata 420 changed files (+97,440/−3,001) with the compare endpoint's 300 returned file entries; audit unique commits and historical PR/branch dependencies before merge/cleanup.
+
+The stable action IDs AUD-CI-001 through AUD-REPO-001 and exact closure criteria are in \`MASTER_EXECUTION_REGISTRY.md\`. Continue existing Issues; do not create duplicate Issues, stores, services or PRs. Main remains read-only; product acceptance NOT ACCEPTED; release NO-GO.

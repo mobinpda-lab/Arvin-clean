@@ -1291,3 +1291,36 @@ Run exact-head Build, retrieve `arvin-test-trace-test-0-<run_id>`, inspect START
 - No migration implementation, schema, user data, production source, timeout, test selection or assertion strength was weakened. The old assertion was inconsistent with the approved Task→Category optional relation and with the migration code already in place.
 - This is a test-contract correction only. No local Flutter/Dart SDK is available in this environment; the change is COMMITTED / NOT YET VERIFIED. All CI evidence from source SHA `1b73d77866b5ba4d106158f4125e94b2cd698937` is historical and does not transfer.
 - Next: finish this docs-inclusive checkpoint, poll the exact new HEAD Build, all six quality shards, COMMAND 20-E, Device Smoke, Follow-up Persistence and Governance. Keep the separate failure-injection test errors and UI/Async timeouts open; do not infer they are fixed by this assertion correction.
+
+
+---
+
+## 2026-12-01 — continuation audit, source corrections and exact-SHA evidence
+
+**Code SHA:** \`acb9263140c648910de5106d6db1e377e8161802\`  
+**Main:** \`45e4202b03a434459e4c021a04efa7e8396359db\` (unchanged).  
+**PR #3495:** OPEN / DRAFT / UNMERGED.
+
+### Source commits recorded
+- \`d2915992a3e9ce44143c70dafd4dda16fea3e84b\`: Task Editor now clears stale Category identity when selection changes or is cleared; unrelated edits preserve the existing ID.
+- \`f7d40cb57bc805468fff4c608fddcc15d61d6c8d\`: extracted a shared Project↔Category SQL writer to keep Project identity + edges atomic.
+- \`937561f2e98742cf412493d62fc06378eb75df88\` and \`0fdeaf26712e32d9ae53afbea542a65903c1f81b\`: restore graph endpoints/edges before Task rows and apply Project↔Task membership after Task rows.
+- \`3632a27778703a92ff4aaf280a04fe4ea023a38b\`: clear imported Project membership before Task snapshot rollback.
+- \`acb9263140c648910de5106d6db1e377e8161802\`: fixed the ambiguous/recursive ProjectCategoryStore call by importing the shared SQL writer with a prefix and invoking the top-level function. This addresses the exact Analyze warning from the parent SHA; fresh exact-SHA tests are pending.
+
+### Source audit corrections
+- Project creation duplication previously recorded in #3458 is stale: Wave2 delegates to TaskProjectAssignmentService.
+- Quick Capture Center selector and Task Detail Center display are present.
+- Home five filters (Time/Center/Project/Category/Tag), OR-within/AND-across composition and Next Action primary navigation are present in source. Compact-width visual acceptance remains open.
+- Report Center Center filtering is present; report aggregation/export acceptance remains open.
+- Reminder Window and four actions exist; actual OS notification launch and real-device background/closed/reboot/permission behavior remain unverified.
+- G1 schema: Main v7, canonical branch v9. Full sequential migration remains unaccepted.
+- Official Release signing remains blocked because Gradle assigns the debug signing config to the release variant.
+
+### CI evidence
+On parent SHA \`3632a277...\`: Governance, Calendar Provider and Follow-up persistence succeeded; Debug APK succeeded; Analyze failed on the unused import; Release APK failed before compilation because Maven returned HTTP 429; Device Smoke had seven scenarios complete and Calendar still running; COMMAND 20-E's Analyze failed on the same import while its file-backed ProjectStore and SharedPreferences restart steps passed. These are parent-SHA facts only.
+
+On code SHA \`acb926...\`: Governance \`46722326998\` SUCCESS; Follow-up file persistence \`46722326936\` SUCCESS; Build \`46722326965\` Analyze SUCCESS and six shards/APKs/trace IN PROGRESS; Device Smoke \`46722327268\` preparation SUCCESS, Home/Quick Capture IN PROGRESS and remaining lanes QUEUED; Calendar Provider \`46722327262\` IN PROGRESS; COMMAND 20-E \`46722327000\` storage phase IN PROGRESS. No aggregate PASS.
+
+### Remaining work
+The complete ordered queue, stable AUD IDs, existing Issue owners, deduplication rules and future architecture review are appended to \`MASTER_EXECUTION_REGISTRY.md\` on this branch. See also Issue #2299. No duplicate backlog or new Issue was created.

@@ -2059,3 +2059,25 @@ CenterStore, Center Management, ProjectCategoryStore, Task optional hierarchy pe
 The complete source-backed remaining-work queue and existing Issue ownership are in MASTER_EXECUTION_REGISTRY.md under AUD-2026-11-30-001. Do not create duplicate Issues or stores.
 
 Product acceptance: NOT ACCEPTED. Release: NO-GO.
+
+
+---
+
+## LIVE SUPERSEDING STATE — 2026-12-01 — code SHA \`acb9263140c648910de5106d6db1e377e8161802\`
+
+This block supersedes earlier "current" snapshots in this file. Older entries remain historical.
+
+- Main: \`45e4202b03a434459e4c021a04efa7e8396359db\`, unchanged/read-only.
+- Canonical PR #3495 / branch \`recovery-02/main-based-integration\`: OPEN / DRAFT / UNMERGED.
+- Code SHA audited: \`acb9263140c648910de5106d6db1e377e8161802\`.
+- Compare Main...branch: 1,092 commits ahead / 0 behind. Compare endpoint exposes 300 file entries; PR metadata reports 420 changed files, +97,440 additions / −3,001 deletions. This scope discrepancy requires full unique-commit/PR reconciliation; no merge or cleanup.
+- Exact-SHA run state: Governance 46722326998 SUCCESS; Follow-up Persistence 46722326936 SUCCESS; Build 46722326965 Analyze SUCCESS with six test shards, Debug/Release APK and trace still IN PROGRESS; Device Smoke 46722327268 preparation SUCCESS with Home/Quick Capture IN PROGRESS and other lanes queued; Calendar Provider 46722327262 IN PROGRESS; COMMAND 20-E 46722327000 storage phase IN PROGRESS. No aggregate PASS.
+- Previous SHA 3632a277: Analyze failed due unused import, now fixed in acb926; Release APK failed at dependency resolution with Maven HTTP 429; Debug APK succeeded. Previous Device Smoke had seven scenarios completed successfully and Calendar in progress; provider and Follow-up persistence succeeded. None transfers to acb926.
+- Main schema v7; canonical branch schema v9. Sequential file-backed v7→v9 migration, parity, rollback/retry and idempotency remain NOT ACCEPTED.
+- Project↔Category SQL writer alias/recursion defect from the previous source SHA was corrected in acb926. Current exact-SHA tests must verify it.
+- Restore order and rollback sequencing have been corrected in main.dart, backup_page.dart and independent SQLite fixture; independent physical A→B repeated restore/rollback remains open.
+- Quick Capture Center selector, Task Detail Center display, Home five filters, primary Next Action navigation and Report Center Center filters are already in source; do not recreate them. Visual/physical-device and cross-entity acceptance remains open.
+- \`android/app/build.gradle.kts\` still signs the Release variant with the debug signing config; official release signing is BLOCKED.
+- Runtime Task/Project Templates remain absent. Reminder OS-notification-origin launch, two-destination Calendar migration, full Report/Notebook/People acceptance and historical regression reconciliation remain open.
+
+**Product acceptance: NOT ACCEPTED. Release: NO-GO.** Exact evidence is SHA-scoped; no merge, release, deployment or production-data mutation.

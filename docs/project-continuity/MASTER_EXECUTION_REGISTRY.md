@@ -340,3 +340,85 @@ This dated source audit supersedes the older implementation snapshot above where
 - Historical PR #3052 contains a Task Template / Project Template implementation and schema version 17, but it is a 406-file draft based on a different architecture. Its files cannot be copied wholesale into the canonical v9 branch.
 - The preserved historical Task Template contract explicitly includes execution-history exclusion and a due-date/reminder offset requirement that the historical clone implementation did not fully satisfy. The contract is archived/supplemental, not current active authority by itself.
 - No template code or schema was ported in this audit. Next safe step: reconcile the active REV10 TEMPLATE-001 requirement and owner-approved semantics against the archived source, then adapt only the minimum dependency closure with an additive migration, backup/restore coverage and deep-clone identity tests. No guessed date behavior or new parallel store.
+
+
+## Live anti-forgetting checkpoint — 2026-12-01 — code SHA \`acb9263140c648910de5106d6db1e377e8161802\`
+
+**Canonical route:** PR #3495 / \`recovery-02/main-based-integration\` → \`main\`.  
+**Main:** \`45e4202b03a434459e4c021a04efa7e8396359db\` (read-only).  
+**Code SHA audited:** \`acb9263140c648910de5106d6db1e377e8161802\`.  
+**PR:** OPEN / DRAFT / UNMERGED. **Product acceptance:** NOT ACCEPTED. **Release:** NO-GO.
+
+This checkpoint supersedes earlier source descriptions and SHA snapshots wherever they conflict. It does not erase historical evidence.
+
+### Exact current-SHA CI state at checkpoint
+
+| Gate | Exact run | Observed state | Acceptance |
+|---|---:|---|---|
+| Governance | 46722326998 | SUCCESS | PASS for governance contract only |
+| Flutter Analyze + six test shards + Debug/Release APK + trace | 46722326965 | Analyze SUCCESS; six shards, APKs and trace IN PROGRESS | NOT COMPLETE |
+| Device Smoke | 46722327268 | Preparation SUCCESS; Home and Quick Capture IN PROGRESS; remaining lanes QUEUED | NOT COMPLETE |
+| Calendar Provider | 46722327262 | IN PROGRESS | NOT VERIFIED |
+| Follow-up file persistence | 46722326936 | SUCCESS | PASS for its single file-backed Follow-up scenario only |
+| COMMAND 20-E | 46722327000 | Storage-persistence IN PROGRESS | NOT COMPLETE |
+
+No aggregate Build, Device Smoke or COMMAND 20-E PASS is claimed. These run IDs are tied to the exact code SHA above. A later documentation commit does not inherit acceptance; poll its own exact-SHA workflows.
+
+### Preceding exact-SHA diagnosis — \`3632a27778703a92ff4aaf280a04fe4ea023a38b\`
+
+- Governance, Calendar Provider and Follow-up file persistence completed SUCCESS.
+- Device Smoke preparation and seven scenarios completed SUCCESS; Calendar scenario was still IN PROGRESS at last poll.
+- Build Analyze failed because \`project_category_store.dart\` imported \`project_category_sql_writer.dart\` without using the imported symbol. Debug APK succeeded. Release APK failed before compilation because Maven Central returned HTTP 429 while Gradle resolved Kotlin artifacts.
+- COMMAND 20-E storage job's Flutter Analyze failed on the same unused import; the file-backed ProjectStore test and SharedPreferences write→stop→fresh-process-read steps succeeded. Its complete-evidence collector was still running.
+- The recursive/ambiguous helper call was corrected in \`acb9263140c648910de5106d6db1e377e8161802\` by aliasing the import and calling the top-level SQL writer explicitly. Fresh exact-SHA Build/Device/COMMAND checks above are the required verification.
+
+### Confirmed implementation and stale-finding corrections
+
+- Task Editor Category identity fix: \`d2915992a3e9ce44143c70dafd4dda16fea3e84b\`. Changing/clearing Category no longer carries the previous canonical Category ID.
+- Project↔Category SQL writer extraction: \`f7d40cb57bc805468fff4c608fddcc15d61d6c8d\`; the alias/dispatch correction is \`acb9263140c648910de5106d6db1e377e8161802\`. Verify the canonical writer and transaction/rollback tests on the current SHA.
+- Restore graph order: \`937561f2e98742cf412493d62fc06378eb75df88\` and \`0fdeaf26712e32d9ae53afbea542a65903c1f81b\`. Both user-facing restore orchestrators create graph endpoints/edges before Tasks and apply Project↔Task membership after Tasks.
+- Restore rollback membership ordering: \`3632a27778703a92ff4aaf280a04fe4ea023a38b\`. Rollback clears imported Project↔Task edges before restoring the previous Task snapshot.
+- Project creation duplication note in Issue #3458 is stale: current \`Wave2ProductFastTrack.createProject\` delegates to \`TaskProjectAssignmentService.createProject\`; both no longer independently construct/persist Projects.
+- Quick Capture Center selection and Task Detail Center display already exist. Home applies five dimensions (Time, Center, Project, Category, Tag); selected values are OR within a dimension and the dimensions compose with AND in \`main.dart\`. Do not recreate these capabilities.
+- Bottom navigation source order is Home, Calendar, Notebook, Next Action, More. Reports are not in the primary five.
+- Report Center already receives Centers and exposes Center filter chips. Acceptance of aggregates/export remains open.
+- Notebook, Person Directory, Center Management, Reminder Window and Calendar provider code exist. Their implementation presence is not end-to-end product acceptance.
+- G1 schema is v7 on Main and v9 on the canonical branch. Sequential historical Main-v7→canonical-v9 migration and parity remain NOT ACCEPTED; do not silently claim v20 or fabricate intermediate migrations.
+- Release signing is a confirmed blocker: \`android/app/build.gradle.kts\` currently sets release \`signingConfig\` to the debug config. A Release APK build is not proof of an official signed release.
+
+### Ordered remaining work — reuse existing execution IDs and Issues
+
+| Order | Existing execution ID | Priority | Remaining work / closure evidence | Existing owner |
+|---:|---|---|---|---|
+| 1 | AUD-CI-001 | P0 | Finish Analyze, all six test shards, Debug/Release APK and trace on one exact SHA. Diagnose each failed shard from its own logs; do not increase timeouts, skip tests or weaken assertions. | #2102 / PR #3495 |
+| 2 | AUD-DB-001 | P0 | Prove sequential Main v7→branch v9 migration using the genuine historical file-backed fixture; preserve IDs, omitted/NULL/empty/false/true values, unknown nested metadata, Reminder identity and relationships; verify integrity/FKs, idempotency, injected rollback and retry. | #3458 / #3641 |
+| 3 | AUD-M2M-001 | P0 | Finish one canonical read/write/query path for Center↔Project and Project↔Category across ProjectStore, CenterStore, ProjectCategoryStore, Task assignment, selectors, management, Home, Notebook, Search, Calendar and Reports. Verify all writes are transactional and preserve legacy \`project_items\` until parity is proven. | #3458 / #3550 / #2580 |
+| 4 | AUD-BACKUP-001 | P0 | Complete real independent SQLite A→portable backup→independent SQLite B restore; compare full IDs, metadata, NULL/presence, Task/Project/Center/Category/Tag/Person/Follow-up/Reminder/Calendar links; repeat restore without duplicates; inject failures at each mutation boundary; prove rollback and destination preservation. Audit whether \`ProjectBackupBridge.restoreProjects\` has any production caller; do not treat an unused helper as the production restore path. | #3619 |
+| 5 | AUD-BACKUP-002 | P0 | On exact SHA, prove encrypted Backup completion, invalid-passphrase no-write, exactly-one-write success, exception recovery and busy-state release. Directory-load source fix is implemented but root cause is not accepted until test/trace proves it. Preserve secrets and personal data from logs. | #3671 |
+| 6 | AUD-REGRESSION-001 | P0 | Reconcile installed-build regressions from historical PR #1901 against current source and owner reference. Recover only independently justified fixes on the canonical PR; no blind merge/rebase. | #1901 |
+| 7 | AUD-RELEASE-001 | P0 | Fix official release signing through owner-authorized keystore/fingerprint; verify APK SHA-256 and signer identity; complete all technical/product gates and obtain explicit owner release approval. Debug-signed Release APK is not publishable. | #2102 / PR #3495 |
+| 8 | AUD-HOME-001 | P1 | Prove all five Home filters against real SQL data, OR-within/AND-across behavior, reset/search composition and compact RTL usability. Existing screenshot shows only the first three cards in the initial 320px viewport; verify horizontal discoverability and obtain visual owner acceptance. | #3550 / #1901 |
+| 9 | AUD-CENTER-001 | P1 | Complete Center lifecycle, archive/restore/dependency-safe delete, Task Editor/Quick Capture/Task Detail consumers, link navigation and physical-device RTL acceptance using the existing CenterStore. | #3550 |
+| 10 | AUD-REMINDER-001 | P1 | Verify actual OS-notification-origin launch of the existing four-action Reminder Window (Stop/Follow-up/Snooze/Complete), full-screen-intent denial fallback, foreground/background/closed-process, exact-alarm/notification permissions, same-Reminder snooze replacement, reboot and real-device behavior. Direct DialogRoute widget smoke is not OS-origin proof. | #3646 |
+| 11 | AUD-CALENDAR-001 | P1 | Complete event identity/restart/cleanup and physical-device acceptance; prove sync destination migration across two writable calendars and no duplicates. Provider CRUD PASS on a one-calendar emulator does not close two-destination migration. | #516 / #2102 |
+| 12 | AUD-PEOPLE-001 | P1 | Complete Person Directory CRUD, stable IDs/tombstones, Task/Follow-up links, backup/restore and report behavior. | #1901 / existing People sources |
+| 13 | AUD-NOTEBOOK-001 | P1 | Complete Note editing, search, shared Category/Tag/Project UX, archive/trash/restore, persistence and backup parity. Reuse the current Notebook repository. | #2580 / #1901 |
+| 14 | AUD-REPORT-001 | P1 | Prove Center-aware distinct Task counts, per-Center progress/delay, combined filters and actual View/Share/Print/Export/PDF Persian RTL rendering. | #2385 / #3550 |
+| 15 | AUD-REPEAT-001 + AUD-CHECKLIST-001 | P1 | Verify recurrence/timezone/rule edits, independent occurrence completion/history/progress and per-occurrence checklist; preserve disabled checklist rows and history through reopen/backup/restore. Reuse canonical Task occurrence state. | #2254 |
+| 16 | AUD-TEMPLATE-001 | P1 | Runtime Task/Project Template model, Store, service and page are absent. First reconcile owner-approved semantics (history exclusion, date/reminder offsets, clone identity, checklist reset, links); then implement minimal additive migration and deep-clone/backup tests. Do not copy historical PR #3052 wholesale. | REV10 TEMPLATE-001 |
+| 17 | AUD-RTL-001 | P1 | Complete app-wide Vazirmatn 300/400/500/600/700, Jalali/RTL, 48dp touch targets, accessibility/TalkBack, 200% text scaling, empty/loading/error states and supported-width/physical-device review. | #1901 / typography contracts |
+| 18 | AUD-REPO-001 | P1 | Reconcile the canonical PR's unusually large scope and historical inventory. Current compare: 1,092 commits ahead / 0 behind; compare response lists 300 files, while PR metadata reports 420 changed files, +97,440/−3,001 lines. Audit unique commits, dependencies and historical PR/branch contributions before any merge or cleanup; preserve all refs/history meanwhile. | PR #3495 / #2102 |
+
+### Future architecture review — not release acceptance claims
+
+Keep these as separate proposals/decisions until the owner authorizes a concrete slice: UUIDv7 compatibility; shared Activity identity across Task/Reminder/Follow-up/Calendar; recurrence/timezone semantics; Waiting For ownership; Persian search normalization/FTS5; integer minor-unit money; archive/soft-delete/retention; Android exact-alarm/Doze/reboot; SQLite WAL/concurrency/one-writer hardening; local database encryption/key lifecycle; privacy-safe diagnostics; accessibility. No parallel stores or speculative schema changes.
+
+### Permanent stop rules
+
+- One development route: PR #3495. Main read-only.
+- No new duplicate Issue, PR, Store, repository, scheduler, Calendar engine or Backup format.
+- No destructive migration against user data; use disposable historical fixtures.
+- Preserve IDs, unknown fields, history, relationships and all valid backups.
+- No test weakening, timeout inflation, skipped scenarios or fabricated evidence.
+- Every PASS must name exact SHA, run, job, test/scenario and artifact.
+- No merge, release, deployment, production database operation, branch deletion or history rewrite without explicit Product Owner approval.
