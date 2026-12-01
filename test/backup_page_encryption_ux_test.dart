@@ -13,6 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/flutter_async_cleanup.dart';
 
+class _FixedDirectoryBackupManager extends ArvinBackupManager {
+  _FixedDirectoryBackupManager({required super.service});
+
+  @override
+  Future<String?> getDirectory() async => 'content://arvin-backups';
+}
+
 class _FakeBackupService extends ArvinBackupService {
   int writeCount = 0;
   int readCount = 0;
@@ -50,6 +57,7 @@ class _FakeBackupService extends ArvinBackupService {
 
 Widget _app({
   required _FakeBackupService service,
+  ArvinBackupManager? manager,
   Future<List<Map<String, dynamic>>> Function()? loadTasks,
   Future<void> Function(List<Map<String, dynamic>> tasks)? replaceTasks,
   Future<void> Function(String stage)? restoreStageHook,
@@ -59,7 +67,7 @@ Widget _app({
 }) {
   return MaterialApp(
     home: BackupPage(
-      manager: ArvinBackupManager(service: service),
+      manager: manager ?? ArvinBackupManager(service: service),
       loadTasks: loadTasks ??
           () async => <Map<String, dynamic>>[
                 <String, dynamic>{'id': 'task-1', 'title': 'کار نمونه'},
@@ -251,6 +259,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         service: service,
+        manager: _FixedDirectoryBackupManager(service: service),
         loadTasks: () async {
           loadCount += 1;
           return <Map<String, dynamic>>[];
@@ -272,6 +281,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('create_backup_button')));
     await tester.tap(find.byKey(const Key('create_backup_button')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('backup_passphrase_cancel')), findsOneWidget);
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
     await tester.pumpAndSettle();
 
