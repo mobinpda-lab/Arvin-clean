@@ -296,3 +296,28 @@ No aggregate Build PASS or COMMAND 20-E PASS is established. Emulator smoke is n
 - Do not delete legacy tables/columns, branches, PRs or historical evidence as cleanup.
 - Main remains read-only. PR #3495 stays OPEN / DRAFT / UNMERGED. No merge, release, deployment or production-user-database migration without explicit owner approval.
 - Product acceptance and release remain NOT ACCEPTED / NO-GO.
+
+
+## Source reconciliation and parallel delivery — 2026-12-01
+
+**Audited code SHA:** `8174325c4d9d338d653879ac4236523704497a18`  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged)  
+**Canonical PR:** #3495 OPEN / DRAFT / UNMERGED.
+
+This dated source audit supersedes the older implementation snapshot above wherever it conflicts:
+
+- **Home Center filter:** already wired in `lib/main.dart`; it reads canonical Task `centerId`, exposes the Center filter card, selected chips and clear behavior. Do not rebuild it. Exact-SHA combined-filter acceptance remains required.
+- **Quick Capture Center selection:** already present in `lib/quick_capture_dialog.dart`; `centerId` is written to the Task draft and covered by `test/quick_capture_dialog_test.dart`. Do not add a second selector.
+- **Task Detail Center display:** already present through `centerTitleForId` in `lib/task_detail_page.dart`, with a focused test in `test/task_detail_center_display_test.dart`. Navigation/consumer parity remains an acceptance question, not a missing display implementation.
+- **Report Center Center filtering:** already present in `ReportCenterPage` and `TaskReportFilter`, including Center selections and active filter chips. Center-aware aggregate correctness and export acceptance remain open.
+- **Center management loading:** `CenterStore.loadAllProjectLinks()` already provides a canonical batch query. The page previously issued one serialized `projectIdsForCenter` query per Center. The page now loads the full link snapshot once and derives per-Center counts from it. A regression test covers one linked and one unlinked Center. This is a targeted N+1 reduction; it is not a claim that the historical Center widget timeout root cause is fully resolved.
+- **Project restore graph:** current `ProjectStore.replaceAll` updates matching Project IDs in place and blocks deletion of still-referenced Projects; the existing file-backed regression test covers Center/Category edges and unknown metadata. Independent production Backup A→B repeat/rollback acceptance remains a separate gate.
+- **Templates:** no runtime Template capability/store/page was found in the audited `lib/` tree; this remains a genuine product gap and must not be reported as implemented.
+
+**Changes on the canonical branch:**
+- `b8103ce749e637ef8a84ba6c209368ad1b83e8f7` — Center management reads all Center↔Project links with one batch query instead of N per-Center queries.
+- `8174325c4d9d338d653879ac4236523704497a18` — regression coverage for linked/unlinked Center project counts.
+
+**Verification:** source files and test were committed on PR #3495. Exact-SHA Build, Device Smoke and persistence results for this code SHA are not yet established. No PASS is claimed from the source diff alone.
+
+**Next safe actions:** continue the independent Template requirements/source audit and backup/restore acceptance preparation while the exact-SHA checks run; do not duplicate already implemented Center selectors/filters. Main remains read-only; no merge, release, deployment or production-data operation is authorized.
