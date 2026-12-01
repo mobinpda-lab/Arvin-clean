@@ -308,13 +308,13 @@ void main() {
         final canonicalTasks = await TaskStore(executor: reopened).load();
         expect(
           canonicalTasks.map((task) => task.id).toSet(),
-          containsAll(<String>['task-active-001', 'task-done-002']),
+          <String>{'task-active-001', 'task-done-002'},
         );
         final canonicalProjects =
             await ProjectStore(executor: reopened).load();
         expect(
           canonicalProjects.map((project) => project.id).toSet(),
-          contains('project-001'),
+          <String>{'project-001'},
         );
       } finally {
         await legacy?.close();
