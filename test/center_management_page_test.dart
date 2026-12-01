@@ -226,6 +226,57 @@ void main() {
     );
   });
 
+  testWidgets('deletes an unreferenced Center through the guarded lifecycle',
+      (tester) async {
+    installStorageRunner(tester);
+    await seedProject(tester);
+    await pumpFuture(tester, () => centers.create(id: 'center-delete', name: 'مرکز قابل حذف'));
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('عملیات مرکز').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف').last);
+    await tester.pumpAndSettle();
+    expect(find.text('حذف مرکز'), findsOneWidget);
+    await tester.tap(find.text('حذف').last);
+    await tester.pumpAndSettle();
+
+    expect(await pumpFuture(tester, () => centers.findById('center-delete')), isNull);
+    expect(find.text('مرکز قابل حذف'), findsNothing);
+  });
+
+  testWidgets('refuses to delete a Center that still has Project links',
+      (tester) async {
+    installStorageRunner(tester);
+    await seedProject(tester);
+    await pumpFuture(tester, () => centers.create(id: 'center-protected', name: 'مرکز محافظت‌شده'));
+    await pumpFutureVoid(
+      tester,
+      () => centers.linkProject('center-protected', 'project-a'),
+    );
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('عملیات مرکز').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('به 1 پروژه و 0 کار متصل است'),
+      findsOneWidget,
+    );
+    expect(
+      await pumpFuture(tester, () => centers.findById('center-protected')),
+      isNotNull,
+    );
+    expect(
+      await pumpFuture(tester, () => centers.projectIdsForCenter('center-protected')),
+      <String>['project-a'],
+    );
+  });
+
   testWidgets('loads all Center Project counts from the canonical link snapshot',
       (tester) async {
     installStorageRunner(tester);
