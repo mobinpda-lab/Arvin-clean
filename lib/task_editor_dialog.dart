@@ -1223,18 +1223,27 @@ Future<void> _pickDueDate() async {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ArvinRollBox<String>(
+                          key: const ValueKey('task-editor-project'),
                           label: 'پروژه',
                           valueLabel: _selectedProjectId == null ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).isEmpty ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).first,
                           icon: Icons.folder_outlined,
                           color: ArvinColors.project,
                           emptyLabel: 'بدون پروژه',
-                          items: _projects.where((project) => !project.isArchived || project.id == _selectedProjectId).map((project) => ArvinRollItem<String>(
+                          items: _projects.where((project) =>
+                            (!project.isArchived || project.id == _selectedProjectId) &&
+                            (_selectedCenterId == null ||
+                                project.centerIds.contains(_selectedCenterId) ||
+                                project.id == _selectedProjectId)
+                          ).map((project) => ArvinRollItem<String>(
                             value: project.id,
                             label: project.isArchived ? '${project.title} (بایگانی‌شده)' : project.title,
                             icon: Icons.folder_outlined,
                             color: project.isArchived ? ArvinColors.neutral : ArvinColors.project,
                           )).toList(),
-                          onSelected: (value) => setState(() => _selectedProjectId = value),
+                          onSelected: (value) {
+                            setState(() => _selectedProjectId = value);
+                            widget.onProjectChanged?.call(value);
+                          },
                           onCreate: () async {
                             final title = await _promptNewName('پروژه جدید');
                             if (title == null || widget.onCreateProject == null) return null;
@@ -1301,8 +1310,21 @@ Future<void> _pickDueDate() async {
                                   : ArvinColors.primary,
                             ))
                         .toList(growable: false),
-                    onSelected: (value) =>
-                        setState(() => _selectedCenterId = value),
+                    onSelected: (value) {
+                      final selectedProject = _projects.where(
+                        (project) => project.id == _selectedProjectId,
+                      );
+                      final invalidatesProject = value != null &&
+                          selectedProject.isNotEmpty &&
+                          !selectedProject.single.centerIds.contains(value);
+                      setState(() {
+                        _selectedCenterId = value;
+                        if (invalidatesProject) _selectedProjectId = null;
+                      });
+                      if (invalidatesProject) {
+                        widget.onProjectChanged?.call(null);
+                      }
+                    },
                   ),
                   if (_tags.isNotEmpty) ...[
                     const SizedBox(height: 8),

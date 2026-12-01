@@ -1,4 +1,5 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
@@ -14,7 +15,9 @@ void main() {
     Task? task,
     List<String> knownTags = const [],
     List<ProjectPlan> projects = const [],
+    List<domain.Center> centers = const [],
     String? selectedProjectId,
+    ValueChanged<String?>? onProjectChanged,
     ValueChanged<Task?>? onResult,
   }) async {
     tester.view.physicalSize = const Size(1080, 1920);
@@ -32,7 +35,7 @@ void main() {
                 onPressed: () async {
                   final result = await showDialog<Task>(
                     context: context,
-                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, selectedProjectId: selectedProjectId),
+                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, centers: centers, selectedProjectId: selectedProjectId, onProjectChanged: onProjectChanged),
                   );
                   onResult?.call(result);
                 },
@@ -258,6 +261,70 @@ void main() {
 
     expect(result, isNotNull);
     expect(result!.projectId, 'project-b');
+  });
+
+
+  testWidgets('changing Center clears an incompatible Project and permits a compatible reassignment', (tester) async {
+    Task? result;
+    String? callbackProjectId = 'project-old';
+    final oldCenter = domain.Center(
+      id: 'center-old',
+      name: 'مرکز قدیمی',
+      createdAt: DateTime(2026, 11, 30),
+      updatedAt: DateTime(2026, 11, 30),
+    );
+    final newCenter = domain.Center(
+      id: 'center-new',
+      name: 'مرکز جدید',
+      createdAt: DateTime(2026, 11, 30),
+      updatedAt: DateTime(2026, 11, 30),
+    );
+    final oldProject = ProjectPlan(
+      id: 'project-old',
+      title: 'پروژه قدیمی',
+      centerIds: const ['center-old'],
+    );
+    final newProject = ProjectPlan(
+      id: 'project-new',
+      title: 'پروژه جدید',
+      centerIds: const ['center-new'],
+    );
+
+    await pumpEditor(
+      tester,
+      task: Task(
+        id: 'simultaneous-hierarchy-change',
+        title: 'کار',
+        centerId: 'center-old',
+        projectId: 'project-old',
+      ),
+      centers: [oldCenter, newCenter],
+      projects: [oldProject, newProject],
+      selectedProjectId: 'project-old',
+      onProjectChanged: (value) => callbackProjectId = value,
+      onResult: (value) => result = value,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-center')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز جدید').last);
+    await tester.pumpAndSettle();
+    expect(callbackProjectId, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-project')));
+    await tester.pumpAndSettle();
+    expect(find.text('پروژه قدیمی'), findsNothing);
+    expect(find.text('پروژه جدید'), findsOneWidget);
+    await tester.tap(find.text('پروژه جدید'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.centerId, 'center-new');
+    expect(result!.projectId, 'project-new');
+    expect(callbackProjectId, 'project-new');
   });
 
   testWidgets('editing preserves explicit NULL hierarchy fields', (tester) async {

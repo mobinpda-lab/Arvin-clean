@@ -514,14 +514,6 @@ Future<DateTime?> _pickCustomDue() async {
                     items: _knownCenters
                         .where((center) =>
                             !center.isArchived || center.id == _centerId)
-                        .where((center) {
-                          if (_projectId == null) return true;
-                          final project = _knownProjects.where(
-                            (item) => item.id == _projectId,
-                          );
-                          return project.isNotEmpty &&
-                              project.single.centerIds.contains(center.id);
-                        })
                         .map((center) => ArvinRollItem<String>(
                               value: center.id,
                               label: center.isArchived
@@ -533,12 +525,27 @@ Future<DateTime?> _pickCustomDue() async {
                                   : ArvinColors.primary,
                             ))
                         .toList(),
-                    onSelected: (value) => setState(() => _centerId = value),
+                    onSelected: (value) {
+                      final selectedProject = _knownProjects.where(
+                        (project) => project.id == _projectId,
+                      );
+                      final invalidatesProject = value != null &&
+                          selectedProject.isNotEmpty &&
+                          !selectedProject.single.centerIds.contains(value);
+                      setState(() {
+                        _centerId = value;
+                        if (invalidatesProject) _projectId = null;
+                      });
+                      if (invalidatesProject) {
+                        widget.onProjectChanged?.call(null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(child: ArvinRollBox<String>(
+                    key: const ValueKey('quick-capture-project-rollbox'),
                     label: 'پروژه',
                     valueLabel: _projectId == null                        ? 'پروژه'
                         : _knownProjects
@@ -558,7 +565,8 @@ Future<DateTime?> _pickCustomDue() async {
                         .where((project) =>
                             (!project.isArchived || project.id == _projectId) &&
                             (_centerId == null ||
-                                project.centerIds.contains(_centerId)))
+                                project.centerIds.contains(_centerId) ||
+                                project.id == _projectId))
                         .map(
                           (project) => ArvinRollItem<String>(
                             value: project.id,

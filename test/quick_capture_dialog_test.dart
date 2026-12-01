@@ -841,4 +841,80 @@ void main() {
     expect(captured.single.title, 'تماس با مشتری مرکز فروش');
     expect(captured.single.centerId, 'quick-center-a');
   });
+
+  testWidgets('changing Center clears and reports an incompatible Quick Capture Project', (tester) async {
+    final captured = <Task>[];
+    final reportedProjectIds = <String?>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    final oldCenter = domain.Center(
+      id: 'quick-center-old',
+      name: 'مرکز قدیمی',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final newCenter = domain.Center(
+      id: 'quick-center-new',
+      name: 'مرکز جدید',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final oldProject = ProjectPlan(
+      id: 'quick-project-old',
+      title: 'پروژه قدیمی',
+      centerIds: const ['quick-center-old'],
+    );
+    final newProject = ProjectPlan(
+      id: 'quick-project-new',
+      title: 'پروژه جدید',
+      centerIds: const ['quick-center-new'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-hierarchy-task',
+              now: () => timestamp,
+              centers: [oldCenter, newCenter],
+              projects: [oldProject, newProject],
+              initialCenterId: 'quick-center-old',
+              initialProjectId: 'quick-project-old',
+              onProjectChanged: reportedProjectIds.add,
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('مرکز جدید'), findsOneWidget);
+    await tester.tap(find.text('مرکز جدید').last);
+    await tester.pumpAndSettle();
+    expect(reportedProjectIds, contains(null));
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-project-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('پروژه قدیمی'), findsNothing);
+    expect(find.text('پروژه جدید'), findsOneWidget);
+    await tester.tap(find.text('پروژه جدید'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز و پروژه جدید',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.centerId, 'quick-center-new');
+    expect(reportedProjectIds.last, 'quick-project-new');
+  });
+
 }
