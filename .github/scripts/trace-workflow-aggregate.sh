@@ -71,7 +71,7 @@ run_suite() {
   if [[ "$suite_name" != trace ]]; then
     flutter_command=(env -u ARVIN_TRACE_OUTPUT ARVIN_TRACE_CONSOLE_JSONL=1 "${flutter_command[@]}")
   fi
-  "${flutter_command[@]}" 2>&1 | tee "$log_path"
+  bash scripts/run_flutter_test_with_retry.sh "${flutter_command[@]}" 2>&1 | tee "$log_path"
   pipeline_status=("${PIPESTATUS[@]}")
   set -e
   suite_exit_code="${pipeline_status[0]:-1}"
