@@ -38,3 +38,11 @@ Lane A PR #3549 adds:
 - file-backed removal/reopen/re-add and historical relation tests.
 
 Status: IMPLEMENTED IN LANE A / TEST PENDING. No production data migration was run. No Main, V7 fixture or historical V19 installer changes.
+
+## Current canonical migration test reconciliation — 2026-12-01
+
+- The earlier note that `g1_drift_schema_test.dart` performs raw fixture operations before `QueryExecutor.ensureOpen()` is stale: the current test opens the executor with `G1DriftSchema()` before creating its historical tables.
+- The committed physical Main v7 fixture has a dedicated file-backed migration test covering injected rollback, retry, close/reopen, preservation of original rows, SQLite integrity and foreign-key checks.
+- Additional exact-head regression coverage now exercises the canonical `TaskStore` and `ProjectStore` against that same migrated-and-reopened physical fixture. This checks application-level read compatibility, not just SQL row survival.
+- This new repository-readback assertion is committed on PR #3495 at `73985183f4058fc8a0938d980b549176204f63dd`; its exact-head CI is pending. It is not yet a PASS.
+- The separate full sequential Main v7→REV10 v20 migration, including any historical v10–v20 steps and complete data/backup acceptance, remains NOT ACCEPTED. The v7→v9 fixture test must not be interpreted as v7→v20 acceptance.
