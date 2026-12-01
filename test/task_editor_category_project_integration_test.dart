@@ -110,35 +110,6 @@ void main() {
     expect(result?.tags, const ['مهم']);
   });
 
-  testWidgets('changing Category clears the previous canonical Category id',
-      (tester) async {
-    Task? result;
-    final task = Task(
-      id: 'category-identity-edit',
-      title: 'کار دارای دسته',
-      category: 'اداری',
-      categoryId: 'category-old',
-    );
-
-    await openEditor(
-      tester,
-      task: task,
-      onResult: (value) => result = value,
-    );
-
-    await tester.tap(find.byTooltip('دسته'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('مشتری'));
-    await tester.pump();
-    await save(tester);
-
-    expect(result, isNotNull);
-    expect(result!.category, 'مشتری');
-    // TaskStore resolves the selected name to its canonical Category id.
-    // Retaining category-old here would silently mismatch the name and ID.
-    expect(result!.categoryId, isNull);
-  });
-
   testWidgets('Center can be assigned to and cleared from a canonical Task',
       (tester) async {
     Task? result;

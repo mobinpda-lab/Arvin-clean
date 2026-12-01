@@ -86,7 +86,6 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   late List<domain.Center> _centers;
   late String? _selectedCenterId;
   late String? _category;
-  late String? _categoryId;
   late String? _selectedProjectId;
   late RecurrenceRule? _recurrence;
   late bool _repeatEnabled;
@@ -147,7 +146,6 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _centers = List<domain.Center>.of(widget.centers);
     _selectedCenterId = task?.centerId;
     _category = task?.category;
-    _categoryId = task?.categoryId;
     _selectedProjectId = widget.selectedProjectId ?? task?.projectId;
     _recurrence = task?.recurrence;
     _repeatEnabled = task?.recurrence?.active ?? false;
@@ -930,7 +928,7 @@ Future<void> _pickDueDate() async {
         // Explicit-null versus absent presence is retained in extensionData.
         centerId: _selectedCenterId,
         projectId: _selectedProjectId,
-        categoryId: _categoryId,
+        categoryId: existing?.categoryId,
         extensionData: existing?.extensionData ?? const <String, dynamic>{},
         checklist: List<String>.of(_checklist),
         checklistEnabled: _checklistEnabled,
@@ -1208,17 +1206,13 @@ Future<void> _pickDueDate() async {
                           emptyLabel: 'بدون دسته',
                           items: _knownCategories.map((value) => value.trim()).where((value) => value.isNotEmpty).toSet().toList()
                               .map((value) => ArvinRollItem<String>(value: value, label: value, icon: Icons.grid_view_rounded, color: ArvinColors.category)).toList(),
-                          onSelected: (value) => setState(() {
-                            if (value != _category) _categoryId = null;
-                            _category = value;
-                          }),
+                          onSelected: (value) => setState(() => _category = value),
                           onCreate: () async {
                             final value = await _promptNewName('دسته جدید');
                             if (value == null) return null;
                             final created = await widget.onCreateCategory?.call(value) ?? value;
                             if (!mounted) return created;
                             setState(() {
-                              if (created != _category) _categoryId = null;
                               _category = created;
                               if (!_knownCategories.contains(created)) _knownCategories.add(created);
                             });

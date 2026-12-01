@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/goal_project.dart';
 import 'g1_drift_schema.dart';
 import 'project_plan_codec.dart';
+import 'project_category_store.dart';
 import 'task_store.dart';
 import 'task_storage_lock.dart';
 import 'arvin_async_trace.dart';
@@ -325,16 +326,15 @@ class ProjectStore {
       await executor.runCustom('BEGIN');
       try {
         await _upsertProject(executor, project);
-        await executor.runDelete(
-          'DELETE FROM project_categories WHERE project_id = ?',
-          <Object?>[project.id],
+        // ProjectCategoryStore is the only writer of project_categories.
+        // This transaction still owns both operations, so endpoint + edges
+        // commit or roll back together without a nested lock/transaction.
+        await ProjectCategoryStore(executor: executor)
+            .replaceProjectCategoriesInTransaction(
+          projectId: project.id,
+          categoryIds: values,
+          executor: executor,
         );
-        for (final categoryId in values) {
-          await executor.runInsert(
-            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
-            <Object?>[project.id, categoryId],
-          );
-        }
         await executor.runCustom('COMMIT');
       } catch (_) {
         try { await executor.runCustom('ROLLBACK'); } catch (_) {}

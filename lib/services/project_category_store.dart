@@ -214,6 +214,48 @@ class ProjectCategoryStore {
     }, operationName: 'project_category_store.projects_for_category');
   }
 
+  /// Writes Project↔Category edges inside an existing caller-owned SQLite
+  /// transaction. ProjectStore uses this to keep Project identity + edge
+  /// replacement atomic while this store remains the sole SQL writer.
+  ///
+  /// The caller must hold TaskStorageLock and have an open transaction on the
+  /// exact executor passed here. This method intentionally does not acquire a
+  /// second lock or begin/commit a nested transaction.
+  Future<void> replaceProjectCategoriesInTransaction({
+    required QueryExecutor executor,
+    required String projectId,
+    required Iterable<String> categoryIds,
+  }) async {
+    if (!identical(executor, _database)) {
+      throw ArgumentError('Project↔Category writes must use the canonical executor.');
+    }
+    if (projectId.trim().isEmpty) {
+      throw ArgumentError('Project id cannot be empty.');
+    }
+    final values = List<String>.of(categoryIds);
+    if (values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Category id cannot be empty.');
+    }
+    if (values.toSet().length != values.length) {
+      throw ArgumentError('Duplicate Category id in Project links.');
+    }
+    final projects = await executor.runSelect(
+      'SELECT id FROM projects WHERE id = ?',
+      <Object?>[projectId],
+    );
+    if (projects.isEmpty) throw StateError('Unknown Project: $projectId');
+    await executor.runDelete(
+      'DELETE FROM project_categories WHERE project_id = ?',
+      <Object?>[projectId],
+    );
+    for (final categoryId in values) {
+      await executor.runInsert(
+        'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
+        <Object?>[projectId, categoryId],
+      );
+    }
+  }
+
   /// Replaces one Project's Category edges atomically, preserving all other
   /// Projects' links. Unknown Categories fail via FK and roll back the change.
   Future<void> replaceProjectCategories(
@@ -235,21 +277,11 @@ class ProjectCategoryStore {
     await TaskStorageLock.synchronized<void>(() async {
       await executor.runCustom('BEGIN');
       try {
-        final projects = await executor.runSelect(
-          'SELECT id FROM projects WHERE id = ?',
-          <Object?>[projectId],
+        await replaceProjectCategoriesInTransaction(
+          executor: executor,
+          projectId: projectId,
+          categoryIds: values,
         );
-        if (projects.isEmpty) throw StateError('Unknown Project: $projectId');
-        await executor.runDelete(
-          'DELETE FROM project_categories WHERE project_id = ?',
-          <Object?>[projectId],
-        );
-        for (final categoryId in values) {
-          await executor.runInsert(
-            'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
-            <Object?>[projectId, categoryId],
-          );
-        }
         await executor.runCustom('COMMIT');
       } catch (_) {
         try {
