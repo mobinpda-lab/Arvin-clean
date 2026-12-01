@@ -5,7 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'g1_drift_schema.dart';
 import 'project_store.dart';
-import 'project_category_sql_writer.dart';
+import 'project_category_sql_writer.dart' as project_category_sql_writer;
 import 'task_store.dart';
 import 'task_storage_lock.dart';
 
@@ -240,7 +240,7 @@ class ProjectCategoryStore {
     if (values.toSet().length != values.length) {
       throw ArgumentError('Duplicate Category id in Project links.');
     }
-    await replaceProjectCategoriesInTransaction(
+    await project_category_sql_writer.replaceProjectCategoriesInTransaction(
       executor: executor,
       projectId: projectId,
       categoryIds: values,
