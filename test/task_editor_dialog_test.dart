@@ -246,7 +246,7 @@ void main() {
     await pumpEditor(
       tester,
       task: task,
-      projects: const [
+      projects: [
         ProjectPlan(id: 'project-a', title: 'پروژه الف'),
         ProjectPlan(id: 'project-b', title: 'پروژه ب'),
       ],
