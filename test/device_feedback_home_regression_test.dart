@@ -1,7 +1,42 @@
 import 'package:arvin/main.dart';
+import 'package:arvin/services/task_storage_lock.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/flutter_async_cleanup.dart';
+
+Future<T> _pumpStorage<T>(
+  WidgetTester tester,
+  Future<T> Function() operation,
+) async {
+  final value = await waitForRealAsync(
+    tester,
+    operation(),
+    timeout: const Duration(seconds: 20),
+    operation: 'Home regression test storage operation',
+  );
+  await tester.pump();
+  return value;
+}
+
+void _installStorageRunner(WidgetTester tester) {
+  TaskStorageLock.setWorkRunnerForTesting(
+    (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+  );
+  addTearDown(() async {
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    TaskStorageLock.resetWorkRunnerForTesting();
+  });
+}
+
+Future<void> _pumpHome(WidgetTester tester) async {
+  // Home may retain repeating animation tickers; settle is unbounded in that case.
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,23 +47,27 @@ void main() {
 
   testWidgets('Home keeps backup in the More menu instead of the header',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     expect(find.byKey(const ValueKey('home-menu')), findsOneWidget);
     expect(find.byTooltip('پشتیبان'), findsNothing);
     expect(find.byIcon(Icons.backup_outlined), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     expect(find.byIcon(Icons.backup_outlined), findsOneWidget);
     expect(find.text('پشتیبان‌گیری'), findsOneWidget);
   });
 
   testWidgets('Home uses the canonical header identity block', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     expect(find.byType(AppBar), findsNothing);
     expect(find.byKey(const ValueKey('home-bismillah')), findsOneWidget);
@@ -43,6 +82,8 @@ void main() {
 
   testWidgets('compact Home keeps Task card and add action clear of navigation',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -52,7 +93,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     final task = find.byKey(const ValueKey('compact-task'));
     final taskCard = find.descendant(of: task, matching: find.byType(Padding)).first;
@@ -84,6 +125,8 @@ void main() {
 
   testWidgets('normal-height Home keeps empty groups and floating add action',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,7 +136,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     expect(find.byKey(const ValueKey('home-canonical-add')), findsOneWidget);
     expect(find.text('تاریخ‌گذشته'), findsOneWidget);
@@ -106,13 +149,15 @@ void main() {
 
   testWidgets('RTL swipe mapping remains configurable and data-safe',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     SharedPreferences.setMockInitialValues({
       'arvin.tasks':
           '[{"id":"archive-me","title":"برای بایگانی"},{"id":"trash-me","title":"برای حذف"}]',
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     final dismissibles =
         tester.widgetList<Dismissible>(find.byType(Dismissible)).toList();
@@ -127,23 +172,24 @@ void main() {
 
     expect(archiveDismissible.direction, DismissDirection.horizontal);
     expect(trashDismissible.direction, DismissDirection.horizontal);
-    expect(
-      await archiveDismissible.confirmDismiss!(DismissDirection.startToEnd),
-      isTrue,
+    final dismissed = await _pumpStorage(
+      tester,
+      () => archiveDismissible.confirmDismiss!(DismissDirection.startToEnd),
     );
-    await tester.pumpAndSettle();
+    expect(dismissed, isTrue);
+    await _pumpHome(tester);
 
     expect(find.text('برای بایگانی'), findsNothing);
     expect(find.text('برای حذف'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
     await tester.tap(find.widgetWithText(ListTile, 'بایگانی'));
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
     expect(find.text('برای بایگانی'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'بازگردانی به فعال'));
-    await tester.pumpAndSettle();
+    await _pumpHome(tester);
 
     expect(find.text('برای بایگانی'), findsOneWidget);
     expect(find.text('برای حذف'), findsOneWidget);
