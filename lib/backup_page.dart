@@ -534,20 +534,38 @@ class _BackupPageState extends State<BackupPage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
-          if(candidate.hasCenters) await _centerStore.upsert(reconciledCenters);
+          if (candidate.hasCenters) {
+            await _centerStore.upsert(reconciledCenters);
+          }
+          // Restore graph endpoints and edges before Tasks: TaskStore validates
+          // Center↔Project↔Category paths and SQL enforces their foreign keys.
           await _taskStore.mergeCategoryRecords(
             candidate.categoryRecords ?? const <TaskCategoryOption>[],
           );
+          if (candidate.hasProjects) {
+            await _projectStore.upsert(
+              reconciledProjects.map(
+                (project) => project.copyWith(itemIdsSpecified: false),
+              ),
+            );
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await _projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
+          }
+          if (candidate.centerProjectLinks != null) {
+            await _centerStore.mergeProjectLinks(candidate.centerProjectLinks!);
+          }
+          await widget.restoreStageHook?.call('projects');
           await widget.replaceTasks(
             reconciledTasks.map((task) => task.toJson()).toList(growable: false),
           );
           await widget.restoreStageHook?.call('tasks');
+          // Project membership references Task rows, so restore it only after
+          // canonical Tasks exist. This also removes obsolete membership edges.
           if (candidate.hasProjects) {
             await _projectStore.replaceAll(reconciledProjects);
           }
-          if (candidate.projectCategoryLinks != null) await _projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
-          if (candidate.centerProjectLinks != null) await _centerStore.mergeProjectLinks(candidate.centerProjectLinks!);
-          await widget.restoreStageHook?.call('projects');
+          await widget.restoreStageHook?.call('project-membership');
           await _calendarLinkStore.restoreForTasks(
             restoredTaskIds: candidate.tasks.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],

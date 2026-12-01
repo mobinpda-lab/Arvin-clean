@@ -2306,26 +2306,42 @@ class _HomePageState extends State<HomePage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
-          if(candidate.hasCenters) await CenterStore().upsert(reconciledCenters);
-          // Stable Category IDs must exist before Tasks and Project links are
-          // restored; names alone are not sufficient relationship identity.
+          if (candidate.hasCenters) {
+            await CenterStore().upsert(reconciledCenters);
+          }
+          // Materialize all referenced endpoints and graph edges before Task
+          // writes; TaskStore validates the complete Center/Project/Category path.
           await taskStore.mergeCategoryRecords(
             candidate.categoryRecords ?? const <TaskCategoryOption>[],
           );
+          if (candidate.hasProjects) {
+            await ProjectStore().upsert(
+              reconciledProjects.map(
+                (project) => project.copyWith(itemIdsSpecified: false),
+              ),
+            );
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
+          }
+          if (candidate.centerProjectLinks != null) {
+            await CenterStore().mergeProjectLinks(candidate.centerProjectLinks!);
+          }
+          await widget.restoreStageHook?.call('projects');
           await taskStore.save(List<Task>.of(reconciledTasks));
           await widget.restoreStageHook?.call('tasks');
+          // project_items references Task rows; apply the full membership
+          // snapshot only after the canonical Task rows have been written.
+          if (candidate.hasProjects) {
+            await ProjectStore().replaceAll(reconciledProjects);
+          }
+          await widget.restoreStageHook?.call('project-membership');
           try {
             await AndroidFollowUpReminderScheduler().reschedule();
           } catch (_) {
             // Canonical Task storage already succeeded; the existing alarm foundation
             // can retry on the next lifecycle/scheduler trigger.
           }
-          if (candidate.hasProjects) {
-            await ProjectStore().replaceAll(reconciledProjects);
-          }
-          if (candidate.projectCategoryLinks != null) await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
-          if (candidate.centerProjectLinks != null) await CenterStore().mergeProjectLinks(candidate.centerProjectLinks!);
-          await widget.restoreStageHook?.call('projects');
           await ExternalCalendarLinkStore().restoreForTasks(
             restoredTaskIds: list.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],

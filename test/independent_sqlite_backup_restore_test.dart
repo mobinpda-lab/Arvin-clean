@@ -256,7 +256,28 @@ void main() {
         if (candidateToApply.categoryRecords != null) {
           await storeB.mergeCategoryRecords(candidateToApply.categoryRecords!);
         }
+        final projectStoreB = ProjectStore(executor: databaseB);
+        if (candidateToApply.projects.isNotEmpty) {
+          // First create only Project endpoints; project_items must wait until
+          // Task rows exist in the independent destination database.
+          await projectStoreB.upsert(
+            candidateToApply.projects.map(
+              (project) => project.copyWith(itemIdsSpecified: false),
+            ),
+          );
+        }
+        if (candidateToApply.projectCategoryLinks != null) {
+          await ProjectCategoryStore(executor: databaseB)
+              .mergeLinks(candidateToApply.projectCategoryLinks!);
+        }
+        if (candidateToApply.centerProjectLinks != null) {
+          await CenterStore(executor: databaseB)
+              .mergeProjectLinks(candidateToApply.centerProjectLinks!);
+        }
         await storeB.save(candidateToApply.tasks);
+        if (candidateToApply.projects.isNotEmpty) {
+          await projectStoreB.replaceAll(candidateToApply.projects);
+        }
         await storeB.mergeCatalogs(
           categories: candidateToApply.categoryRecords == null
               ? candidateToApply.categories ?? const <String>[]
@@ -265,17 +286,6 @@ void main() {
         );
         if (candidateToApply.people != null) {
           await storeB.savePeopleDirectory(candidateToApply.people!);
-        }
-        await ProjectStore(executor: databaseB).replaceAll(
-          candidateToApply.projects,
-        );
-        if (candidateToApply.projectCategoryLinks != null) {
-          await ProjectCategoryStore(executor: databaseB)
-              .mergeLinks(candidateToApply.projectCategoryLinks!);
-        }
-        if (candidateToApply.centerProjectLinks != null) {
-          await CenterStore(executor: databaseB)
-              .mergeProjectLinks(candidateToApply.centerProjectLinks!);
         }
       }
 
