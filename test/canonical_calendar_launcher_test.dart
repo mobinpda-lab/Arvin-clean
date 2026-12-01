@@ -292,7 +292,7 @@ void main() {
   testWidgets('Reminder linked to a calendar with sync disabled is not conflict-checked', (tester) async {
     _installStorageRunner(tester);
     await _pumpStorage(tester, TaskStore.resetTestDatabase);
-    final tasks = await _seedConflictTasks();
+    final tasks = await _seedConflictTasks(tester);
     await _mockCalendarProvider(events: _providerConflictEvents(), syncEvents: false);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -339,7 +339,7 @@ void main() {
     _installStorageRunner(tester);
     await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final when = _conflictWhen();
-    final tasks = await _seedConflictTasks();
+    final tasks = await _seedConflictTasks(tester);
     var syncCalls = 0;
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -371,7 +371,7 @@ void main() {
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
     await tester.pumpAndSettle();
 
-    saved = await TaskStore().load();
+    saved = await _pumpStorage(tester, () => TaskStore().load());
     final taskA = saved.firstWhere((task) => task.id == 'conflict-a');
     final taskB = saved.firstWhere((task) => task.id == 'conflict-b');
     expect(taskA.taskReminders.single.id, 'reminder-a');
