@@ -221,6 +221,7 @@ jobs:
           git diff --exit-code -- pubspec.lock
       - name: Verify Reminder legacy compatibility
         if: matrix.scenario == 'calendar'
+        timeout-minutes: 15
         run: flutter test test/task_reminder_legacy_compatibility_test.dart test/follow_up_entry_page_test.dart
 
       - name: Enable KVM
@@ -229,6 +230,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run selected canonical smoke on Android emulator
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
