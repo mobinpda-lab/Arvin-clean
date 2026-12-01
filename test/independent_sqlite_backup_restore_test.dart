@@ -257,7 +257,7 @@ void main() {
           await storeB.mergeCategoryRecords(candidateToApply.categoryRecords!);
         }
         final projectStoreB = ProjectStore(executor: databaseB);
-        if (candidateToApply.projects.isNotEmpty) {
+        if (candidateToApply.hasProjects) {
           // First create only Project endpoints; project_items must wait until
           // Task rows exist in the independent destination database.
           await projectStoreB.upsert(
