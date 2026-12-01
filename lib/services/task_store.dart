@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/person_reference.dart';
 import '../models/task.dart';
 import '../models/goal_project.dart';
-import 'project_plan_codec.dart';
 import 'g1_drift_schema.dart';
 import 'occurrence_sql_codec.dart';
 import 'recurrence_sql_codec.dart';
