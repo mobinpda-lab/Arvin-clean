@@ -55,6 +55,7 @@ Widget _app({
   Future<void> Function(String stage)? restoreStageHook,
   VoidCallback? onBackupComplete,
   VoidCallback? onRestoreComplete,
+  VoidCallback? onDirectoryLoadComplete,
 }) {
   return MaterialApp(
     home: BackupPage(
@@ -67,6 +68,7 @@ Widget _app({
       restoreStageHook: restoreStageHook,
       onBackupComplete: onBackupComplete,
       onRestoreComplete: onRestoreComplete,
+      onDirectoryLoadComplete: onDirectoryLoadComplete,
     ),
   );
 }
@@ -154,12 +156,17 @@ void main() {
       lastSyncedFingerprint: 'fingerprint-1',
     );
     await _runAsyncAction(tester, () => ExternalCalendarLinkStore().save([link]));
+    final directoryLoaded = Completer<void>();
     await tester.pumpWidget(_app(
       service: service,
       onBackupComplete: () {
         if (!backupComplete.isCompleted) backupComplete.complete();
       },
+      onDirectoryLoadComplete: () {
+        if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+      },
     ));
+    await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('plaintext_backup_warning')), findsOneWidget);
@@ -190,9 +197,13 @@ void main() {
     _installStorageRunner(tester);
     final service = _FakeBackupService();
     final backupComplete = Completer<void>();
+    final directoryLoaded = Completer<void>();
     await tester.pumpWidget(_app(service: service, onBackupComplete: () {
       if (!backupComplete.isCompleted) backupComplete.complete();
+    }, onDirectoryLoadComplete: () {
+      if (!directoryLoaded.isCompleted) directoryLoaded.complete();
     }));
+    await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
@@ -236,6 +247,7 @@ void main() {
     _installStorageRunner(tester);
     final service = _FakeBackupService();
     var loadCount = 0;
+    final directoryLoaded = Completer<void>();
     await tester.pumpWidget(
       _app(
         service: service,
@@ -243,8 +255,12 @@ void main() {
           loadCount += 1;
           return <Map<String, dynamic>>[];
         },
+        onDirectoryLoadComplete: () {
+          if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+        },
       ),
     );
+    await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
@@ -286,7 +302,13 @@ void main() {
     expect(service.readCount, 1);
     expect(find.text('تأیید بازیابی'), findsOneWidget);
     expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
-    expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('restore_plaintext_warning')),
+        matching: find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      ),
+      findsOneWidget,
+    );
     expect(replaceCount, 0);
 
     await tester.tap(find.byKey(const Key('restore_confirm_cancel')));
