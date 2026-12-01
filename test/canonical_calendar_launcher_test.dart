@@ -281,7 +281,7 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تداخل‌های زمانی'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsWidgets);
     expect(find.textContaining('اعمال ۰۹:۳۰'), findsWidgets);
@@ -305,7 +305,7 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('یادآور مستقلی با پیوند معتبر به تقویم همگام‌شونده وجود ندارد؛ تداخل بررسی نشد.'), findsOneWidget);
     expect(find.text('تداخل‌های زمانی'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -329,7 +329,7 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تداخل زمانی پیدا نشد'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -352,13 +352,13 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تأیید تغییر زمان'), findsOneWidget);
     expect(find.text('زمان فعلی: ۰۹:۰۰'), findsOneWidget);
     await tester.tap(find.text('لغو'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
 
     var saved = await _pumpStorage(tester, () => TaskStore().load());
     expect(saved.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, when);
@@ -367,9 +367,9 @@ void main() {
     expect(syncCalls, 0);
 
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
 
     saved = await _pumpStorage(tester, () => TaskStore().load());
     final taskA = saved.firstWhere((task) => task.id == 'conflict-a');
@@ -403,11 +403,11 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تغییر یادآور یا همگام‌سازی انجام نشد؛ وضعیت تقویم را بررسی کنید.'), findsOneWidget);
     expect(syncCalls, 0);
   });
