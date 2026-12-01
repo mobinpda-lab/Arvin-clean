@@ -152,15 +152,21 @@ void main() {
 
   testWidgets('creates, searches, edits and sorts Centers', (tester) async {
     installStorageRunner(tester);
+    print('CENTER_CASE_STAGE=storage_runner_installed');
     await seedProject(tester);
+    print('CENTER_CASE_STAGE=project_seeded');
     await pumpFuture(tester, () => centers.create(id: 'center-a', name: 'مرکز الف'));
+    print('CENTER_CASE_STAGE=center_a_created');
     await pumpFuture(tester, () => centers.create(id: 'center-b', name: 'مرکز ب'));
+    print('CENTER_CASE_STAGE=center_b_created');
     await pumpPage(tester);
+    print('CENTER_CASE_STAGE=page_loaded');
 
     expect(find.text('مرکز الف'), findsOneWidget);
     expect(find.text('مرکز ب'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('center-search')), 'مرکز ب');
+    print('CENTER_CASE_STAGE=search_entered');
     // A focused TextField keeps its cursor ticker alive; pump one frame rather
     // than waiting for an impossible global settle while it remains focused.
     await tester.pump();
@@ -174,19 +180,24 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('center-row-center-a')).last);
+    print('CENTER_CASE_STAGE=center_row_tapped');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('عملیات مرکز').first);
+    print('CENTER_CASE_STAGE=actions_opened');
     await tester.pumpAndSettle();
     await tester.tap(find.text('ویرایش').last);
+    print('CENTER_CASE_STAGE=edit_opened');
     // The edit dialog autofocuses its TextField; do not wait for the cursor
     // ticker to settle while the field is focused.
     await tester.pump();
     await tester.enterText(find.byType(TextField).last, 'مرکز الف ویرایش');
     await tester.tap(find.text('ذخیره').last);
+    print('CENTER_CASE_STAGE=save_tapped');
     await tester.pumpAndSettle();
 
     expect(find.text('مرکز الف ویرایش'), findsOneWidget);
-  });
+    print('CENTER_CASE_STAGE=assertions_complete');
+  }, timeout: Timeout(const Duration(minutes: 2)));
 
   testWidgets('creates a Center and archives/restores without deleting it',
       (tester) async {
