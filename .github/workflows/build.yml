@@ -106,7 +106,7 @@ jobs:
           )
           test "${#test_files[@]}" -gt 0
           echo "GENERAL_TEST_FILE_COUNT=${#test_files[@]}"
-          flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}"
+          bash scripts/run_flutter_test_with_retry.sh flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}"
       - name: Record shard trace status
         if: ${{ always() && startsWith(matrix.lane, 'test-') }}
         env:
