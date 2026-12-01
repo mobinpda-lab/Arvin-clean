@@ -6,6 +6,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../models/center.dart';
 import 'g1_drift_schema.dart';
 import 'project_store.dart';
+import 'task_store.dart';
 import 'task_storage_lock.dart';
 import 'arvin_async_trace.dart';
 
