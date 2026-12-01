@@ -316,6 +316,14 @@ void main() {
           canonicalProjects.map((project) => project.id).toSet(),
           <String>{'project-001'},
         );
+
+        // Repository readback must preserve the actual Project → Task
+        // membership, not merely return the Project identity. These are the
+        // two canonical Task rows linked by the committed Main v7 fixture.
+        expect(
+          canonicalProjects.single.itemIds.toSet(),
+          <String>{'task-active-001', 'task-done-002'},
+        );
       } finally {
         await legacy?.close();
         await migrated?.close();
