@@ -133,6 +133,26 @@ void main() {
       expect(find.text('تقویم پیگیری'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-selected-day-list')), findsOneWidget);
 
+      // A reminder created shortly before Iran midnight can belong to the
+      // following calendar day. Select the reminder's actual day through the
+      // visible week control instead of assuming it shares today's date.
+      final reminderDay = find.byKey(
+        ValueKey(
+          'calendar-week-day-${reminderAt.year}-${reminderAt.month}-${reminderAt.day}',
+        ),
+      );
+      expect(
+        reminderDay,
+        findsOneWidget,
+        reason: 'Calendar smoke must select the day containing its reminder',
+      );
+      await tester.tap(reminderDay);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('calendar-selected-day-list')),
+        findsOneWidget,
+      );
+
       // The Calendar presentation identity is namespaced by the canonical
       // Task and Reminder IDs. Keep the raw reminderId for Task-editor keys,
       // but target the projected Calendar row with its actual stable identity.
