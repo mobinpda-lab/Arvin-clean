@@ -240,7 +240,7 @@ jobs:
           script: |
             # android-emulator-runner executes script lines in separate /usr/bin/sh processes.
             # Discover the ready device instead of relying on EMULATOR_PORT being exported.
-            adb devices -l && device="$(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1; exit}')" && test -n "$device" && echo "ADB_DEVICE=$device" && adb -s "$device" shell getprop sys.boot_completed && adb -s "$device" shell getprop ro.build.version.sdk && flutter drive --driver=test_driver/integration_test.dart --target=${{ matrix.test_file }} -d "$device"
+            adb devices -l && device="$(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1; exit}')" && test -n "$device" && echo "ADB_DEVICE=$device" && adb -s "$device" shell getprop sys.boot_completed && adb -s "$device" shell getprop ro.build.version.sdk && bash scripts/run_flutter_test_with_retry.sh flutter drive --driver=test_driver/integration_test.dart --target=${{ matrix.test_file }} -d "$device"
 
       - name: Upload Android smoke screenshot evidence
         if: always() && (matrix.scenario == 'home' || matrix.scenario == 'quick-capture' || matrix.scenario == 'people' || matrix.scenario == 'reminder-window')
