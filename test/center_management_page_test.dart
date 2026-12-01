@@ -178,7 +178,9 @@ void main() {
     await tester.tap(find.byTooltip('عملیات مرکز').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('ویرایش').last);
-    await tester.pumpAndSettle();
+    // The edit dialog autofocuses its TextField; do not wait for the cursor
+    // ticker to settle while the field is focused.
+    await tester.pump();
     await tester.enterText(find.byType(TextField).last, 'مرکز الف ویرایش');
     await tester.tap(find.text('ذخیره').last);
     await tester.pumpAndSettle();
@@ -193,7 +195,8 @@ void main() {
     await pumpPage(tester);
 
     await tester.tap(find.byKey(const ValueKey('center-create')));
-    await tester.pumpAndSettle();
+    // The create dialog autofocuses its TextField; one frame is sufficient.
+    await tester.pump();
     await tester.enterText(find.byType(TextField).last, 'مرکز تازه');
     await tester.tap(find.text('ذخیره').last);
     await tester.pumpAndSettle();
