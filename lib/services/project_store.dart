@@ -91,7 +91,7 @@ class ProjectStore {
       final envelope = rawEnvelope is String && rawEnvelope.trim().isNotEmpty
           ? jsonDecode(rawEnvelope) : <String, dynamic>{};
       if (envelope is! Map) {
-        throw FormatException('Project legacy envelope is invalid for ${id}');
+        throw FormatException('Project legacy envelope is invalid for $id');
       }
       result.add(codec.decode(<String, dynamic>{
         ...Map<String, dynamic>.from(envelope),
@@ -330,10 +330,10 @@ class ProjectStore {
   Map<String, dynamic> _decodeEnvelope(Object? raw, String id) {
     if (raw == null) return <String, dynamic>{};
     if (raw is! String || raw.trim().isEmpty) {
-      throw FormatException('Project legacy envelope is invalid for ${id}');
+      throw FormatException('Project legacy envelope is invalid for $id');
     }
     final decoded = jsonDecode(raw);
-    if (decoded is! Map) throw FormatException('Project legacy envelope is invalid for ${id}');
+    if (decoded is! Map) throw FormatException('Project legacy envelope is invalid for $id');
     return Map<String, dynamic>.from(decoded);
   }
 
@@ -389,7 +389,7 @@ class ProjectStore {
       await executor.runDelete('DELETE FROM center_projects WHERE project_id = ?', [projectId]);
       await executor.runDelete('DELETE FROM project_categories WHERE project_id = ?', [projectId]);
       final deleted = await executor.runDelete('DELETE FROM projects WHERE id = ?', [projectId]);
-      if (deleted != 1) throw StateError('Project not found: ${projectId}');
+      if (deleted != 1) throw StateError('Project not found: $projectId');
       await executor.runCustom('COMMIT');
     } catch (_) {
       try { await executor.runCustom('ROLLBACK'); } catch (_) {}
