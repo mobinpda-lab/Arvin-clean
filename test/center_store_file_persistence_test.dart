@@ -2,14 +2,103 @@ import 'dart:io';
 
 import 'package:arvin/models/center.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/task.dart';
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('Center deletion preserves and reports linked Project and Task records',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final directory =
+        await Directory.systemTemp.createTemp('arvin-center-delete-guard-');
+    final file = File('${directory.path}/center-delete-guard.sqlite');
+    NativeDatabase? database;
+
+    try {
+      database = NativeDatabase(file);
+      final projects = ProjectStore(executor: database);
+      final centers = CenterStore(executor: database);
+      final tasks = TaskStore(executor: database);
+
+      await projects.save(<ProjectPlan>[
+        ProjectPlan(id: 'delete-guard-project', title: 'پروژه محفوظ'),
+      ]);
+      await centers.create(id: 'delete-guard-center', name: 'مرکز محفوظ');
+      await centers.linkProject('delete-guard-center', 'delete-guard-project');
+      await tasks.save(<Task>[
+        Task(
+          id: 'delete-guard-task',
+          title: 'کار محفوظ',
+          centerId: 'delete-guard-center',
+          projectId: 'delete-guard-project',
+        ),
+      ]);
+
+      await expectLater(
+        centers.delete('delete-guard-center'),
+        throwsA(
+          isA<CenterDeleteBlocked>()
+              .having((error) => error.centerId, 'centerId', 'delete-guard-center')
+              .having((error) => error.projectCount, 'projectCount', 1)
+              .having((error) => error.taskCount, 'taskCount', 1),
+        ),
+      );
+
+      expect(await centers.findById('delete-guard-center'), isNotNull);
+      expect(
+        await centers.projectIdsForCenter('delete-guard-center'),
+        <String>['delete-guard-project'],
+      );
+      expect(
+        (await tasks.load()).single.centerId,
+        'delete-guard-center',
+      );
+      expect(
+        (await projects.load()).single.id,
+        'delete-guard-project',
+      );
+
+      // Explicitly unlink, then delete only the Center. The Task and Project
+      // endpoints must remain intact after the guarded deletion succeeds.
+      await tasks.save(<Task>[
+        Task(
+          id: 'delete-guard-task',
+          title: 'کار محفوظ',
+          projectId: 'delete-guard-project',
+        ),
+      ]);
+      await centers.unlinkProject('delete-guard-center', 'delete-guard-project');
+      await centers.delete('delete-guard-center');
+
+      expect(await centers.findById('delete-guard-center'), isNull);
+      expect((await tasks.load()).single.title, 'کار محفوظ');
+      expect((await tasks.load()).single.centerId, isNull);
+      expect((await projects.load()).single.id, 'delete-guard-project');
+
+      final integrity = await database.runSelect(
+        'PRAGMA integrity_check',
+        const <Object?>[],
+      );
+      expect(integrity.single['integrity_check'], 'ok');
+      expect(
+        await database.runSelect(
+          'PRAGMA foreign_key_check',
+          const <Object?>[],
+        ),
+        isEmpty,
+      );
+    } finally {
+      await database?.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('concurrent Center and Project loads share one file-backed executor safely',
       () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
