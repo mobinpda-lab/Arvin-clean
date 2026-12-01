@@ -693,6 +693,7 @@ class _HomePageState extends State<HomePage> {
       if (_projectFilters.isNotEmpty) {
         scoped = scoped.where((task) => HomeFilterMembership.matchesProjectDimension(
           taskId: task.id,
+          taskProjectId: task.projectId,
           projects: projects,
           selectedProjectIds: _projectFilters,
         ));
