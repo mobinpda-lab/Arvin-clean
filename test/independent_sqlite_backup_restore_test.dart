@@ -229,6 +229,13 @@ void main() {
       expect(firstCandidate.tasks, hasLength(1));
       expect(firstCandidate.tasks.single.id, taskId);
       expect(firstCandidate.projects, hasLength(1));
+      expect(
+        firstCandidate.projectCategoryLinks,
+        unorderedEquals(<ProjectCategoryLink>[
+          ProjectCategoryLink(projectId: projectA.id, categoryId: projectCategory.id),
+          ProjectCategoryLink(projectId: projectA.id, categoryId: taskCategory.id),
+        ]),
+      );
       expect(firstCandidate.hasCenters, isTrue);
       expect(firstCandidate.centers?.single.id, centerA.id);
       expect(firstCandidate.centerProjectLinks, <Map<String, dynamic>>[
@@ -329,7 +336,7 @@ void main() {
           await restoredCategoryLinks.categoryIdsForProject(
             'independent-backup-project',
           ),
-          <String>[projectCategory.id],
+          unorderedEquals(<String>[projectCategory.id, taskCategory.id]),
         );
         expect(
           await restoredCategoryLinks.projectIdsForCategory(projectCategory.id),
@@ -353,6 +360,11 @@ void main() {
         expect(restoredProjects, hasLength(1));
         expect(restoredProjects.single.id, 'independent-backup-project');
         expect(restoredProjects.single.itemIds, <String>[taskId]);
+        expect(restoredProjects.single.centerIds, <String>['independent-backup-center']);
+        expect(
+          restoredProjects.single.categoryIds,
+          unorderedEquals(<String>[projectCategory.id, taskCategory.id]),
+        );
         final projectItems = await databaseB.runSelect(
           'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
           const <Object?>['independent-backup-project'],
