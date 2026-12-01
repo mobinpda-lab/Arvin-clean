@@ -753,14 +753,14 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('restore_plain_backup_button'),
-            onPressed: busy || directoryLoading ? null : _restore,
+            onPressed: busy ? null : _restore,
             icon: const Icon(Icons.restore),
             label: const Text('بازیابی از فایل پشتیبان'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('restore_encrypted_backup_button'),
-            onPressed: busy || directoryLoading ? null : _restoreEncrypted,
+            onPressed: busy ? null : _restoreEncrypted,
             icon: const Icon(Icons.lock_open_outlined),
             label: const Text('بازیابی فایل رمزگذاری‌شده'),
           ),
