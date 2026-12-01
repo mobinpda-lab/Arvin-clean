@@ -321,3 +321,22 @@ This dated source audit supersedes the older implementation snapshot above where
 **Verification:** source files and test were committed on PR #3495. Exact-SHA Build, Device Smoke and persistence results for this code SHA are not yet established. No PASS is claimed from the source diff alone.
 
 **Next safe actions:** continue the independent Template requirements/source audit and backup/restore acceptance preparation while the exact-SHA checks run; do not duplicate already implemented Center selectors/filters. Main remains read-only; no merge, release, deployment or production-data operation is authorized.
+
+
+## Center lifecycle vertical slice — 2026-12-01
+
+**Code/test source SHA before this ledger update:** `984075356737d48900a5556c8e831809be0ea68c`.
+
+- Center Management now reads Center↔Project counts through one `CenterStore.loadAllProjectLinks()` batch query rather than one query per Center.
+- Center Management now exposes a guarded Delete action. It uses the existing `CenterStore.delete` owner; the store refuses deletion while Project or Task references remain. The UI explains the block and leaves the Center/links intact.
+- Regression tests cover the batch count projection, successful deletion of an unreferenced Center, and refusal to delete a Project-linked Center while preserving its link.
+- Changes: `b8103ce` (batch link read), `8174325` (batch projection test), `79d03f9` (guarded Delete UI), `9840753` (delete lifecycle tests).
+- Exact-SHA CI for the latest source commit is not yet established. The new UI/tests are IMPLEMENTED / NOT VERIFIED until Build and Device Smoke complete on the final candidate SHA.
+- The separate historical Center widget timeout diagnosis remains open; this optimization reduces query fan-out but is not claimed as a proven root-cause fix.
+
+## Task Template recovery audit — 2026-12-01
+
+- The canonical branch tree has no active Task Template / Project Template model, Store, service or management page; schema is currently G1 version 9.
+- Historical PR #3052 contains a Task Template / Project Template implementation and schema version 17, but it is a 406-file draft based on a different architecture. Its files cannot be copied wholesale into the canonical v9 branch.
+- The preserved historical Task Template contract explicitly includes execution-history exclusion and a due-date/reminder offset requirement that the historical clone implementation did not fully satisfy. The contract is archived/supplemental, not current active authority by itself.
+- No template code or schema was ported in this audit. Next safe step: reconcile the active REV10 TEMPLATE-001 requirement and owner-approved semantics against the archived source, then adapt only the minimum dependency closure with an additive migration, backup/restore coverage and deep-clone identity tests. No guessed date behavior or new parallel store.
