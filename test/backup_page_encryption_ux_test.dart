@@ -415,13 +415,18 @@ void main() {
       await _pumpFutureVoid(tester, () => ProjectStore().save([project]));
       final service = _FakeBackupService();
       final backupComplete = Completer<void>();
+      final directoryLoaded = Completer<void>();
 
       await tester.pumpWidget(_app(
         service: service,
         onBackupComplete: () {
           if (!backupComplete.isCompleted) backupComplete.complete();
         },
+        onDirectoryLoadComplete: () {
+          if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+        },
       ));
+      await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('create_backup_button')));
       await _pumpUntilComplete(tester, backupComplete, operation: 'Project backup');
@@ -626,12 +631,17 @@ void main() {
     _installStorageRunner(tester);
     final service = _FakeBackupService();
     final backupComplete = Completer<void>();
+    final directoryLoaded = Completer<void>();
     await tester.pumpWidget(_app(
       service: service,
       onBackupComplete: () {
         if (!backupComplete.isCompleted) backupComplete.complete();
       },
+      onDirectoryLoadComplete: () {
+        if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+      },
     ));
+    await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
