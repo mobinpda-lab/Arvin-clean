@@ -359,7 +359,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('notebook-create')));
     await tester.pumpAndSettle();
 
-    final created = (await repository.loadNotes()).firstWhere((note) => note.title == 'یادداشت جدید');
+    final created = (await repository.loadNotes()).firstWhere((note) => note.title.isEmpty);
     expect(created.category, 'شخصی');
     expect(created.isNotebookChecklist, isFalse);
 
