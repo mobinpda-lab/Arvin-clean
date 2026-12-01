@@ -68,8 +68,7 @@ class _NotebookPageState extends State<NotebookPage> {
             ? _activeCenterIds.contains(noteCenterId)
             : _projects
                 .where((project) => project.itemIds.contains(note.id))
-                .map((project) => project.centerId)
-                .whereType<String>()
+                .expand((project) => project.centerIds)
                 .any(_activeCenterIds.contains);
         if (!matchesCenter) return false;
       }
@@ -1023,6 +1022,8 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
   bool _loading = true;
   bool _editing = false;
   bool _saving = false;
+  bool _saveRequested = false;
+  Completer<void>? _saveCompletion;
   String? _category;
   String? _projectTitle;
   String? _centerName;
@@ -1111,18 +1112,36 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
   }
 
   Future<void> _saveNow() async {
-    if (_note == null || _saving) return;
+    if (_note == null) return;
     _autosaveTimer?.cancel();
+
+    final activeSave = _saveCompletion;
+    if (activeSave != null) {
+      // A newer edit arrived while the previous write was in flight.
+      // Queue it and wait until the active save loop has persisted it.
+      _saveRequested = true;
+      await activeSave.future;
+      return;
+    }
+
+    final completion = Completer<void>();
+    _saveCompletion = completion;
     _saving = true;
     try {
-      await widget.repository.updateNote(
-        id: widget.noteId,
-        title: _title.text,
-        description: _description.text,
-        checklist: List<String>.of(_legacyChecklist),
-      );
+      do {
+        _saveRequested = false;
+        await widget.repository.updateNote(
+          id: widget.noteId,
+          title: _title.text,
+          description: _description.text,
+          checklist: List<String>.of(_legacyChecklist),
+        );
+      } while (_saveRequested && mounted);
     } finally {
       _saving = false;
+      _saveRequested = false;
+      _saveCompletion = null;
+      completion.complete();
     }
   }
 

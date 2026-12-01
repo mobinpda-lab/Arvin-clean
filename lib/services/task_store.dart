@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/person_reference.dart';
 import '../models/task.dart';
 import '../models/goal_project.dart';
-import 'project_plan_codec.dart';
 import 'g1_drift_schema.dart';
 import 'occurrence_sql_codec.dart';
 import 'recurrence_sql_codec.dart';
@@ -48,7 +47,9 @@ class TaskStore {
       final executor = _database;
       await _ensureReady();
       final rows = await executor.runSelect(
-        'SELECT name FROM taxonomy_categories ORDER BY name',
+        '''SELECT name FROM taxonomy_categories
+           UNION SELECT name FROM categories
+           ORDER BY name''',
         const [],
       );
       return rows.map((row) => row['name'] as String).toList(growable: false);
@@ -263,10 +264,7 @@ class TaskStore {
     return TaskStorageLock.synchronized<String>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[name, DateTime.now().toIso8601String()],
-      );
+      await _canonicalCategoryId(executor, name);
       return name;
     });
   }
@@ -309,10 +307,7 @@ class TaskStore {
       await executor.runCustom('BEGIN');
       try {
         for (final category in normalizedCategories) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
-          );
+          await _canonicalCategoryId(executor, category);
         }
         for (final tag in normalizedTags) {
           await executor.runInsert(
@@ -365,7 +360,27 @@ class TaskStore {
       try {
         final taskCount = await _taskCategoryReferenceCount(executor, name);
         final templateCounts = await _loadTemplateCategoryReferenceCountsUnlocked(executor);
-        final count = taskCount + (templateCounts[name] ?? 0);
+        final categoryRows = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+          <Object?>[name, name],
+        );
+        var projectReferences = 0;
+        var directTaskReferences = 0;
+        if (categoryRows.isNotEmpty) {
+          final categoryId = categoryRows.single['id'] as String;
+          final projectRows = await executor.runSelect(
+            'SELECT COUNT(*) AS count FROM project_categories WHERE category_id = ?',
+            <Object?>[categoryId],
+          );
+          final directTaskRows = await executor.runSelect(
+            'SELECT COUNT(*) AS count FROM tasks WHERE category_id = ?',
+            <Object?>[categoryId],
+          );
+          projectReferences = (projectRows.single['count'] as num).toInt();
+          directTaskReferences = (directTaskRows.single['count'] as num).toInt();
+        }
+        final count = (taskCount > directTaskReferences ? taskCount : directTaskReferences) +
+            (templateCounts[name] ?? 0) + projectReferences;
         if (count > 0) {
           throw TaskTaxonomyDeleteBlocked(
             kind: 'category',
@@ -377,6 +392,12 @@ class TaskStore {
           'DELETE FROM taxonomy_categories WHERE name = ?',
           <Object?>[name],
         );
+        if (categoryRows.isNotEmpty) {
+          await executor.runDelete(
+            'DELETE FROM categories WHERE id = ?',
+            <Object?>[categoryRows.single['id']],
+          );
+        }
         await executor.runCustom('COMMIT');
       } catch (_) {
         try { await executor.runCustom('ROLLBACK'); } catch (_) {}
@@ -446,6 +467,49 @@ class TaskStore {
     await TaskStorageLock.synchronized<void>(() => _saveUnlocked(
           tasks,
           beforeCommit: (executor) async {
+            final sourceRows = await executor.runSelect(
+              'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+              <Object?>[source, source],
+            );
+            final targetRows = await executor.runSelect(
+              'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+              <Object?>[target, target],
+            );
+            if (sourceRows.isNotEmpty) {
+              final sourceId = sourceRows.single['id'] as String;
+              if (targetRows.isNotEmpty) {
+                final targetId = targetRows.single['id'] as String;
+                if (sourceId != targetId) {
+                  final edges = await executor.runSelect(
+                    'SELECT project_id FROM project_categories WHERE category_id = ?',
+                    <Object?>[sourceId],
+                  );
+                  for (final edge in edges) {
+                    await executor.runInsert(
+                      'INSERT OR IGNORE INTO project_categories (project_id, category_id) VALUES (?, ?)',
+                      <Object?>[edge['project_id'], targetId],
+                    );
+                  }
+                  await executor.runDelete(
+                    'DELETE FROM project_categories WHERE category_id = ?',
+                    <Object?>[sourceId],
+                  );
+                  await executor.runUpdate(
+                    'UPDATE tasks SET category_id = ? WHERE category_id = ?',
+                    <Object?>[targetId, sourceId],
+                  );
+                  await executor.runDelete(
+                    'DELETE FROM categories WHERE id = ?',
+                    <Object?>[sourceId],
+                  );
+                }
+              } else {
+                await executor.runUpdate(
+                  'UPDATE categories SET name = ?, updated_at = ? WHERE id = ?',
+                  <Object?>[target, DateTime.now().toIso8601String(), sourceId],
+                );
+              }
+            }
             await executor.runInsert(
               'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
               <Object?>[target, DateTime.now().toIso8601String()],
@@ -506,13 +570,24 @@ class TaskStore {
   Future<void> save(List<Task> tasks) =>
       TaskStorageLock.synchronized<void>(() => _saveUnlocked(tasks));
 
-  /// Creates one generated Project and all its independent canonical Tasks in
-  /// a single SQLite transaction. The partial unique index on active
-  /// (template_id, center_id) is the final duplicate/concurrency guard.
-  Future<void> createProjectFromTemplate(ProjectPlan project, List<Task> tasks) {
+  /// Coordinates generated Task writes and template-application rows in one
+  /// SQLite transaction. Project row and Center/Category edges are delegated
+  /// to the canonical ProjectStore writer supplied by the caller. The partial
+  /// unique index on active (template_id, center_id) guards duplicate creation.
+  Future<void> createProjectFromTemplate(
+    ProjectPlan project,
+    List<Task> tasks, {
+    String? templateCenterId,
+    required Future<void> Function(QueryExecutor executor, ProjectPlan project) persistProject,
+  }) {
     return TaskStorageLock.synchronized<void>(() async {
-      if (project.centerId == null || project.templateId == null) {
-        throw ArgumentError('Generated Projects require Center and Template identities.');
+      final applicationCenterId = templateCenterId ??
+          (project.centerIds.length == 1 ? project.centerIds.single : null);
+      if (applicationCenterId == null ||
+          project.centerIds.length != 1 ||
+          !project.centerIds.contains(applicationCenterId) ||
+          project.templateId == null) {
+        throw ArgumentError('Template generation requires an explicitly linked application Center and Template identity.');
       }
       if (tasks.any((task) => task.templateTaskId == null)) {
         throw ArgumentError('Every generated Task must retain its template-task origin.');
@@ -522,13 +597,7 @@ class TaskStore {
       await executor.runCustom('BEGIN');
       try {
         for (final task in tasks) { await _insertNewTask(executor, task); }
-        await executor.runInsert(
-          '''INSERT INTO projects
-             (id, name, color_value, is_archived, center_id, template_id, template_name_snapshot, legacy_payload_json)
-             VALUES (?, ?, ?, 0, ?, ?, ?, ?)''',
-          <Object?>[project.id, project.title, project.colorValue, project.centerId,
-            project.templateId, project.templateNameSnapshot, jsonEncode(const ProjectPlanCodec().encode(project))],
-        );
+        await persistProject(executor, project);
         for (var i = 0; i < project.itemIds.length; i++) {
           await executor.runInsert('INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, ?)',
             <Object?>[project.id, project.itemIds[i], i]);
@@ -593,14 +662,69 @@ class TaskStore {
     });
   }
 
+  Future<String?> _canonicalCenterId(QueryExecutor executor, String? requestedId) async {
+    final id = requestedId?.trim();
+    if (id == null || id.isEmpty) return null;
+    final rows = await executor.runSelect(
+      'SELECT id FROM centers WHERE id = ?',
+      <Object?>[id],
+    );
+    // Keep unresolved legacy IDs in the compatibility envelope; never create
+    // a dangling FK or silently manufacture a Center during Task persistence.
+    return rows.isEmpty ? null : id;
+  }
+
+  /// Resolves the canonical Category identity shared by Task and Project.
+  /// The legacy text catalog remains mirrored until its consumers are retired.
+  Future<String?> _canonicalCategoryId(QueryExecutor executor, String? requestedName) async {
+    final name = requestedName?.trim();
+    if (name == null || name.isEmpty) return null;
+    final existing = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+      <Object?>[name, name],
+    );
+    if (existing.isNotEmpty) {
+      await executor.runInsert(
+        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+        <Object?>[name, DateTime.now().toIso8601String()],
+      );
+      return existing.single['id'] as String;
+    }
+    final ordinalRows = await executor.runSelect(
+      'SELECT COALESCE(MAX(storage_ordinal), -1) + 1 AS next_ordinal FROM categories',
+      const [],
+    );
+    final ordinal = (ordinalRows.single['next_ordinal'] as num).toInt();
+    final now = DateTime.now().toIso8601String();
+    final id = 'legacy-category-${base64Url.encode(utf8.encode(name)).replaceAll('=', '')}';
+    await executor.runInsert(
+      '''INSERT OR IGNORE INTO categories
+         (id, name, legacy_name, storage_ordinal, is_archived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?)''',
+      <Object?>[id, name, name, ordinal, now, now],
+    );
+    await executor.runInsert(
+      'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+      <Object?>[name, now],
+    );
+    final resolved = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? OR legacy_name = ? ORDER BY id LIMIT 1',
+      <Object?>[name, name],
+    );
+    if (resolved.isEmpty) throw StateError('Canonical Category could not be created: $name');
+    return resolved.single['id'] as String;
+  }
+
   Future<void> _insertNewTask(QueryExecutor executor, Task task) async {
     final rows = await executor.runSelect('SELECT COALESCE(MAX(storage_ordinal), -1) + 1 AS next_ordinal FROM tasks', const []);
     final ordinal = (rows.single['next_ordinal'] as num).toInt();
+    final centerId = await _canonicalCenterId(executor, task.centerId);
+    final categoryId = await _canonicalCategoryId(executor, task.category);
     await executor.runInsert(
       '''INSERT INTO tasks (id, storage_ordinal, title, description, created_at, updated_at, due_date,
          category, notebook_kind, priority, archived, trashed, completed, completed_at,
-         is_favorite, recurrence_json, legacy_payload_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+         is_favorite, recurrence_json, legacy_payload_json, center_id, category_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       <Object?>[
         task.id, ordinal, task.title, task.description, task.createdAt?.toIso8601String(),
         task.updatedAt?.toIso8601String(), task.dueDateStorageValue, task.category,
@@ -608,15 +732,10 @@ class TaskStore {
         task.trashed ? 1 : 0, task.completed ? 1 : 0, task.completedAt?.toIso8601String(),
         task.isFavorite ? 1 : 0,
         task.recurrence == null ? null : jsonEncode(task.recurrence!.toJson()),
-        jsonEncode(_canonicalEnvelope(task)),
+        jsonEncode(_canonicalEnvelope(task)), centerId, categoryId,
       ],
     );
     await _writeRelations(executor, task);
-    final category = task.category?.trim();
-    if (category != null && category.isNotEmpty) {
-      await executor.runInsert('INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[category, DateTime.now().toIso8601String()]);
-    }
   }
 
   /// Updates only Task description metadata without rewriting relation tables.
@@ -893,6 +1012,11 @@ class TaskStore {
     envelope['createdAt'] = row['created_at'];
     envelope['updatedAt'] = row['updated_at'];
     envelope['dueDate'] = row['due_date'];
+    // SQL is authoritative for resolved Center relationships. Unresolved
+    // legacy values remain in the envelope until the user explicitly changes them.
+    if (row['center_id'] is String && (row['center_id'] as String).isNotEmpty) {
+      envelope['centerId'] = row['center_id'];
+    }
     envelope['category'] = row['category'];
     envelope['notebookKind'] = row['notebook_kind'];
     envelope['priority'] = row['priority'];
@@ -1102,8 +1226,8 @@ class TaskStore {
           '''INSERT INTO tasks (
             id, storage_ordinal, title, description, created_at, updated_at, due_date,
             category, notebook_kind, priority, archived, trashed, completed, completed_at,
-            is_favorite, recurrence_json, legacy_payload_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            is_favorite, recurrence_json, legacy_payload_json, center_id, category_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
           <Object?>[
             task.id,
             ordinal,
@@ -1122,6 +1246,8 @@ class TaskStore {
             task.isFavorite ? 1 : 0,
             legacyRecurrencePayloads[task.id],
             jsonEncode(envelope),
+            await _canonicalCenterId(executor, task.centerId),
+            await _canonicalCategoryId(executor, task.category),
           ],
         );
         await _writeRelations(executor, task);
@@ -1167,7 +1293,7 @@ class TaskStore {
   }) {
     final knownKeys = <String>{
       'id', 'title', 'description', 'createdAt', 'updatedAt', 'dueDate',
-      'followUpEnabled', 'followUpDate', 'tags', 'category', 'checklist',
+      'centerId', 'followUpEnabled', 'followUpDate', 'tags', 'category', 'checklist',
       'checklistOccurrences', 'occurrenceHistory', 'notebookKind', 'reminderDate', 'priority', 'archived', 'trashed',
       'completed', 'completedAt', 'isFavorite', 'isSelectedForToday', 'focusDate', 'templateTaskId', 'followUps', 'recurrence', 'people',
       'taskReminders', 'legacyFollowUpMetadata',
