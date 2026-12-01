@@ -484,7 +484,7 @@ void main() {
       final objects = (await fixture.database.runSelect(
         "SELECT name, type FROM sqlite_master WHERE type IN ('index', 'trigger')",
         const [],
-      )).map((row) => row['type'].toString() + ':' + row['name'].toString()).toSet();
+      )).map((row) => '${row['type']}:${row['name']}').toSet();
 
       expect(objects, contains('index:idx_center_projects_project_center'));
       expect(objects, contains('index:idx_project_categories_category_project'));
