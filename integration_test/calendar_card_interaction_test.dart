@@ -138,8 +138,12 @@ void main() {
       // but target the projected Calendar row with its actual stable identity.
       final calendarReminderId =
           'task-reminder-item:${Uri.encodeComponent(taskId)}:${Uri.encodeComponent(reminderId)}';
-      final cardKey = ValueKey('reminder-card-$calendarReminderId');
+      // Target the stable visual Card identity, then interact with its
+      // canonical ListTile child. This avoids coupling the Android smoke
+      // finder to an internal ListTile key while keeping the product row strict.
+      final cardKey = ValueKey('calendar-pastel-card-$calendarReminderId');
       final card = find.byKey(cardKey);
+      final cardTile = find.descendant(of: card, matching: find.byType(ListTile));
       final calendarList = find.byKey(
         const ValueKey('calendar-selected-day-list'),
       );
@@ -183,13 +187,14 @@ void main() {
       // after the first strict presence assertion, making the test inspect a
       // detached finder instead of the rendered card.
       expect(card, findsOneWidget);
+      expect(cardTile, findsOneWidget);
       expect(
-        find.descendant(of: card, matching: find.text('یادآور آزمایشی')),
+        find.descendant(of: cardTile, matching: find.text('یادآور آزمایشی')),
         findsOneWidget,
       );
-      expect(Directionality.of(tester.element(card)), TextDirection.rtl);
+      expect(Directionality.of(tester.element(cardTile)), TextDirection.rtl);
       expect(
-        Theme.of(tester.element(card)).textTheme.bodyMedium?.fontFamily,
+        Theme.of(tester.element(cardTile)).textTheme.bodyMedium?.fontFamily,
         AppFonts.vazirmatnFamily,
       );
       expect(tester.takeException(), isNull);
@@ -201,7 +206,7 @@ void main() {
       // The card was already scrolled into view and asserted above. A second
       // ensureVisible/pump cycle can recycle the lazy-list child on Android;
       // tap the still-rendered canonical card directly.
-      await tester.tap(card);
+      await tester.tap(cardTile);
       // Calendar editing awaits canonical editor preparation (storage and
       // project metadata). pumpAndSettle alone can return before that Future
       // completes when no frame is scheduled, so use the same bounded wait
