@@ -263,8 +263,13 @@ void main() {
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('backup_encryption_toggle')));
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
     await tester.pumpAndSettle();
+    // Enabling encryption inserts an additional warning card and can move the
+    // action below the test viewport. Scroll it into view before tapping so
+    // this test exercises the password dialog rather than an off-screen tap.
+    await tester.ensureVisible(find.byKey(const Key('create_backup_button')));
     await tester.tap(find.byKey(const Key('create_backup_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
