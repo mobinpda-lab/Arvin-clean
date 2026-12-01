@@ -79,4 +79,5 @@ jobs:
           git diff --exit-code -- pubspec.lock
 
       - name: Run only the file-backed Repository test
+        timeout-minutes: 15
         run: flutter test test/follow_up_repository_file_persistence_test.dart
