@@ -76,17 +76,31 @@ class _CenterManagementPageState extends State<CenterManagementPage> {
           () => _centers.load(includeArchived: true));
       final projects = await arvinTraceFutureFactory('center.page.load_projects',
           () => _projects.load());
-      final links = await arvinTraceOperation<List<List<String>>>(
+      // Read the complete Center↔Project graph in one canonical query.
+      // Per-Center reads here created an N+1 sequence of serialized SQLite
+      // operations during every page load and made widget acceptance slower.
+      final allLinks = await arvinTraceFutureFactory(
         'center.page.load_all_links',
-        () => arvinTraceOperation<List<List<String>>>('center.page.future_wait',
-          () => Future.wait(centers.map((center) => _centers.projectIdsForCenter(center.id)))),
+        () => _centers.loadAllProjectLinks(),
       );
+      final projectIdsByCenter = <String, List<String>>{};
+      for (final link in allLinks) {
+        projectIdsByCenter
+            .putIfAbsent(link['centerId']!, () => <String>[])
+            .add(link['projectId']!);
+      }
+      final links = <String, List<String>>{
+        for (final center in centers)
+          center.id: List<String>.unmodifiable(
+            projectIdsByCenter[center.id] ?? const <String>[],
+          ),
+      };
       if (!mounted) return;
       await arvinTraceOperation<void>('center.page.state_update', () async {
         if (!mounted) return;
         setState(() {
           _items = centers; _projectItems = projects;
-          _centerProjectIds = {for (var index = 0; index < centers.length; index++) centers[index].id: links[index]};
+          _centerProjectIds = links;
           _loading = false;
         });
       });
