@@ -274,7 +274,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           fontSize: 19,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                       const SizedBox(height: 6),
@@ -335,7 +335,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
                                       style: const TextStyle(
                                         color: ArvinColors.reminderDark,
                                         fontSize: 16,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     Text(
