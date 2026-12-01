@@ -220,7 +220,7 @@ class Task {
   String? category;
   /// Optional direct REV10 hierarchy links; independent from legacy project_items.
   String? centerId;
-  final String? projectId;
+  String? projectId;
   final String? categoryId;
   List<String> checklist;
   /// Whether the Task editor checklist mode is enabled. Disabled checklists
