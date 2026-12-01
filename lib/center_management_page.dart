@@ -216,6 +216,46 @@ class _CenterManagementPageState extends State<CenterManagementPage> {
     }
   }
 
+  Future<void> _deleteCenter(domain.Center center) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف مرکز'),
+          content: Text(
+            'مرکز «${center.name}» حذف شود؟ مراکزی که به پروژه یا کار متصل هستند حذف نخواهند شد.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await arvinAsyncTrace.run<void>(
+        operationName: 'center.page.delete',
+        operation: () => _centers.delete(center.id),
+      );
+      await _load();
+      _showMessage('مرکز حذف شد.');
+    } on CenterDeleteBlocked catch (error) {
+      _showMessage(
+        'این مرکز به ${error.projectCount} پروژه و ${error.taskCount} کار متصل است و قابل حذف نیست.',
+      );
+    } catch (error) {
+      _showMessage('حذف مرکز انجام نشد: $error');
+    }
+  }
+
   Future<void> _editProjectLinks(domain.Center center) async {
     try {
       final current = await arvinAsyncTrace.run<List<String>>(
@@ -502,12 +542,17 @@ class _CenterManagementPageState extends State<CenterManagementPage> {
                                       if (action == 'edit') _editCenter(center);
                                       if (action == 'archive') _setArchived(center, true);
                                       if (action == 'restore') _setArchived(center, false);
+                                      if (action == 'delete') _deleteCenter(center);
                                     },
                                     itemBuilder: (_) => [
                                       const PopupMenuItem(value: 'edit', child: Text('ویرایش')),
                                       PopupMenuItem(
                                         value: center.isArchived ? 'restore' : 'archive',
                                         child: Text(center.isArchived ? 'بازیابی' : 'بایگانی'),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('حذف'),
                                       ),
                                     ],
                                   ),
