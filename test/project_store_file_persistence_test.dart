@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:drift/native.dart';
@@ -220,9 +221,9 @@ void main() {
             DateTime.utc(2026).toIso8601String(),
           ],
         );
-        await database.runInsert(
-          'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
-          const <Object?>['restore-graph-project', 'restore-graph-category'],
+        await ProjectCategoryStore(executor: database).linkCategory(
+          'restore-graph-project',
+          'restore-graph-category',
         );
 
         // The backup omits itemIds. Existing Task membership and both
@@ -237,6 +238,10 @@ void main() {
         final restored = (await projects.load()).single;
         expect(restored.title, 'عنوان بازیابی‌شده');
         expect(restored.itemIds, <String>['restore-graph-task']);
+        // ProjectStore is the canonical Project projection: consumers must see
+        // both normalized graph dimensions after load, not only via side stores.
+        expect(restored.centerIds, <String>['restore-graph-center']);
+        expect(restored.categoryIds, <String>['restore-graph-category']);
         expect(
           restored.legacyFields['opaqueRestoreMetadata'],
           <String, dynamic>{'revision': 9},
