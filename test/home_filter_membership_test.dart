@@ -48,6 +48,35 @@ void main() {
         selectedProjectIds: {'project-a', noProject},
       ), isFalse);
     });
+
+    test('canonical Task.projectId participates while legacy Project links remain readable', () {
+      expect(HomeFilterMembership.matchesProjectDimension(
+        taskId: 'direct-task',
+        taskProjectId: 'project-a',
+        projects: projects,
+        selectedProjectIds: {'project-a'},
+      ), isTrue);
+
+      expect(HomeFilterMembership.matchesProjectDimension(
+        taskId: 'direct-task',
+        taskProjectId: 'project-b',
+        projects: projects,
+        selectedProjectIds: {'project-a'},
+      ), isFalse);
+
+      expect(HomeFilterMembership.matchesProjectDimension(
+        taskId: 'direct-task',
+        taskProjectId: 'project-a',
+        projects: projects,
+        selectedProjectIds: {HomeFilterMembership.noProjectId},
+      ), isFalse);
+
+      expect(HomeFilterMembership.matchesProjectDimension(
+        taskId: 'unassigned',
+        projects: projects,
+        selectedProjectIds: {HomeFilterMembership.noProjectId},
+      ), isTrue);
+    });
   });
 
   group('Home Category dimension', () {
