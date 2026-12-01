@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/goal_project.dart';
 import 'g1_drift_schema.dart';
 import 'project_plan_codec.dart';
-import 'project_category_store.dart';
+import 'project_category_sql_writer.dart';
 import 'task_store.dart';
 import 'task_storage_lock.dart';
 import 'arvin_async_trace.dart';
@@ -329,11 +329,10 @@ class ProjectStore {
         // ProjectCategoryStore is the only writer of project_categories.
         // This transaction still owns both operations, so endpoint + edges
         // commit or roll back together without a nested lock/transaction.
-        await ProjectCategoryStore(executor: executor)
-            .replaceProjectCategoriesInTransaction(
+        await replaceProjectCategoriesInTransaction(
+          executor: executor,
           projectId: project.id,
           categoryIds: values,
-          executor: executor,
         );
         await executor.runCustom('COMMIT');
       } catch (_) {

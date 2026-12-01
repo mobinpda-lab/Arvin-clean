@@ -5,6 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'g1_drift_schema.dart';
 import 'project_store.dart';
+import 'project_category_sql_writer.dart';
 import 'task_store.dart';
 import 'task_storage_lock.dart';
 
@@ -239,21 +240,11 @@ class ProjectCategoryStore {
     if (values.toSet().length != values.length) {
       throw ArgumentError('Duplicate Category id in Project links.');
     }
-    final projects = await executor.runSelect(
-      'SELECT id FROM projects WHERE id = ?',
-      <Object?>[projectId],
+    await replaceProjectCategoriesInTransaction(
+      executor: executor,
+      projectId: projectId,
+      categoryIds: values,
     );
-    if (projects.isEmpty) throw StateError('Unknown Project: $projectId');
-    await executor.runDelete(
-      'DELETE FROM project_categories WHERE project_id = ?',
-      <Object?>[projectId],
-    );
-    for (final categoryId in values) {
-      await executor.runInsert(
-        'INSERT INTO project_categories (project_id, category_id) VALUES (?, ?)',
-        <Object?>[projectId, categoryId],
-      );
-    }
   }
 
   /// Replaces one Project's Category edges atomically, preserving all other
