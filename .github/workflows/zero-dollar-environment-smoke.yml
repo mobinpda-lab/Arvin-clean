@@ -16,7 +16,7 @@ jobs:
   environment-smoke:
     name: Zero-dollar Android environment diagnostic
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       EXPECTED_MAIN_SHA: 45e4202b03a434459e4c021a04efa7e8396359db
       TARGET_SHA: ${{ github.sha }}
