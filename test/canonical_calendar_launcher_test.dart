@@ -7,6 +7,7 @@ import 'package:arvin/services/follow_up_calendar_projection.dart';
 import 'package:arvin/task_next_action_page.dart';
 import 'package:arvin/task_timeline_page.dart';
 import 'package:arvin/widgets/canonical_calendar_launcher.dart';
+import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/widgets/arvin_primary_navigation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/flutter_async_cleanup.dart';
+
+Future<T> _pumpStorage<T>(
+  WidgetTester tester,
+  Future<T> Function() operation,
+) async {
+  final value = await waitForRealAsync(
+    tester,
+    operation(),
+    timeout: const Duration(seconds: 20),
+    operation: 'Canonical calendar test storage operation',
+  );
+  await tester.pump();
+  return value;
+}
+
+void _installStorageRunner(WidgetTester tester) {
+  TaskStorageLock.setWorkRunnerForTesting(
+    (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+  );
+  addTearDown(() async {
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    TaskStorageLock.resetWorkRunnerForTesting();
+  });
+}
 
 Future<void> _pumpRouteTransition(WidgetTester tester) async {
   // Calendar keeps an active ticker, so pumpAndSettle can wait forever.
@@ -147,7 +174,7 @@ Future<void> _mockCalendarProvider({
   });
 }
 
-Future<List<Task>> _seedConflictTasks({
+Future<List<Task>> _seedConflictTasks(WidgetTester tester, {
   bool persist = true,
   bool linked = true,
 }) async {
@@ -158,7 +185,7 @@ Future<List<Task>> _seedConflictTasks({
       linked ? _conflictLinks() : const <Map<String, Object>>[],
     ),
   });
-  if (persist) await TaskStore().save(tasks);
+  if (persist) await _pumpStorage(tester, () => TaskStore().save(tasks));
   await _mockCalendarProvider(events: _providerConflictEvents());
   return tasks;
 }
@@ -166,12 +193,13 @@ Future<List<Task>> _seedConflictTasks({
 void main() {
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_calendarChannel, null);
-    await TaskStore.resetTestDatabase();
   });
 
 
   testWidgets('launcher accepts canonical follow-ups without parallel storage',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final task = Task(
       id: 'task-1',
       title: 'تماس با مشتری',
@@ -208,6 +236,8 @@ void main() {
 
   testWidgets('timeline refreshes canonical tasks before opening People',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final initial = Task(
       id: 'initial-task',
       title: 'کار اولیه',
@@ -237,7 +267,9 @@ void main() {
   });
 
   testWidgets('calendar conflict advice uses only synced independent TaskReminders and provider events', (tester) async {
-    final tasks = await _seedConflictTasks();
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    final tasks = await _seedConflictTasks(tester);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
@@ -258,6 +290,8 @@ void main() {
   });
 
   testWidgets('Reminder linked to a calendar with sync disabled is not conflict-checked', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = await _seedConflictTasks();
     await _mockCalendarProvider(events: _providerConflictEvents(), syncEvents: false);
     await tester.pumpWidget(MaterialApp(
@@ -278,9 +312,11 @@ void main() {
   });
 
   testWidgets('unlinked Reminder is not included in phone-calendar conflict checks', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     // The fixture must not carry a provider link: this test verifies that an
     // unlinked Reminder is excluded before any phone-calendar conflict query.
-    final tasks = await _seedConflictTasks(linked: false);
+    final tasks = await _seedConflictTasks(tester, linked: false);
     await _mockCalendarProvider(events: []);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -300,6 +336,8 @@ void main() {
   });
 
   testWidgets('confirmed reschedule changes only one independent Reminder and requests sync', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final when = _conflictWhen();
     final tasks = await _seedConflictTasks();
     var syncCalls = 0;
@@ -322,7 +360,7 @@ void main() {
     await tester.tap(find.text('لغو'));
     await tester.pumpAndSettle();
 
-    var saved = await TaskStore().load();
+    var saved = await _pumpStorage(tester, () => TaskStore().load());
     expect(saved.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, when);
     expect(saved.firstWhere((task) => task.id == 'conflict-a').followUps.single.dateTime, DateTime(when.year, when.month, when.day, 8));
     expect(saved.firstWhere((task) => task.id == 'conflict-a').dueDate, DateTime(when.year, when.month, when.day, 12));
@@ -346,7 +384,9 @@ void main() {
   });
 
   testWidgets('failed independent Reminder write is surfaced without requesting sync', (tester) async {
-    final tasks = await _seedConflictTasks(persist: false);
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    final tasks = await _seedConflictTasks(tester, persist: false);
     SharedPreferences.setMockInitialValues({
       'arvin.tasks': '[]',
       'arvin.calendar.externalLinks': jsonEncode(_conflictLinks()),
@@ -374,6 +414,8 @@ void main() {
 
   testWidgets('next action opens canonical ranked suggestion page',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = [
       Task(
         id: 'next-1',
@@ -399,6 +441,8 @@ void main() {
 
   testWidgets('single task opens its canonical timeline directly',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final task = Task(
       id: 'timeline-task',
       title: 'قرارداد مشتری',
@@ -429,6 +473,8 @@ void main() {
 
   testWidgets('multiple tasks require explicit timeline selection',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = [
       Task(id: 'one', title: 'کار اول', createdAt: DateTime(2026, 8, 26, 8)),
       Task(id: 'two', title: 'کار دوم', createdAt: DateTime(2026, 8, 26, 9)),
@@ -453,6 +499,8 @@ void main() {
 
   testWidgets('empty task list reports that timeline is unavailable',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     await tester.pumpWidget(
       const MaterialApp(home: CanonicalCalendarLauncher(tasks: [])),
     );
@@ -465,6 +513,8 @@ void main() {
     expect(find.text('کاری برای نمایش خط زمانی وجود ندارد'), findsOneWidget);
   });
   testWidgets('calendar more menu exposes manual bidirectional sync retry', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     var calls = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -676,6 +726,8 @@ void main() {
 
   testWidgets('follow-up with next action but no reminder is not shown in Calendar',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final now = IranClock.now();
     final task = Task(
       id: 'followup-without-reminder',
