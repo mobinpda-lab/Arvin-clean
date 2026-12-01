@@ -1,4 +1,3 @@
-import 'package:arvin/backup_manager.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/center_store.dart';
