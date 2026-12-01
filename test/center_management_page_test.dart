@@ -161,13 +161,17 @@ void main() {
     expect(find.text('مرکز ب'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('center-search')), 'مرکز ب');
-    await tester.pumpAndSettle();
+    // A focused TextField keeps its cursor ticker alive; pump one frame rather
+    // than waiting for an impossible global settle while it remains focused.
+    await tester.pump();
     expect(find.text('مرکز ب'), findsOneWidget);
     expect(find.text('مرکز الف'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('center-search')));
     await tester.enterText(find.byKey(const ValueKey('center-search')), '');
-    await tester.pumpAndSettle();
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('center-row-center-a')).last);
     await tester.pumpAndSettle();
