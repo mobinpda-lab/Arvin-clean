@@ -247,7 +247,7 @@ class _CenterManagementPageState extends State<CenterManagementPage> {
       );
       await _load();
       _showMessage('مرکز حذف شد.');
-    } on CenterDeleteBlocked catch (error) {
+    } on domain.CenterDeleteBlocked catch (error) {
       _showMessage(
         'این مرکز به ${error.projectCount} پروژه و ${error.taskCount} کار متصل است و قابل حذف نیست.',
       );
