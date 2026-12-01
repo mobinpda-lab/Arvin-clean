@@ -23,6 +23,8 @@ dependencies:
   cryptography: ^2.9.0
   drift: ^2.32.1
   drift_flutter: ^0.3.0
+  # Pin the verified native SQLite release; 3.5.2 fails its bundled Android SHA-256 check in CI.
+  sqlite3: 3.9.2
 
 dev_dependencies:
   flutter_test:
