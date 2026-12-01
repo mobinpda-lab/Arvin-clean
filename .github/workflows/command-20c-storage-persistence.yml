@@ -109,11 +109,13 @@ jobs:
 
       - name: Run COMMAND 20-E evidence parser unit tests
         if: always()
+        timeout-minutes: 15
         shell: bash
         run: bash .github/scripts/test-command-20e-evidence-parser.sh
 
       - name: Run file-backed ProjectStore test
         if: always()
+        timeout-minutes: 15
         shell: bash
         run: |
           set -uo pipefail
@@ -331,6 +333,7 @@ jobs:
           echo "KVM_HARDWARE_ACCELERATION=PASS"
       - name: Run real SharedPreferences write, stop, and fresh-process read
         if: always() && steps.enable-kvm.outcome == 'success'
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
