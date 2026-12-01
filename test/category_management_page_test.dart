@@ -1,0 +1,106 @@
+import 'package:arvin/category_management_page.dart';
+import 'package:arvin/models/task.dart';
+import 'package:arvin/services/task_storage_lock.dart';
+import 'package:arvin/services/task_store.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/flutter_async_cleanup.dart';
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await TaskStore.resetTestDatabase();
+  });
+
+  testWidgets(
+    'Category management preserves stable Task assignment through rename, archive and restore',
+    (tester) async {
+      // NativeDatabase I/O must run in a real async Zone. Without this runner,
+      // direct store calls execute inside Flutter FakeAsync and can stall the
+      // entire widget test until its 10-minute timeout.
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+      addTearDown(() async {
+        await waitForRealAsync(
+          tester,
+          TaskStore.resetTestDatabase(),
+          timeout: const Duration(seconds: 20),
+          operation: 'Category test database cleanup',
+        );
+        await tester.pump();
+      });
+
+      Future<T> pumpStorage<T>(Future<T> Function() operation) async {
+        final value = await waitForRealAsync(
+          tester,
+          operation(),
+          timeout: const Duration(seconds: 20),
+          operation: 'Category management storage operation',
+        );
+        await tester.pump();
+        return value;
+      }
+
+      final store = TaskStore();
+      await pumpStorage(() => store.createCategory('دسته اولیه'));
+      final category = (await pumpStorage(store.loadCategoryOptions)).single;
+      await pumpStorage(() => store.save(<Task>[
+            Task(
+              id: 'category-linked-task',
+              title: 'کار وابسته به دسته',
+              category: category.name,
+              categoryId: category.id,
+            ),
+          ]));
+
+      await tester.pumpWidget(MaterialApp(home: CategoryManagementPage(store: store)));
+      await tester.pumpAndSettle();
+      expect(find.text('دسته اولیه'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('عملیات دسته'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ویرایش'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'دسته ویرایش‌شده');
+      await tester.tap(find.widgetWithText(FilledButton, 'ذخیره'));
+      await tester.pumpAndSettle();
+
+      final renamedTask = (await pumpStorage(store.load)).single;
+      expect(renamedTask.categoryId, category.id);
+      expect(renamedTask.category, 'دسته ویرایش‌شده');
+
+      await tester.tap(find.byTooltip('عملیات دسته'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('بایگانی'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'بایگانی'));
+      await tester.pumpAndSettle();
+
+      final archived = (await pumpStorage(
+        () => store.loadCategoryOptions(includeArchived: true),
+      )).single;
+      expect(archived.id, category.id);
+      expect(archived.isArchived, isTrue);
+      expect((await pumpStorage(store.load)).single.categoryId, category.id);
+
+      await tester.tap(find.byKey(const ValueKey('category-archived-filter')));
+      await tester.pumpAndSettle();
+      expect(find.text('دسته ویرایش‌شده'), findsOneWidget);
+      await tester.tap(find.byTooltip('عملیات دسته'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('بازیابی'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
+      await tester.pumpAndSettle();
+
+      final restored = (await pumpStorage(store.loadCategoryOptions)).single;
+      expect(restored.id, category.id);
+      expect(restored.isArchived, isFalse);
+      expect((await pumpStorage(store.load)).single.categoryId, category.id);
+    },
+  );
+}
