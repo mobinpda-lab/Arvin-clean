@@ -312,7 +312,9 @@ void main() {
     await _pumpArvinApp(tester);
 
     await tester.enterText(find.byType(TextField), 'جستجوی مشترک');
-    await tester.pumpAndSettle();
+    // The active search cursor continuously schedules frames; one pump is
+    // sufficient to render the filtered result without waiting for it to settle.
+    await tester.pump();
 
     expect(find.text('جستجوی مشترک فعال'), findsOneWidget);
     expect(find.text('جستجوی مشترک انجام‌شده'), findsOneWidget);
