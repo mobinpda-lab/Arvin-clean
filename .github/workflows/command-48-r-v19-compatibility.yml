@@ -28,7 +28,7 @@ jobs:
   v7-to-v19-direct-install:
     name: Execute exact historical v19 installer on isolated v7 fixture copy
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - name: Checkout exact historical v19 source
         uses: actions/checkout@v5
