@@ -2,9 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:arvin/services/g1_drift_schema.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MainV7FixtureSchema implements QueryExecutorUser {
   const _MainV7FixtureSchema();
@@ -133,6 +136,7 @@ void main() {
       NativeDatabase? reopened;
 
       try {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
         legacy = await _copyMainV7Fixture(directory, 'source.sqlite');
         await legacy.ensureOpen(const _MainV7FixtureSchema());
         final version = await legacy.runSelect(
@@ -296,6 +300,21 @@ void main() {
           (await reopened.runSelect('PRAGMA integrity_check', const []))
               .single.values.first,
           'ok',
+        );
+
+        // SQL-level preservation is not enough: prove that the canonical
+        // application repositories can read the migrated physical Main v7
+        // database after close/reopen, without falling back to legacy stores.
+        final canonicalTasks = await TaskStore(executor: reopened).load();
+        expect(
+          canonicalTasks.map((task) => task.id).toSet(),
+          containsAll(<String>['task-active-001', 'task-done-002']),
+        );
+        final canonicalProjects =
+            await ProjectStore(executor: reopened).load();
+        expect(
+          canonicalProjects.map((project) => project.id).toSet(),
+          contains('project-001'),
         );
       } finally {
         await legacy?.close();
