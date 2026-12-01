@@ -226,12 +226,17 @@ void main() {
     );
   });
 
-  testWidgets('shows related Project names in Center details', (tester) async {
+  testWidgets('loads all Center Project counts from the canonical link snapshot',
+      (tester) async {
     installStorageRunner(tester);
     await seedProject(tester);
     await pumpFuture(tester, () => centers.create(id: 'center-a', name: 'مرکز الف'));
+    await pumpFuture(tester, () => centers.create(id: 'center-b', name: 'مرکز ب'));
     await pumpFutureVoid(tester, () => centers.linkProject('center-a', 'project-a'));
     await pumpPage(tester);
+
+    expect(find.text('فعال • 1 پروژه'), findsOneWidget);
+    expect(find.text('فعال • 0 پروژه'), findsOneWidget);
 
     await tester.tap(find.text('مرکز الف'));
     await tester.pumpAndSettle();
