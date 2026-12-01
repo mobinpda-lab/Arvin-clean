@@ -1,4 +1,5 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/task_editor_dialog.dart';
@@ -12,6 +13,8 @@ void main() {
     WidgetTester tester, {
     Task? task,
     List<String> knownTags = const [],
+    List<ProjectPlan> projects = const [],
+    String? selectedProjectId,
     ValueChanged<Task?>? onResult,
   }) async {
     tester.view.physicalSize = const Size(1080, 1920);
@@ -29,7 +32,7 @@ void main() {
                 onPressed: () async {
                   final result = await showDialog<Task>(
                     context: context,
-                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags),
+                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, selectedProjectId: selectedProjectId),
                   );
                   onResult?.call(result);
                 },
@@ -230,6 +233,31 @@ void main() {
     expect(result!.projectId, 'project-a');
     expect(result!.categoryId, 'category-a');
     expect(result!.extensionData['futureMetadata'], 'preserve-me');
+  });
+
+  testWidgets('editing returns the selected Project in the canonical Task payload', (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'project-reassignment',
+      title: 'کار دارای پروژه',
+      projectId: 'project-a',
+    );
+
+    await pumpEditor(
+      tester,
+      task: task,
+      projects: const [
+        ProjectPlan(id: 'project-a', title: 'پروژه الف'),
+        ProjectPlan(id: 'project-b', title: 'پروژه ب'),
+      ],
+      selectedProjectId: 'project-b',
+      onResult: (value) => result = value,
+    );
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.projectId, 'project-b');
   });
 
   testWidgets('editing preserves explicit NULL hierarchy fields', (tester) async {

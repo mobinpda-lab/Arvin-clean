@@ -146,7 +146,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _centers = List<domain.Center>.of(widget.centers);
     _selectedCenterId = task?.centerId;
     _category = task?.category;
-    _selectedProjectId = widget.selectedProjectId;
+    _selectedProjectId = widget.selectedProjectId ?? task?.projectId;
     _recurrence = task?.recurrence;
     _repeatEnabled = task?.recurrence?.active ?? false;
     _recurrenceStartDate = task?.recurrence?.startDate;
@@ -927,7 +927,7 @@ Future<void> _pickDueDate() async {
         // Preserve canonical optional hierarchy links during unrelated edits.
         // Explicit-null versus absent presence is retained in extensionData.
         centerId: _selectedCenterId,
-        projectId: existing?.projectId,
+        projectId: _selectedProjectId,
         categoryId: existing?.categoryId,
         extensionData: existing?.extensionData ?? const <String, dynamic>{},
         checklist: List<String>.of(_checklist),

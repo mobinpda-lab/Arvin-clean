@@ -103,6 +103,42 @@ void main() {
     expect(target.categoryId, 'category-a');
   });
 
+  test('applies Project reassignment and explicit clearing', () {
+    final target = Task(
+      id: 'task-project-edit',
+      title: 'کار',
+      centerId: 'center-a',
+      projectId: 'project-old',
+      categoryId: 'category-a',
+    );
+
+    service.apply(
+      target,
+      Task(
+        id: 'task-project-edit',
+        title: 'کار',
+        centerId: 'center-b',
+        projectId: 'project-new',
+        categoryId: 'category-a',
+      ),
+    );
+
+    expect(target.centerId, 'center-b');
+    expect(target.projectId, 'project-new');
+
+    service.apply(
+      target,
+      Task(
+        id: 'task-project-edit',
+        title: 'کار',
+        centerId: 'center-b',
+        categoryId: 'category-a',
+      ),
+    );
+
+    expect(target.projectId, isNull);
+  });
+
   test('metadata edits preserve completion timestamp and legacy scheduled fields', () {
     final completedAt = DateTime(2026, 10, 29, 9, 45);
     final legacyDate = DateTime(2026, 10, 31, 11);
