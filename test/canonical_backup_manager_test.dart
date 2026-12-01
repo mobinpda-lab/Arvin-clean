@@ -696,7 +696,9 @@ void main() {
     expect(candidate.tasks.single.id, 'golden-flow-task');
 
     await TaskStore.resetTestDatabase();
-    await TaskStore().save(candidate.tasks);
+    final restoredStore = TaskStore();
+    await restoredStore.mergeCategoryRecords(candidate.categoryRecords ?? const []);
+    await restoredStore.save(candidate.tasks);
     final restored = (await TaskStore().load()).single;
 
     expect(restored.title, 'آماده‌سازی جلسه');
