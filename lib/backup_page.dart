@@ -32,6 +32,7 @@ class BackupPage extends StatefulWidget {
     this.restoreStageHook,
     this.onBackupComplete,
     this.onRestoreComplete,
+    this.onDirectoryLoadComplete,
   });
 
   final Future<List<Map<String, dynamic>>> Function() loadTasks;
@@ -50,6 +51,8 @@ class BackupPage extends StatefulWidget {
   final VoidCallback? onBackupComplete;
   /// Test synchronization seam for completion of the canonical restore flow.
   final VoidCallback? onRestoreComplete;
+  /// Signals that the saved backup directory preference has finished loading.
+  final VoidCallback? onDirectoryLoadComplete;
 
   @override
   State<BackupPage> createState() => _BackupPageState();
@@ -66,6 +69,8 @@ class _BackupPageState extends State<BackupPage> {
       widget.calendarLinkStore ?? ExternalCalendarLinkStore();
   final AppSettingsService settingsService = AppSettingsService();
   String? directory;
+  bool directoryLoading = true;
+  String? directoryLoadError;
   bool busy = false;
   bool encryptBackup = false;
 
@@ -77,9 +82,23 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _loadDirectory() async {
-    final value = await manager.getDirectory();
-    if (!mounted) return;
-    setState(() => directory = value);
+    try {
+      final value = await manager.getDirectory();
+      if (!mounted) return;
+      setState(() {
+        directory = value;
+        directoryLoading = false;
+        directoryLoadError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        directoryLoading = false;
+        directoryLoadError = 'بارگذاری پوشه پشتیبان انجام نشد';
+      });
+    } finally {
+      if (mounted) widget.onDirectoryLoadComplete?.call();
+    }
   }
 
   Future<void> _chooseDirectory() async {
@@ -657,10 +676,13 @@ class _BackupPageState extends State<BackupPage> {
               leading: const Icon(Icons.folder_outlined),
               title: const Text('پوشه پشتیبان'),
               subtitle: Text(
-                directory == null ? 'انتخاب نشده است' : 'پوشه انتخاب شده است',
+                directoryLoading
+                    ? 'در حال بارگذاری پوشه...'
+                    : directoryLoadError ??
+                        (directory == null ? 'انتخاب نشده است' : 'پوشه انتخاب شده است'),
               ),
               trailing: const Icon(Icons.chevron_left),
-              onTap: busy ? null : _chooseDirectory,
+              onTap: busy || directoryLoading ? null : _chooseDirectory,
             ),
           ),
           const SizedBox(height: 12),
@@ -722,7 +744,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('create_backup_button'),
-            onPressed: busy ? null : _backup,
+            onPressed: busy || directoryLoading ? null : _backup,
             icon: Icon(encryptBackup ? Icons.lock : Icons.backup_outlined),
             label: Text(
               encryptBackup ? 'ایجاد پشتیبان رمزگذاری‌شده' : 'ایجاد پشتیبان',
@@ -731,14 +753,14 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('restore_plain_backup_button'),
-            onPressed: busy ? null : _restore,
+            onPressed: busy || directoryLoading ? null : _restore,
             icon: const Icon(Icons.restore),
             label: const Text('بازیابی از فایل پشتیبان'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('restore_encrypted_backup_button'),
-            onPressed: busy ? null : _restoreEncrypted,
+            onPressed: busy || directoryLoading ? null : _restoreEncrypted,
             icon: const Icon(Icons.lock_open_outlined),
             label: const Text('بازیابی فایل رمزگذاری‌شده'),
           ),
