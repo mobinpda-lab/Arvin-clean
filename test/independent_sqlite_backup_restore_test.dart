@@ -178,10 +178,10 @@ void main() {
         ],
       });
 
-      await storeA.save(<Task>[task]);
       await projectStoreA.upsert(<ProjectPlan>[projectA]);
       await centerStoreA.linkProject(centerA.id, projectA.id);
       await storeA.createCategory('دسته مستقل بدون اتکا به UI');
+      await storeA.createCategory('پروژه مستقل');
       await storeA.createTag('برچسب مستقل');
       final sourceCategoryRecords =
           await storeA.loadCategoryOptions(includeArchived: true);
@@ -193,6 +193,8 @@ void main() {
       );
       final projectCategoryStoreA = ProjectCategoryStore(executor: databaseA);
       await projectCategoryStoreA.linkCategory(projectA.id, projectCategory.id);
+      await projectCategoryStoreA.linkCategory(projectA.id, taskCategory.id);
+      await storeA.save(<Task>[task]);
       await storeA.savePeopleDirectory(task.people);
 
       final sourceTasks = await storeA.load();
