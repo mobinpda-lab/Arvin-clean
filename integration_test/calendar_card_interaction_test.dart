@@ -141,7 +141,7 @@ void main() {
       // Target the stable visual Card identity, then interact with its
       // canonical ListTile child. This avoids coupling the Android smoke
       // finder to an internal ListTile key while keeping the product row strict.
-      final cardKey = ValueKey('calendar-pastel-card-$calendarReminderId');
+      final cardKey = ValueKey('reminder-card-$calendarReminderId');
       final card = find.byKey(cardKey);
       final cardTile = find.descendant(of: card, matching: find.byType(ListTile));
       final calendarList = find.byKey(
