@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/center.dart';
@@ -18,7 +17,6 @@ class CenterStore {
   CenterStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
   static QueryExecutor? _sharedDatabase;
-  static QueryExecutor? _testDatabase;
   static final Expando<Future<void>> _readyByExecutor =
       Expando<Future<void>>('center-store-ready');
   static final Expando<bool> _closingByExecutor =
@@ -27,9 +25,12 @@ class CenterStore {
   final QueryExecutor? _injectedExecutor;
 
   static Future<void> resetTestDatabase() async {
-    final executor = _testDatabase;
-    if (executor == null) return;
+    if (Platform.environment['FLUTTER_TEST'] != 'true') return;
 
+    // Center, Project and Task are one production database. Tests must use
+    // that same executor too; closing it is owned by TaskStore so the three
+    // stores cannot accidentally retain separate in-memory graphs.
+    final executor = TaskStore.sharedTestExecutor;
     _closingByExecutor[executor] = true;
     final pending = _readyByExecutor[executor];
     if (pending != null) {
@@ -39,11 +40,7 @@ class CenterStore {
         // A failed initialization still has to be drained before close.
       }
     }
-    await TaskStorageLock.synchronized<void>(() async {
-      if (!identical(_testDatabase, executor)) return;
-      await executor.close();
-      _testDatabase = null;
-    });
+    await TaskStore.resetTestDatabase();
     _readyByExecutor[executor] = null;
     _closingByExecutor[executor] = null;
   }
@@ -52,7 +49,7 @@ class CenterStore {
     final injected = _injectedExecutor;
     if (injected != null) return injected;
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= NativeDatabase.memory();
+      return TaskStore.sharedTestExecutor;
     }
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
