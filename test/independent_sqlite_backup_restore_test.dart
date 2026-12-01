@@ -275,7 +275,7 @@ void main() {
               .mergeProjectLinks(candidateToApply.centerProjectLinks!);
         }
         await storeB.save(candidateToApply.tasks);
-        if (candidateToApply.projects.isNotEmpty) {
+        if (candidateToApply.hasProjects) {
           await projectStoreB.replaceAll(candidateToApply.projects);
         }
         await storeB.mergeCatalogs(
@@ -696,7 +696,7 @@ void main() {
               values.map((value) => Task.fromJson(value)).toList(growable: false),
             ),
             restoreStageHook: (stage) async {
-              if (failAfterProjects && stage == 'projects') {
+              if (failAfterProjects && stage == 'project-membership') {
                 failAfterProjects = false;
                 throw StateError('injected failure after real Project/Center writes');
               }
@@ -834,7 +834,7 @@ void main() {
       expect(await databaseB.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
 
       // Update the source file and inject failure after the production restore
-      // has written Tasks, Centers, Projects and relationship edges into B.
+      // has written Tasks, Project membership, Centers and graph edges into B.
       final changedTask = Task.fromJson(<String, dynamic>{
         ...sourceTask.toJson(),
         'title': 'نسخه‌ای که باید Rollback شود',
@@ -895,7 +895,7 @@ void main() {
         tester,
         completion.future,
         timeout: const Duration(seconds: 45),
-        operation: 'Production restore rollback after injected Project-stage failure',
+        operation: 'Production restore rollback after injected Project-membership-stage failure',
       );
       await tester.pumpAndSettle();
 

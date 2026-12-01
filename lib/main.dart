@@ -2385,6 +2385,17 @@ class _HomePageState extends State<HomePage> {
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
+          // Clear Project↔Task join rows before replacing the Task snapshot;
+          // otherwise newly imported project_items can block FK-safe rollback.
+          final currentProjects = await ProjectStore().load();
+          await ProjectStore().upsert(
+            currentProjects.map(
+              (project) => project.copyWith(
+                itemIds: const <String>[],
+                itemIdsSpecified: true,
+              ),
+            ),
+          );
           await taskStore.save(previousTasks!);
           if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
           // Remove imported edges before deleting any imported Project

@@ -607,6 +607,18 @@ class _BackupPageState extends State<BackupPage> {
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
+          // Remove all Project↔Task edges before deleting imported Task rows.
+          // Otherwise project_items can retain FKs to Tasks absent from the
+          // pre-restore snapshot and make the rollback itself fail.
+          final currentProjects = await _projectStore.load();
+          await _projectStore.upsert(
+            currentProjects.map(
+              (project) => project.copyWith(
+                itemIds: const <String>[],
+                itemIdsSpecified: true,
+              ),
+            ),
+          );
           await widget.replaceTasks(previousTasks!);
           if(previousCenters!=null&&previousCenterProjectLinks!=null) await _centerStore.restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
           // Remove imported edges before deleting any imported Project
