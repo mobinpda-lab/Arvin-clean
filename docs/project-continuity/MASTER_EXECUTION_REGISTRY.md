@@ -460,3 +460,23 @@ The second TaskStorageLock queue-drain widget test had directly awaited its call
 **Evidence boundary:** source correction verified by fetching the committed file and commit diff. Focused test execution and CI are NOT YET VERIFIED. Workflow lookup for b1fc1df returned no PR-triggered runs at checkpoint time. This does not close AUD-CI-001 or prove the Center/Home/Backup regressions fixed. The Center 2-minute timeout before 'project_seeded' remains unroot-caused.
 
 **Next execution:** focused helper + Center tests on exact b1fc1df; inspect current workflow state; run exact-SHA aggregate Build, Device Smoke, Calendar Provider, Follow-up Persistence, Governance and COMMAND 20-E. Continue P0 data migration, relationship parity, independent A→B restore/rollback and release signing. Product acceptance NOT ACCEPTED; Release NO-GO.
+
+
+---
+
+## Live workflow observation — 2026-12-02 — 569d8e0
+
+Exact product/test candidate: '569d8e026da0a974eb1e4d56658fe0c75b9051f7'. Main remains read-only at '45e4202b03a434459e4c021a04efa7e8396359db'.
+
+- Build '46884796089': Analyze SUCCESS; six test shards, both APK jobs and trace JSONL validation IN_PROGRESS. Aggregate not complete.
+- Device Smoke '46884796012': preparation SUCCESS; Home SUCCESS; Quick Capture IN_PROGRESS; six remaining scenarios QUEUED. Aggregate not complete.
+- COMMAND 20-E '46884796114': parser tests, ProjectStore file-backed test, Analyze and setup SUCCESS; real SharedPreferences process-boundary persistence IN_PROGRESS; overall unknown.
+- Calendar Provider '46884796093': real provider acceptance IN_PROGRESS.
+- Follow-up File Persistence '46884796061': SUCCESS.
+- Governance '46884796158': SUCCESS.
+- Live log download for active jobs returned BlobNotFound; step summaries still available. This is a log retrieval limitation, not test failure.
+- Source audit confirms release variant still signs with debug config. Official signing remains an open release blocker. Never commit secrets.
+- Schema v9/REV10 migration and independent SQLite A→B/rollback test files exist; end-to-end execution and sequential v7→v9 historical parity are not yet proven.
+- Product acceptance NOT ACCEPTED; Release NO-GO. No Main write/merge/release/deployment or test weakening.
+
+Next: observe exact-SHA jobs to completion and diagnose any first failure; then prove migration parity, relationship graph integrity, independent restore/rollback and official signing.
