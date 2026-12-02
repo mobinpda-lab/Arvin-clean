@@ -10,6 +10,7 @@ import 'services/canonical_notebook_repository.dart';
 import 'services/persian_date_formatter.dart';
 import 'task_report_page.dart';
 import 'widgets/arvin_radio_box.dart';
+import 'widgets/expandable_text.dart';
 import 'widgets/arvin_roll_box.dart';
 import 'widgets/task_bulk_selection_bar.dart';
 import 'widgets/taxonomy_icon_row.dart';
@@ -723,10 +724,10 @@ class _NotebookPageState extends State<NotebookPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     if (preview.isNotEmpty)
-                                      Text(
-                                        preview,
+                                      ArvinExpandableText(
+                                        key: ValueKey('notebook-description-preview-${note.id}'),
+                                        text: preview,
                                         maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     if (_notebookProjectTitle(note) != null || note.category?.trim().isNotEmpty == true || note.tags.isNotEmpty) ...[
                                       const SizedBox(height: 5),
