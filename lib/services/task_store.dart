@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/person_reference.dart';
 import '../models/task.dart';
 import 'g1_drift_schema.dart';
+import 'g1_occurrence_mirror_v1_migration.dart';
 import 'sql_task_migration_writer.dart';
 import 'task_storage_lock.dart';
 import 'arvin_async_trace.dart';
