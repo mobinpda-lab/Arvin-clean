@@ -534,3 +534,21 @@ The canonical branch contains an actual physical Main-v7 fixture and v7→v9 reg
 These cover source fixture preservation, injected rollback/retry, close/reopen, FK/integrity checks and repository readback. They are source-present, but NOT VERIFIED on f1855a1 because Build shards were cancelled. Keep DB-MIG-001 OPEN / NOT ACCEPTED until exact-SHA execution and full parity proof pass. Historical direct v7→v19 evidence is separate and does not close this gate.
 
 Next: trigger the full exact-SHA Build/trace and COMMAND 20-E; inspect migration, Center/Home/Backup and async cleanup failures separately; then continue M2M and independent A→B restore acceptance. No duplicate migration runner, test inventory or Issue.
+
+
+---
+
+## ARVIN COMPLETE output binding — 2026-12-03
+
+The single authoritative execution-to-output contract is now `docs/project-continuity/ARVIN_COMPLETE_OUTPUT_MAP.md` (created at commit `305697c9c45bda42b4de282231077b59f19f70e0`).
+
+Every workstream is now mapped to:
+- implementation output and canonical source of truth;
+- exact CI workflow and expected artifact/log;
+- data-integrity and rollback proof;
+- objective acceptance gate;
+- exact-SHA checkpoint fields and next action.
+
+Use its permanent workstream lanes: DB-MIG-001, DB-BACKUP-001, REL-001, DAILY-FLOW-001, REM-CAL-001, UX-RTL-001, RELEASE-001, DELIVERY-001. Reuse existing requirement IDs; do not create duplicates. The map explicitly binds Build trace, Device Smoke screenshots, COMMAND 20-E evidence, Calendar Provider CRUD evidence, Governance, FollowUp persistence, signed APK/hash and final release validation outputs.
+
+Global gate remains PRODUCT ACCEPTANCE NOT ACCEPTED / RELEASE NO-GO. Main remains read-only. This map is a delivery contract, not a claim that the listed work is complete.
