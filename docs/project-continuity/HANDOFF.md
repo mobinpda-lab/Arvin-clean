@@ -332,3 +332,37 @@ Build attempt-1 logs show repeated 10-minute timeouts across Backup and Center s
 Runtime Templates remain MISSING. Project/Category Home multi-select remains an acceptance gap. Reminder OS-origin and physical-device lifecycle acceptance remain open. Release variant debug signing remains BLOCKED.
 
 **Product acceptance NOT ACCEPTED; Release NO-GO.** No Main write, merge, release, deployment, production database operation, force-push, history rewrite, test weakening, timeout inflation or destructive cleanup. Do not open duplicate Issues/PRs or create duplicate stores/repositories.
+
+
+---
+
+## Superseding handoff — 2026-12-03 — live canonical HEAD f1855a1
+
+- Use PR #3495 / `recovery-02/main-based-integration` only. PR is OPEN / DRAFT / UNMERGED.
+- Live HEAD at checkpoint: `f1855a1c0ebeacbcd948e326d5237752a6b42d53`.
+- Main remains `45e4202b03a434459e4c021a04efa7e8396359db`, read-only.
+
+### Exact-head evidence
+- Device Smoke `46976282136`: SUCCESS, all seven product lanes: Home, Quick Capture, SQL Migration, SQL Persistence, Backup/Restore, People, Reminder Window, Calendar.
+- Calendar Provider `46976282032`: SUCCESS.
+- Follow-up Persistence `46976282010`: SUCCESS.
+- Governance `46976282036`: SUCCESS.
+- Build `46976282103`: CANCELLED; Analyze + Debug/Release APK SUCCESS; six test shards + trace CANCELLED.
+- COMMAND 20-E `46976282004`: CANCELLED; storage-persistence SUCCESS; complete-evidence CANCELLED.
+- GitHub rejected job reruns (403: containing run already running); do not claim a retry.
+
+### Highest-priority action
+The real Main-v7 SQLite fixture and v7→v9 regression tests already exist in source:
+- `test/services/g1_drift_schema_real_main_v7_fixture_test.dart`
+- `test/services/g1_drift_schema_v7_migration_test.dart`
+
+Do not create a second migration implementation or duplicate test. Trigger exact-SHA Build and inspect these tests' actual result. The current Build was cancelled before providing proof. Historical v7→v19 installer evidence is a separate historical route and must not be conflated with canonical v7→v9 runtime acceptance.
+
+### Follow-on P0 queue
+1. Exact-SHA Build six shards + trace and COMMAND 20-E complete-evidence.
+2. File-backed Main-v7→canonical-v9 fixture acceptance, including rollback/retry/reopen and original data parity.
+3. M2M relationship consumers and independent SQLite A→B backup/restore/rollback.
+4. Official Release signing (currently debug signing).
+5. Reminder OS-origin/device lifecycle, Home Project/Category multi-select, missing Runtime Templates, historical PR/commit reconciliation.
+
+Keep all assertions/timeouts intact. No Main write, merge, release, deployment, production DB operation, branch deletion or history rewrite. Product acceptance NOT ACCEPTED; Release NO-GO.
