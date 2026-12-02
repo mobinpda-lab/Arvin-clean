@@ -2081,3 +2081,23 @@ This block supersedes earlier "current" snapshots in this file. Older entries re
 - Runtime Task/Project Templates remain absent. Reminder OS-notification-origin launch, two-destination Calendar migration, full Report/Notebook/People acceptance and historical regression reconciliation remain open.
 
 **Product acceptance: NOT ACCEPTED. Release: NO-GO.** Exact evidence is SHA-scoped; no merge, release, deployment or production-data mutation.
+
+
+---
+
+## LIVE SUPERSEDING STATE — 2026-12-02 — code SHA 983d8d411a39e25e2ded69e4072e3806c47269ff
+
+This section supersedes the 2026-12-01 snapshot above. Older entries remain historical.
+
+- Canonical PR #3495 / branch 'recovery-02/main-based-integration'. Live code SHA audited: '983d8d411a39e25e2ded69e4072e3806c47269ff'. Main '45e4202b03a434459e4c021a04efa7e8396359db' remains read-only.
+- Documentation checkpoint commits after that code SHA: HANDOFF 'dc627197a92c58bdd2bb0523bd61adf81196a0ca'; MASTER_EXECUTION_REGISTRY '2c30ec67dfd8d3a9052cec248fbf964ca100d630'. These do not change product code; the branch tip is now the registry commit.
+- Build '46840054841': FAILURE. Analyze, Debug APK and Release APK jobs SUCCESS. Trace JSONL evidence failed because Center/Home/Backup regression suites returned non-zero; six quality shards were cancelled, not passed. Trace JSONL exists and structure validation passed.
+- Device Smoke '46840054884': SUCCESS, 8/8 emulator scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar, Reminder Window).
+- Calendar Provider '46840054739': SUCCESS. Follow-up File Persistence '46840054633': SUCCESS. Governance '46840054810': SUCCESS.
+- COMMAND 20-E '46840054722': storage-persistence phase SUCCESS; complete-evidence FAILURE; overall NO-GO.
+- Center test 'creates, searches, edits and sorts Centers' timed out after 2 minutes. Logs show two work callbacks completed but the test never reached 'project_seeded'. The later Guarded function conflict is secondary evidence of a pending WidgetTester.pump from waitForRealAsync line 55. Backup tests show repeated Guarded function conflicts. The common async root cause is NOT ISOLATED; no production data-loss or encryption-corruption finding is established.
+- The latest test-only commit adds a direct-await TaskStorageLock queue-drain test under FakeAsync. Its compatibility with the test binding must be checked; do not assume it is valid or fix production semantics without proof.
+- Product status: Task, Follow-up, Reminder, Project, Category, Tag, Center, Person, Notebook, Calendar, Checklist and Reports have existing source foundations. This does not mean end-to-end acceptance. Runtime Task/Project Templates remain absent. Current exact acceptance boundaries are in MASTER_EXECUTION_REGISTRY.md under AUD-CI-001 through AUD-REPO-001.
+- Product acceptance: NOT ACCEPTED. Release: NO-GO. Release signing remains a separate blocker (release variant still uses debug signing). Main remains read-only; no merge/release/deployment/production DB operation.
+
+Next: isolate the pending-pump/caller-Zone completion failure in TaskStorageLock/waitForRealAsync and Center initialization; inspect Home/Backup first failures separately; then run focused and aggregate exact-SHA gates. Preserve all assertions and timeouts.
