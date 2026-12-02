@@ -558,6 +558,7 @@ class TaskStore {
     await _seedCategoryCatalog(executor);
     if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
       await G1DriftSchema.migrateTaskPeople(executor);
+      await const G1OccurrenceMirrorV1Migration().migrate(executor);
       return;
     }
 
@@ -572,6 +573,7 @@ class TaskStore {
     // once more to include its newly inserted Task category values.
     await _seedCategoryCatalog(executor);
     await G1DriftSchema.markLegacyMigrationComplete(executor);
+    await const G1OccurrenceMirrorV1Migration().migrate(executor);
   }
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
