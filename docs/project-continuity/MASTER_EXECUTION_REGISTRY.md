@@ -480,3 +480,34 @@ Exact product/test candidate: '569d8e026da0a974eb1e4d56658fe0c75b9051f7'. Main r
 - Product acceptance NOT ACCEPTED; Release NO-GO. No Main write/merge/release/deployment or test weakening.
 
 Next: observe exact-SHA jobs to completion and diagnose any first failure; then prove migration parity, relationship graph integrity, independent restore/rollback and official signing.
+
+
+---
+
+## Permanent continuation lock — UX-MORE-LESS-001
+
+**Requirement source:** [REV10-MASTER-REQUIREMENT-LEDGER.md](REV10-MASTER-REQUIREMENT-LEDGER.md#ux-more-less-001)  
+**Status:** ACTIVE · P1 · IMPLEMENTED PARTIALLY / TEST PENDING / NOT ACCEPTED  
+**Canonical code:** `lib/widgets/expandable_text.dart`  
+**Canonical UI primitive:** `ArvinExpandableText` — extend this one; do not create a second expand/collapse widget.
+
+### Anti-forgetting rule
+
+This requirement is part of the permanent Arvin product contract. Every continuation command, handoff, new conversation and UI audit must retain it as an OPEN acceptance item until its closure evidence is recorded in the requirement ledger. Never drop it from the roadmap because another feature or CI blocker takes priority. It may be deferred operationally while a protected validation run is active, but it may not be forgotten, silently removed, duplicated or marked complete without proof.
+
+### Required completion path
+
+1. Search the current codebase for every user-visible truncation/ellipsis, fixed maxLines, clipped description, subtitle and long-text preview. Inspect actual rendered content; do not blindly replace titles or intentionally compact metadata.
+2. Reuse `ArvinExpandableText` for every applicable long-content surface: Task and follow-up details/history, Notebook, Calendar descriptions and daily content, FollowUp Office, Person, Center, Project, Category, Templates, Reports and any other discovered surface.
+3. Preserve full source text, newlines, RTL, accessibility/text scaling and independent state per card. Short text must not show a redundant button. Never alter persistence or stored values.
+4. Add focused regression tests for the shared widget and each materially different surface; test short/long/multiline text, expansion, collapse, narrow layouts, RTL, 200% scaling, independent cards and no overflow.
+5. Run exact-SHA tests and at least one device-level interaction. Record run/job/artifact and tested SHA. A test file existing is not a PASS.
+6. Update the canonical requirement ledger and this registry with changed files, commit SHA, exact evidence and remaining surfaces. Close only when all discovered applicable surfaces are integrated and accepted.
+
+### Current checkpoint
+
+At candidate `3451d412c8e13e5299f2d6b2bb66ffe7c46c7d5f`, the shared widget and initial Notebook, Task Detail description and Calendar description integrations exist. The focused widget test exists, but its passing result is not yet verified on this candidate. FollowUp Office note/result, Task Detail follow-up timeline, Report Center waiting-follow-up summaries and Calendar Daily Content are known pending surfaces. Continue the audit for all other truncation sites. This checkpoint does not claim completion.
+
+### Deduplication
+
+The permanent requirement ID is `UX-MORE-LESS-001`. Do not create another issue/requirement for the same behavior. All follow-on tasks and commits must reference this ID. Product acceptance is separate from implementation and test status.
