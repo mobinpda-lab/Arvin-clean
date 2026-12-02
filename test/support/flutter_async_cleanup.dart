@@ -53,15 +53,12 @@ Future<T> waitForRealAsync<T>(
     // the binding while the Runner performs real I/O in runAsync.
     while (!settled) {
       await tester.pump(const Duration(milliseconds: 16));
-      if (!settled) {
-        // FakeAsync pumps advance simulated frames but do not yield the real
-        // event loop. The storage Runner starts native work in runAsync and
-        // then returns; briefly re-enter the real Zone so that work can make
-        // progress before the next FakeAsync pump.
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 1)),
-        );
-      }
+      // Native work is already running in the real Zone established by
+      // runFlutterAsyncWithCleanupHandshake. Re-entering WidgetTester.runAsync
+      // here can overlap that active runner and trigger Flutter's
+      // "Reentrant call to runAsync() denied" failure. Pumping FakeAsync is
+      // sufficient to observe the lock's completion hand-off while the
+      // original real-Zone Future continues independently.
     }
     if (failure != null) {
       Error.throwWithStackTrace(
