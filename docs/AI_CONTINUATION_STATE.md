@@ -104,3 +104,20 @@ This section supersedes the older run IDs and the older branch-head value above.
 - Two-phone Sync remains NOT IMPLEMENTED / NOT ACCEPTED end-to-end. Existing Task-only revision/merge and provider-neutral CAS boundary are not production Sync; no pairing/trust, durable cross-entity journal/retry, conflict UI or two-physical-phone bidirectional E2E proof.
 - Release remains NO-GO. PR #3495 remains OPEN / DRAFT / UNMERGED; Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`. No merge/release/deployment or production database operation.
 - Next acceptance sequence: recover a non-cancelled exact-candidate Build/Device Smoke run; diagnose COMMAND 20-E evidence collector failure from its logs/artifacts; then close relationship/migration/backup gaps. Do not retry green lanes or mark cancelled jobs as failures.
+
+
+## Permanent UX requirement — UX-MORE-LESS-001 (2026-12-02)
+
+**DO NOT FORGET OR DROP THIS REQUIREMENT:** The Product Owner explicitly requires a consistent «بیشتر ↓ / کمتر ↑» expand/collapse behavior for long text throughout Arvin, including notes, task descriptions and other long explanations. This is a permanent OPEN product requirement, not a one-off request and not optional polish.
+
+- Canonical requirement: docs/project-continuity/REV10-MASTER-REQUIREMENT-LEDGER.md → UX-MORE-LESS-001.
+- Anti-forgetting execution rule: docs/project-continuity/MASTER_EXECUTION_REGISTRY.md → “Permanent continuation lock — UX-MORE-LESS-001”.
+- Reusable widget: lib/widgets/expandable_text.dart → ArvinExpandableText.
+- Initial integrations: Notebook preview, Task Detail description, Calendar item description.
+- Known pending surfaces: FollowUp Office note/result; Task Detail follow-up history/timeline; Report Center follow-up summaries; Calendar Daily Content; plus every other applicable truncation/ellipsis/long-content surface found by a full source audit.
+- Current implementation status: PARTIAL. Focused test source exists; exact-SHA passing evidence is NOT YET VERIFIED. Acceptance: NOT ACCEPTED.
+- Completion criteria: full surface inventory; reuse the one shared widget; short text has no control; long text expands and collapses; preserve original text/newlines; Persian RTL; independent state per card; narrow-screen and 200% text scaling; no overflow; focused widget/surface tests and device interaction; exact-SHA evidence recorded in the ledger.
+- Never close this requirement because the shared widget exists or one screen works. Never create a duplicate widget/requirement. Keep it on every continuation checkpoint until the ledger records evidence-backed acceptance.
+- Protected active CI runs may delay the next source commit; they do not cancel or erase this requirement.
+
+The latest permanent requirement registration is recorded on the canonical branch recovery-02/main-based-integration in commits 627704241654e2d97ae7ce5b79a2d2a472561874 and ed81d8436efc4c40a00b84b68da30bea5e5b9e9d. This is a documentation/continuity safeguard, not proof that all UI integrations are finished.
