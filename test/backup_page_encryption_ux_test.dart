@@ -290,8 +290,22 @@ void main() {
     // this test exercises the password dialog rather than an off-screen tap.
     final createBackupButton = find.byKey(const Key('create_backup_button'));
     await tester.ensureVisible(createBackupButton);
+    // ensureVisible updates the scroll position; pump the new layout before
+    // calculating the gesture's hit-test location.
+    await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(createBackupButton).onPressed, isNotNull);
+    expect(
+      createBackupButton.hitTestable(),
+      findsOneWidget,
+      reason: 'The encrypted backup action must be inside the viewport before tapping.',
+    );
     await tester.tap(createBackupButton);
+    // _backup is an async callback that first records its trace START before
+    // presenting the passphrase dialog. pumpAndSettle alone can return while
+    // that real async continuation is pending in the widget-test zone.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup_passphrase_cancel')), findsOneWidget);
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
