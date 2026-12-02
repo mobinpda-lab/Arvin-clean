@@ -300,3 +300,35 @@ This authorization does not waive product/data acceptance gates: no merge or rel
 - Next: obtain/run focused 'flutter test test/support/flutter_async_cleanup_test.dart' and 'flutter test test/center_management_page_test.dart' on this exact head; then recover current Build/Device Smoke/Calendar/Follow-up/Governance/COMMAND 20-E workflows. If CI has not started, use the repository's supported manual exact-SHA dispatch path only after identifying the actual workflow and input; do not invent a dispatch route.
 - Keep P0 gates unchanged: file-backed sequential v7→v9 migration, Center↔Project and Project↔Category ownership parity, independent SQLite A→B backup/restore/rollback, official signing, historical regression and PR-scope reconciliation.
 - Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production data operation, force-push, history rewrite, test weakening or timeout inflation.
+
+
+---
+
+## Superseding handoff — 2026-12-03 — code head b024b7a
+
+Canonical route remains PR #3495 / `recovery-02/main-based-integration`; Main `45e4202b03a434459e4c021a04efa7e8396359db` remains protected and unchanged. PR #3495 is OPEN / DRAFT / UNMERGED.
+
+### Live exact-SHA evidence for code head `b024b7a0952b2e478568d6ae00f3fb9baaf92401`
+
+- Device Smoke `46964603954`: SUCCESS, 7/7 selected scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar).
+- Calendar Provider `46964604092`: SUCCESS.
+- Follow-up File Persistence `46964603984`: SUCCESS.
+- Governance `46964604072`: SUCCESS.
+- Build `46964603992`: attempt 1 was CANCELLED; Analyze and both APK build jobs succeeded, all six test shards/trace aggregation were cancelled after long-running timeouts. Attempt 2 is still IN_PROGRESS at last poll: Analyze + Debug/Release APK succeeded, test-0 is IN_PROGRESS, test-1..5 and trace aggregation are CANCELLED. No aggregate Build PASS.
+- COMMAND 20-E `46964603959`: complete-evidence FAILURE because Build regression summary was NO-GO. The actual storage phase passed: ProjectStore file-backed persistence/close/reopen/integrity/FK/relationship checks, Calendar links persisted across independent Android processes for 8 records and 32 field assertions, and cleanup passed. This is not a full COMMAND 20-E PASS and not independent Backup/Restore acceptance.
+
+### Async regression evidence
+
+Build attempt-1 logs show repeated 10-minute timeouts across Backup and Center suites and `pumpAndSettle timed out` in Home, Follow-up and Notebook. The recorded Center reproduction still fails before `project_seeded`. The current helper calls `tester.runAsync` for storage work while `waitForRealAsync` awaits without pumping FakeAsync. This is a focused hypothesis to reproduce, not yet a proven production defect. Keep Center/Home/Backup first failures separate until trace evidence proves a shared cause.
+
+### Highest-priority next action
+
+1. Poll Build attempt 2 and retrieve test-0 logs/trace when available.
+2. Execute focused `test/support/flutter_async_cleanup_test.dart` and `test/center_management_page_test.dart` on a fresh exact SHA.
+3. Isolate caller-Zone completion / pending-pump behavior before touching production TaskStorageLock semantics.
+4. Inspect Home and Backup first failures separately; preserve all assertions and timeouts.
+5. Continue P0 gates: sequential Main-v7→branch-v9 migration, Center↔Project and Project↔Category M2M parity, independent Backup→fresh Restore→rollback, official signing, Reminder OS lifecycle, and PR/history reconciliation.
+
+Runtime Templates remain MISSING. Project/Category Home multi-select remains an acceptance gap. Reminder OS-origin and physical-device lifecycle acceptance remain open. Release variant debug signing remains BLOCKED.
+
+**Product acceptance NOT ACCEPTED; Release NO-GO.** No Main write, merge, release, deployment, production database operation, force-push, history rewrite, test weakening, timeout inflation or destructive cleanup. Do not open duplicate Issues/PRs or create duplicate stores/repositories.
