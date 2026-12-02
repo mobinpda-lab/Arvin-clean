@@ -3,6 +3,8 @@ name: Arvin PR CI Recovery Dispatcher
 # Backstop for PR updates whose normal opened/synchronize/reopened event
 # did not produce an Arvin Build run. This workflow never merges or releases.
 on:
+  push:
+    branches: [recovery-02/main-based-integration]
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
