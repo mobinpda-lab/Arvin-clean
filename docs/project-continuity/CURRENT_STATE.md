@@ -2108,3 +2108,14 @@ Next: isolate the pending-pump/caller-Zone completion failure in TaskStorageLock
 ## Product Owner authorization — 2026-12-02
 
 The Product Owner explicitly authorized necessary completion actions, including merge and release. Do not ask for the same permission again. This authorization does not waive technical/data-safety gates. Current exact-SHA Build and COMMAND 20-E are NO-GO; sequential migration, independent backup/restore, official signing and PR-scope reconciliation remain open. Therefore no merge/release is safe or performed at this checkpoint.
+
+
+---
+
+## LIVE TEST-HARNESS UPDATE — 2026-12-02 — b1fc1df997b22adfb7928c23b06cf139712cd3bb
+
+The latest code/test head is now 'b1fc1df997b22adfb7928c23b06cf139712cd3bb' on PR #3495 / 'recovery-02/main-based-integration'. Its only changed file is 'test/support/flutter_async_cleanup_test.dart'. The second queued-lock widget test now uses waitForRealAsync rather than direct await under FakeAsync, matching the first test's caller-completion pump/yield contract. Assertions remain unchanged.
+
+This is a test-harness correction only. Focused test execution and exact-SHA CI have not yet been observed; workflow lookup returned no PR-triggered run at this checkpoint. The Center/Home/Backup regression root cause remains open. Prior 983d8d4 aggregate Build failed; Device Smoke 8/8 passed on that older SHA; COMMAND 20-E failed. No evidence transfers to b1fc1df.
+
+Product acceptance NOT ACCEPTED; Release NO-GO. Main remains read-only. Next: focused helper and Center tests, then all exact-SHA aggregate gates; continue migration, relationship, independent backup/restore and official signing blockers.
