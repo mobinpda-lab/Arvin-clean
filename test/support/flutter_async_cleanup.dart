@@ -63,7 +63,11 @@ Future<T> waitForRealAsync<T>(
         () => Future<void>.delayed(const Duration(milliseconds: 16)),
       );
       if (settled) break;
-      // Now deliver the completed caller-Zone Future and any frame work.
+      // A completed storage Future can schedule a State update only after its
+      // caller-Zone continuation is delivered. Explicitly request a frame before
+      // pumping so this handshake also progresses when the app has no pending
+      // transient frame callback (for example, during initial Home loading).
+      tester.binding.scheduleFrame();
       await tester.pump(const Duration(milliseconds: 16));
     }
     if (failure != null) {
