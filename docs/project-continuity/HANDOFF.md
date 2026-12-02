@@ -366,3 +366,12 @@ Do not create a second migration implementation or duplicate test. Trigger exact
 5. Reminder OS-origin/device lifecycle, Home Project/Category multi-select, missing Runtime Templates, historical PR/commit reconciliation.
 
 Keep all assertions/timeouts intact. No Main write, merge, release, deployment, production DB operation, branch deletion or history rewrite. Product acceptance NOT ACCEPTED; Release NO-GO.
+
+
+---
+
+## Handoff — output-connected ARVIN COMPLETE plan — 2026-12-03
+
+Start from `docs/project-continuity/ARVIN_COMPLETE_OUTPUT_MAP.md`. It is the authoritative map from each completion workstream to its concrete code/docs output, existing GitHub Actions workflow, expected evidence artifact, and acceptance gate.
+
+Do not re-create the plan in another issue or duplicate its requirements. Poll active exact-SHA workflows first; then use the first failed/cancelled gate to choose the next root-cause fix. Do not start overlapping duplicate runs while the existing run is active. Reuse the physical Main-v7 fixture and existing v7→v9 tests. Preserve Main read-only and keep release NO-GO until official signing and all product/data gates pass.
