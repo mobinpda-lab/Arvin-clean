@@ -2101,3 +2101,10 @@ This section supersedes the 2026-12-01 snapshot above. Older entries remain hist
 - Product acceptance: NOT ACCEPTED. Release: NO-GO. Release signing remains a separate blocker (release variant still uses debug signing). Main remains read-only; no merge/release/deployment/production DB operation.
 
 Next: isolate the pending-pump/caller-Zone completion failure in TaskStorageLock/waitForRealAsync and Center initialization; inspect Home/Backup first failures separately; then run focused and aggregate exact-SHA gates. Preserve all assertions and timeouts.
+
+
+---
+
+## Product Owner authorization — 2026-12-02
+
+The Product Owner explicitly authorized necessary completion actions, including merge and release. Do not ask for the same permission again. This authorization does not waive technical/data-safety gates. Current exact-SHA Build and COMMAND 20-E are NO-GO; sequential migration, independent backup/restore, official signing and PR-scope reconciliation remain open. Therefore no merge/release is safe or performed at this checkpoint.
