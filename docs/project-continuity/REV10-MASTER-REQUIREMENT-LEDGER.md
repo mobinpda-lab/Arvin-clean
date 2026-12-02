@@ -67,3 +67,23 @@ This is an append-only operational ledger. Implementation, testing and acceptanc
 | ARCH-ENCRYPT-001 | Assess local DB protection, backup encryption, key management and recovery; no SQLCipher without migration analysis | PARTIAL | TEST PENDING | NOT ACCEPTED | Threat model, key lifecycle and compatibility/migration decision | P0 |
 | ARCH-A11Y-001 | Define TalkBack, contrast, 200% scaling, clipping, touch targets and RTL criteria | PARTIAL | TEST PENDING | NOT ACCEPTED | Automated semantics/layout checks and device evidence | P1 |
 | ARCH-DIAG-001 | Define privacy-safe rotating diagnostics for migration, backup, scheduler and app failures | NOT IMPLEMENTED | NOT TESTED | NOT ACCEPTED | Redaction policy, retention limits and export format; no private content in logs | P1 |
+
+
+---
+
+## UX-MORE-LESS-001 — Permanent product requirement: expandable long text
+
+**Priority:** P1 · **Owner:** Product UI · **Status:** IMPLEMENTED PARTIALLY / TEST PENDING / NOT ACCEPTED  
+**Canonical implementation:** `lib/widgets/expandable_text.dart` (`ArvinExpandableText`)  
+**Initial integrations:** Notebook preview, Task Detail description, Calendar item description.  
+**Initial regression test:** `test/widgets/expandable_text_test.dart`
+
+**Permanent requirement:** Every user-facing surface that presents potentially long user-authored or explanatory text must use the shared expand/collapse behavior. The user must not have to repeat or re-request this requirement. It remains open until the complete surface inventory is audited, all applicable surfaces are integrated, and exact-SHA automated plus device acceptance passes.
+
+**Required behavior:** Short text has no redundant control. Long text starts collapsed to a readable preview and exposes «بیشتر ↓»; expanded text is fully readable and exposes «کمتر ↑». Preserve the complete original value, line breaks, Persian RTL layout and text scaling. Expansion must never mutate stored data. Each card/control maintains independent state. Do not introduce duplicate widgets or parallel implementations.
+
+**Required surface inventory (verify actual text surfaces; do not assume every entity field is rendered):** Task descriptions and follow-up history; FollowUp note/result; Notebook notes and checklist previews; Calendar descriptions and daily content; Person, Center, Project and Category descriptions; template descriptions; report summaries and explanatory text; any other card, list, detail, search result or preview that truncates long content.
+
+**Acceptance tests:** short text/no control; long single-paragraph text; multi-paragraph and newline preservation; expand/collapse round-trip; RTL; narrow viewport; 200% text scaling; independent state across multiple cards; complete original text remains unchanged; no overflow or clipped action. Add widget tests for every materially different surface and at least one device-level interaction.
+
+**Evidence checkpoint 2026-12-02:** candidate `3451d412c8e13e5299f2d6b2bb66ffe7c46c7d5f`. Shared widget and three initial integrations are present by source inspection. The focused test file exists but has no verified exact-SHA passing result in this checkpoint. Follow-up Office, Task Detail follow-up timeline, Report Center and Calendar Daily Content are known remaining audit/integration targets. Implementation is PARTIAL; testing is PENDING; acceptance is NOT ACCEPTED. Do not close this requirement merely because the widget exists or one test passes.
