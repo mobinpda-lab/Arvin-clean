@@ -175,3 +175,43 @@ PR #3495 remains OPEN / DRAFT / UNMERGED. Main remains `45e4202b03a434459e4c021a
 - Exact-SHA CI snapshot: Governance run `44990357385` SUCCESS; Build `44990357417` IN PROGRESS; Device Smoke `44990357401` QUEUED/IN PROGRESS; Follow-up Persistence `44990357445` IN PROGRESS; COMMAND 20-E `44990357379` IN PROGRESS. No pending workflow is PASS.
 - Center, Home five-filter, Project↔Category Store/UI, migration, independent A→B backup/restore, four-action Reminder, Calendar lifecycle and all other entities remain individually NOT ACCEPTED until their own requirements and exact-SHA evidence pass. Do not infer acceptance from Governance success.
 - Permanent requirement ledger: `docs/project-continuity/REV10-MASTER-REQUIREMENT-LEDGER.md`.
+
+
+## Live acceptance refresh — 2026-12-02 (latest observed CI)
+
+**Source audit SHA remains:** `ac52f706a6b785a2b194a46bc97866d48c54b5e5`. This is a status refresh; no new entity implementation is claimed by the latest docs-only checkpoint.
+
+### Exact candidate evidence boundary
+- Build run `46889597902`: Analyze SUCCESS; 9 jobs CANCELLED, including Debug APK, five quality shards, and trace JSONL. Build = NOT PASS.
+- Device Smoke run `46889597818`: preparation SUCCESS; 7 scenario jobs CANCELLED. Device Smoke = NOT PASS; cancellation is neither a scenario pass nor evidence of a product defect.
+- COMMAND 20-E run `46889597508`: base/storage job SUCCESS; `complete-evidence` FAILED during exact-SHA regression collection / acceptance enforcement. Aggregate = NO-GO.
+- Calendar Provider run `46889597928`: only setup/checkout job is evidenced SUCCESS; provider instrumentation/acceptance is NOT VERIFIED.
+- Follow-up File Persistence run `46889597912`: SUCCESS.
+- These runs were launched for parent candidate `d822ff01c67d7a0dfd0525424e4905839b013502`. The current branch tip is docs-only commit `c6da41194577a54d4480453dbb19befcefe6e485`; do not claim the parent workflow results validate a newly changed product binary or a new candidate SHA.
+
+### Current entity classification
+| Entity / capability | Current status | Acceptance note |
+|---|---|---|
+| Task | PARTIAL (canonical core) | Core exists; full graph, migration, backup and exact-candidate acceptance remain open. |
+| Follow-up | IMPLEMENTED at recorded layer | Persistence workflow SUCCESS; does not close whole-product acceptance. |
+| Tags | IMPLEMENTED at recorded layer | Canonical Task relation exists; independent lifecycle/whole-product acceptance remains open. |
+| People | IMPLEMENTED at recorded layer | SQL-backed relations exist; latest Device Smoke People scenario was CANCELLED, not PASS. |
+| Notebook | IMPLEMENTED at recorded layer | Same Task identity; does not imply overall product acceptance. |
+| Center | PARTIAL | CenterStore and Center↔Project storage exist; full Task editor/projection/backup parity remains open. |
+| Project | PARTIAL | ProjectStore exists; legacy membership reconciliation and full relation/backup acceptance remain open. |
+| Category | PARTIAL | Legacy catalog plus schema exist; canonical CategoryStore and Project↔Category product path not accepted. |
+| Reminder | PARTIAL | Task-owned reminder records/scheduling foundation exist; complete four-action lifecycle/device acceptance open. |
+| Calendar links / Calendar | PARTIAL | Provider links have persistence foundation; latest Provider instrumentation not evidenced and Device Smoke was cancelled. |
+| Reports | PARTIAL | Report Center/projections exist; Center/Project-aware parity and acceptance remain open. |
+| Migration Exceptions | PARTIAL | Migration ledger writes exist; management/portable backup/restore acceptance absent. |
+| Templates / Template Tasks / Applications | NOT IMPLEMENTED | Current runtime Store/UI/consumer path not verified; historical schema fixtures are not implementation. |
+| Two-phone Sync | NOT IMPLEMENTED / NOT ACCEPTED | No production orchestrator, device pairing, durable cross-entity journal, conflict UI or physical two-device E2E. |
+
+### Relationship and data gates
+- Center↔Project: M2M storage/management operations exist; portable Backup/Restore parity is not accepted.
+- Project↔Category: schema table only; canonical Store/API/UI, idempotency, lookup and backup round-trip are not accepted.
+- Task→Center / Project / Category: optional schema fields exist; editor/projection/graph preservation is incomplete; Task Editor Center-ID preservation risk remains.
+- Task↔Tag and Task↔People: implemented relations; whole migration/backup/device acceptance remains incomplete.
+- Historical SQLite v7→v20 sequential migration and portable independent A→B Backup/Restore remain NOT ACCEPTED.
+
+Release = NO-GO. PR #3495 remains OPEN / DRAFT / UNMERGED. Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`.
