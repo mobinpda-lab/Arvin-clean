@@ -276,3 +276,12 @@ Product acceptance remains NOT ACCEPTED. Release remains NO-GO. Main remains rea
 - Product acceptance: NOT ACCEPTED. Release: NO-GO.
 - No merge, release, deployment, production-user database operation, branch deletion, force-push, history rewrite, test weakening, timeout inflation or skipped test.
 - Continue using existing AUD IDs and Issues; do not create duplicate registries, stores, repositories or issue queues.
+
+
+---
+
+## Product Owner authorization addendum — 2026-12-02
+
+The Product Owner explicitly authorized the assistant to take the actions necessary to complete Arvin, including merge and release. Treat this as explicit authorization for those actions when technically and operationally safe; do not ask for the same permission again.
+
+This authorization does not waive product/data acceptance gates: no merge or release while exact-SHA Build, Device Smoke, COMMAND 20-E, migration/data-preservation, independent backup/restore, release-signing, historical regression and PR-scope reconciliation remain incomplete. No test weakening, timeout inflation, fabricated evidence, destructive production-data operation or unsafe history rewrite. Current status remains NO-GO, so no merge/release was performed in this checkpoint.
