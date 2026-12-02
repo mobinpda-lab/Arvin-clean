@@ -7,7 +7,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'TaskStorageLock real runner completes while FakeAsync yields to real Zone',
+    'TaskStorageLock completes through Flutter real-async boundary',
     (tester) async {
       TaskStorageLock.setWorkRunnerForTesting(
         (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
@@ -29,35 +29,29 @@ void main() {
   );
 
   testWidgets(
-    'TaskStorageLock hands real completion back to the caller and drains the next action',
+    'TaskStorageLock serializes a queued second action without overlapping runAsync',
     (tester) async {
       TaskStorageLock.setWorkRunnerForTesting(
         (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
       );
       addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
 
-      final first = await waitForRealAsync(
-        tester,
-        TaskStorageLock.synchronized<int>(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          return 42;
-        }),
-        timeout: const Duration(seconds: 2),
-        operation: 'TaskStorageLock first queued action',
-      );
-      expect(first, 42);
+      // Enqueue both operations before awaiting either one. The second action
+      // must remain queued until the first runner has fully released runAsync.
+      final first = TaskStorageLock.synchronized<int>(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return 42;
+      });
+      final second = TaskStorageLock.synchronized<int>(() async => 43);
 
-      // Every caller Future is completed in the Widget test's FakeAsync Zone.
-      // Awaiting it directly prevents the Zone from delivering that completion;
-      // use the same pump/yield handshake as the first action so this assertion
-      // actually exercises queue draining rather than deadlocking the test.
-      final second = await waitForRealAsync(
+      final results = await waitForRealAsync(
         tester,
-        TaskStorageLock.synchronized<int>(() async => 43),
+        Future.wait<int>([first, second]),
         timeout: const Duration(seconds: 2),
-        operation: 'TaskStorageLock second queued action',
+        operation: 'TaskStorageLock queued actions',
       );
-      expect(second, 43);
+
+      expect(results, [42, 43]);
     },
     timeout: const Timeout(Duration(seconds: 8)),
   );

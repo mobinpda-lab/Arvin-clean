@@ -1,112 +1,62 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
-/// Runs storage callbacks in Dart's real root Zone while the widget test
-/// remains in FakeAsync.
+/// Awaits an operation that is completed by Flutter's real-async runner.
 ///
-/// The runner awaits the callback to completion. waitForRealAsync alternates
-/// real Zone turns with FakeAsync frame pumps, so the caller-zone completion
-/// can be delivered without leaving a WidgetTester.runAsync callback in flight.
-var _cleanupRunSequence = 0;
-
-/// Awaits work completed by a real async Zone while the test body is in
-/// FakeAsync. The watchdog uses Zone.root so its duration is wall-clock time,
-/// not simulated frames. Each wait iteration yields through a Zone.root timer
-/// so native I/O can progress without re-entering WidgetTester.runAsync.
+/// The timeout is driven by Zone.root so it remains a wall-clock watchdog,
+/// while the result is delivered to the awaiting test Zone. No WidgetTester
+/// frame pump is performed here: pumping while runAsync owns the test binding
+/// creates a guarded-function conflict during normal work or teardown.
 Future<T> waitForRealAsync<T>(
-  WidgetTester tester,
+  WidgetTester _tester,
   Future<T> future, {
   required Duration timeout,
   required String operation,
 }) async {
-  final testZone = Zone.current;
-  var settled = false;
-  late T value;
-  Object? failure;
-  StackTrace? failureStack;
+  final completion = Completer<T>();
   final timer = Zone.root.createTimer(timeout, () {
-    if (settled) return;
-    failure = TimeoutException(
-      '$operation did not complete within $timeout',
-      timeout,
+    if (completion.isCompleted) return;
+    completion.completeError(
+      TimeoutException('$operation did not complete within $timeout', timeout),
+      StackTrace.current,
     );
-    failureStack = StackTrace.current;
-    settled = true;
   });
+
   future.then(
-    (result) {
-      if (settled) return;
-      value = result;
-      settled = true;
+    (value) {
+      if (!completion.isCompleted) completion.complete(value);
     },
     onError: (Object error, StackTrace stackTrace) {
-      if (settled) return;
-      failure = error;
-      failureStack = stackTrace;
-      settled = true;
+      if (!completion.isCompleted) {
+        completion.completeError(error, stackTrace);
+      }
     },
   );
+
   try {
-    // TaskStorageLock publishes its caller Future in the test's FakeAsync
-    // Zone. An ordinary await cannot deliver that completion until the test
-    // pumps, while the storage callback itself progresses in Zone.root.
-    while (!settled) {
-      // Yield to the real event loop BEFORE pumping FakeAsync so native I/O
-      // can progress. The storage callback runs in Zone.root and does not hold
-      // a WidgetTester.runAsync scope while this pump advances the caller Zone.
-      await Zone.root.run(
-        () => Future<void>.delayed(const Duration(milliseconds: 16)),
-      );
-      if (settled) break;
-      // Guarded WidgetTester APIs must be invoked in the original test Zone.
-      // Awaiting a root-Zone timer can otherwise resume this loop in a different
-      // Zone, leaving TestAsyncUtils' guard active when the test binding pumps.
-      await testZone.run<Future<void>>(() async {
-        // A completed storage Future can schedule a State update only after its
-        // caller-Zone continuation is delivered. Explicitly request a frame
-        // before pumping so this handshake also progresses when the app has no
-        // pending transient frame callback (for example, during initial Home loading).
-        tester.binding.scheduleFrame();
-        await tester.pump(const Duration(milliseconds: 16));
-      });
-    }
-    if (failure != null) {
-      Error.throwWithStackTrace(
-        failure!,
-        failureStack ?? StackTrace.current,
-      );
-    }
-    return value;
+    return await completion.future;
   } finally {
     timer.cancel();
   }
 }
 
+/// Runs storage callbacks through Flutter's supported real-async boundary.
+///
+/// runAsync owns the transition out of FakeAsync and does not return until the
+/// callback has settled. TaskStorageLock therefore publishes its caller
+/// completion only after the binding has released that ownership. Tests must
+/// await the returned storage Future; they must not poll it by calling pump.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
 ) async {
-  final runId = ++_cleanupRunSequence;
-  void logPhase(String phase) =>
-      debugPrintSynchronously('ARVIN_ASYNC_CLEANUP[$runId] $phase');
-
-  logPhase('real_zone_enter');
-  try {
-    // Execute and await the complete storage callback in the real root Zone.
-    // Do not return from WidgetTester.runAsync while native work is still in
-    // flight: doing so releases the test binding too early and lets a later
-    // FakeAsync pump overlap an unfinished guarded operation.
-    await Zone.root.run(work);
-    logPhase('work_complete');
-  } catch (error, stackTrace) {
-    logPhase('real_zone_error type=${error.runtimeType} error=$error');
-    Error.throwWithStackTrace(error, stackTrace);
-  }
+  await tester.runAsync<void>(() async {
+    await work();
+  });
 
   final exception = tester.takeException();
   if (exception != null) {
-    logPhase('binding_exception type=${exception.runtimeType} error=$exception');
     Error.throwWithStackTrace(exception, StackTrace.current);
   }
 }
