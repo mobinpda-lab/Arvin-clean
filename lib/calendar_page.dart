@@ -9,6 +9,7 @@ import 'services/persian_date_formatter.dart';
 import 'services/iran_clock.dart';
 import 'services/calendar_swipe_settings_service.dart';
 import 'widgets/jalali_date_jump_dialog.dart';
+import 'widgets/expandable_text.dart';
 
 class CalendarReminder {
   const CalendarReminder({
@@ -1397,11 +1398,10 @@ class _ReminderCardState extends State<_ReminderCard> {
                   if (item.description?.trim().isNotEmpty == true)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 3),
-                      child: Text(
-                        item.description!,
-                        key: ValueKey('calendar-item-parent-subtitle-${item.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: ArvinExpandableText(
+                        text: item.description!,
+                        textKey: ValueKey('calendar-item-parent-subtitle-${item.id}'),
+                        maxLines: 2,
                         style: const TextStyle(fontSize: 12, color: ArvinColors.textSecondary),
                       ),
                     ),
