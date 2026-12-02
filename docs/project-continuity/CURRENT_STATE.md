@@ -2186,3 +2186,50 @@ The current test helper at this head routes each storage callback through `teste
 5. Continue the existing migration, M2M, Backup/Restore, Reminder, signing and repository reconciliation gates; do not create duplicate Issues, stores, repositories or PRs.
 
 **Product acceptance: NOT ACCEPTED. Release: NO-GO.** No Main write, merge, release, deployment, production-user database operation, force-push, history rewrite, destructive cleanup, timeout inflation or test weakening was performed.
+
+
+---
+
+## LIVE SUPERSEDING EXECUTION CHECKPOINT — 2026-12-03 — exact canonical HEAD f1855a1
+
+This entry supersedes the older b024b7a checkpoint above where it conflicts with live GitHub state.
+
+### Live refs
+- Canonical PR #3495: OPEN / DRAFT / UNMERGED; branch `recovery-02/main-based-integration`.
+- Actual PR HEAD at audit: `f1855a1c0ebeacbcd948e326d5237752a6b42d53` (not b024b7a).
+- Main/base SHA: `45e4202b03a434459e4c021a04efa7e8396359db`; unchanged.
+- PR metadata: 1,156 commits; 426 changed files; +98,418 / -3,033. Mergeable metadata is not acceptance evidence.
+
+### Exact-SHA workflows for f1855a1
+- Device Smoke run `46976282136`: SUCCESS; preparation plus all seven product scenarios succeeded: Home, Quick Capture, SQL Migration, SQL Persistence, Backup/Restore, People, Reminder Window and Calendar.
+- Calendar Provider run `46976282032`: SUCCESS.
+- Follow-up File Persistence run `46976282010`: SUCCESS.
+- Governance Validation run `46976282036`: SUCCESS.
+- Build run `46976282103`: CANCELLED. Analyze SUCCESS; Debug APK SUCCESS; Release APK SUCCESS; six quality test shards CANCELLED; trace JSONL job CANCELLED. No aggregate Build PASS.
+- COMMAND 20-E run `46976282004`: CANCELLED. Storage-persistence job SUCCESS; complete-evidence job CANCELLED. No aggregate COMMAND 20-E PASS.
+- An attempt to rerun cancelled jobs was rejected by GitHub with 403 because the containing workflow run is reported as already running. No retry success is claimed.
+
+### Migration finding — source exists, acceptance remains pending
+- Protected Main G1 schema is v7; canonical branch G1 schema is v9.
+- Current canonical branch contains a committed physical Main-v7 SQLite fixture at `test/fixtures/database/historical/main_v7_fixture.sqlite.gz`.
+- `test/services/g1_drift_schema_real_main_v7_fixture_test.dart` explicitly exercises Main-v7 fixture → current G1 v9 install, injected rollback, retry, close/reopen, original-row preservation, FK/integrity checks and canonical TaskStore/ProjectStore readback.
+- `test/services/g1_drift_schema_v7_migration_test.dart` adds v7 preservation cases including explicit NULL and unknown JSON keys.
+- These tests are present in source but were NOT EXECUTED to completion on f1855a1 because all six Build shards were cancelled. Therefore the source-level v7→v9 path is implemented/tested-in-source, but exact-SHA migration acceptance remains NOT VERIFIED.
+- Historical direct Main-v7→v19 installer evidence in COMMAND 47/48 belongs to a separate historical source/ref. It does not prove the current v7→v9 canonical runtime path or v19→v20 acceptance.
+
+### Remaining P0/P1 product blockers
+1. Exact-SHA Build six shards + trace and COMMAND 20-E complete-evidence.
+2. Current-branch Main-v7 fixture migration tests actually passing, including rollback/retry/reopen and metadata parity.
+3. Full M2M ownership/consumer parity and independent physical SQLite A→B backup/restore/repeated restore/rollback.
+4. Official release signing: `android/app/build.gradle.kts` still assigns debug signing to the release variant.
+5. Reminder Window OS notification-origin launch and physical-device background/closed/reboot/permission acceptance.
+6. Home Project/Category multi-select acceptance; Runtime Templates remain missing.
+7. Historical regression, unique-commit, PR/branch dependency and large-scope reconciliation.
+
+### Next safe execution
+- Re-trigger exact-SHA Build/trace and COMMAND 20-E from a new docs-inclusive PR head; preserve all assertions and timeout values.
+- Inspect first failing/cancelled test evidence separately for Center, Home, Backup and async cleanup; do not assume one shared root cause.
+- Run the existing physical Main-v7 fixture tests on that exact head before changing migration code. No duplicate migration runner or new Issue.
+- Continue one canonical route only. Main remains read-only; no merge/release/deployment or production DB operation.
+
+Product acceptance NOT ACCEPTED. Release NO-GO.
