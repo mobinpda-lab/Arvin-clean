@@ -52,17 +52,19 @@ Future<T> waitForRealAsync<T>(
     // ordinary await here deadlocks before the caller can pump. Keep pumping
     // the binding while the Runner performs real I/O in runAsync.
     while (!settled) {
-      await tester.pump(const Duration(milliseconds: 16));
-      // Native work is already running in the real Zone established by
-      // runFlutterAsyncWithCleanupHandshake. Re-entering WidgetTester.runAsync
-      // here can overlap that active runner and trigger Flutter's
-      // "Reentrant call to runAsync() denied" failure. A FakeAsync pump alone
-      // does not yield to the real event loop, however, so native I/O can be
-      // starved indefinitely. Yield through Zone.root (outside FakeAsync)
-      // between pumps while leaving the original Runner ownership untouched.
+      // Yield to the real event loop BEFORE pumping FakeAsync. If the pump is
+      // started first, its guarded Future can remain pending while the native
+      // runner needs a real-Zone turn to finish the callback/completion chain.
+      // That leaves WidgetTester.pump open until the test watchdog fires, and
+      // the framework's cleanup pump then reports a Guarded function conflict.
+      // The runner has already returned ownership from runAsync; yielding via
+      // Zone.root does not re-enter it or overlap its native callback.
       await Zone.root.run(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        () => Future<void>.delayed(const Duration(milliseconds: 16)),
       );
+      if (settled) break;
+      // Now deliver the completed caller-Zone Future and any frame work.
+      await tester.pump(const Duration(milliseconds: 16));
     }
     if (failure != null) {
       Error.throwWithStackTrace(
