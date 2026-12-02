@@ -89,44 +89,19 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   void logPhase(String phase) =>
       debugPrintSynchronously('ARVIN_ASYNC_CLEANUP[$runId] $phase');
 
-  logPhase('run_async_enter');
-  var started = false;
-
+  logPhase('real_zone_enter');
   try {
-    await tester.runAsync(() {
-      started = true;
-      logPhase('callback_enter');
-      logPhase('work_enter');
-      // Start the callback in the real async Zone, but do not await it here.
-      // TaskStorageLock separately awaits this exact Future after the Runner
-      // settles. Returning now allows the caller's wait loop to yield through
-      // runAsync between FakeAsync pumps instead of starving this callback.
-      final pending = work();
-      pending.then<void>(
-        (_) => logPhase('work_complete'),
-        onError: (Object error, StackTrace stackTrace) {
-          logPhase('work_error type=${error.runtimeType} error=$error');
-        },
-      );
-      return Future<void>.value();
-    });
-    logPhase('run_async_return');
+    // Execute and await the complete storage callback in the real root Zone.
+    // Do not return from WidgetTester.runAsync while native work is still in
+    // flight: doing so releases the test binding too early and lets a later
+    // FakeAsync pump overlap an unfinished guarded operation.
+    await Zone.root.run(work);
+    logPhase('work_complete');
   } catch (error, stackTrace) {
-    logPhase('run_async_error type=${error.runtimeType} error=$error');
+    logPhase('real_zone_error type=${error.runtimeType} error=$error');
     Error.throwWithStackTrace(error, stackTrace);
   }
 
-  if (!started) {
-    final exception = tester.takeException();
-    if (exception != null) {
-      Error.throwWithStackTrace(exception, StackTrace.current);
-    }
-    throw StateError('WidgetTester.runAsync did not start storage work');
-  }
-
-  // The Runner deliberately returns before callback completion. The
-  // TaskStorageLock owns that Future and waitForRealAsync pumps FakeAsync
-  // while yielding real Zone turns until the callback has settled.
   final exception = tester.takeException();
   if (exception != null) {
     logPhase('binding_exception type=${exception.runtimeType} error=$exception');
