@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// frame pump is performed here: pumping while runAsync owns the test binding
 /// creates a guarded-function conflict during normal work or teardown.
 Future<T> waitForRealAsync<T>(
-  WidgetTester _tester,
+  WidgetTester tester,
   Future<T> future, {
   required Duration timeout,
   required String operation,
