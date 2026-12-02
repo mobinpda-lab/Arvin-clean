@@ -27,4 +27,24 @@ void main() {
       expect(result, 42);
     },
   );
+
+  testWidgets(
+    'TaskStorageLock hands real completion back to the caller and drains the next action',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final first = await TaskStorageLock.synchronized<int>(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return 42;
+      });
+      expect(first, 42);
+
+      final second = await TaskStorageLock.synchronized<int>(() async => 43);
+      expect(second, 43);
+    },
+    timeout: const Timeout(Duration(seconds: 8)),
+  );
 }
