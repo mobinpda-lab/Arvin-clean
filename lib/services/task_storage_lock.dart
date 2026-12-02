@@ -37,6 +37,12 @@ class TaskStorageLock {
       Queue<_TaskStorageLockEntry>();
   static bool _running = false;
   static TaskStorageWorkRunner _workRunner = _runInCallerZone;
+  // Widget tests execute storage callbacks through a real-async runner while
+  // their caller remains in FakeAsync. Delivering the lock's terminal callback
+  // through that FakeAsync microtask queue requires a frame pump, which cannot
+  // run while the native runner owns the test binding. Test-only synchronous
+  // delivery preserves the caller Zone without changing production semantics.
+  static bool _synchronousCompletionForTesting = false;
   static ArvinAsyncTrace _trace = arvinAsyncTrace;
 
   static Future<void> _runInCallerZone(Future<void> Function() work) => work();
@@ -46,10 +52,12 @@ class TaskStorageLock {
   /// Production callers keep the default caller-Zone behavior.
   static void setWorkRunnerForTesting(TaskStorageWorkRunner runner) {
     _workRunner = runner;
+    _synchronousCompletionForTesting = true;
   }
 
   static void resetWorkRunnerForTesting() {
     _workRunner = _runInCallerZone;
+    _synchronousCompletionForTesting = false;
   }
 
   /// Injects a trace instance so START/END writer failures can be tested
@@ -66,7 +74,10 @@ class TaskStorageLock {
     Future<T> Function() action, {
     String operationName = 'task.storage_lock.owner',
   }) {
-    final completer = Completer<T>();
+    final synchronousCompletionForTesting = _synchronousCompletionForTesting;
+    final completer = synchronousCompletionForTesting
+        ? Completer<T>.sync()
+        : Completer<T>();
     final zone = Zone.current;
     Object? completionError;
     StackTrace? completionStackTrace;
@@ -80,6 +91,7 @@ class TaskStorageLock {
     _queue.add(
       _TaskStorageLockEntry(
         zone: zone,
+        synchronousCompletionForTesting: synchronousCompletionForTesting,
         run: () async {
           Object? traceStartError;
           StackTrace? traceStartStackTrace;
@@ -266,34 +278,55 @@ class TaskStorageLock {
 
     _running = true;
     final entry = _queue.removeFirst();
-    entry.zone.run(entry.run).then<void>(
-      (_) {
-        // Publish caller completion only after the Runner Future and this
-        // queue entry have both fully settled. This prevents cleanup from
-        // re-entering a still-owned native async runner.
-        _running = false;
-        entry.complete();
-        _drain();
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        _running = false;
-        entry.fail(error, stackTrace);
-        entry.complete();
-        _drain();
-      },
-    );
+    final work = entry.zone.run(entry.run);
+
+    void completeEntry() {
+      // Publish caller completion only after the Runner Future and this queue
+      // entry have fully settled. This prevents cleanup from re-entering a
+      // still-owned native async runner.
+      _running = false;
+      entry.complete();
+      _drain();
+    }
+
+    void failEntry(Object error, StackTrace stackTrace) {
+      _running = false;
+      entry.fail(error, stackTrace);
+      entry.complete();
+      _drain();
+    }
+
+    if (entry.synchronousCompletionForTesting) {
+      // The callback itself must not be queued in the caller's FakeAsync Zone:
+      // that queue is intentionally frozen while a real-async runner is active.
+      // The synchronous test Completer then delivers to listeners in their
+      // original Zones without requiring a guarded WidgetTester.pump().
+      Zone.root.run(() {
+        work.then<void>(
+          (_) => completeEntry(),
+          onError: failEntry,
+        );
+      });
+    } else {
+      work.then<void>(
+        (_) => completeEntry(),
+        onError: failEntry,
+      );
+    }
   }
 }
 
 class _TaskStorageLockEntry {
   const _TaskStorageLockEntry({
     required this.zone,
+    required this.synchronousCompletionForTesting,
     required this.run,
     required this.complete,
     required this.fail,
   });
 
   final Zone zone;
+  final bool synchronousCompletionForTesting;
   final Future<void> Function() run;
   final void Function() complete;
   final void Function(Object error, StackTrace stackTrace) fail;
