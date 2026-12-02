@@ -440,3 +440,10 @@ Keep these as separate proposals/decisions until the owner authorizes a concrete
 **Next bounded slice:** isolate the pending-pump/caller-Zone completion behavior across TaskStorageLock, waitForRealAsync, and the Center ProjectStore initialization chain. Inspect Home and Backup first failures separately. Verify whether the new direct-await regression in flutter_async_cleanup_test.dart is compatible with FakeAsync; correct the test harness only if proven. Preserve assertions/timeouts. Then run exact-SHA focused tests and all aggregate gates.
 
 **Status:** Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite, test weakening or timeout inflation.
+
+
+---
+
+## Product Owner delivery authorization — 2026-12-02
+
+The Product Owner explicitly authorized necessary completion actions, including merge and release. This removes the need to request the same permission again. It does not waive the existing technical acceptance gates or data-preservation requirements. Merge/release remain blocked until exact-SHA Build, Device Smoke, COMMAND 20-E, sequential migration parity, independent Backup A→B/rollback, official signing, historical regression and PR-scope reconciliation are accepted. Current disposition: NO-GO; no merge or release executed.
