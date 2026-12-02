@@ -285,3 +285,18 @@ Product acceptance remains NOT ACCEPTED. Release remains NO-GO. Main remains rea
 The Product Owner explicitly authorized the assistant to take the actions necessary to complete Arvin, including merge and release. Treat this as explicit authorization for those actions when technically and operationally safe; do not ask for the same permission again.
 
 This authorization does not waive product/data acceptance gates: no merge or release while exact-SHA Build, Device Smoke, COMMAND 20-E, migration/data-preservation, independent backup/restore, release-signing, historical regression and PR-scope reconciliation remain incomplete. No test weakening, timeout inflation, fabricated evidence, destructive production-data operation or unsafe history rewrite. Current status remains NO-GO, so no merge/release was performed in this checkpoint.
+
+
+---
+
+## Superseding execution checkpoint — 2026-12-02 — test SHA b1fc1df997b22adfb7928c23b06cf139712cd3bb
+
+- Canonical PR #3495 / branch 'recovery-02/main-based-integration'; protected Main remains '45e4202b03a434459e4c021a04efa7e8396359db'.
+- Exact latest commit verified: 'b1fc1df997b22adfb7928c23b06cf139712cd3bb', message 'test(async): pump FakeAsync while verifying queued lock completion'. Diff is limited to 'test/support/flutter_async_cleanup_test.dart'.
+- Proven test-harness defect corrected: the second test awaited TaskStorageLock.synchronized directly from a testWidgets FakeAsync Zone, whereas the first test used waitForRealAsync. The direct await cannot advance FakeAsync to deliver the caller-zone completion. Both first and second queued operations now use the same pump + real-Zone-yield handshake with independent 2-second operation watchdogs. Assertions 42/43 and queue-drain intent remain; no assertion removed, no timeout enlarged, no production code changed.
+- This is a source-level correction; focused execution and exact-SHA CI have NOT yet been observed. fetch_commit_workflow_runs for this SHA returned no PR-triggered run at the time of this checkpoint. Do not claim test or Build PASS.
+- The previous Center regression (2-minute timeout before 'project_seeded') remains NOT ROOT-CAUSED. The helper correction addresses the newly added direct-await regression test only; it is not evidence that Center/Home/Backup all pass.
+- Prior 983d8d4 evidence remains historical for that SHA only: Build 46840054841 FAILURE; Device Smoke 46840054884 SUCCESS 8/8; Calendar Provider 46840054739 SUCCESS; Follow-up persistence 46840054633 SUCCESS; Governance 46840054810 SUCCESS; COMMAND 20-E 46840054722 overall NO-GO.
+- Next: obtain/run focused 'flutter test test/support/flutter_async_cleanup_test.dart' and 'flutter test test/center_management_page_test.dart' on this exact head; then recover current Build/Device Smoke/Calendar/Follow-up/Governance/COMMAND 20-E workflows. If CI has not started, use the repository's supported manual exact-SHA dispatch path only after identifying the actual workflow and input; do not invent a dispatch route.
+- Keep P0 gates unchanged: file-backed sequential v7→v9 migration, Center↔Project and Project↔Category ownership parity, independent SQLite A→B backup/restore/rollback, official signing, historical regression and PR-scope reconciliation.
+- Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production data operation, force-push, history rewrite, test weakening or timeout inflation.
