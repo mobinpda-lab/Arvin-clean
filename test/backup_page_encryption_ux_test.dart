@@ -271,15 +271,27 @@ void main() {
     );
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await tester.pumpAndSettle();
+    expect(find.text('پوشه انتخاب شده است'), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('backup_encryption_toggle')));
-    await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
+    final encryptionTile = find.byKey(const Key('backup_encryption_toggle'));
+    await tester.ensureVisible(encryptionTile);
+    await tester.tap(
+      find.descendant(of: encryptionTile, matching: find.byType(Switch)),
+    );
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(encryptionTile).value,
+      isTrue,
+      reason: 'The encrypted-cancel test must prove encryption is enabled before backup is requested.',
+    );
+
     // Enabling encryption inserts an additional warning card and can move the
     // action below the test viewport. Scroll it into view before tapping so
     // this test exercises the password dialog rather than an off-screen tap.
-    await tester.ensureVisible(find.byKey(const Key('create_backup_button')));
-    await tester.tap(find.byKey(const Key('create_backup_button')));
+    final createBackupButton = find.byKey(const Key('create_backup_button'));
+    await tester.ensureVisible(createBackupButton);
+    expect(tester.widget<FilledButton>(createBackupButton).onPressed, isNotNull);
+    await tester.tap(createBackupButton);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup_passphrase_cancel')), findsOneWidget);
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
