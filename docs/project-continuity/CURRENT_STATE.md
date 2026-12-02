@@ -2139,3 +2139,50 @@ This addendum supersedes workflow status statements above for the same candidate
 - Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite, test weakening or timeout inflation.
 
 Next: let current exact-SHA jobs finish; inspect first failed test/log if any; then close sequential migration parity, relation ownership, independent A→B restore/rollback and release signing gates.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-03 — exact code head b024b7a
+
+**Canonical route:** PR #3495, `recovery-02/main-based-integration` → `main`.  
+**Exact code HEAD at audit start:** `b024b7a0952b2e478568d6ae00f3fb9baaf92401`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (protected; unchanged).  
+**PR:** OPEN / DRAFT / UNMERGED.
+
+### Exact-SHA workflows for b024b7a
+
+- Device Smoke `46964603954`: SUCCESS, all 7 selected scenarios: Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar.
+- Calendar Provider Acceptance `46964604092`: SUCCESS.
+- Follow-up File Persistence `46964603984`: SUCCESS.
+- Governance Validation `46964604072`: SUCCESS.
+- Build `46964603992`, attempt 1: CANCELLED; Analyze, Debug APK and Release APK succeeded, but all six test shards and trace aggregation were cancelled after long-running test timeouts. This is not a Build PASS.
+- Build `46964603992`, attempt 2: at the latest poll, Analyze, Debug APK and Release APK succeeded; test-0 remained IN_PROGRESS; test-1 through test-5 and trace aggregation were CANCELLED. No aggregate Build result.
+- COMMAND 20-E `46964603959`: FAILURE at complete-evidence because aggregate regression summary was NO-GO while Build was cancelled/incomplete. Its actual storage-persistence phase passed: ProjectStore file-backed save/resave, close/reopen, SQLite integrity/FK checks, relationship serialization, and cleanup. Calendar process restart passed for 8 links / 32 field assertions across independent Android processes; test-key cleanup passed. This does not substitute for the full Build or independent Backup/Restore acceptance.
+
+### Failure evidence — do not collapse into one assumed root cause
+
+Attempt-1 Build logs show repeated 10-minute timeouts in Backup, Center and other storage/widget suites, plus multiple `pumpAndSettle timed out` failures in Home, Follow-up and Notebook. A Center test also failed to reach its expected `project_seeded` stage in the earlier recorded reproduction. The later Guarded-function/pending-pump errors remain secondary symptoms until the first incomplete operation is isolated.
+
+The current test helper at this head routes each storage callback through `tester.runAsync`, while the test waits through `waitForRealAsync` without pumping FakeAsync. This is a concrete area for focused reproduction, not yet a proven production defect. Do not change TaskStorageLock production semantics, inflate timeouts, weaken assertions, or remove tests until the focused test proves the cause.
+
+### Product/data gates still open
+
+- Main schema v7 → canonical branch schema v9 sequential file-backed migration: NOT ACCEPTED.
+- Center↔Project and Project↔Category relationship ownership/read/write parity and rollback: NOT ACCEPTED.
+- Independent physical/file-backed Backup → fresh database Restore → rollback/failure recovery: NOT ACCEPTED.
+- Home five-filter semantics: source exists; Project and Category multi-select acceptance remains open.
+- Reminder Window: source exists; OS notification-origin launch and physical-device background/closed/reboot/permission acceptance remain open.
+- Runtime Task/Project Templates: MISSING.
+- Official release signing: BLOCKED; release variant still uses debug signing.
+- Historical regression/unique-commit and PR scope reconciliation: OPEN.
+
+### Next action
+
+1. Let Build attempt 2 finish; retrieve the exact test-0 log and trace artifact. Do not count cancelled shards as passed.
+2. Run focused `test/support/flutter_async_cleanup_test.dart` and `test/center_management_page_test.dart` on a fresh exact SHA; inspect the first missing terminal event and caller-Zone completion.
+3. Inspect Home and Backup first failures separately.
+4. Only after a reproduced root cause, make the smallest production/test-harness correction and rerun focused tests plus all exact-SHA gates.
+5. Continue the existing migration, M2M, Backup/Restore, Reminder, signing and repository reconciliation gates; do not create duplicate Issues, stores, repositories or PRs.
+
+**Product acceptance: NOT ACCEPTED. Release: NO-GO.** No Main write, merge, release, deployment, production-user database operation, force-push, history rewrite, destructive cleanup, timeout inflation or test weakening was performed.
