@@ -567,7 +567,7 @@ class _BackupPageState extends State<BackupPage> {
           }
           await widget.restoreStageHook?.call('project-membership');
           await _calendarLinkStore.restoreForTasks(
-            restoredTaskIds: candidate.tasks.map((task) => task.id),
+            restoredTaskIds: reconciledTasks.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],
             currentLinks: previousCalendarLinks!,
           );
