@@ -75,3 +75,20 @@ The last explicitly established v49 progress baseline was 33%. Recalculate only 
 - Next execution order: finish exact-SHA Build/Device Smoke and diagnose COMMAND 20-E evidence incompleteness; then repair and prove historical migration + entity relationship parity; extend complete Backup/Restore; in parallel, produce an approved current Sync protocol and implementation plan based on the existing foundation, followed by two-device E2E.
 - Release remains NO-GO. No merge, release, deployment or production-user-database operation was performed in this checkpoint.
 
+## Live continuation refresh — 2026-12-02 (exact SHA d822ff0)
+
+This section supersedes the older run IDs and the older branch-head value above. It is an evidence refresh, not a claim that the product is complete.
+
+- Branch `recovery-02/main-based-integration` HEAD and PR #3495 head: `d822ff01c67d7a0dfd0525424e4905839b013502`.
+- Main remains `45e4202b03a434459e4c021a04efa7e8396359db`; PR #3495 remains OPEN / DRAFT / UNMERGED.
+- Exact-SHA checks on d822ff0 at last poll: 23 checks; Governance and Analyze SUCCESS; Follow-up file-backed persistence SUCCESS; remaining Build shards/APKs, trace JSONL, Device Smoke scenarios, storage-persistence and Calendar Provider still running or queued. No overall Build or Device Smoke PASS.
+- Run 46889597902 (Build): Analyze PASS; six test shards, Debug/Release APK builds and JSONL trace validation IN_PROGRESS. No failed job observed at last poll.
+- Run 46889597818 (Device Smoke): scenario preparation PASS; Home and Quick Capture emulator smoke IN_PROGRESS; SQL Migration, Backup/Restore, Reminder Window, People, SQL Persistence and Calendar queued. No Device Smoke PASS.
+- Run 46889597508 (COMMAND 20-E): Flutter Analyze, evidence parser unit tests and ProjectStore file-backed test PASS; real SharedPreferences write/stop/fresh-process-read still IN_PROGRESS. Aggregate acceptance not yet known.
+- Run 46889597928 (Calendar Provider): exact-SHA checkout and setup PASS; real Provider instrumentation/acceptance still IN_PROGRESS.
+- Run 46889597912 (Follow-up File Persistence): SUCCESS.
+- Important distinction: a successful orchestrator/factory run on Main SHA does not validate PR candidate d822ff0 and does not constitute product release.
+- The previous exact-SHA source matrices remain the current entity/relationship audit baseline (source audit SHA ac52f706a6b785a2b194a46bc97866d48c54b5e5); no new entity implementation was changed in this refresh. Entity and relation statuses remain as enumerated above; in particular Project↔Category is schema-only without accepted Store/API/UI/backup, Center↔Project is not portable-backup complete, and Task Editor has a Center-ID preservation risk.
+- Two-phone Sync remains NOT IMPLEMENTED / NOT ACCEPTED end-to-end. Existing Task-only revision/merge planning and provider-neutral CAS transport boundary are not a production multi-device sync service. No two-physical-phone bidirectional E2E evidence exists.
+- Current immediate execution is to let the exact-SHA CI lanes finish, inspect failing/incomplete job logs/artifacts, and only then patch the demonstrated root cause on a feature branch. Do not retry green jobs or mutate Main. Do not merge/release until all exact-SHA product/data gates pass.
+
