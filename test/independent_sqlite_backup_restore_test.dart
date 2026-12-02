@@ -10,6 +10,7 @@ import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/backup_page.dart';
 import 'package:arvin/backup_service.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/models/goal_project.dart';
@@ -551,6 +552,9 @@ void main() {
     final centerA = CenterStore(executor: databaseA);
     final centerB = CenterStore(executor: databaseB);
     final categoryLinksB = ProjectCategoryStore(executor: databaseB);
+    final calendarLinksA = ExternalCalendarLinkStore(
+      preferencesKey: 'arvin.test.independent.restore.source.calendar',
+    );
     final calendarLinksB = ExternalCalendarLinkStore(
       preferencesKey: 'arvin.test.independent.restore.calendar',
     );
@@ -599,6 +603,15 @@ void main() {
       });
       await storage(taskA.save([sourceTask]), 'Save source Task');
       await storage(taskA.savePeopleDirectory(sourceTask.people), 'Save source People');
+      await storage(
+        calendarLinksA.registerImportedEvent(
+          reminderId: 'restore-source-reminder',
+          calendarId: 'restore-source-calendar',
+          instanceId: 'restore-source-event',
+          taskId: sourceTask.id,
+        ),
+        'Create source Calendar link',
+      );
       await storage(taskA.createCategory('دسته پشتیبان'), 'Create source Category');
       await storage(taskA.createTag('برچسب پشتیبان'), 'Create source Tag');
       await storage(
@@ -642,6 +655,7 @@ void main() {
           ),
           tags: await storage(taskA.loadTags(), 'Load source Tags'),
           people: await storage(taskA.loadPeopleDirectory(), 'Load source People'),
+          calendarLinks: await storage(calendarLinksA.load(), 'Load source Calendar links'),
           centers: await storage(centerA.load(), 'Load source Centers'),
           centerProjectLinks: await storage(
             centerA.loadAllProjectLinks(),
@@ -682,6 +696,13 @@ void main() {
         taskB.createCategory('دسته فقط محلی'),
         'Seed destination local Category',
       );
+      await storage(taskB.createTag('برچسب فقط محلی'), 'Seed destination local Tag');
+      await storage(
+        taskB.savePeopleDirectory([
+          PersonReference(id: 'restore-local-person', displayName: 'شخص فقط محلی'),
+        ]),
+        'Seed destination local Person',
+      );
       final localCategory = (await storage(
         taskB.loadCategoryOptions(includeArchived: true),
         'Load destination local Category',
@@ -694,7 +715,7 @@ void main() {
         'Link destination local Project and Category',
       );
 
-      var failAfterProjects = false;
+      var failAfterPeopleDirectory = false;
       var completion = Completer<void>();
       await tester.pumpWidget(
         MaterialApp(
@@ -712,9 +733,9 @@ void main() {
               values.map((value) => Task.fromJson(value)).toList(growable: false),
             ),
             restoreStageHook: (stage) async {
-              if (failAfterProjects && stage == 'project-membership') {
-                failAfterProjects = false;
-                throw StateError('injected failure after real Project/Center writes');
+              if (failAfterPeopleDirectory && stage == 'people-directory') {
+                failAfterPeopleDirectory = false;
+                throw StateError('injected failure after every production restore mutation');
               }
             },
             onRestoreComplete: () {
@@ -742,14 +763,13 @@ void main() {
       final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
       expect(restoredTasks.map((task) => task.id),
           containsAll(['restore-task-a', 'restore-local-task']));
-      final localOnlyCalendarLinks = await storage(
+      final restoredCalendarLinks = await storage(
         calendarLinksB.load(),
-        'Verify local-only Task Calendar link preservation',
+        'Verify restored Calendar links',
       );
-      expect(localOnlyCalendarLinks, hasLength(1));
       expect(
-        localOnlyCalendarLinks.single.lastSyncedFingerprint,
-        'imported-task:restore-local-task',
+        restoredCalendarLinks.map((link) => link.reminderId).toSet(),
+        {'restore-local-reminder', 'restore-source-reminder'},
       );
       final restored = restoredTasks.singleWhere((task) => task.id == sourceTask.id);
       expect(restored.title, sourceTask.title);
@@ -910,7 +930,7 @@ void main() {
       );
       service.sourceFileName = 'failure-source.json';
       service.nextWriteName = 'emergency-2.json';
-      failAfterProjects = true;
+      failAfterPeopleDirectory = true;
       completion = Completer<void>();
 
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
@@ -968,6 +988,20 @@ void main() {
           'Verify Category catalog rollback',
         )).map((category) => category.id),
         [localCategory.id],
+      );
+      expect(
+        await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
+        ['برچسب فقط محلی'],
+      );
+      expect(
+        (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
+            .map((person) => person.id),
+        ['restore-local-person'],
+      );
+      expect(
+        (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
+            .map((link) => link.reminderId),
+        ['restore-local-reminder'],
       );
       expect(await fileB.exists(), isTrue);
       expect(await fileA.exists(), isTrue);
