@@ -2233,3 +2233,16 @@ This entry supersedes the older b024b7a checkpoint above where it conflicts with
 - Continue one canonical route only. Main remains read-only; no merge/release/deployment or production DB operation.
 
 Product acceptance NOT ACCEPTED. Release NO-GO.
+
+
+---
+
+## Output-connected completion plan — 2026-12-03
+
+Authoritative workstream-to-output and acceptance matrix: `docs/project-continuity/ARVIN_COMPLETE_OUTPUT_MAP.md` (commit `305697c9c45bda42b4de282231077b59f19f70e0`).
+
+All remediation is now tied to specific repository outputs, named CI workflows/artifacts, data-parity and rollback checks, and objective closure gates. The ordered lanes are DB-MIG-001 → DB-BACKUP-001 → REL-001 → DAILY-FLOW-001 → REM-CAL-001 → UX-RTL-001 → RELEASE-001 → DELIVERY-001. This is sequencing, not a claim that earlier items are accepted.
+
+No duplicate issue or parallel migration runner is authorized. Every checkpoint must include exact SHA, commit paths, run/job IDs, artifact names, test result, data parity/rollback evidence, remaining blocker and acceptance state.
+
+At authoring: product acceptance NOT ACCEPTED; release NO-GO; Main read-only.
