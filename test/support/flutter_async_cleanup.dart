@@ -2,19 +2,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Runs native asynchronous work through WidgetTester.runAsync and lets the
-/// real async Zone drain before the test binding's FakeAsync cleanup pump.
+/// Starts native asynchronous work in WidgetTester.runAsync without holding
+/// that runner open until the work completes.
 ///
-/// The real-zone event turn is awaited inside the runAsync callback. Awaiting a
-/// Completer created by FakeAsync after the callback returns can deadlock:
-/// completing it from a real Zone still schedules the awaiting continuation
-/// into FakeAsync, which cannot advance until the test pumps.
+/// The lock observes and awaits the callback Future after the Runner returns.
+/// This lets waitForRealAsync alternate FakeAsync frame pumps with short real
+/// Zone turns, avoiding a busy loop that starves native I/O.
 var _cleanupRunSequence = 0;
 
 /// Awaits work completed by a real async Zone while the test body is in
 /// FakeAsync. The watchdog uses Zone.root so its duration is wall-clock time,
-/// not simulated frames. This preserves a bounded wait without starving
-/// native I/O by rapidly pumping fake frames.
+/// not simulated frames. Each wait iteration also yields briefly through
+/// WidgetTester.runAsync so native I/O and real async continuations can run.
 Future<T> waitForRealAsync<T>(
   WidgetTester tester,
   Future<T> future, {
@@ -54,6 +53,15 @@ Future<T> waitForRealAsync<T>(
     // the binding while the Runner performs real I/O in runAsync.
     while (!settled) {
       await tester.pump(const Duration(milliseconds: 16));
+      if (!settled) {
+        // FakeAsync pumps advance simulated frames but do not yield the real
+        // event loop. The storage Runner starts native work in runAsync and
+        // then returns; briefly re-enter the real Zone so that work can make
+        // progress before the next FakeAsync pump.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        );
+      }
     }
     if (failure != null) {
       Error.throwWithStackTrace(
@@ -81,18 +89,18 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
     await tester.runAsync(() async {
       started = true;
       logPhase('callback_enter');
-      try {
-        logPhase('work_enter');
-        await work();
-        logPhase('work_complete');
-        // Yield on the real event loop before runAsync returns. This drains
-        // work queued by native I/O without awaiting a FakeAsync-owned Future.
-        await Future<void>.delayed(Duration.zero);
-        logPhase('real_async_turn_complete');
-      } catch (error, stackTrace) {
-        logPhase('work_error type=${error.runtimeType} error=$error');
-        Error.throwWithStackTrace(error, stackTrace);
-      }
+      logPhase('work_enter');
+      // Start the callback in the real async Zone, but do not await it here.
+      // TaskStorageLock separately awaits this exact Future after the Runner
+      // settles. Returning now allows the caller's wait loop to yield through
+      // runAsync between FakeAsync pumps instead of starving this callback.
+      final pending = work();
+      pending.then<void>(
+        (_) => logPhase('work_complete'),
+        onError: (Object error, StackTrace stackTrace) {
+          logPhase('work_error type=${error.runtimeType} error=$error');
+        },
+      );
     });
     logPhase('run_async_return');
   } catch (error, stackTrace) {
@@ -108,12 +116,9 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
     throw StateError('WidgetTester.runAsync did not start storage work');
   }
 
-  // runAsync has now returned to FakeAsync. Pump its pending cleanup
-  // microtasks before allowing the next native operation to start.
-  logPhase('fake_async_pump_start');
-  await tester.pump();
-  logPhase('fake_async_cleanup_complete');
-
+  // The Runner deliberately returns before callback completion. The
+  // TaskStorageLock owns that Future and waitForRealAsync pumps FakeAsync
+  // while yielding real Zone turns until the callback has settled.
   final exception = tester.takeException();
   if (exception != null) {
     logPhase('binding_exception type=${exception.runtimeType} error=$exception');
