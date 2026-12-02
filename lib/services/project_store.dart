@@ -510,12 +510,19 @@ class ProjectStore {
         jsonEncode(codec.encode(project)),
       ],
     );
-    for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
-      await executor.runInsert(
-        '''INSERT INTO project_items (project_id, task_id, ordinal)
-           VALUES (?, ?, ?)''',
-        <Object?>[project.id, project.itemIds[ordinal], ordinal],
-      );
+    if (project.itemIdsSpecified) {
+      final seenTaskIds = <String>{};
+      for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
+        final taskId = project.itemIds[ordinal];
+        if (!seenTaskIds.add(taskId)) {
+          throw ArgumentError('Duplicate Task id $taskId in Project ${project.id}.');
+        }
+        await executor.runInsert(
+          '''INSERT INTO project_items (project_id, task_id, ordinal)
+             VALUES (?, ?, ?)''',
+          <Object?>[project.id, taskId, ordinal],
+        );
+      }
     }
   }
 }
