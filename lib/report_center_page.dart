@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/expandable_text.dart';
 import 'arvin_colors.dart';
 import 'calendar_page.dart';
 
@@ -331,11 +332,14 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                                   ),
                                 ),
                                 title: Text(row.task.title.trim().isEmpty ? 'بدون عنوان' : row.task.title),
-                                subtitle: Text([
-                                  if (row.followUp.note.trim().isNotEmpty) row.followUp.note.trim(),
-                                  if (row.followUp.result?.trim().isNotEmpty == true) 'نتیجه: ${row.followUp.result!.trim()}',
-                                  'افراد: ${row.people.map((person) => person.displayName).join('، ')}',
-                                ].join(' • ')),
+                                subtitle: ArvinExpandableText(
+                                  text: [
+                                    if (row.followUp.note.trim().isNotEmpty) row.followUp.note.trim(),
+                                    if (row.followUp.result?.trim().isNotEmpty == true) 'نتیجه: ${row.followUp.result!.trim()}',
+                                    'افراد: ${row.people.map((person) => person.displayName).join('، ')}',
+                                  ].join(' • '),
+                                  maxLines: 3,
+                                ),
                               ),
                             );
                           },
