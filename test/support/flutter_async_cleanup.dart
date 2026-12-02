@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Starts native asynchronous work in WidgetTester.runAsync without holding
-/// that runner open until the work completes.
+/// Runs storage callbacks in Dart's real root Zone while the widget test
+/// remains in FakeAsync.
 ///
-/// The lock observes and awaits the callback Future after the Runner returns.
-/// This lets waitForRealAsync alternate FakeAsync frame pumps with short real
-/// Zone turns, avoiding a busy loop that starves native I/O.
+/// The runner awaits the callback to completion. waitForRealAsync alternates
+/// real Zone turns with FakeAsync frame pumps, so the caller-zone completion
+/// can be delivered without leaving a WidgetTester.runAsync callback in flight.
 var _cleanupRunSequence = 0;
 
 /// Awaits work completed by a real async Zone while the test body is in
@@ -47,18 +47,13 @@ Future<T> waitForRealAsync<T>(
     },
   );
   try {
-    // TaskStorageLock completes its caller Future after the native Runner has
-    // returned. That completion is queued in Flutter's FakeAsync Zone, so an
-    // ordinary await here deadlocks before the caller can pump. Keep pumping
-    // the binding while the Runner performs real I/O in runAsync.
+    // TaskStorageLock publishes its caller Future in the test's FakeAsync
+    // Zone. An ordinary await cannot deliver that completion until the test
+    // pumps, while the storage callback itself progresses in Zone.root.
     while (!settled) {
-      // Yield to the real event loop BEFORE pumping FakeAsync. If the pump is
-      // started first, its guarded Future can remain pending while the native
-      // runner needs a real-Zone turn to finish the callback/completion chain.
-      // That leaves WidgetTester.pump open until the test watchdog fires, and
-      // the framework's cleanup pump then reports a Guarded function conflict.
-      // The runner has already returned ownership from runAsync; yielding via
-      // Zone.root does not re-enter it or overlap its native callback.
+      // Yield to the real event loop BEFORE pumping FakeAsync so native I/O
+      // can progress. The storage callback runs in Zone.root and does not hold
+      // a WidgetTester.runAsync scope while this pump advances the caller Zone.
       await Zone.root.run(
         () => Future<void>.delayed(const Duration(milliseconds: 16)),
       );
