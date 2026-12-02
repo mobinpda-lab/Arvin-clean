@@ -86,7 +86,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   var started = false;
 
   try {
-    await tester.runAsync(() async {
+    await tester.runAsync(() {
       started = true;
       logPhase('callback_enter');
       logPhase('work_enter');
@@ -101,6 +101,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
           logPhase('work_error type=${error.runtimeType} error=$error');
         },
       );
+      return Future<void>.value();
     });
     logPhase('run_async_return');
   } catch (error, stackTrace) {
