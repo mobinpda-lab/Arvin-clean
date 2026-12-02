@@ -1324,3 +1324,16 @@ On code SHA \`acb926...\`: Governance \`46722326998\` SUCCESS; Follow-up file pe
 
 ### Remaining work
 The complete ordered queue, stable AUD IDs, existing Issue owners, deduplication rules and future architecture review are appended to \`MASTER_EXECUTION_REGISTRY.md\` on this branch. See also Issue #2299. No duplicate backlog or new Issue was created.
+
+
+---
+
+## 2026-12-03 — exact canonical HEAD audit and evidence
+
+- Live PR #3495 HEAD: `f1855a1c0ebeacbcd948e326d5237752a6b42d53`; Main `45e4202b03a434459e4c021a04efa7e8396359db` unchanged.
+- Device Smoke run `46976282136` SUCCESS across Home, Quick Capture, SQL Migration, SQL Persistence, Backup/Restore, People, Reminder Window and Calendar.
+- Calendar Provider `46976282032`, Follow-up File Persistence `46976282010`, Governance `46976282036` SUCCESS.
+- Build `46976282103` CANCELLED: Analyze, Debug APK and Release APK succeeded; all six quality shards and trace cancelled. COMMAND 20-E `46976282004` CANCELLED after storage-persistence succeeded and complete-evidence was cancelled. No aggregate Build or COMMAND 20-E PASS.
+- Rerun request for cancelled jobs was rejected by GitHub (HTTP 403: workflow run already running).
+- Source audit confirmed physical Main-v7 fixture and v7→v9 tests already exist. Their exact-head execution remains unverified; no duplicate implementation was added.
+- Next: trigger fresh exact-head Build/trace and COMMAND 20-E; inspect focused first failures; then continue DB-MIG-001, M2M, independent backup/restore, official signing and product acceptance. No production source/schema/data was changed.
