@@ -422,3 +422,21 @@ Keep these as separate proposals/decisions until the owner authorizes a concrete
 - No test weakening, timeout inflation, skipped scenarios or fabricated evidence.
 - Every PASS must name exact SHA, run, job, test/scenario and artifact.
 - No merge, release, deployment, production database operation, branch deletion or history rewrite without explicit Product Owner approval.
+
+
+---
+
+## Live async regression checkpoint — 2026-12-02 — 983d8d4
+
+**Current canonical HEAD:** '983d8d411a39e25e2ded69e4072e3806c47269ff' on PR #3495 / 'recovery-02/main-based-integration'. Main '45e4202b03a434459e4c021a04efa7e8396359db' remains read-only.
+
+- 'AUD-CI-001': Build '46840054841' FAILURE. Analyze and Debug/Release APK jobs SUCCESS; trace JSONL job failed because Center/Home/Backup widget regression suites returned non-zero. Six quality shards were cancelled, not passed. Trace artifact present; JSONL structure validator passed.
+- 'AUD-CENTER-001' / 'AUD-CI-001': Center test 'creates, searches, edits and sorts Centers' timed out at 2 minutes. The runner logged two 'work_complete' events, but the test never reached 'project_seeded'; the later Guarded function conflict shows a pending 'WidgetTester.pump' from 'waitForRealAsync' line 55 when the framework pumped after timeout. Root cause still NOT ISOLATED.
+- 'AUD-BACKUP-001' / 'AUD-CI-001': Backup suite showed repeated Guarded function conflicts. First failing operation must be recovered from exact logs before any behavior change. Encrypted backup trace sub-suite returned success; this does not accept independent physical A→B restore.
+- Device Smoke '46840054884': SUCCESS 8/8 scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar, Reminder Window).
+- Calendar Provider '46840054739': SUCCESS. Follow-up File Persistence '46840054633': SUCCESS. Governance '46840054810': SUCCESS.
+- 'AUD-CI-001' / COMMAND 20-E '46840054722': storage-persistence phase SUCCESS; complete-evidence failed; overall NO-GO.
+
+**Next bounded slice:** isolate the pending-pump/caller-Zone completion behavior across TaskStorageLock, waitForRealAsync, and the Center ProjectStore initialization chain. Inspect Home and Backup first failures separately. Verify whether the new direct-await regression in flutter_async_cleanup_test.dart is compatible with FakeAsync; correct the test harness only if proven. Preserve assertions/timeouts. Then run exact-SHA focused tests and all aggregate gates.
+
+**Status:** Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite, test weakening or timeout inflation.
