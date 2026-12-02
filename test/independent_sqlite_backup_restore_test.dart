@@ -660,6 +660,15 @@ void main() {
         'Seed destination Task',
       );
       await storage(
+        calendarLinksB.registerImportedEvent(
+          reminderId: 'restore-local-reminder',
+          calendarId: 'restore-local-calendar',
+          instanceId: 'restore-local-event',
+          taskId: 'restore-local-task',
+        ),
+        'Seed local-only Task Calendar link',
+      );
+      await storage(
         projectB.upsert([
           ProjectPlan(
             id: 'restore-local-project',
@@ -733,6 +742,15 @@ void main() {
       final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
       expect(restoredTasks.map((task) => task.id),
           containsAll(['restore-task-a', 'restore-local-task']));
+      final localOnlyCalendarLinks = await storage(
+        calendarLinksB.load(),
+        'Verify local-only Task Calendar link preservation',
+      );
+      expect(localOnlyCalendarLinks, hasLength(1));
+      expect(
+        localOnlyCalendarLinks.single.lastSyncedFingerprint,
+        'imported-task:restore-local-task',
+      );
       final restored = restoredTasks.singleWhere((task) => task.id == sourceTask.id);
       expect(restored.title, sourceTask.title);
       expect(restored.checklist, sourceTask.checklist);
