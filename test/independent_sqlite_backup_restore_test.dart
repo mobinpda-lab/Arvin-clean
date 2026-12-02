@@ -178,7 +178,12 @@ void main() {
         ],
       });
 
-      await projectStoreA.upsert(<ProjectPlan>[projectA]);
+      // Establish Project endpoints before Task membership. SQLite enforces
+      // project_items.task_id immediately, so linking the not-yet-inserted Task
+      // here would make this independent-backup fixture invalid at source.
+      await projectStoreA.upsert(<ProjectPlan>[
+        projectA.copyWith(itemIdsSpecified: false),
+      ]);
       await centerStoreA.linkProject(centerA.id, projectA.id);
       await storeA.createCategory('دسته مستقل بدون اتکا به UI');
       await storeA.createCategory('پروژه مستقل');
@@ -196,6 +201,8 @@ void main() {
       await projectCategoryStoreA.linkCategory(projectA.id, taskCategory.id);
       await storeA.save(<Task>[task]);
       await storeA.savePeopleDirectory(task.people);
+      // Add the relationship only after both foreign-key endpoints exist.
+      await projectStoreA.replaceAll(<ProjectPlan>[projectA]);
 
       final sourceTasks = await storeA.load();
       expect(sourceTasks, hasLength(1));
