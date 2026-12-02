@@ -2119,3 +2119,23 @@ The latest code/test head is now 'b1fc1df997b22adfb7928c23b06cf139712cd3bb' on P
 This is a test-harness correction only. Focused test execution and exact-SHA CI have not yet been observed; workflow lookup returned no PR-triggered run at this checkpoint. The Center/Home/Backup regression root cause remains open. Prior 983d8d4 aggregate Build failed; Device Smoke 8/8 passed on that older SHA; COMMAND 20-E failed. No evidence transfers to b1fc1df.
 
 Product acceptance NOT ACCEPTED; Release NO-GO. Main remains read-only. Next: focused helper and Center tests, then all exact-SHA aggregate gates; continue migration, relationship, independent backup/restore and official signing blockers.
+
+
+---
+
+## Live workflow observation — 2026-12-02 — candidate 569d8e026da0a974eb1e4d56658fe0c75b9051f7
+
+This addendum supersedes workflow status statements above for the same candidate; it does not change product code.
+
+- Latest product/test code SHA remains '569d8e026da0a974eb1e4d56658fe0c75b9051f7' on 'recovery-02/main-based-integration'. Main remains '45e4202b03a434459e4c021a04efa7e8396359db'.
+- Build run '46884796089': Analyze SUCCESS. Six test shards, Debug APK, Release APK and JSONL trace validation remain IN_PROGRESS at the latest poll. No aggregate Build result yet.
+- Device Smoke run '46884796012': preparation SUCCESS; Home scenario SUCCESS; Quick Capture IN_PROGRESS; SQL persistence, People, Backup/Restore, Reminder Window, Calendar and SQL migration are QUEUED. No overall Device Smoke result.
+- COMMAND 20-E run '46884796114': parser unit tests, ProjectStore file-backed test, Flutter Analyze and SDK setup SUCCESS; real SharedPreferences write/stop/fresh-process-read phase IN_PROGRESS. No complete-evidence result.
+- Calendar Provider run '46884796093': setup and exact-SHA verification SUCCESS; real provider instrumentation/acceptance IN_PROGRESS.
+- Follow-up file-backed persistence run '46884796061': SUCCESS. Governance validation run '46884796158': SUCCESS.
+- The previous log-download endpoint currently returns BlobNotFound for in-progress jobs; step summaries remain available. Treat this as unavailable live logs, not as a test failure.
+- The source audit reconfirmed G1 schema v9 and REV10 hierarchy migration paths exist; independent SQLite A→B/rollback test is present in source. Their existence is not proof of sequential v7→v9 historical fixture parity or successful execution on this candidate.
+- Release signing remains explicitly configured to debug signing in 'android/app/build.gradle.kts'. This is a proven release blocker; do not generate or commit signing secrets.
+- Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite, test weakening or timeout inflation.
+
+Next: let current exact-SHA jobs finish; inspect first failed test/log if any; then close sequential migration parity, relation ownership, independent A→B restore/rollback and release signing gates.
