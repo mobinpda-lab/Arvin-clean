@@ -791,3 +791,19 @@ See the superseding exact-SHA record in \`CURRENT_STATE.md\` and \`MASTER_EXECUT
 - **P1 governance:** reconcile PR #3495's 1,092 commits ahead / 0 behind and metadata 420 changed files (+97,440/−3,001) with the compare endpoint's 300 returned file entries; audit unique commits and historical PR/branch dependencies before merge/cleanup.
 
 The stable action IDs AUD-CI-001 through AUD-REPO-001 and exact closure criteria are in \`MASTER_EXECUTION_REGISTRY.md\`. Continue existing Issues; do not create duplicate Issues, stores, services or PRs. Main remains read-only; product acceptance NOT ACCEPTED; release NO-GO.
+
+
+---
+
+## LIVE ISSUE STATUS — 2026-12-02 — async regression checkpoint 983d8d4
+
+This is a live status addendum to the existing Issue owners; it creates no new Issue and supersedes older 'current' labels above where they conflict.
+
+- Canonical code SHA: '983d8d411a39e25e2ded69e4072e3806c47269ff', PR #3495 / 'recovery-02/main-based-integration'. Main '45e4202b03a434459e4c021a04efa7e8396359db' remains read-only.
+- Build #46840054841 FAILED: Analyze + Debug/Release APK SUCCESS; trace JSONL job FAILURE; quality shards cancelled. Center/Home/Backup regression suites returned non-zero. Exact first Center failure: 2-minute timeout in 'creates, searches, edits and sorts Centers'; subsequent Guarded function conflict reports pending pump from waitForRealAsync. Backup reports repeated Guarded function conflicts. Root cause NOT ISOLATED.
+- Device Smoke #46840054884 SUCCESS 8/8; Calendar Provider #46840054739 SUCCESS; Follow-up File Persistence #46840054633 SUCCESS; Governance #46840054810 SUCCESS.
+- COMMAND 20-E #46840054722: storage-persistence SUCCESS, complete-evidence FAILURE, overall NO-GO.
+- Existing owners remain: #2102 (Build/release), #3458/#3641 (migration/data parity), #3550/#2580 (M2M/Center/taxonomy), #3619 (independent backup/restore), #3671 (encrypted Backup/trace), #1901 (historical regression), #3646 (Reminder), #516 (Calendar), #2254 (Repeat/Checklist), #2385 (Reports). Do not open duplicates.
+- Next bounded action: isolate TaskStorageLock caller-Zone completion and waitForRealAsync pending pump; inspect Home and Backup first failure separately. Preserve all assertions, timeout values, test selection, data paths and production semantics.
+- Runtime Templates remain missing and require an approved contract before implementation. Official release signing remains blocked by debug signing configuration.
+- Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite or test weakening.
