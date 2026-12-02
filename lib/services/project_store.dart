@@ -60,9 +60,12 @@ class ProjectStore {
   }
 
   Future<void> _initialize(QueryExecutor executor) async {
-    await TaskStorageLock.synchronized<void>(
-      () => G1DriftSchema.install(executor),
-      operationName: 'project_store.schema_install',
+    await arvinTraceOperation<void>(
+      'project_store.initialize.schema_install',
+      () => TaskStorageLock.synchronized<void>(
+        () => G1DriftSchema.install(executor),
+        operationName: 'project_store.schema_install',
+      ),
     );
     // Tasks own the referenced identity. Initialize them in their own lock
     // operation before the Project migration lock is acquired.
@@ -71,14 +74,22 @@ class ProjectStore {
       TaskStore(executor: executor).load(),
     );
 
-    await TaskStorageLock.synchronized<void>(() async {
-      final marker = await executor.runSelect(
-        "SELECT value FROM arvin_storage_meta WHERE key = 'legacy_projects_migrated'",
-        const [],
+    await arvinTraceOperation<void>(
+      'project_store.initialize.legacy_migration',
+      () => TaskStorageLock.synchronized<void>(() async {
+      final marker = await arvinTraceOperation(
+        'project_store.legacy_migration.marker_read',
+        () => executor.runSelect(
+          "SELECT value FROM arvin_storage_meta WHERE key = 'legacy_projects_migrated'",
+          const [],
+        ),
       );
       if (marker.isNotEmpty && marker.single['value'] == '1') return;
 
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await arvinTraceOperation<SharedPreferences>(
+        'project_store.legacy_migration.preferences_load',
+        () => SharedPreferences.getInstance(),
+      );
       final raw = prefs.getString(key);
       if (raw != null && raw.trim().isNotEmpty) {
         final projects = codec.decodeList(jsonDecode(raw));
@@ -98,7 +109,8 @@ class ProjectStore {
         "INSERT INTO arvin_storage_meta (key, value) VALUES ('legacy_projects_migrated', '1') "
         "ON CONFLICT(key) DO UPDATE SET value = '1'",
       );
-    }, operationName: 'project_store.legacy_migration');
+    }, operationName: 'project_store.legacy_migration'),
+    );
   }
 
   Future<List<ProjectPlan>> load() async {
