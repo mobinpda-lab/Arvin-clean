@@ -1037,6 +1037,31 @@ class TaskStore {
         <Object?>[task.id, tagId, ordinal],
       );
     }
+
+    // Dual-write normalized Occurrence rows while the JSON Task envelope
+    // remains the authoritative compatibility source. The enclosing TaskStore
+    // transaction makes this write atomic with the Task and its other relations.
+    final occurrenceKeys = <String>{
+      ...task.occurrenceHistory.keys,
+      ...task.checklistOccurrences.keys,
+    }.toList()..sort();
+    for (final occurrenceKey in occurrenceKeys) {
+      final state = task.occurrenceHistory[occurrenceKey] ?? const <String, dynamic>{};
+      await executor.runInsert(
+        '''INSERT INTO task_occurrences (task_id, occurrence_key, state_json)
+           VALUES (?, ?, ?)''',
+        <Object?>[task.id, occurrenceKey, jsonEncode(state)],
+      );
+      final checklistValues = task.checklistOccurrences[occurrenceKey] ?? const <String>[];
+      for (var itemOrdinal = 0; itemOrdinal < checklistValues.length; itemOrdinal++) {
+        await executor.runInsert(
+          '''INSERT INTO task_occurrence_checklist_items
+             (task_id, occurrence_key, item_ordinal, value)
+             VALUES (?, ?, ?, ?)''',
+          <Object?>[task.id, occurrenceKey, itemOrdinal, checklistValues[itemOrdinal]],
+        );
+      }
+    }
   }
 
   Future<String?> _resolveTaskCategoryId(QueryExecutor executor, Task task) async {
