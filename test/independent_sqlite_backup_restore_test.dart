@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:arvin/backup_manager.dart';
@@ -329,6 +329,7 @@ void main() {
         expect(restored.extensionData['futureTaskField'], {'retained': true, 'revision': 4});
         expect(restored.people.map((person) => person.id), <String>[personId]);
         expect(restored.categoryId, taskCategory.id);
+
         expect(
           restored.occurrenceHistory['2026-11-20T08:00:00.000Z'],
           <String, dynamic>{
@@ -342,10 +343,6 @@ void main() {
           restored.checklistOccurrences['2026-11-20T08:00:00.000Z'],
           <String>['مرحله اول انجام شد', 'مرحله دوم باقی است'],
         );
-
-        // Backup restoration must repopulate the normalized mirror as well as
-        // preserving the canonical Task envelope. This is the dual-write
-        // boundary required before a future read-path cutover.
         final occurrenceRows = await databaseB.runSelect(
           'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
           <Object?>[taskId, '2026-11-20T08:00:00.000Z'],
@@ -699,3 +696,368 @@ void main() {
           await storage(taskA.load(), 'Load source Tasks'),
           projects: await storage(projectA.load(), 'Load source Projects'),
           categories: await storage(taskA.loadCategories(), 'Load source Categories'),
+          categoryRecords: sourceCategoryRecords,
+          projectCategoryLinks: await storage(
+            sourceProjectCategoryLinks.loadAllLinks(),
+            'Load source Project↔Category links',
+          ),
+          tags: await storage(taskA.loadTags(), 'Load source Tags'),
+          people: await storage(taskA.loadPeopleDirectory(), 'Load source People'),
+          calendarLinks: await storage(calendarLinksA.load(), 'Load source Calendar links'),
+          centers: await storage(centerA.load(), 'Load source Centers'),
+          centerProjectLinks: await storage(
+            centerA.loadAllProjectLinks(),
+            'Load source Center links',
+          ),
+        ),
+        'Write source backup file',
+      );
+      service.sourceFileName = 'source.json';
+      service.nextWriteName = 'emergency-1.json';
+
+      // Destination Database B already has local-only records. Restore must
+      // preserve those records while adding the source graph from Database A.
+      await storage(
+        taskB.save([Task(id: 'restore-local-task', title: 'کار فقط محلی')]),
+        'Seed destination Task',
+      );
+      await storage(
+        calendarLinksB.registerImportedEvent(
+          reminderId: 'restore-local-reminder',
+          calendarId: 'restore-local-calendar',
+          instanceId: 'restore-local-event',
+          taskId: 'restore-local-task',
+        ),
+        'Seed local-only Task Calendar link',
+      );
+      await storage(
+        projectB.upsert([
+          ProjectPlan(
+            id: 'restore-local-project',
+            title: 'پروژه فقط محلی',
+            itemIds: const ['restore-local-task'],
+          ),
+        ]),
+        'Seed destination Project',
+      );
+      await storage(
+        taskB.createCategory('دسته فقط محلی'),
+        'Seed destination local Category',
+      );
+      await storage(taskB.createTag('برچسب فقط محلی'), 'Seed destination local Tag');
+      await storage(
+        taskB.savePeopleDirectory([
+          PersonReference(id: 'restore-local-person', displayName: 'شخص فقط محلی'),
+        ]),
+        'Seed destination local Person',
+      );
+      final localCategory = (await storage(
+        taskB.loadCategoryOptions(includeArchived: true),
+        'Load destination local Category',
+      )).singleWhere((category) => category.name == 'دسته فقط محلی');
+      await storage(
+        categoryLinksB.linkCategory(
+          'restore-local-project',
+          localCategory.id,
+        ),
+        'Link destination local Project and Category',
+      );
+
+      var failAfterPeopleDirectory = false;
+      var completion = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BackupPage(
+            manager: manager,
+            taskStore: taskB,
+            projectStore: projectB,
+            centerStore: centerB,
+            projectCategoryStore: categoryLinksB,
+            calendarLinkStore: calendarLinksB,
+            loadTasks: () async => (await taskB.load())
+                .map((task) => task.toJson())
+                .toList(growable: false),
+            replaceTasks: (values) => taskB.save(
+              values.map((value) => Task.fromJson(value)).toList(growable: false),
+            ),
+            restoreStageHook: (stage) async {
+              if (failAfterPeopleDirectory && stage == 'people-directory') {
+                failAfterPeopleDirectory = false;
+                throw StateError('injected failure after every production restore mutation');
+              }
+            },
+            onRestoreComplete: () {
+              if (!completion.isCompleted) completion.complete();
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
+      expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
+      expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Production BackupPage restore to independent Database B',
+      );
+      await tester.pumpAndSettle();
+
+      final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
+      expect(restoredTasks.map((task) => task.id),
+          containsAll(['restore-task-a', 'restore-local-task']));
+      final restoredCalendarLinks = await storage(
+        calendarLinksB.load(),
+        'Verify restored Calendar links',
+      );
+      expect(
+        restoredCalendarLinks.map((link) => link.reminderId).toSet(),
+        {'restore-local-reminder', 'restore-source-reminder'},
+      );
+      final restored = restoredTasks.singleWhere((task) => task.id == sourceTask.id);
+      expect(restored.title, sourceTask.title);
+      expect(restored.checklist, sourceTask.checklist);
+      expect(restored.followUps.single.id, 'restore-follow-up-a');
+      expect(restored.followUps.single.personIds, ['restore-person-a']);
+      expect(restored.tags, ['برچسب پشتیبان']);
+      expect(
+        await storage(taskB.loadTags(), 'Verify restored Tag catalog'),
+        containsAll(['برچسب پشتیبان', 'برچسب مستقل بدون کار']),
+      );
+      expect(
+        (await storage(taskB.loadPeopleDirectory(), 'Verify restored People'))
+            .map((person) => person.id),
+        contains('restore-person-a'),
+      );
+      final restoredProjects = await storage(projectB.load(), 'Verify restored Projects');
+      expect(restoredProjects.map((project) => project.id),
+          containsAll(['restore-project-a', 'restore-local-project']));
+      expect(
+        (await storage(centerB.load(), 'Verify restored Centers')).single.name,
+        'مرکز نسخه پشتیبان',
+      );
+      expect(
+        await storage(
+          centerB.projectIdsForCenter(center.id),
+          'Verify restored Center↔Project link',
+        ),
+        ['restore-project-a'],
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject(sourceProject.id),
+          'Verify restored Project↔Category link',
+        ),
+        [sourceCategory.id],
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject('restore-local-project'),
+          'Verify preserved local Project↔Category link',
+        ),
+        [localCategory.id],
+      );
+
+      // Reapply the exact same source backup through BackupPage's production
+      // restore path. Identity-based reconciliation and idempotent relation
+      // merges must not duplicate any destination rows.
+      completion = Completer<void>();
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Repeat production restore of the same source backup',
+      );
+      await tester.pumpAndSettle();
+
+      final repeatedTasks = await storage(taskB.load(), 'Verify repeated Task restore');
+      expect(repeatedTasks.map((task) => task.id).toList()..sort(),
+          ['restore-local-task', 'restore-task-a']);
+      final repeatedFollowUps = await databaseB.runSelect(
+        'SELECT id FROM follow_ups WHERE id = ?',
+        const <Object?>['restore-follow-up-a'],
+      );
+      expect(repeatedFollowUps, hasLength(1));
+      final repeatedProjects = await storage(projectB.load(), 'Verify repeated Project restore');
+      expect(repeatedProjects.map((project) => project.id).toList()..sort(),
+          ['restore-local-project', 'restore-project-a']);
+      final repeatedCenters = await storage(centerB.load(), 'Verify repeated Center restore');
+      expect(repeatedCenters, hasLength(1));
+      final repeatedCenterLinks = await databaseB.runSelect(
+        'SELECT center_id, project_id FROM center_projects WHERE center_id = ? AND project_id = ?',
+        <Object?>[center.id, sourceProject.id],
+      );
+      expect(repeatedCenterLinks, hasLength(1));
+      final repeatedProjectCategoryLinks = await databaseB.runSelect(
+        'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
+        const <Object?>[],
+      );
+      expect(repeatedProjectCategoryLinks, hasLength(2));
+      expect(
+        await categoryLinksB.categoryIdsForProject(sourceProject.id),
+        [sourceCategory.id],
+      );
+      expect(
+        await categoryLinksB.categoryIdsForProject('restore-local-project'),
+        [localCategory.id],
+      );
+      final repeatedTaskPeople = await databaseB.runSelect(
+        'SELECT task_id, person_id FROM task_people WHERE task_id = ? AND person_id = ?',
+        const <Object?>['restore-task-a', 'restore-person-a'],
+      );
+      expect(repeatedTaskPeople, hasLength(1));
+      final repeatedFollowUpPeople = await databaseB.runSelect(
+        'SELECT follow_up_id, person_id FROM follow_up_people WHERE follow_up_id = ? AND person_id = ?',
+        const <Object?>['restore-follow-up-a', 'restore-person-a'],
+      );
+      expect(repeatedFollowUpPeople, hasLength(1));
+      final repeatedIntegrity = await databaseB.runSelect(
+        'PRAGMA integrity_check',
+        const [],
+      );
+      expect(repeatedIntegrity.single.values.single, 'ok');
+      expect(await databaseB.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
+
+      // Update the source file and inject failure after the production restore
+      // has written Tasks, Project membership, Centers and graph edges into B.
+      final changedTask = Task.fromJson(<String, dynamic>{
+        ...sourceTask.toJson(),
+        'title': 'نسخه‌ای که باید Rollback شود',
+      });
+      await storage(taskA.save([changedTask]), 'Update source Task');
+      await storage(
+        projectA.upsert([
+          ProjectPlan(
+            id: sourceProject.id,
+            title: 'پروژه‌ای که باید Rollback شود',
+            itemIds: [sourceTask.id],
+          ),
+        ]),
+        'Update source Project',
+      );
+      await storage(
+        centerA.upsert([
+          center.copyWith(
+            name: 'مرکزی که باید Rollback شود',
+            updatedAt: DateTime.utc(2026, 11, 22),
+          ),
+        ]),
+        'Update source Center',
+      );
+      service.nextWriteName = 'failure-source.json';
+      await storage(
+        manager.backupCanonicalTasks(
+          await storage(taskA.load(), 'Load changed source Tasks'),
+          projects: await storage(projectA.load(), 'Load changed source Projects'),
+          categories: await storage(taskA.loadCategories(), 'Load changed Categories'),
+          categoryRecords: await storage(
+            taskA.loadCategoryOptions(includeArchived: true),
+            'Load changed Category records',
+          ),
+          tags: await storage(taskA.loadTags(), 'Load changed Tags'),
+          people: await storage(taskA.loadPeopleDirectory(), 'Load changed People'),
+          centers: await storage(centerA.load(), 'Load changed Centers'),
+          projectCategoryLinks: await storage(
+            sourceProjectCategoryLinks.loadAllLinks(),
+            'Load changed Project↔Category links',
+          ),
+          centerProjectLinks: await storage(
+            centerA.loadAllProjectLinks(),
+            'Load changed Center links',
+          ),
+        ),
+        'Write second source backup file',
+      );
+      service.sourceFileName = 'failure-source.json';
+      service.nextWriteName = 'emergency-2.json';
+      failAfterPeopleDirectory = true;
+      completion = Completer<void>();
+
+      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await waitForRealAsync(
+        tester,
+        completion.future,
+        timeout: const Duration(seconds: 45),
+        operation: 'Production restore rollback after injected Project-membership-stage failure',
+      );
+      await tester.pumpAndSettle();
+
+      final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
+      final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
+      expect(rolledBackTask.title, sourceTask.title);
+      expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
+      final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
+      expect(
+        projectsAfterRollback.singleWhere((project) => project.id == sourceProject.id).title,
+        sourceProject.title,
+      );
+      expect(
+        projectsAfterRollback.map((project) => project.id),
+        contains('restore-local-project'),
+      );
+      expect(
+        (await storage(centerB.load(), 'Verify Center rollback')).single.name,
+        'مرکز نسخه پشتیبان',
+      );
+      expect(
+        await storage(
+          centerB.projectIdsForCenter(center.id),
+          'Verify Center link rollback',
+        ),
+        ['restore-project-a'],
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject(sourceProject.id),
+          'Verify imported Project↔Category link rollback',
+        ),
+        isEmpty,
+      );
+      expect(
+        await storage(
+          categoryLinksB.categoryIdsForProject('restore-local-project'),
+          'Verify local Project↔Category link rollback',
+        ),
+        [localCategory.id],
+      );
+      expect(
+        (await storage(
+          taskB.loadCategoryOptions(includeArchived: true),
+          'Verify Category catalog rollback',
+        )).map((category) => category.id),
+        [localCategory.id],
+      );
+      expect(
+        await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
+        ['برچسب فقط محلی'],
+      );
+      expect(
+        (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
+            .map((person) => person.id),
+        ['restore-local-person'],
+      );
+      expect(
+        (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
+            .map((link) => link.reminderId),
+        ['restore-local-reminder'],
+      );
+      expect(await fileB.exists(), isTrue);
+      expect(await fileA.exists(), isTrue);
+    } finally {
+      await databaseA.close();
+      await databaseB.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
+}
