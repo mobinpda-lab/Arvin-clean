@@ -13,9 +13,15 @@ Future<T> waitForRealAsync<T>(
   Future<T> future, {
   required Duration timeout,
   required String operation,
-}) async {
-  final completion = Completer<T>();
-  final timer = Zone.root.createTimer(timeout, () {
+}) {
+  // A synchronous completer is deliberate here. TaskStorageLock's injected
+  // test runner completes after Flutter's real-async boundary has released
+  // the binding. Await continuations must be delivered immediately in their
+  // registered caller Zone; scheduling another FakeAsync microtask would
+  // require a pump while a storage runner may still own the binding.
+  final completion = Completer<T>.sync();
+  late final Timer timer;
+  timer = Zone.root.createTimer(timeout, () {
     if (completion.isCompleted) return;
     completion.completeError(
       TimeoutException('$operation did not complete within $timeout', timeout),
@@ -25,20 +31,18 @@ Future<T> waitForRealAsync<T>(
 
   future.then(
     (value) {
+      timer.cancel();
       if (!completion.isCompleted) completion.complete(value);
     },
     onError: (Object error, StackTrace stackTrace) {
+      timer.cancel();
       if (!completion.isCompleted) {
         completion.completeError(error, stackTrace);
       }
     },
   );
 
-  try {
-    return await completion.future;
-  } finally {
-    timer.cancel();
-  }
+  return completion.future;
 }
 
 /// Runs storage callbacks through Flutter's supported real-async boundary.
