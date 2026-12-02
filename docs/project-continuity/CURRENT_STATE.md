@@ -2090,7 +2090,7 @@ This block supersedes earlier "current" snapshots in this file. Older entries re
 This section supersedes the 2026-12-01 snapshot above. Older entries remain historical.
 
 - Canonical PR #3495 / branch 'recovery-02/main-based-integration'. Live code SHA audited: '983d8d411a39e25e2ded69e4072e3806c47269ff'. Main '45e4202b03a434459e4c021a04efa7e8396359db' remains read-only.
-- Documentation checkpoint commits after that code SHA: HANDOFF 'dc627197a92c58bdd2bb0523bd61adf81196a0ca'; MASTER_EXECUTION_REGISTRY '2c30ec67dfd8d3a9052cec248fbf964ca100d630'. These do not change product code; the branch tip is now the registry commit.
+- Documentation checkpoint commits after that code SHA: HANDOFF 'dc627197a92c58bdd2bb0523bd61adf81196a0ca'; MASTER_EXECUTION_REGISTRY '2c30ec67dfd8d3a9052cec248fbf964ca100d630'; CURRENT_STATE '3406d22d195a3723e941433593f270c3ec5c790d'; OPEN_ISSUES 'c42fff437ba6b96c3705f5a00c84cc6deea94000'. These are documentation-only; live branch tip is 'c42fff437ba6b96c3705f5a00c84cc6deea94000'.
 - Build '46840054841': FAILURE. Analyze, Debug APK and Release APK jobs SUCCESS. Trace JSONL evidence failed because Center/Home/Backup regression suites returned non-zero; six quality shards were cancelled, not passed. Trace JSONL exists and structure validation passed.
 - Device Smoke '46840054884': SUCCESS, 8/8 emulator scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar, Reminder Window).
 - Calendar Provider '46840054739': SUCCESS. Follow-up File Persistence '46840054633': SUCCESS. Governance '46840054810': SUCCESS.
