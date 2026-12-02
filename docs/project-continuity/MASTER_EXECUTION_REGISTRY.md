@@ -447,3 +447,16 @@ Keep these as separate proposals/decisions until the owner authorizes a concrete
 ## Product Owner delivery authorization — 2026-12-02
 
 The Product Owner explicitly authorized necessary completion actions, including merge and release. This removes the need to request the same permission again. It does not waive the existing technical acceptance gates or data-preservation requirements. Merge/release remain blocked until exact-SHA Build, Device Smoke, COMMAND 20-E, sequential migration parity, independent Backup A→B/rollback, official signing, historical regression and PR-scope reconciliation are accepted. Current disposition: NO-GO; no merge or release executed.
+
+
+---
+
+## Live test-harness correction — 2026-12-02 — b1fc1df
+
+**Latest exact SHA:** 'b1fc1df997b22adfb7928c23b06cf139712cd3bb' on canonical PR #3495 branch. Diff is test-only and changes only 'test/support/flutter_async_cleanup_test.dart'.
+
+The second TaskStorageLock queue-drain widget test had directly awaited its caller Future while running under FakeAsync. That bypassed the established waitForRealAsync pump/yield handshake used by the first test and could deadlock the test binding before it delivered the completion. Both queued actions now use waitForRealAsync; 42/43 result assertions remain; each has a 2-second operation watchdog. No production code, assertions, test selection or existing timeout values were weakened/changed.
+
+**Evidence boundary:** source correction verified by fetching the committed file and commit diff. Focused test execution and CI are NOT YET VERIFIED. Workflow lookup for b1fc1df returned no PR-triggered runs at checkpoint time. This does not close AUD-CI-001 or prove the Center/Home/Backup regressions fixed. The Center 2-minute timeout before 'project_seeded' remains unroot-caused.
+
+**Next execution:** focused helper + Center tests on exact b1fc1df; inspect current workflow state; run exact-SHA aggregate Build, Device Smoke, Calendar Provider, Follow-up Persistence, Governance and COMMAND 20-E. Continue P0 data migration, relationship parity, independent A→B restore/rollback and release signing. Product acceptance NOT ACCEPTED; Release NO-GO.
