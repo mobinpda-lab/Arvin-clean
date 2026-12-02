@@ -10,7 +10,6 @@ import 'services/iran_clock.dart';
 import 'services/calendar_swipe_settings_service.dart';
 import 'widgets/jalali_date_jump_dialog.dart';
 import 'widgets/expandable_text.dart';
-import 'widgets/expandable_text.dart';
 
 class CalendarReminder {
   const CalendarReminder({
