@@ -10,6 +10,7 @@ import 'services/iran_clock.dart';
 import 'services/calendar_swipe_settings_service.dart';
 import 'widgets/jalali_date_jump_dialog.dart';
 import 'widgets/expandable_text.dart';
+import 'widgets/expandable_text.dart';
 
 class CalendarReminder {
   const CalendarReminder({
@@ -929,10 +930,9 @@ class _DailyContentCard extends StatelessWidget {
         onTap: onTap,
         leading: const Icon(Icons.auto_awesome_outlined),
         title: Text('پیام روز • ${_dailyContentKindLabel(item.kind)}'),
-        subtitle: Text(
-          '${item.text}\n${item.source} — ${item.reference}',
+        subtitle: ArvinExpandableText(
+          text: '${item.text}\n${item.source} — ${item.reference}',
           maxLines: 4,
-          overflow: TextOverflow.ellipsis,
         ),
         isThreeLine: true,
         trailing: const Icon(Icons.chevron_left),
