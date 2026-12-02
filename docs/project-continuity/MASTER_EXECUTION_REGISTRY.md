@@ -511,3 +511,26 @@ At candidate `3451d412c8e13e5299f2d6b2bb66ffe7c46c7d5f`, the shared widget and i
 ### Deduplication
 
 The permanent requirement ID is `UX-MORE-LESS-001`. Do not create another issue/requirement for the same behavior. All follow-on tasks and commits must reference this ID. Product acceptance is separate from implementation and test status.
+
+
+---
+
+## Live evidence addendum — 2026-12-03 — canonical HEAD f1855a1
+
+This addendum updates evidence pointers only; it creates no new work item and supersedes older live-status labels where they conflict.
+
+- Canonical PR #3495 HEAD at audit: `f1855a1c0ebeacbcd948e326d5237752a6b42d53`; OPEN / DRAFT / UNMERGED. Main `45e4202b03a434459e4c021a04efa7e8396359db` remains unchanged.
+- Exact-SHA Device Smoke `46976282136`: SUCCESS (Home, Quick Capture, SQL Migration, SQL Persistence, Backup/Restore, People, Reminder Window, Calendar).
+- Calendar Provider `46976282032`, Follow-up File Persistence `46976282010`, Governance `46976282036`: SUCCESS.
+- Build `46976282103`: CANCELLED; Analyze and Debug/Release APK succeeded; six quality shards and trace cancelled.
+- COMMAND 20-E `46976282004`: CANCELLED; storage-persistence succeeded; complete-evidence cancelled.
+- GitHub job rerun attempt was rejected with HTTP 403 (containing run already running); no rerun evidence exists.
+
+### DB-MIG-001 evidence correction
+The canonical branch contains an actual physical Main-v7 fixture and v7→v9 regression tests at:
+- `test/services/g1_drift_schema_real_main_v7_fixture_test.dart`
+- `test/services/g1_drift_schema_v7_migration_test.dart`
+
+These cover source fixture preservation, injected rollback/retry, close/reopen, FK/integrity checks and repository readback. They are source-present, but NOT VERIFIED on f1855a1 because Build shards were cancelled. Keep DB-MIG-001 OPEN / NOT ACCEPTED until exact-SHA execution and full parity proof pass. Historical direct v7→v19 evidence is separate and does not close this gate.
+
+Next: trigger the full exact-SHA Build/trace and COMMAND 20-E; inspect migration, Center/Home/Backup and async cleanup failures separately; then continue M2M and independent A→B restore acceptance. No duplicate migration runner, test inventory or Issue.
