@@ -246,3 +246,33 @@ Re-fetch the live PR/branch head before acting. Main remains \`45e4202b03a434459
 - No aggregate Build, Device Smoke, COMMAND 20-E, product acceptance or release PASS is claimed.
 
 Product acceptance remains NOT ACCEPTED. Release remains NO-GO. Main remains read-only. No merge, release, deployment, destructive user-data operation, branch deletion or history rewrite.
+
+
+---
+
+## Superseding live checkpoint — 2026-12-02 — exact HEAD 983d8d411a39e25e2ded69e4072e3806c47269ff
+
+- Live canonical branch tip re-fetched from GitHub: '983d8d411a39e25e2ded69e4072e3806c47269ff' (2026-12-02 08:18:10 UTC commit: 'test(async): verify caller-zone completion and queue drain').
+- Canonical PR: #3495 / 'recovery-02/main-based-integration', OPEN / DRAFT / UNMERGED. Main remains '45e4202b03a434459e4c021a04efa7e8396359db', read-only.
+
+### Exact-SHA evidence for 983d8d4
+- Build run '46840054841': FAILURE. Analyze SUCCESS; Debug APK SUCCESS; Release APK SUCCESS. Trace JSONL evidence job FAILED because Center, Home and Backup widget regression suites returned non-zero. Trace artifact exists and its JSONL format validation passed. Do not mark the six quality shards as passed: they were cancelled after the trace gate failed.
+- Root-cause evidence: Center test 'creates, searches, edits and sorts Centers' timed out at 2 minutes. Trace shows two native runner callbacks completed, but the operation did not return to the test's next stage ('project_seeded' was not emitted). A subsequent 'Guarded function conflict' reports a 'WidgetTester.pump' still pending from 'waitForRealAsync' line 55 when the test framework attempted another pump after timeout. Backup suite reports the same Guarded function conflict in multiple tests. Treat the Guarded conflict as a secondary symptom until the unresolved pending-pump/completion path is isolated.
+- Device Smoke run '46840054884': SUCCESS, all eight scenarios: Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar and Reminder Window.
+- Calendar Provider run '46840054739': SUCCESS.
+- Follow-up File Persistence run '46840054633': SUCCESS.
+- Governance Validation run '46840054810': SUCCESS.
+- COMMAND 20-E run '46840054722': overall NO-GO. Storage-persistence phase SUCCESS; complete-evidence failed because aggregate regression evidence was not PASS. Artifact collection completed; do not call the phase PASS the overall command PASS.
+
+### Highest-priority next action — one async-test root-cause slice
+1. Reproduce the Center ProjectStore.save / TaskStorageLock path and inspect why waitForRealAsync remains inside its first tester.pump after the runner reports work_complete; determine whether the unresolved completion is from nested store initialization, caller-Zone completion, or an outstanding guarded test API. Use the existing trace writer and preserve all current assertions/timeouts.
+2. Inspect Home and Backup logs for the first failure in each suite; do not batch-fix secondary Guarded conflicts without a proven shared cause.
+3. Review the new test in 'test/support/flutter_async_cleanup_test.dart' added by '983d8d4': its second test directly awaits TaskStorageLock.synchronized while using a FakeAsync test binding, unlike the first test which uses waitForRealAsync. Verify whether the direct await is valid in this binding; if not, correct the test harness rather than changing production semantics.
+4. After the smallest evidence-backed correction, run focused tests and all exact-SHA Build, Device Smoke and COMMAND 20-E gates on the new head. No PASS transfers from '983d8d4' to a later SHA.
+5. Keep the independent P0 gates active: Main-v7→canonical-v9 sequential file-backed migration; Center↔Project and Project↔Category ownership/read/write parity; independent SQLite A→B backup/restore with rollback; release signing. Do not divert into new features before resolving this blocker.
+
+### Safety / product status
+- This checkpoint is an evidence/handoff update only; no production schema, production data or Main change was made.
+- Product acceptance: NOT ACCEPTED. Release: NO-GO.
+- No merge, release, deployment, production-user database operation, branch deletion, force-push, history rewrite, test weakening, timeout inflation or skipped test.
+- Continue using existing AUD IDs and Issues; do not create duplicate registries, stores, repositories or issue queues.
