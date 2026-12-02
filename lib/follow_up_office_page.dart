@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/expandable_text.dart';
 
 import 'arvin_colors.dart';
 
@@ -303,7 +304,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
                              ),
                             if (row.note.trim().isNotEmpty) ...[
                               const SizedBox(height: 6),
-                              Text(row.note),
+                              ArvinExpandableText(text: row.note, maxLines: 3),
                             ],
                             if (resultLabel.isNotEmpty && !waiting) ...[
                               const SizedBox(height: 6),
