@@ -63,6 +63,25 @@ void main() {
       expect(rawState.containsKey('result'), isTrue);
       expect(rawState['result'], isNull);
       expect(rawState['futureField'], expectedState['futureField']);
+
+      // The forward migration's normalized mirror must contain the same
+      // complete state while the original envelope remains intact.
+      final occurrenceRows = await database.runSelect(
+        '''SELECT state_json FROM task_occurrences
+           WHERE task_id = ? AND occurrence_key = ?''',
+        const <Object?>['occurrence-compat-task', scheduledAt],
+      );
+      expect(occurrenceRows, hasLength(1));
+      expect(jsonDecode(occurrenceRows.single['state_json'] as String), expectedState);
+      final checklistRows = await database.runSelect(
+        '''SELECT value FROM task_occurrence_checklist_items
+           WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal''',
+        const <Object?>['occurrence-compat-task', scheduledAt],
+      );
+      expect(
+        checklistRows.map((row) => row['value']).toList(),
+        <String>['[x] retained', '[ ] pending'],
+      );
     } finally {
       await database.close();
     }
