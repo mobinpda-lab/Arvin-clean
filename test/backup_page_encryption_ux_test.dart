@@ -300,11 +300,16 @@ void main() {
       reason: 'The encrypted backup action must be inside the viewport before tapping.',
     );
     await tester.tap(createBackupButton);
-    // _backup is an async callback that first records its trace START before
-    // presenting the passphrase dialog. pumpAndSettle alone can return while
-    // that real async continuation is pending in the widget-test zone.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    // _backup records its trace START before presenting the passphrase
+    // dialog. Yield to the real event loop without opening a second
+    // WidgetTester.runAsync scope.
+    await waitForRealAsync(
+      tester,
+      Zone.root.run(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      ),
+      timeout: const Duration(seconds: 2),
+      operation: 'Encrypted backup passphrase dialog',
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('backup_passphrase_cancel')), findsOneWidget);
