@@ -12,6 +12,7 @@ import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
+import 'widgets/expandable_text.dart';
 
 class TaskDetailPage extends StatefulWidget {
   const TaskDetailPage({
@@ -247,7 +248,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ),
           if (_task.description.trim().isNotEmpty) ...[
             const SizedBox(height: 9),
-            Text(_task.description.trim(), key: const ValueKey('task-detail-description'), style: const TextStyle(color: Color(0xFF55566B), height: 1.55)),
+            ArvinExpandableText(
+              text: _task.description.trim(),
+              textKey: const ValueKey('task-detail-description'),
+              maxLines: 3,
+              style: const TextStyle(color: Color(0xFF55566B), height: 1.55),
+            ),
           ],
           const SizedBox(height: 12),
           if (_task.category?.trim().isNotEmpty == true ||
