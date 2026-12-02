@@ -20,6 +20,7 @@ Future<T> waitForRealAsync<T>(
   required Duration timeout,
   required String operation,
 }) async {
+  final testZone = Zone.current;
   var settled = false;
   late T value;
   Object? failure;
@@ -58,12 +59,17 @@ Future<T> waitForRealAsync<T>(
         () => Future<void>.delayed(const Duration(milliseconds: 16)),
       );
       if (settled) break;
-      // A completed storage Future can schedule a State update only after its
-      // caller-Zone continuation is delivered. Explicitly request a frame before
-      // pumping so this handshake also progresses when the app has no pending
-      // transient frame callback (for example, during initial Home loading).
-      tester.binding.scheduleFrame();
-      await tester.pump(const Duration(milliseconds: 16));
+      // Guarded WidgetTester APIs must be invoked in the original test Zone.
+      // Awaiting a root-Zone timer can otherwise resume this loop in a different
+      // Zone, leaving TestAsyncUtils' guard active when the test binding pumps.
+      await testZone.run<Future<void>>(() async {
+        // A completed storage Future can schedule a State update only after its
+        // caller-Zone continuation is delivered. Explicitly request a frame
+        // before pumping so this handshake also progresses when the app has no
+        // pending transient frame callback (for example, during initial Home loading).
+        tester.binding.scheduleFrame();
+        await tester.pump(const Duration(milliseconds: 16));
+      });
     }
     if (failure != null) {
       Error.throwWithStackTrace(
@@ -76,6 +82,7 @@ Future<T> waitForRealAsync<T>(
     timer.cancel();
   }
 }
+
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
