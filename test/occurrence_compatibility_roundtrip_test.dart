@@ -69,14 +69,14 @@ void main() {
       final occurrenceRows = await database.runSelect(
         '''SELECT state_json FROM task_occurrences
            WHERE task_id = ? AND occurrence_key = ?''',
-        const <Object?>['occurrence-compat-task', scheduledAt],
+        <Object?>['occurrence-compat-task', scheduledAt],
       );
       expect(occurrenceRows, hasLength(1));
       expect(jsonDecode(occurrenceRows.single['state_json'] as String), expectedState);
       final checklistRows = await database.runSelect(
         '''SELECT value FROM task_occurrence_checklist_items
            WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal''',
-        const <Object?>['occurrence-compat-task', scheduledAt],
+        <Object?>['occurrence-compat-task', scheduledAt],
       );
       expect(
         checklistRows.map((row) => row['value']).toList(),
