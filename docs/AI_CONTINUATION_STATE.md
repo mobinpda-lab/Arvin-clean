@@ -51,3 +51,27 @@ Development should stay parallel, coordinated and fast, targeting useful verifie
 
 ## Progress baseline
 The last explicitly established v49 progress baseline was 33%. Recalculate only after real merged work is evaluated against the full Definition of Done; do not increase progress just because commits or PRs exist.
+
+## Live checkpoint — 2026-12-02 (Arvin continuation)
+
+- Repository: `mobinpda-lab/Arvin-clean`
+- Canonical branch: `recovery-02/main-based-integration`
+- PR: #3495 — OPEN / DRAFT / UNMERGED; Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Audited branch HEAD: `288cb4ca8d095c026c7dfcc286f0b125acfacf37` (docs-only registry commit; branch tip and PR head matched during audit).
+- Exact-SHA evidence at this HEAD (2026-12-02):
+  - Build run `46885720786`: Analyze, Debug APK and Release APK PASS; six test shards and trace JSONL evidence were still IN_PROGRESS at last poll; zero-dollar Android diagnostic IN_PROGRESS. Build NOT COMPLETE.
+  - Device Smoke run `46885720789`: Home, Quick Capture, SQL Persistence, SQL Migration, Backup/Restore and People PASS; Calendar and Reminder Window IN_PROGRESS. Device Smoke NOT COMPLETE.
+  - Follow-up File Persistence run `46885720806`: SUCCESS.
+  - COMMAND 20-E run `46885720648`: storage-persistence PASS, but complete-evidence aggregation FAILED with `EVIDENCE_COLLECTION_STATUS=INCOMPLETE` and `COMMAND_20E_OVERALL=NO-GO`. Do not report the aggregate as PASS.
+  - Owner-locked REV10 contract and Android Calendar Provider jobs PASS. These do not replace the pending gates above.
+- Most important product/data blockers:
+  1. Ordered, auditable historical SQLite migration v7→v20 with file-backed fixtures, complete legacy parity, rollback/retry and exact-SHA acceptance is NOT ACCEPTED.
+  2. Canonical entity/relationship persistence parity is incomplete; Project↔Category Store/API/UI is missing; Center relationships are not fully surfaced or backed up; Task Editor currently has a documented Center-ID preservation risk.
+  3. Independent portable Backup/Restore does not yet include the full Center catalog, Center↔Project and Project↔Category edges, and Migration Exceptions with corruption/interruption/destination-preservation acceptance.
+  4. COMMAND 20-E evidence aggregation is NO-GO on this SHA; Calendar and Reminder Window Device Smoke are pending.
+- Entity status from the current entity/relationship matrices: Task is the canonical core; Tags, People, Follow-up and Notebook are IMPLEMENTED at the recorded layer (not equivalent to whole-product acceptance); Center, Project, Category, Reminder, Calendar links, Reports and Migration Exceptions are PARTIAL; Templates / Template Tasks / Template Applications are NOT IMPLEMENTED. Center↔Project has storage and management UI but not full product/backup integration. Project↔Category has schema only, without accepted Store/API/UI/backup round-trip.
+- Two-phone synchronization: NOT IMPLEMENTED / NOT ACCEPTED as an end-to-end product capability. Existing code provides Task-only deterministic revision/merge planning and a provider-neutral remote snapshot + compare-and-swap transport interface/reference in-memory transport. It explicitly has no production network/provider, complete sync orchestrator, device pairing/trust, durable cross-entity change journal/retry queue, conflict-resolution UI, or verified two-physical-phone E2E. Cloud Backup/Dropbox is not live Sync.
+- The archived Local P2P specification recorded an owner suspension on 2026-11-10. The owner's explicit 2026-12-02 instruction to continue all work and investigate completion authorizes reopening the Sync audit/planning lane; it does not retroactively make the archived design active implementation or constitute acceptance. Resume by reconciling current REV10/local-first governance and the existing Task-only foundation; do not create a second model/store or claim Sync until bidirectional device tests pass.
+- Next execution order: finish exact-SHA Build/Device Smoke and diagnose COMMAND 20-E evidence incompleteness; then repair and prove historical migration + entity relationship parity; extend complete Backup/Restore; in parallel, produce an approved current Sync protocol and implementation plan based on the existing foundation, followed by two-device E2E.
+- Release remains NO-GO. No merge, release, deployment or production-user-database operation was performed in this checkpoint.
+
