@@ -12,8 +12,8 @@ var _cleanupRunSequence = 0;
 
 /// Awaits work completed by a real async Zone while the test body is in
 /// FakeAsync. The watchdog uses Zone.root so its duration is wall-clock time,
-/// not simulated frames. Each wait iteration also yields briefly through
-/// WidgetTester.runAsync so native I/O and real async continuations can run.
+/// not simulated frames. Each wait iteration yields through a Zone.root timer
+/// so native I/O can progress without re-entering WidgetTester.runAsync.
 Future<T> waitForRealAsync<T>(
   WidgetTester tester,
   Future<T> future, {
@@ -56,9 +56,13 @@ Future<T> waitForRealAsync<T>(
       // Native work is already running in the real Zone established by
       // runFlutterAsyncWithCleanupHandshake. Re-entering WidgetTester.runAsync
       // here can overlap that active runner and trigger Flutter's
-      // "Reentrant call to runAsync() denied" failure. Pumping FakeAsync is
-      // sufficient to observe the lock's completion hand-off while the
-      // original real-Zone Future continues independently.
+      // "Reentrant call to runAsync() denied" failure. A FakeAsync pump alone
+      // does not yield to the real event loop, however, so native I/O can be
+      // starved indefinitely. Yield through Zone.root (outside FakeAsync)
+      // between pumps while leaving the original Runner ownership untouched.
+      await Zone.root.run(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
     }
     if (failure != null) {
       Error.throwWithStackTrace(
