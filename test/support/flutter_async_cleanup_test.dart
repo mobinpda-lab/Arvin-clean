@@ -36,13 +36,27 @@ void main() {
       );
       addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
 
-      final first = await TaskStorageLock.synchronized<int>(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        return 42;
-      });
+      final first = await waitForRealAsync(
+        tester,
+        TaskStorageLock.synchronized<int>(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return 42;
+        }),
+        timeout: const Duration(seconds: 2),
+        operation: 'TaskStorageLock first queued action',
+      );
       expect(first, 42);
 
-      final second = await TaskStorageLock.synchronized<int>(() async => 43);
+      // Every caller Future is completed in the Widget test's FakeAsync Zone.
+      // Awaiting it directly prevents the Zone from delivering that completion;
+      // use the same pump/yield handshake as the first action so this assertion
+      // actually exercises queue draining rather than deadlocking the test.
+      final second = await waitForRealAsync(
+        tester,
+        TaskStorageLock.synchronized<int>(() async => 43),
+        timeout: const Duration(seconds: 2),
+        operation: 'TaskStorageLock second queued action',
+      );
       expect(second, 43);
     },
     timeout: const Timeout(Duration(seconds: 8)),
