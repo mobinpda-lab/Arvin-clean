@@ -646,3 +646,19 @@ Shard totals: test-0 272/6 failed; test-1 173/4; test-2 199/5; test-3 128/4; tes
 Issue #3646 / COMMAND 97-R remains OPEN / NOT ACCEPTED. Stop, Follow-up, Snooze and Complete semantics are defined in the Issue, but the dedicated four-action UI and device acceptance are not proven.
 
 **Acceptance:** NOT ACCEPTED. **Release:** NO-GO. These results are tied to the stated source SHA and do not transfer to later commits. The following audit-document commits do not constitute a product fix or acceptance. Main remains unchanged; no merge, release, deployment, branch deletion, PR closure, force push or production-data migration was performed.
+
+
+## LIVE CORRECTION — 2026-12-03 — Home filter authority and exact-SHA checkpoint
+
+This entry supersedes stale source-audit statements in older supporting reports that say the canonical Home has only four filter dimensions or lacks Center. Do not copy those historical conclusions into new status reports.
+
+- Canonical PR #3495 remains the only development route; branch `recovery-02/main-based-integration`; Main `45e4202b03a434459e4c021a04efa7e8396359db` remains read-only.
+- At the start of this checkpoint, candidate SHA was `cd90754f81bece22ed9e95a70368fe5f63e09ee7`; PR was OPEN / DRAFT / UNMERGED, 1,195 commits ahead and 440 changed files. Re-fetch after the documentation commits; each commit changes the exact-SHA test boundary.
+- Live source audit of `lib/main.dart`: five Home filters are present in RTL order Time → Center → Project → Category → Tags. Center has selection state, active chips, search, an explicit “بدون مرکز” option, apply/clear actions, and filters the actual Task projection through `Task.centerId`. Project, Category and Tags also filter the actual projection. `HomeFilterDimension` includes all five dimensions.
+- `test/home/home_filter_contract_test.dart` contains widget coverage for five time groups, Center+Tag OR-within/AND-across behavior, clearing, no-Center selection and Persian Center search. This is source/test presence, not a PASS claim until the exact candidate Build shard completes.
+- `HomeGroupingService._timeGroups` now returns five groups (overdue, today, tomorrow, future, no_date); the 2026-11-19 supporting note that it returns four is stale. Do not alter the runtime grouping solely to satisfy that old note.
+- On candidate `cd90754...`, Build Analyze job `144360534849` is SUCCESS. Build test-1 job `144360534975` is IN_PROGRESS; test-0, test-2..5 and APK jobs are QUEUED. Device Smoke run `47136655748`, COMMAND 20-E `47136655738`, Calendar Provider `47136655765`, Governance `47136655763`, and Follow-up Persistence `47136655441` have no terminal PASS at this checkpoint.
+- Official signing code has been changed to fail closed without the five named protected Actions secrets and to verify the pinned certificate fingerprint. The workflow has not yet been executed with the owner's production signing material; official release remains NOT VERIFIED.
+- Issue #2102 and regression PR #1901 remain open. No merge or release; product acceptance NOT ACCEPTED / RELEASE NO-GO.
+
+**Documentation authority:** This live correction is the current implementation/status reconciliation. Historical reports remain immutable evidence of their old SHA and must be read with their recorded observation date.
