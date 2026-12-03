@@ -3,7 +3,7 @@
 Date: 2026-12-03
 Canonical integration: PR #3495 / `recovery-02/main-based-integration`
 Base/Main: `45e4202b03a434459e4c021a04efa7e8396359db` (read-only)
-Starting audited head: `5b07a6d081f7336872a5318fc6f1cd073e86b8c6`
+Current audited candidate HEAD: `bfc96fc002bf07bb28f7359f3481ff836d718330`
 
 This document binds every remediation workstream to concrete repository outputs, automated evidence, acceptance criteria, and a durable checkpoint. A task is not complete because code exists or a workflow was queued. It closes only when its required outputs exist, belong to the same exact SHA, and pass their acceptance gate.
 
@@ -25,7 +25,7 @@ This document binds every remediation workstream to concrete repository outputs,
 | 1. DB-MIG-001 | `g1_drift_schema_real_main_v7_fixture_test.dart`; `g1_drift_schema_v7_migration_test.dart`; physical Main-v7 fixture; G1 v9 installer | Only necessary root-cause migration fix; preserve one canonical installer; focused regression tests | Build quality shards; test output for both fixture tests; migration/device smoke evidence; trace JSONL artifact | Main-v7 file migrates to canonical v9; row/ID/null/unknown-key/relationship parity; injected rollback then retry; close/reopen; FK and SQLite integrity checks all pass on same SHA |
 | 2. DB-BACKUP-001 | TaskStore, ProjectStore, backup/restore service and existing independent SQLite tests | One canonical backup/restore path; additive regression coverage for missing proven cases | COMMAND 20-E artifact `arvin-command-20e-evidence`; Device Smoke artifact `arvin-device-smoke-backup-restore-<SHA>`; independent A→file→B test logs | Restore into independent DB; repeated restore is deterministic; existing destination/local-only data preserved per contract; relationships, IDs, ordering and null/unknown fields match; injected failure rolls back safely |
 | 3. REL-001 | Task, FollowUp, Project, Center, Category, Tag, Person, Checklist and relation stores | Relationship ownership/consumer matrix in requirement ledger; targeted fixes only where parity gap proven | Build quality shards; SQL Persistence and SQL Migration device scenarios; focused repository/service tests; trace artifact | Create/edit/delete/reopen/backup/restore preserve all required links; no orphan, duplicate store, ID rewrite, or silent relation loss |
-| 4. DAILY-FLOW-001 | Home, Quick Capture, Task/FollowUp flows, Notebook, Reports, Templates | User-visible complete daily workflow; missing Template capability and Home Project/Category selection delivered, not just model-only | Device Smoke Home and Quick Capture screenshots; focused widget/service tests; evidence for Notebook/Reports/Templates | User can capture, classify, link, schedule, review, complete, search/filter, and revisit work after restart without manual DB repair |
+| 4. DAILY-FLOW-001 | Home, Quick Capture, Task/FollowUp flows, Notebook, Reports, Templates | Complete daily workflow; Notebook checklist-template UI already exists on this branch (commits `5f1ce615...` and `16dabe87...`) using canonical TaskStore fields; do not duplicate it. Remaining gaps include Home Project/Category/Center selection/filter/sort contract and full Reports/Notebook acceptance. | Device Smoke Home and Quick Capture screenshots; focused widget/service tests; evidence for Notebook/Reports and Home filters | User can capture, classify, link, schedule, review, complete, search/filter, and revisit work after restart without manual DB repair |
 | 5. REM-CAL-001 | Reminder scheduling, notification receiver/launch, Calendar provider and sync | End-to-end OS notification launch and calendar integration; preserve Reminder independence from Task due date | Device Smoke Reminder Window and Calendar screenshots; Calendar Provider artifact `arvin-calendar-provider-acceptance-<SHA>`; provider CRUD evidence | Create/update/delete and notification-origin navigation pass; background/closed/reboot/permission cases pass on emulator/device; Calendar provider CREATE/UPDATE/DELETE evidence complete; Reminder does not mutate Task due date |
 | 6. UX-RTL-001 | All user-facing screens, Vazirmatn, RTL, text scaling, truncation | Screen inventory and per-screen acceptance evidence; reuse existing UX requirement IDs such as UX-MORE-LESS-001 | Build tests; device screenshots; focused 200% text-scale, narrow viewport, multiline and RTL tests | No overflow/clipping; Vazirmatn and Persian RTL consistent; accessibility scaling and independent card states preserved |
 | 7. RELEASE-001 | `android/app/build.gradle.kts`, release workflow and owner-controlled signing inputs | Release variant uses private signing configuration sourced from protected secrets; never commit keystore/password | Internal signed APK artifact, SHA-256 manifest, release evidence file, install/upgrade verification; final-head validation artifact | Official signing identity verified; install and upgrade pass; APK hash matches manifest; exact Main SHA and release evidence match |
@@ -43,17 +43,27 @@ This document binds every remediation workstream to concrete repository outputs,
 - `.github/workflows/release-closure.yml`: manual owner approval; never auto-publishes from green CI.
 - `.github/workflows/final-head-release-validation.yml`: final Main SHA and release asset/hash validation.
 
-## Current baseline — do not misrepresent
+## Current baseline — exact candidate SHA; do not misrepresent
 
-At parent code SHA `f1855a1c0ebeacbcd948e326d5237752a6b42d53`:
-- Device Smoke succeeded across Home, Quick Capture, SQL Migration, SQL Persistence, Backup/Restore, People, Reminder Window and Calendar.
-- Calendar Provider, FollowUp File Persistence and Governance succeeded.
-- Build was CANCELLED after Analyze and Debug/Release APK succeeded; six quality shards and trace were cancelled.
-- COMMAND 20-E was CANCELLED after storage-persistence succeeded; complete-evidence was cancelled.
-- The physical Main-v7 fixture and v7→v9 tests exist, but exact-SHA test acceptance was not established.
-- Release signing still selects the debug signing config. Official release signing is therefore blocked pending protected signing inputs.
+Canonical candidate HEAD: `bfc96fc002bf07bb28f7359f3481ff836d718330` (PR #3495, branch `recovery-02/main-based-integration`).
+Main/base remains `45e4202b03a434459e4c021a04efa7e8396359db` and is read-only.
 
-At docs-inclusive SHA `5b07a6d081f7336872a5318fc6f1cd073e86b8c6`, new Build, Device Smoke, COMMAND 20-E, FollowUp Persistence, Governance and Calendar Provider workflows were observed queued/in progress. No completed PASS is claimed for that SHA in this baseline record.
+Exact-SHA workflow evidence:
+- Device Smoke run `46993364109`: SUCCESS; all eight jobs PASS (Home, Quick Capture, Backup/Restore, People, Reminder Window, Calendar, SQL Persistence, SQL Migration).
+- Follow-up File Persistence run `46993364026`: SUCCESS.
+- Calendar Provider Acceptance run `46993364043`: SUCCESS.
+- Governance Validation run `46993363988`: SUCCESS.
+- COMMAND 20-E run `46993364021`: aggregate FAILURE/NO-GO. Downloaded artifact ID `15671260608` confirms ProjectStore file persistence PASS, Calendar process restart PASS (8 links / 32 values), cleanup PASS and evidence digest valid. Aggregate is blocked by cancelled/missing Build quality/Trace evidence.
+- Build run `46993364083`, attempt 2: IN PROGRESS at checkpoint. Analyze, Debug APK and Release APK SUCCESS. Test-0 job `144115496130` IN PROGRESS; test-1 through test-5 and Trace JSONL CANCELLED. No aggregate Build PASS.
+- Release signing still selects the debug signing config; official signing remains blocked pending protected signing inputs.
+
+Source-backed product corrections:
+- Notebook checklist-template UI is implemented on this branch in commits `5f1ce615...` and `16dabe87...`, using canonical Notebook/TaskStore fields. Do not list Template as wholly absent and do not add a second model/repository.
+- Main-v7 physical fixture and v7→v9 tests exist, but exact-candidate full migration parity is not accepted.
+- Schema-v9 normalized Center↔Project and Project↔Category relations and their canonical stores exist on the candidate. Full consumer parity, direct Task assignment combinations, archive/delete behavior and independent A→B/rollback acceptance remain OPEN.
+- Device Smoke, Calendar Provider and Follow-up file persistence pass on this exact SHA; these do not substitute for complete Build, Trace, migration and release gates.
+
+Global state: PRODUCT ACCEPTANCE = NOT ACCEPTED; RELEASE = NO-GO; Main remains read-only.
 
 ## Single checkpoint format
 
