@@ -591,8 +591,14 @@ class _NotebookPageState extends State<NotebookPage> {
                 const SizedBox(height: 6),
                 Expanded(
                   child: visibleNotes.isEmpty
-                      ? Center(
-                          child: Padding(
+                      ? LayoutBuilder(
+                          builder: (context, constraints) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: Center(
+                                child: Padding(
                             padding: const EdgeInsets.fromLTRB(28, 16, 28, 40),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -682,6 +688,9 @@ class _NotebookPageState extends State<NotebookPage> {
                                       ),
                                 ),
                               ],
+                            ),
+                                ),
+                              ),
                             ),
                           ),
                         )

@@ -117,6 +117,20 @@ void main() {
   });
 
 
+  testWidgets('Notebook empty state stays usable on a compact viewport', (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = repositoryAt(DateTime.utc(2026, 8, 27, 6));
+    await pumpNotebook(tester, repository);
+
+    expect(find.text('هنوز یادداشتی ثبت نشده است'), findsOneWidget);
+    expect(find.textContaining('ایده‌ها، نکته‌ها و فهرست کارهایت'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('simple-note editor exposes inline writing tools',
       (tester) async {
     final repository = repositoryAt(DateTime.utc(2026, 8, 27, 7));
