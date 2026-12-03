@@ -51,3 +51,14 @@ These results do not transfer to later SHAs.
 - The exact Home regression `closing overdue warning preserves the Task and its due date` passed in shard 1 job `137149100053` on source SHA `b303d8e2b45e0d06c08a901ebea4895d3546ad46`.
 - The exact Backup encryption regression `encrypted backup requires matching non-empty confirmation` failed by a 10-minute `TimeoutException` in shard 0 job `137149100070` on that same source SHA. It is NOT PASS; inspect the completion callback / async pipeline and SQLite test fixture lifecycle before any patch.
 - Center Management tests failed by 10-minute timeouts across shards 0, 2, 3 and 5. The specific test names are listed above. The source-level repeated initialization is an investigation lead, not a proven root cause.
+
+
+## LIVE CONTINUATION — 2026-12-03
+
+Canonical candidate at entry: `cd90754f81bece22ed9e95a70368fe5f63e09ee7`; PR #3495 OPEN / DRAFT / UNMERGED; Main `45e4202b03a434459e4c021a04efa7e8396359db` read-only.
+
+Home source reconciliation: five filter dimensions are wired in `lib/main.dart`, including Center's picker/search/active chip/no-Center/apply/clear and actual Task filtering. The current widget test contains the main Center/Tag OR/AND and search/clear cases. HomeGroupingService contains five due-date groups. Old statements in the 2026-11-19 audit that Center is absent or that HomeGroupingService has four groups are stale. Acceptance remains pending exact-SHA tests and device review.
+
+On the entry candidate Build Analyze job `144360534849` passed; test-1 `144360534975` was in progress; other Build shards/APKs and Device Smoke, COMMAND 20-E, Calendar Provider, Governance and Follow-up Persistence were queued/pending. Re-run on the final docs-inclusive HEAD; do not transfer results.
+
+Official signing changes are source-present but not proven with production signing secrets. Product acceptance NOT ACCEPTED; Release NO-GO.
