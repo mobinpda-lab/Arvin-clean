@@ -72,14 +72,18 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
 ) async {
-  _activeFlutterAsyncRunners++;
   try {
+    // Do not count a runner as active while it is waiting for the current
+    // FakeAsync pump to unwind. waitForRealAsync must remain free to pump the
+    // continuation that releases this wait; otherwise both sides can wait
+    // forever. Increment only after the handshake has completed.
     while (_fakeAsyncPumpInProgress) {
       await Zone.root.run(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
       );
     }
 
+    _activeFlutterAsyncRunners++;
     await tester.runAsync<void>(() async {
       await work();
     });
