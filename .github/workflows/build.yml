@@ -92,7 +92,7 @@ jobs:
       - name: Test
         id: test
         if: startsWith(matrix.lane, 'test-')
-        timeout-minutes: 30
+        timeout-minutes: 15
         env:
           SHARD_INDEX: ${{ fromJSON(matrix.lane == 'test-0' && '0' || matrix.lane == 'test-1' && '1' || matrix.lane == 'test-2' && '2' || matrix.lane == 'test-3' && '3' || matrix.lane == 'test-4' && '4' || '5') }}
           ARVIN_MISSION_ID: 178-R
@@ -252,7 +252,7 @@ jobs:
         run: bash .github/scripts/test-trace-workflow-aggregation.sh
       - name: Run independent JSONL trace tests
         id: trace_tests
-        timeout-minutes: 30
+        timeout-minutes: 15
         run: bash .github/scripts/trace-workflow-aggregate.sh
       - name: Write artifact metadata without fabricating Trace JSONL
         if: ${{ always() }}
