@@ -1,4 +1,3 @@
-import 'package:arvin/main.dart';
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:flutter/material.dart';
