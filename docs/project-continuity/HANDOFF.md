@@ -386,3 +386,54 @@ Do not re-create the plan in another issue or duplicate its requirements. Poll a
 - Release signing source is fail-closed and certificate-pinned. Owner must configure the five named repository Actions Secrets; never send keystore/passwords in chat. No production signing acceptance yet.
 - Next: poll existing exact-SHA runs (do not duplicate); fix only proven failures; rerun all gates after documentation HEAD moves; continue complete v7→v20 migration and independent restore proof; review all 1,195 commits/440 files; resolve #2102 and #1901 before merge/release.
 - Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, deployment, destructive DB action, force push or history rewrite.
+
+
+---
+
+## SUPERSEDING LIVE HANDOFF — 2026-12-03 — TaskStorageLock test-runner deadlock
+
+### Canonical refs
+- PR #3495 / branch `recovery-02/main-based-integration`; Main `45e4202b03a434459e4c021a04efa7e8396359db` remains read-only.
+- Code HEAD before this handoff update: `88a81ab4a88991e0160a96f6357326706a9416d8`.
+- PR remains OPEN / DRAFT / UNMERGED. No merge, release, deployment or production database operation.
+
+### Confirmed failure evidence — Build run `47161775804`
+- Exact tested SHA: `d1754d43c03bf8c4f583835b252dccf094d1e081`.
+- Test-4: `Backup page restores Projects and rolls back taxonomy after a late restore failure` timed out at the 10-minute Flutter test limit.
+- Test-3: Center Management timed out at 10 minutes. Trace shows `project_store.schema_install` START/END (65 ms), then `task_store.load` START with no terminal event. Home's load-completion watchdog also expired at 20 seconds.
+- The failing widget tests install the test-only `TaskStorageLock.setWorkRunnerForTesting` adapter. Production uses `_runInCallerZone`; the observed mutual wait was in the Flutter FakeAsync / WidgetTester.runAsync test adapter, not proof of a production SQLite lock wait.
+
+### Root cause and committed correction
+- The test adapter incremented `_activeFlutterAsyncRunners` before waiting for `_fakeAsyncPumpInProgress` to clear. A widget continuation could then wait for the storage Runner while the Runner waited for that same pump to unwind.
+- Commit `4a64b619257200ae914ac62b46481b94179eea5e` moves the active-runner increment after the pump handoff. Test-harness coordination only; production lock semantics, assertions and timeouts are unchanged.
+- Commit `88a81ab4a88991e0160a96f6357326706a9416d8` changes test-only diagnostic output from `print` to `debugPrint` for analyzer/lint cleanliness. No product behavior change.
+
+### Exact-SHA workflows at code HEAD `88a81ab...`
+- Build `47185536644`: QUEUED (six shards, Analyze, trace and Debug/Release APK not terminal).
+- Device Smoke `47185536643`: QUEUED.
+- COMMAND 20-E `47185536724`: QUEUED.
+- Follow-up File Persistence `47185536706`: QUEUED.
+- Calendar Provider `47185536619`: QUEUED.
+- Governance `47179212227`: SUCCESS on exact code SHA `4a64b619...`; it is docs/code-governance evidence only and not a Build or product gate.
+- The earlier `4a64b619...` workflow attempts were cancelled after the subsequent lint-only commit advanced HEAD. They are superseded attempts, not product failures.
+
+### Source audit — reuse existing implementations
+- The canonical branch imports and runs `G1OccurrenceMirrorV1Migration`; Task JSON envelope remains authoritative and SQL occurrence/checklist tables are additive mirrors. PR #3736 is CLOSED / UNMERGED; do not reopen or blindly merge it.
+- `test/services/g1_drift_schema_real_main_v7_fixture_test.dart` contains a committed physical Main-v7 SQLite fixture test for install to v9, injected v9 rollback, retry, close/reopen, original-row preservation, FK/integrity and canonical TaskStore/ProjectStore readback including Project→Task membership.
+- `test/independent_sqlite_backup_restore_test.dart` contains distinct file-backed SQLite A/B, portable backup, production BackupPage restore, repeated restore/no duplicates, relation/metadata checks and a late injected failure with destination rollback.
+- These are IMPLEMENTED / PRESENT, not accepted until exact-SHA Build/Device/COMMAND evidence passes.
+
+### Remaining migration design gap
+- `G1Rev10HierarchyV9Migration` explicitly declares v8→v9.
+- The base table creation, column additions and Task-person reconciliation in `G1DriftSchema._installNow` form the preceding v7→v8 foundation, but are not yet represented as a named, independently versioned migration with a durable v8 completion marker.
+- The existing physical Main-v7 fixture proves a direct install path in test source; it does not by itself make the migration chain auditable as ordered v7→v8→v9 stages.
+- Keep this in existing P0 issue #3458. No duplicate issue, runner, store or schema was created during this audit.
+
+### Next execution order
+1. Poll the new exact-SHA Build, especially test-3/test-4; inspect trace JSONL for terminal START/END/ERROR pairs.
+2. Complete Device Smoke Backup/Restore and SQL Migration, Follow-up Persistence, Calendar Provider and COMMAND 20-E on one frozen exact SHA.
+3. If Center/Home/Restore waits disappear, classify the incident as test-runner deadlock; inspect any remaining independent assertions from the new logs.
+4. Then implement/verify the named v7→v8 stage in the existing migration path, with file-backed failure injection, rollback, retry, idempotency and parity; do not duplicate the v9 migration.
+5. Keep official signing, M2M consumer parity, Reminder OS lifecycle, physical-device UX, historical PR/commit reconciliation and owner release approval as separate gates.
+
+**Product acceptance NOT ACCEPTED; Release NO-GO.** No Main write, merge, release, deployment, production DB operation, force-push, history rewrite, test weakening, timeout inflation or destructive cleanup.
