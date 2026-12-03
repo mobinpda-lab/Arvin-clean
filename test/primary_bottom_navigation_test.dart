@@ -23,13 +23,14 @@ void main() {
     expect(find.text('خانه'), findsOneWidget);
     expect(find.text('تقویم'), findsOneWidget);
     expect(find.text('دفترچه'), findsOneWidget);
-    expect(find.text('اقدام بعدی'), findsOneWidget);
+    expect(find.text('گزارش‌ها'), findsOneWidget);
     expect(find.text('بیشتر'), findsOneWidget);
+    expect(find.text('اقدام بعدی'), findsNothing);
 
-    await tester.tap(find.text('تقویم'));
+    await tester.tap(find.text('گزارش‌ها'));
     await tester.pump();
 
-    expect(selected, ArvinPrimaryDestination.calendar);
+    expect(selected, ArvinPrimaryDestination.reports);
   });
 
   test('Home keeps primary navigation except during multi-select actions', () {

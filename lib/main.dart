@@ -2630,11 +2630,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _primaryNextActionShell() {
+    // Next Action is opened from More; keep More selected because it is not
+    // one of the five owner-approved primary destinations.
     return ArvinPrimaryPageShell(
-      selected: ArvinPrimaryDestination.nextAction,
+      selected: ArvinPrimaryDestination.more,
       onSelected: (destination) => _onPrimaryChildDestinationSelected(
         destination,
-        current: ArvinPrimaryDestination.nextAction,
+        current: ArvinPrimaryDestination.more,
       ),
       child: TaskNextActionPage(tasks: _searchSource),
     );
