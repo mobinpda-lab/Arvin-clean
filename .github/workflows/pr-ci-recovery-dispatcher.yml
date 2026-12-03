@@ -3,8 +3,6 @@ name: Arvin PR CI Recovery Dispatcher
 # Backstop for PR updates whose normal opened/synchronize/reopened event
 # did not produce an Arvin Build run. This workflow never merges or releases.
 on:
-  push:
-    branches: [recovery-02/main-based-integration]
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -80,40 +78,58 @@ jobs:
               // Run the workflow definition from the default branch so every target
               // branch receives the target_sha input and checkout assertion, even when
               // its own build.yml is older. The target SHA is checked out explicitly.
-              const runsResponse = await github.rest.actions.listWorkflowRuns({
-                owner,
-                repo,
-                workflow_id: workflowId,
-                branch: defaultBranch,
-                event: 'workflow_dispatch',
-                per_page: 100
-              });
-              const exactRuns = runsResponse.data.workflow_runs
-                // Dispatches run the workflow definition from the default branch, so the
-                // target_sha input and checkout assertion are guaranteed to be present.
-                // run.head_sha identifies the workflow ref (default branch), NOT the target
-                // commit. The run name plus successful checkout assertions in every quality
-                // and APK lane are the exact-target evidence.
+              // A normal pull_request event already validates this exact SHA.
+              // Recovery dispatch is only allowed when neither the PR event nor a
+              // prior exact-SHA workflow_dispatch is active/recently successful.
+              const [prRunsResponse, dispatchRunsResponse] = await Promise.all([
+                github.rest.actions.listWorkflowRunsForRepo({
+                  owner,
+                  repo,
+                  head_sha: sha,
+                  per_page: 100
+                }),
+                github.rest.actions.listWorkflowRuns({
+                  owner,
+                  repo,
+                  workflow_id: workflowId,
+                  branch: defaultBranch,
+                  event: 'workflow_dispatch',
+                  per_page: 100
+                })
+              ]);
+
+              const exactPrRuns = prRunsResponse.data.workflow_runs
+                .filter(run => run.workflow_id === 332566923)
+                .filter(run => run.event === 'pull_request')
+                .filter(run => run.head_sha === sha)
+                .filter(run => (run.pull_requests || []).some(item => item.number === pr.number));
+
+              const exactDispatchRuns = dispatchRunsResponse.data.workflow_runs
                 .filter(run => run.event === 'workflow_dispatch')
                 .filter(run => run.head_branch === defaultBranch)
-                .filter(run => run.display_title === `Arvin Build (${sha})`)
+                .filter(run => run.display_title === `Arvin Build (${sha})`);
+
+              const exactRuns = [...exactPrRuns, ...exactDispatchRuns]
                 .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-              const latest = exactRuns[0];
-              if (latest && ['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(latest.status)) {
-                core.info(`SKIP_EXACT_HEAD_BUILD_ACTIVE=PR#${pr.number} SHA=${sha}`);
+              const active = exactRuns.find(run =>
+                ['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(run.status)
+              );
+              if (active) {
+                core.info(`SKIP_EXACT_HEAD_BUILD_ACTIVE=PR#${pr.number} SHA=${sha} RUN=${active.id} EVENT=${active.event}`);
                 skipped++;
                 continue;
               }
 
+              const latest = exactRuns[0];
               if (latest && latest.conclusion === 'success') {
-                core.info(`SKIP_EXACT_HEAD_ALREADY_GREEN=PR#${pr.number} SHA=${sha}`);
+                core.info(`SKIP_EXACT_HEAD_ALREADY_GREEN=PR#${pr.number} SHA=${sha} RUN=${latest.id}`);
                 skipped++;
                 continue;
               }
 
               if (latest && now - new Date(latest.updated_at || latest.created_at).getTime() < staleFailureMs) {
-                core.info(`SKIP_RECENT_EXACT_HEAD_RESULT=PR#${pr.number} SHA=${sha} CONCLUSION=${latest.conclusion || 'unknown'}`);
+                core.info(`SKIP_RECENT_EXACT_HEAD_RESULT=PR#${pr.number} SHA=${sha} RUN=${latest.id} CONCLUSION=${latest.conclusion || 'unknown'}`);
                 skipped++;
                 continue;
               }
