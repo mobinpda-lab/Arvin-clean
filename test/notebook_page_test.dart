@@ -11,6 +11,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  // Notebook editor focus and cursor animations can keep global ticker settling alive.
+  // Advance bounded transition frames without waiting for unrelated persistent tickers.
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -48,7 +56,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
   }
 
   testWidgets('Notebook note and checklist cards use distinct soft colors', (tester) async {
@@ -123,7 +131,7 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-create')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final title = tester.widget<TextField>(
       find.byKey(const ValueKey('notebook-title')),
@@ -145,10 +153,10 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byKey(const ValueKey('notebook-template-shopping')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('notebook-template-shopping')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final note = (await repository.loadNotes()).single;
     expect(note.title, 'لیست خرید');
@@ -178,9 +186,9 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-template-travel')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final note = (await repository.loadNotes()).single;
     expect(note.title, 'وسایل سفر');
@@ -193,9 +201,9 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-template-today')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     var note = (await repository.loadNotes()).single;
     expect(note.title, 'کارهای امروز');
@@ -206,11 +214,11 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('notebook-editor-back')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-template-blank')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     note = (await repository.loadNotes()).firstWhere((item) => item.title == 'چک‌لیست جدید');
     expect(note.checklist, isEmpty);
@@ -233,9 +241,9 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-create-checklist-template')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tapAt(const Offset(8, 8));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(await repository.loadNotes(), isEmpty);
   });
@@ -244,7 +252,7 @@ void main() {
     final repository = repositoryAt(DateTime.utc(2026, 8, 27, 7, 30));
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-create')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('notebook-inline-number')));
     final description = tester.widget<TextField>(
@@ -287,7 +295,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(ValueKey('notebook-note-${note.id}')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final description = tester.widget<TextField>(
       find.byKey(const ValueKey('notebook-description')),
@@ -304,26 +312,26 @@ void main() {
     await pumpNotebook(tester, repository);
 
     await tester.tap(find.byKey(const ValueKey('notebook-category-filter')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-category-filter-شخصی')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-create')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final created = (await repository.loadNotes()).firstWhere((note) => note.title == 'یادداشت جدید');
     expect(created.category, 'شخصی');
     expect(created.isNotebookChecklist, isFalse);
 
     await tester.tap(find.byKey(const ValueKey('notebook-done')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-editor-back')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.enterText(
       find.byKey(const ValueKey('notebook-search')),
       'ناموجود',
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('موردی مطابق فیلتر فعلی پیدا نشد'), findsOneWidget);
   });
 
@@ -346,7 +354,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(ValueKey('notebook-note-${note.id}')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final date = find.byKey(const ValueKey('notebook-editor-date'));
     expect(date, findsOneWidget);
@@ -370,7 +378,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-reference-editor')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-editor-date')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook-category-picker')), findsOneWidget);
@@ -396,7 +404,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-ui-note')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-edit')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook-inline-tools')), findsNothing);
@@ -431,31 +439,31 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-project-note')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-project-picker')), findsOneWidget);
     expect(find.text('انتخاب پروژه'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('notebook-project-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-project-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('پروژه آروین'), findsOneWidget);
     expect(find.text('پروژه بایگانی'), findsNothing);
 
     await tester.tap(find.text('پروژه آروین').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(await repository.projectIdForNote('project-note'), 'project-a');
     expect((await repository.loadNote('project-note'))?.id, 'project-note');
     expect(find.text('پروژه آروین'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('notebook-project-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-project-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('بدون پروژه').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(await repository.projectIdForNote('project-note'), isNull);
     expect((await repository.loadNote('project-note'))?.id, 'project-note');
@@ -469,19 +477,19 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-tag-note')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-tags-picker')), findsOneWidget);
     expect(find.text('#قدیمی #مهم #مشتری'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('notebook-tags-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-tags-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('قدیمی').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final persisted = await repository.loadNote('tag-note');
     expect(persisted?.id, 'tag-note');
@@ -497,12 +505,12 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-trash-target')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('notebook-editor-trash')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-editor-trash-confirm')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect((await repository.loadNote('trash-target'))?.trashed, isTrue);
     expect((await repository.loadNote('trash-keep'))?.trashed, isFalse);
@@ -523,14 +531,14 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-target')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('notebook-category-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-category-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اداری').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('اداری'), findsOneWidget);
     final persisted = await repository.loadNote('target');
@@ -555,20 +563,20 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-category-note')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('notebook-category-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-category-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('ایجاد دسته جدید').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(
       find.byKey(const ValueKey('notebook-category-new-input')),
       'شخصی',
     );
     await tester.tap(find.byKey(const ValueKey('notebook-category-new-save')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect((await repository.loadNote('category-note'))?.category, 'شخصی');
     expect(find.text('شخصی'), findsOneWidget);
@@ -581,13 +589,13 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.longPress(find.byKey(const ValueKey('notebook-note-bulk-1')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('task-bulk-selection-bar')), findsOneWidget);
     expect(find.text('1 انتخاب'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('task-bulk-select-all')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('2 انتخاب'), findsWidgets);
     expect(find.byKey(const ValueKey('task-bulk-share')), findsOneWidget);
@@ -606,15 +614,15 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.longPress(find.byKey(const ValueKey('notebook-note-bulk-tag-1')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-select-all')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('task-bulk-tags')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-bulk-tag-فوری')));
     await tester.tap(find.byKey(const ValueKey('notebook-bulk-tags-apply')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final first = await repository.loadNote('bulk-tag-1');
     final second = await repository.loadNote('bulk-tag-2');
@@ -634,13 +642,13 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.longPress(find.byKey(const ValueKey('notebook-note-bulk-cat-1')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-select-all')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-category')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-bulk-category-مشتریان')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final first = await repository.loadNote('bulk-cat-1');
     final second = await repository.loadNote('bulk-cat-2');
@@ -659,11 +667,11 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.longPress(find.byKey(const ValueKey('notebook-note-bulk-trash-1')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-trash')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-bulk-trash-confirm')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(await repository.loadNote('bulk-trash-1'), isNotNull);
     expect((await repository.loadNote('bulk-trash-1'))?.trashed, isTrue);
@@ -680,11 +688,11 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.longPress(find.byKey(const ValueKey('notebook-note-report-1')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-select-all')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('task-bulk-share')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('گزارش و اشتراک‌گذاری'), findsOneWidget);
     expect(
@@ -723,7 +731,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-editor-layout')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-title')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook-description')), findsOneWidget);
@@ -751,7 +759,7 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-safe-back')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-edit')));
     await tester.pump();
 
@@ -765,7 +773,7 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('notebook-editor-back')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final persisted = await repository.loadNote(note.id);
     expect(persisted?.title, 'عنوان ذخیره‌شده');
@@ -785,7 +793,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('notebook-note-system-safe-back')),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-edit')));
     await tester.pump();
 
@@ -799,7 +807,7 @@ void main() {
     );
 
     await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final persisted = await repository.loadNote(note.id);
     expect(persisted?.title, 'عنوان ذخیره‌شده با برگشت سیستم');
@@ -822,13 +830,13 @@ void main() {
 
     await pumpNotebook(tester, repository);
     await tester.tap(find.byKey(const ValueKey('notebook-note-convert-ui')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-convert-to-task')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('notebook-convert-to-task')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-convert-confirm')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final convertedNote = await repository.loadNote('convert-ui');
     expect(convertedNote, isNotNull);
@@ -865,17 +873,17 @@ void main() {
     expect(find.text('یادداشت بازیابی'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('notebook-trash-view')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('یادداشت بازیابی'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey('notebook-restore-restore-note')),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('یادداشت بازیابی'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('notebook-trash-view')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final restored = await repository.loadNote('restore-note');
     expect(restored?.id, 'restore-note');
@@ -906,9 +914,9 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('notebook-note-editor-undo-redo')),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-edit')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('notebook-editor-undo')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook-editor-redo')), findsOneWidget);
@@ -959,14 +967,14 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('notebook-note-taxonomy-note')),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(
       find.byKey(const ValueKey('notebook-category-picker')),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-category-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(
       find.text('کاری').last,
       findsOneWidget,
@@ -974,16 +982,16 @@ void main() {
     expect(find.text('انتخاب دسته'), findsWidgets);
     expect(find.text('انتخاب دفتر'), findsNothing);
     await tester.tap(find.text('کاری').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('notebook-tags-picker')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('notebook-tags-rollbox')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('مهم'), findsOneWidget);
     await tester.tap(find.text('مهم').last);
     await tester.tap(find.text('اعمال'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final persisted = await repository.loadNote('taxonomy-note');
     expect(persisted?.category, 'کاری');
