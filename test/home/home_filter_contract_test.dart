@@ -9,6 +9,16 @@ import 'package:arvin/home/home_filter_ui.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
 
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   testWidgets('Home renders five collapsible time groups and hides empty filtered groups', (tester) async {
     await TaskStore.resetTestDatabase();
@@ -24,7 +34,7 @@ void main() {
       '[{"id":"past","title":"گذشته","dueDate":"${past.toIso8601String()}"},{"id":"completed-past","title":"گذشته تکمیل‌شده","dueDate":"${past.toIso8601String()}","completed":true},{"id":"today","title":"امروز","dueDate":"${today.toIso8601String()}"},{"id":"tomorrow","title":"کار فردا","dueDate":"${tomorrow.toIso8601String()}"},{"id":"future","title":"آینده","dueDate":"${future.toIso8601String()}"},{"id":"none","title":"بی‌زمان"}]');
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('تاریخ‌گذشته'), findsOneWidget);
     expect(find.text('گذشته تکمیل‌شده'), findsOneWidget);
@@ -43,9 +53,9 @@ void main() {
     expect(find.byKey(const ValueKey('home-group-no_date')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-time')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('امروز').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('home-group-today')), findsOneWidget);
     expect(find.text('تاریخ‌گذشته'), findsNothing);
@@ -104,17 +114,17 @@ void main() {
     );
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('برچسب اول'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب دوم'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byTooltip('بستن'), findsOneWidget);
     await tester.tap(find.byTooltip('بستن'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('فقط برچسب اول'), findsOneWidget);
     expect(find.text('فقط برچسب دوم'), findsOneWidget);
@@ -176,26 +186,26 @@ void main() {
     ]);
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('home-filter-card-center')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('مرکز الف'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('مرکز ب'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب الف'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب ب'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     // Two Centers are OR-combined, and two Tags are OR-combined. The
     // Center and Tag dimensions are AND-combined in the actual Home list.
@@ -206,7 +216,7 @@ void main() {
     expect(find.text('کار مرکز ب با برچسب دیگر'), findsNothing);
 
     await tester.tap(find.text('پاک کردن فیلترها'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('کار مرکز الف با برچسب الف'), findsOneWidget);
     expect(find.text('کار مرکز ب با برچسب ب'), findsOneWidget);
     expect(find.text('کار مرکز الف با برچسب دیگر'), findsOneWidget);
@@ -214,11 +224,11 @@ void main() {
     expect(find.text('کار مرکز ب با برچسب دیگر'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('بدون مرکز'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('کار بدون مرکز با برچسب الف'), findsOneWidget);
     expect(find.text('کار مرکز الف با برچسب الف'), findsNothing);
     expect(find.text('کار مرکز ب با برچسب ب'), findsNothing);
@@ -250,21 +260,21 @@ void main() {
     ]);
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final search = find.byKey(const ValueKey('home-center-filter-search'));
     expect(search, findsOneWidget);
     await tester.enterText(search, 'مرکز ب');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('مرکز ب'), findsOneWidget);
     expect(find.text('مرکز الف'), findsNothing);
 
     await tester.tap(find.text('مرکز ب'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار مرکز ب'), findsOneWidget);
     expect(find.text('کار مرکز الف'), findsNothing);
