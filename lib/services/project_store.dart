@@ -176,19 +176,27 @@ class ProjectStore {
           }
         }
         if (code != null) {
-          await executor.runInsert(
-            '''INSERT OR IGNORE INTO arvin_migration_exceptions
-               (id, migration_key, entity_type, entity_id, code, details_json, created_at)
-               VALUES (?, ?, 'task', ?, ?, ?, ?)''',
-            <Object?>[
-              'project-membership-v1:$taskId:$code',
-              markerKey,
-              taskId,
-              code,
-              jsonEncode(details),
-              DateTime.now().toUtc().toIso8601String(),
-            ],
+          final existingExceptions = await executor.runSelect(
+            '''SELECT id FROM arvin_migration_exceptions
+               WHERE entity_type = 'task' AND entity_id = ? AND code = ?
+               LIMIT 1''',
+            <Object?>[taskId, code],
           );
+          if (existingExceptions.isEmpty) {
+            await executor.runInsert(
+              '''INSERT OR IGNORE INTO arvin_migration_exceptions
+                 (id, migration_key, entity_type, entity_id, code, details_json, created_at)
+                 VALUES (?, ?, 'task', ?, ?, ?, ?)''',
+              <Object?>[
+                'project-membership-v1:$taskId:$code',
+                markerKey,
+                taskId,
+                code,
+                jsonEncode(details),
+                DateTime.now().toUtc().toIso8601String(),
+              ],
+            );
+          }
         }
       }
       await executor.runInsert(
