@@ -4,6 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -14,7 +24,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final homeContext = tester.element(find.byKey(const ValueKey('home-bismillah')));
     final homeScaler = MediaQuery.textScalerOf(homeContext);
@@ -24,21 +34,21 @@ void main() {
 
     // The same scaler must reach pushed routes, not only Home.
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.scrollUntilVisible(
       find.text('تنظیمات'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('تنظیمات'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('font-settings-entry')),
       250,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final settingsContext = tester.element(
       find.byKey(const ValueKey('font-settings-entry')),
@@ -54,7 +64,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final homeContext = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(homeContext).brightness, Brightness.dark);
@@ -67,7 +77,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const ValueKey('home-my-tasks')), findsNothing);
     expect(find.text('کارهای من'), findsNothing);
@@ -80,10 +90,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byIcon(Icons.menu_rounded));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byKey(const ValueKey('home-more-task-filters')), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -91,11 +101,11 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('تنظیمات'), findsOneWidget);
 
     await tester.tap(find.text('تنظیمات'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('تنظیمات'), findsOneWidget);
     expect(find.text('نمایش تاریخ فارسی'), findsOneWidget);
@@ -106,7 +116,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('پشتیبان‌گیری و بازیابی'), findsOneWidget);
   });
 
@@ -119,7 +129,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار شمسی اجباری'), findsOneWidget);
     expect(find.textContaining('۱۴۰۵/۰۶/۰۴'), findsWidgets);
@@ -135,7 +145,7 @@ void main() {
     });
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار تاریخ‌دار'), findsOneWidget);
     expect(find.textContaining('2026/08/26'), findsNothing);
