@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/main.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/task.dart';
@@ -8,6 +7,7 @@ import 'package:arvin/services/center_store.dart';
 import 'package:arvin/home/home_filter_ui.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
+import '../support/canonical_sqlite_fixture.dart';
 
 
 
@@ -28,11 +28,8 @@ void main() {
     final tomorrow = today.add(const Duration(days: 1));
     final future = today.add(const Duration(days: 4));
     final past = today.subtract(const Duration(days: 1));
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('arvin.tasks',
-      '[{"id":"past","title":"گذشته","dueDate":"${past.toIso8601String()}"},{"id":"completed-past","title":"گذشته تکمیل‌شده","dueDate":"${past.toIso8601String()}","completed":true},{"id":"today","title":"امروز","dueDate":"${today.toIso8601String()}"},{"id":"tomorrow","title":"کار فردا","dueDate":"${tomorrow.toIso8601String()}"},{"id":"future","title":"آینده","dueDate":"${future.toIso8601String()}"},{"id":"none","title":"بی‌زمان"}]');
-    await TaskStore().load();
+    await setCanonicalSqliteFixture({'arvin.tasks':
+      '[{"id":"past","title":"گذشته","dueDate":"${past.toIso8601String()}"},{"id":"completed-past","title":"گذشته تکمیل‌شده","dueDate":"${past.toIso8601String()}","completed":true},{"id":"today","title":"امروز","dueDate":"${today.toIso8601String()}"},{"id":"tomorrow","title":"کار فردا","dueDate":"${tomorrow.toIso8601String()}"},{"id":"future","title":"آینده","dueDate":"${future.toIso8601String()}"},{"id":"none","title":"بی‌زمان"}]'});
 
     await tester.pumpWidget(const ArvinApp());
     await _pumpStableFrames(tester);
@@ -104,10 +101,8 @@ void main() {
   testWidgets('Home multi-tag selection is OR within Tags and excludes unmatched tasks', (tester) async {
     await TaskStore.resetTestDatabase();
     addTearDown(() => TaskStore.resetTestDatabase());
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'arvin.tasks',
+    await setCanonicalSqliteFixture({
+      'arvin.tasks':
       '[{"id":"tag-first","title":"فقط برچسب اول","tags":["برچسب اول"]},'
       '{"id":"tag-second","title":"فقط برچسب دوم","tags":["برچسب دوم"]},'
       '{"id":"tag-both","title":"هر دو برچسب","tags":["برچسب اول","برچسب دوم"]},'
@@ -240,7 +235,7 @@ void main() {
       (tester) async {
     await TaskStore.resetTestDatabase();
     addTearDown(() => TaskStore.resetTestDatabase());
-    SharedPreferences.setMockInitialValues({});
+    await setCanonicalSqliteFixture({});
     final timestamp = DateTime.utc(2026, 11, 30);
     await CenterStore().upsert(<domain.Center>[
       domain.Center(
