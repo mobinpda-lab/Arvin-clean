@@ -8,6 +8,7 @@ import 'package:arvin/services/center_store.dart';
 import 'package:arvin/home/home_filter_ui.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
+import '../support/canonical_sqlite_fixture.dart';
 
 
 
@@ -32,6 +33,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('arvin.tasks',
       '[{"id":"past","title":"گذشته","dueDate":"${past.toIso8601String()}"},{"id":"completed-past","title":"گذشته تکمیل‌شده","dueDate":"${past.toIso8601String()}","completed":true},{"id":"today","title":"امروز","dueDate":"${today.toIso8601String()}"},{"id":"tomorrow","title":"کار فردا","dueDate":"${tomorrow.toIso8601String()}"},{"id":"future","title":"آینده","dueDate":"${future.toIso8601String()}"},{"id":"none","title":"بی‌زمان"}]');
+    await TaskStore().load();
 
     await tester.pumpWidget(const ArvinApp());
     await _pumpStableFrames(tester);
@@ -112,6 +114,7 @@ void main() {
       '{"id":"tag-both","title":"هر دو برچسب","tags":["برچسب اول","برچسب دوم"]},'
       '{"id":"tag-other","title":"برچسب نامرتبط","tags":["برچسب دیگر"]}]',
     );
+    await TaskStore().load();
 
     await tester.pumpWidget(const ArvinApp());
     await _pumpStableFrames(tester);
