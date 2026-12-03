@@ -807,3 +807,15 @@ This is a live status addendum to the existing Issue owners; it creates no new I
 - Next bounded action: isolate TaskStorageLock caller-Zone completion and waitForRealAsync pending pump; inspect Home and Backup first failure separately. Preserve all assertions, timeout values, test selection, data paths and production semantics.
 - Runtime Templates remain missing and require an approved contract before implementation. Official release signing remains blocked by debug signing configuration.
 - Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, release, deployment, production-data operation, force-push, history rewrite or test weakening.
+
+
+## LIVE RECONCILIATION — 2026-12-03
+
+### Home five-filter status correction
+The old 2026-11-17/19 wording “complete the five-filter Home implementation / Center is absent” is superseded as a current source-status statement. Candidate `cd90754f81bece22ed9e95a70368fe5f63e09ee7` contains all five Home filters, including Center selection/search/chip/no-Center/apply/clear and actual Task-projection filtering. Current widget-test source covers the key Center and OR/AND interactions. Remaining issue is exact-SHA execution and device/visual acceptance; do not create a duplicate Center implementation issue.
+
+### Exact candidate gates
+- Build run `47136655555`: Analyze SUCCESS (`144360534849`); test-1 IN_PROGRESS (`144360534975`); other test shards and APK jobs queued at last poll.
+- Device Smoke `47136655748`, COMMAND 20-E `47136655738`, Calendar Provider `47136655765`, Governance `47136655763`, Follow-up Persistence `47136655441`: no terminal PASS observed at this checkpoint.
+- Official release signing remains blocked until protected signing secrets are configured and the exact certificate verification succeeds.
+- Issue #2102 and PR #1901 remain open; full compare-range review and full migration/backup restore parity remain open.
