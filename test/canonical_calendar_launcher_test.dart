@@ -432,7 +432,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await _openMoreMenu(tester);
-    await tester.tap(find.text('اقدام بعدی'));
+    // The persistent bottom navigation also renders this label; select the
+    // later menu entry opened by _openMoreMenu rather than the nav item.
+    await tester.tap(find.text('اقدام بعدی').last);
     await _pumpRouteTransition(tester);
 
     expect(find.byType(TaskNextActionPage), findsOneWidget);
