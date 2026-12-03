@@ -11,9 +11,15 @@ class G1OccurrenceMirrorV1Migration {
 
   static const markerKey = 'occurrence_mirror_v1_backfilled';
 
-  Future<void> migrate(QueryExecutor executor) async {
+  Future<void> migrate(QueryExecutor executor, {bool forceRebuild = false}) async {
     await executor.runCustom('BEGIN');
     try {
+      await executor.runCustom('''
+        CREATE TABLE IF NOT EXISTS arvin_storage_meta (
+          key TEXT NOT NULL PRIMARY KEY,
+          value TEXT NOT NULL
+        )
+      ''');
       await executor.runCustom('''
         CREATE TABLE IF NOT EXISTS task_occurrences (
           task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -35,9 +41,19 @@ class G1OccurrenceMirrorV1Migration {
         )
       ''');
 
-      // Rebuild this derived mirror from the preserved Task envelopes on every
-      // initialization. This also covers legacy-preference imports that happen
-      // after schema installation and makes retries deterministic.
+      // The marker makes schema installation idempotent across executor
+      // restarts. A post-SharedPreferences import explicitly forces one rebuild
+      // because those Tasks arrive after the initial schema installation.
+      final markerRows = await executor.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        <Object?>[markerKey],
+      );
+      if (!forceRebuild &&
+          markerRows.any((row) => row['value'] == '1')) {
+        await executor.runCustom('COMMIT');
+        return;
+      }
+
       await executor.runCustom('DELETE FROM task_occurrence_checklist_items');
       await executor.runCustom('DELETE FROM task_occurrences');
       final rows = await executor.runSelect(
@@ -99,6 +115,10 @@ class G1OccurrenceMirrorV1Migration {
           }
         }
       }
+      await executor.runCustom(
+        'INSERT OR REPLACE INTO arvin_storage_meta (key, value) VALUES (?, ?)',
+        <Object?>[markerKey, '1'],
+      );
       await executor.runCustom('COMMIT');
     } catch (_) {
       try { await executor.runCustom('ROLLBACK'); } catch (_) {}
