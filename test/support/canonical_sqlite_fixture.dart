@@ -1,6 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/center_store.dart';
 
 /// Seeds UI tests through the supported one-time legacy-to-SQLite migration.
 /// The canonical stores share one in-memory executor, owned by TaskStore.
