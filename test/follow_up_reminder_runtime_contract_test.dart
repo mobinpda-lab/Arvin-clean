@@ -21,7 +21,8 @@ void main() {
     expect(runner, contains('stateService.markDelivered(state, candidate)'));
     expect(notification, contains('candidate.label'));
     expect(notification, contains('candidate.taskTitle'));
-    expect(notification, contains('payload: candidate.taskId'));
+    expect(notification, contains('payload: _payload(candidate)'));
+    expect(notification, contains("'taskId': candidate.taskId"));
     expect(planner, contains("'task:"));
     expect(runner, contains('FollowUpReminderDeliveryService'));
   });
