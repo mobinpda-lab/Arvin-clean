@@ -8,6 +8,8 @@ import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/follow_up_office_page.dart';
 import 'package:arvin/follow_up_repository.dart';
 
+import 'flutter_async_cleanup.dart';
+
 const Duration _pageLoadWatchdog = Duration(seconds: 20);
 
 Future<void> _waitForLoad(
@@ -15,15 +17,12 @@ Future<void> _waitForLoad(
   Completer<void> loaded,
   String operation,
 ) async {
-  await tester.runAsync<void>(() async {
-    await loaded.future.timeout(
-      _pageLoadWatchdog,
-      onTimeout: () => throw TimeoutException(
-        '$operation did not complete within $_pageLoadWatchdog',
-        _pageLoadWatchdog,
-      ),
-    );
-  });
+  await waitForRealAsync<void>(
+    tester,
+    loaded.future,
+    timeout: _pageLoadWatchdog,
+    operation: operation,
+  );
   for (var frame = 0; frame < 10; frame++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -38,12 +37,15 @@ Future<void> pumpArvinAppAndWaitForHomeLoad(WidgetTester tester) async {
       },
     ),
   );
-  await tester.runAsync<void>(() async {
-    await Future.wait<void>(<Future<void>>[
+  await waitForRealAsync<void>(
+    tester,
+    Future.wait<void>(<Future<void>>[
       loaded.future,
       AppSettingsService().load().then<void>((_) {}),
-    ]).timeout(_pageLoadWatchdog);
-  });
+    ]),
+    timeout: _pageLoadWatchdog,
+    operation: 'Arvin app Home and settings initialization',
+  );
   for (var frame = 0; frame < 10; frame++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
