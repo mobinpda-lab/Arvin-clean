@@ -56,3 +56,13 @@ The canonical source-to-acceptance recovery ledger is maintained in [REV10-HISTO
 - Historical source-to-acceptance ledger: [REV10-HISTORICAL-RECOVERY-MATRIX.md](REV10-HISTORICAL-RECOVERY-MATRIX.md).
 - Current exact-SHA CI: Build `44880424925` PASS; Governance `44880424937` PASS; Device Smoke Attempt 2 `44880424928` PASS; COMMAND 20-E `44880424929` PASS; Follow-up Persistence `44880424931` PASS.
 - No Main write, merge, release, deployment or production-data operation occurred.
+
+
+## LIVE SOURCE RECONCILIATION — 2026-12-03
+
+The “Known source-vs-implementation conflicts” bullets above reflect an older audit snapshot and are not current Home source status. At candidate `cd90754f81bece22ed9e95a70368fe5f63e09ee7`:
+- Home has five filters in `lib/main.dart`: Time, Center, Project, Category, Tags. Center is wired through selection state, searchable picker, active chips, no-Center, apply/clear and the visible Task predicate.
+- `test/home/home_filter_contract_test.dart` contains multi-Center OR, multi-Tag OR, cross-dimension AND, clear, no-Center and Center search cases.
+- `HomeGroupingService` returns five time groups.
+
+Current classification: **implemented in source; exact-SHA tests and visual/device acceptance pending**. The earlier “Center absent” audit must not be repeated as current status. M2M completeness, Backup/Restore parity and other consumers remain separate acceptance gates.
