@@ -261,6 +261,13 @@ class G1MainV7ToV8Migration {
     QueryExecutor executor, {
     G1HierarchyFailureInjector? failureInjector,
   }) async {
+    await executor.runCustom('PRAGMA foreign_keys = ON');
+    final foreignKeys = await executor.runSelect('PRAGMA foreign_keys', const []);
+    if (foreignKeys.isEmpty ||
+        (foreignKeys.single.values.first as num).toInt() != 1) {
+      throw StateError('G1 v7→v8 requires SQLite foreign_keys=ON.');
+    }
+
     final existingMarker = await _readMarker(executor, markerKey);
     if (existingMarker != null) {
       if (existingMarker != '$targetSchemaVersion') {
