@@ -684,3 +684,12 @@ Issue #3646 / COMMAND 97-R remains OPEN / NOT ACCEPTED. Stop, Follow-up, Snooze 
 ### Governance
 - This addendum does not approve Main modification, merge, release, deployment, destructive data operations or history rewrite.
 - Product decision approval is not implementation or verification. Keep all three statuses separate.
+
+
+## 2026-12-03 — implementation reconciliation (no semantic change)
+
+The approved REV10 Home contract remains five independent dimensions in this exact RTL order: Time → Center → Project → Category → Tags; OR among selections within a dimension and AND across dimensions. This checkpoint does not change the product decision.
+
+A live source audit at candidate `cd90754f81bece22ed9e95a70368fe5f63e09ee7` corrects stale supporting reports: `lib/main.dart` contains all five filter cards, Center selection/search/active chips/clear behavior, “بدون مرکز”, and Center filtering in the actual visible Task projection. The current Home widget test includes Center+Tag OR/AND behavior, Center search, clear and no-Center scenarios. Exact-SHA acceptance is still pending; implementation presence is not acceptance.
+
+The separate `HomeGroupingService` source also returns five time groups (overdue, today, tomorrow, future, no_date). The older 2026-11-19 statement that it merges Tomorrow into Future is superseded as a current-source claim. Do not change runtime code to match stale documentation.
