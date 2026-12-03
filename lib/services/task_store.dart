@@ -552,34 +552,56 @@ class TaskStore {
     return shared;
   }
 
+  void _logInitializationStage(String stage) {
+    // Test-only diagnostics: identify a stalled migration stage without
+    // exposing task contents or adding production logging.
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      print('TASK_STORE_INIT_STAGE=$stage');
+    }
+  }
+
   Future<void> _initialize(QueryExecutor executor) async {
+    _logInitializationStage('START');
     await G1DriftSchema.install(executor);
+    _logInitializationStage('SCHEMA_INSTALLED');
     // Reconcile legacy rows on every open, including databases that already
     // carry the v9 completion marker. Older app builds could still write to
     // taxonomy_categories after that marker had been set.
     await _seedCategoryCatalog(executor);
-    if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
+    _logInitializationStage('CATEGORY_CATALOG_RECONCILED');
+    final migrationComplete =
+        await G1DriftSchema.isLegacyMigrationComplete(executor);
+    _logInitializationStage('LEGACY_MARKER_READ:$migrationComplete');
+    if (migrationComplete) {
       await G1DriftSchema.migrateTaskPeople(executor);
+      _logInitializationStage('TASK_PEOPLE_RECONCILED');
       // G1DriftSchema.install already reconciles the Occurrence mirror for
       // every newly opened executor. Do not rebuild it a second time here.
       return;
     }
 
     final preferences = await SharedPreferences.getInstance();
+    _logInitializationStage('PREFERENCES_LOADED');
     await const SqlTaskMigrationWriter().migrateFromPreferences(
       executor: executor,
       preferences: preferences,
     );
+    _logInitializationStage('LEGACY_TASKS_IMPORTED');
     await G1DriftSchema.migrateTaskPeople(executor);
+    _logInitializationStage('TASK_PEOPLE_MIGRATED');
     await _verifyLegacySourceBeforeCutover(executor, preferences);
+    _logInitializationStage('LEGACY_SOURCE_VERIFIED');
     // The SharedPreferences import runs after schema installation, so reconcile
     // once more to include its newly inserted Task category values.
     await _seedCategoryCatalog(executor);
+    _logInitializationStage('CATEGORY_CATALOG_RECONCILED_AFTER_IMPORT');
     await G1DriftSchema.markLegacyMigrationComplete(executor);
+    _logInitializationStage('LEGACY_MARKER_COMMITTED');
     await const G1OccurrenceMirrorV1Migration().migrate(
       executor,
       forceRebuild: true,
     );
+    _logInitializationStage('OCCURRENCE_MIRROR_REBUILT');
   }
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
