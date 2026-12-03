@@ -552,3 +552,43 @@ Every workstream is now mapped to:
 Use its permanent workstream lanes: DB-MIG-001, DB-BACKUP-001, REL-001, DAILY-FLOW-001, REM-CAL-001, UX-RTL-001, RELEASE-001, DELIVERY-001. Reuse existing requirement IDs; do not create duplicates. The map explicitly binds Build trace, Device Smoke screenshots, COMMAND 20-E evidence, Calendar Provider CRUD evidence, Governance, FollowUp persistence, signed APK/hash and final release validation outputs.
 
 Global gate remains PRODUCT ACCEPTANCE NOT ACCEPTED / RELEASE NO-GO. Main remains read-only. This map is a delivery contract, not a claim that the listed work is complete.
+
+
+---
+
+## Live exact-SHA evidence refresh — 2026-12-03 — b024b7a0952b2e478568d6ae00f3fb9baaf92401
+
+**Canonical route:** PR #3495 / `recovery-02/main-based-integration`. Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`. This is an evidence/checkpoint update only; no product/schema code or user data was changed.
+
+### Exact-SHA results recovered from GitHub Actions
+
+Target SHA: `b024b7a0952b2e478568d6ae00f3fb9baaf92401`.
+
+- Device Smoke run `46964603954`: SUCCESS, all 8 scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore smoke, People, Reminder Window, Calendar).
+- Follow-up File Persistence run `46964603984`: SUCCESS.
+- Governance run `46964604072`: SUCCESS.
+- Calendar Provider run `46964604092`: SUCCESS.
+- Build run `46964603992`: CANCELLED. Analyze, Debug APK and Release APK jobs succeeded; all six test shards and trace aggregation were CANCELLED. Therefore aggregate Build is NOT PASS.
+- COMMAND 20-E run `46964603959`: NO-GO. Its file-backed ProjectStore persistence test passed; Calendar Link process-stop/fresh-process comparison passed for 8 records / 32 values; cleanup passed. The evidence collector rejected the aggregate because Build/test-shard/trace evidence was cancelled. This does not establish a Calendar persistence defect.
+- The Release APK artifact was built, but release signing remains debug-configured; it is not an official publishable APK.
+
+### Re-run limitation
+
+A direct job rerun was attempted for the six cancelled shards and trace job. GitHub rejected it with HTTP 403: "Only jobs from the current attempt can be re-run". No rerun was performed. The available GitHub actions in this execution session do not expose workflow_dispatch. Do not mark the cancelled jobs PASS or FAIL; they remain NOT VERIFIED.
+
+### Migration / data-integrity gate
+
+The canonical branch contains:
+- `test/services/g1_drift_schema_real_main_v7_fixture_test.dart` using the committed compressed physical Main-v7 SQLite fixture, snapshot preservation, injected rollback/retry, close/reopen, FK/integrity and canonical Task/Project repository readback.
+- `test/services/g1_drift_schema_v7_migration_test.dart` with file-backed v7→v9 migration, explicit NULL/unknown-field, relationship and rollback assertions.
+
+These tests are source-present, but their execution on the current exact SHA is NOT VERIFIED because Build shards were cancelled. DB-MIG-001 remains OPEN / NOT ACCEPTED. Independent SQLite A→B restore/rollback and complete graph/metadata parity also remain OPEN.
+
+### Next execution order
+
+1. Re-run Build Analyze + all six test shards + trace on a fresh exact SHA; then rerun COMMAND 20-E evidence aggregation on that same SHA.
+2. Execute both v7 fixture/migration tests on that SHA and inspect the first failing assertion/log before changing code.
+3. Continue independent SQLite A→B backup/restore, repeated-restore and injected rollback proof.
+4. Keep PR #3495 OPEN / DRAFT / UNMERGED; Main read-only. No release until official signing and every product/data gate passes.
+
+**Disposition:** Product acceptance NOT ACCEPTED; Release NO-GO. This addendum records verified run evidence and does not upgrade cancelled or missing gates.
