@@ -107,7 +107,7 @@ void main() {
       '{"id":"tag-second","title":"فقط برچسب دوم","tags":["برچسب دوم"]},'
       '{"id":"tag-both","title":"هر دو برچسب","tags":["برچسب اول","برچسب دوم"]},'
       '{"id":"tag-other","title":"برچسب نامرتبط","tags":["برچسب دیگر"]}]',
-    );
+    });
     await TaskStore().load();
 
     await tester.pumpWidget(const ArvinApp());
