@@ -336,3 +336,8 @@ Shard totals: test-0 272/6 failed; test-1 173/4; test-2 199/5; test-3 128/4; tes
 Issue #3646 / COMMAND 97-R remains OPEN / NOT ACCEPTED. Stop, Follow-up, Snooze and Complete semantics are defined in the Issue, but the dedicated four-action UI and device acceptance are not proven.
 
 **Acceptance:** NOT ACCEPTED. **Release:** NO-GO. These results are tied to the stated source SHA and do not transfer to later commits. The following audit-document commits do not constitute a product fix or acceptance. Main remains unchanged; no merge, release, deployment, branch deletion, PR closure, force push or production-data migration was performed.
+
+
+## Current live checkpoint — 2026-12-03
+
+Start each continuation from the live PR #3495 HEAD and its exact-SHA workflows, then read the latest entries in [CURRENT_STATE.md](CURRENT_STATE.md), [OPEN_ISSUES.md](OPEN_ISSUES.md), [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) and [HANDOFF.md](HANDOFF.md). The five Home filters (Time, Center, Project, Category, Tags) are present in current source; older supporting reports claiming Center is absent are superseded as current-source claims. Source presence is not acceptance: use exact-SHA tests and device evidence.
