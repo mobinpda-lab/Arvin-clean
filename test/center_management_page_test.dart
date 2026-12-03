@@ -46,11 +46,11 @@ void main() {
     await database.close();
   });
 
-  void installStorageRunner(WidgetTester tester) {
+  void installStorageRunner() {
     _storageTraceWriter.lines.clear();
     TaskStorageLock.setTraceForTesting(_storageTrace);
     TaskStorageLock.setWorkRunnerForTesting(
-      (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      (work) => work(),
     );
     addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
     addTearDown(TaskStorageLock.resetTraceForTesting);
@@ -165,7 +165,7 @@ void main() {
   });
 
   testWidgets('creates, searches, edits and sorts Centers', (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     debugPrintSynchronously('CENTER_CASE_STAGE=storage_runner_installed');
     await seedProject(tester);
     debugPrintSynchronously('CENTER_CASE_STAGE=project_seeded');
@@ -215,7 +215,7 @@ void main() {
 
   testWidgets('creates a Center and archives/restores without deleting it',
       (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     await seedProject(tester);
     await pumpPage(tester);
 
@@ -260,7 +260,7 @@ void main() {
 
   testWidgets('deletes an unreferenced Center through the guarded lifecycle',
       (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     await seedProject(tester);
     await pumpFuture(tester, () => centers.create(id: 'center-delete', name: 'مرکز قابل حذف'));
     await pumpPage(tester);
@@ -279,7 +279,7 @@ void main() {
 
   testWidgets('refuses to delete a Center that still has Project links',
       (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     await seedProject(tester);
     await pumpFuture(tester, () => centers.create(id: 'center-protected', name: 'مرکز محافظت‌شده'));
     await pumpFutureVoid(
@@ -311,7 +311,7 @@ void main() {
 
   testWidgets('loads all Center Project counts from the canonical link snapshot',
       (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     await seedProject(tester);
     await pumpFuture(tester, () => centers.create(id: 'center-a', name: 'مرکز الف'));
     await pumpFuture(tester, () => centers.create(id: 'center-b', name: 'مرکز ب'));
@@ -330,7 +330,7 @@ void main() {
 
   testWidgets('manages Center to Project links through the existing store',
       (tester) async {
-    installStorageRunner(tester);
+    installStorageRunner();
     await seedProject(tester);
     await pumpFuture(tester, () => centers.create(id: 'center-a', name: 'مرکز الف'));
     await pumpPage(tester);
