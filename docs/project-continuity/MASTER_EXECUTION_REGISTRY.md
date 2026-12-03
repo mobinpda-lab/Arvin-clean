@@ -592,3 +592,46 @@ These tests are source-present, but their execution on the current exact SHA is 
 4. Keep PR #3495 OPEN / DRAFT / UNMERGED; Main read-only. No release until official signing and every product/data gate passes.
 
 **Disposition:** Product acceptance NOT ACCEPTED; Release NO-GO. This addendum records verified run evidence and does not upgrade cancelled or missing gates.
+
+
+---
+
+## Live checkpoint refresh — COMMAND 24-R — 2026-12-03 15:35 UTC
+
+Canonical refs re-read after the COMMAND 23-R documentation update:
+- PR #3495 remains OPEN / DRAFT / UNMERGED; base Main `45e4202b03a434459e4c021a04efa7e8396359db`; branch `recovery-02/main-based-integration`; current head at checkpoint `ab3928047a050c5835f335133a4f9f38457cedbf`.
+- Main remains unchanged/read-only.
+- Compare metadata: 1,207 commits ahead, 0 behind; 440 changed files. This integration delta remains a material review gate; do not infer merge acceptance from mergeable metadata.
+- PR #3736 remains CLOSED and is not a second development path.
+
+### Exact code candidate and current CI (code SHA `cd90754f81bece22ed9e95a70368fe5f63e09ee7`)
+- Build `47136655555`: Analyze SUCCESS; six test shards, trace and Debug/Release APK jobs were cancelled in the observed attempt. Aggregate Build is NOT PASS.
+- Device Smoke `47136655748`: preparation/scenario jobs were cancelled during the first observed attempt; later retry attempt was observed with preparation queued. No aggregate Device Smoke PASS.
+- COMMAND 20-E `47136655738`: storage-persistence job remains QUEUED at last poll. No PASS.
+- Calendar Provider `47136655765`: job `144360470585` IN_PROGRESS at last poll; downloadable logs returned BlobNotFound. Treat result as pending/unavailable, not PASS or FAIL.
+- Governance `47136655763`: CANCELLED.
+- Follow-up File-backed SQLite Persistence `47136655441`: SUCCESS.
+- A rerun request for cancelled Build/Device jobs returned HTTP 403 stating the workflow run containing the job is already running. No successful rerun is claimed.
+
+### Confirmed product/code changes from COMMAND 22/23
+- Four test/analyzer repairs committed (Backup frame helper, TaskStore import, Home fixture syntax, unused import removal).
+- Release no longer falls back to Debug signing; unsigned PR release artifacts are explicitly labelled/rejected as official signed release; release closure requires protected keystore inputs and exact certificate SHA-256 verification.
+- Home source at `cd90754...` includes all five filters (Time, Center, Project, Category, Tags) and Center selection/search/chip/no-Center behavior; targeted contract test exists. Exact-SHA test/device acceptance remains pending.
+- Canonical schema is v9. The Main-v7 physical fixture and file-backed v7→v9 tests exist in source and exercise rollback/retry/reopen/preservation. This is source/test presence, not a successful exact-SHA migration test run. Do not invent a separate v7→v8 no-op stage.
+- PR #3736's checked Occurrence migration/schema/round-trip/fixture files are already represented in #3495; no blind cherry-pick or second implementation lane.
+
+### Current entity disposition (source presence ≠ accepted product)
+- Task / Checklist / Occurrence: canonical SQL TaskStore and Occurrence mirror/migration source present; complete historical migration + backup/restore parity NOT ACCEPTED.
+- Project / Center / Category / Tag: stores and normalized relations present; full historical migration, consumer parity and independent restore proof NOT ACCEPTED.
+- Follow-up: file-backed SQLite persistence SUCCESS on candidate SHA.
+- Person Directory: model, migration and management page source present; full lifecycle/backup/device acceptance NOT ACCEPTED.
+- Reminder / Calendar: implementation and test source present; OS-notification lifecycle and current Calendar Provider acceptance remain pending.
+- Notebook / Reports / Next Action: source paths exist; end-to-end product acceptance NOT ESTABLISHED.
+- Backup/Restore: tests and bridge code exist; independent fresh A→B physical SQLite restore, repeated restore and late rollback remain NOT ACCEPTED.
+- Vazirmatn/RTL: source and tests exist; exact-SHA visual/device acceptance NOT ESTABLISHED.
+
+### Immediate next action
+Wait/poll exact candidate runs `47136655555`, `47136655748`, `47136655738`, `47136655765`, then inspect every completed failing job's logs before code edits. If workflow attempts remain stuck/cancelled, trigger fresh full workflows on a fresh code SHA through supported Actions UI/dispatch. Do not weaken tests or increase timeouts without measured root-cause evidence.
+
+### Release and merge
+Official signing secrets must be configured by the repository owner in GitHub Actions Secrets; connector cannot read or set secret values. Never paste keystore/passwords into chat. Product acceptance remains NOT ACCEPTED; Release NO-GO. No merge, release, deployment, Main write, branch deletion, history rewrite, or production-data mutation occurred in this checkpoint.
