@@ -29,6 +29,38 @@ void main() {
   );
 
   testWidgets(
+    'TaskStorageLock does not re-enter runAsync from synchronous completion listeners',
+    (tester) async {
+      var completionListenerActive = false;
+      var runnerReenteredDuringCompletion = false;
+
+      TaskStorageLock.setWorkRunnerForTesting((work) async {
+        if (completionListenerActive) runnerReenteredDuringCompletion = true;
+        await runFlutterAsyncWithCleanupHandshake(tester, work);
+      });
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final first = TaskStorageLock.synchronized<int>(() async => 41);
+      final second = first.then((value) {
+        completionListenerActive = true;
+        final queued = TaskStorageLock.synchronized<int>(() async => value + 1);
+        completionListenerActive = false;
+        return queued;
+      });
+
+      final result = await waitForRealAsync(
+        tester,
+        second,
+        timeout: const Duration(seconds: 2),
+        operation: 'TaskStorageLock completion-listener queue handoff',
+      );
+
+      expect(result, 42);
+      expect(runnerReenteredDuringCompletion, isFalse);
+    },
+  );
+
+  testWidgets(
     'TaskStorageLock serializes a queued second action without overlapping runAsync',
     (tester) async {
       TaskStorageLock.setWorkRunnerForTesting(
