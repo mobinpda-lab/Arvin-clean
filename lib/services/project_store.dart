@@ -79,9 +79,10 @@ class ProjectStore {
       TaskStore(executor: executor).load(),
     );
 
-    await arvinTraceOperation<void>(
-      'project_store.initialize.legacy_migration',
-      () => TaskStorageLock.synchronized<void>(() async {
+    await TaskStorageLock.synchronized<void>(
+      () => arvinTraceOperation<void>(
+        'project_store.initialize.legacy_migration',
+        () async {
       final marker = await arvinTraceOperation(
         'project_store.legacy_migration.marker_read',
         () => executor.runSelect(
@@ -115,7 +116,9 @@ class ProjectStore {
         );
       }
       await _reconcileLegacyTaskProjectMemberships(executor);
-    }, operationName: 'project_store.legacy_migration'),
+        },
+      ),
+      operationName: 'project_store.legacy_migration',
     );
   }
 
