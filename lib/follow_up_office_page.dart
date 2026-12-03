@@ -17,10 +17,12 @@ class FollowUpOfficePage extends StatefulWidget {
     super.key,
     this.repository = const FollowUpRepository(),
     this.writeCoordinator,
+    this.onLoadComplete,
   });
 
   final FollowUpRepository repository;
   final FollowUpWriteCoordinator? writeCoordinator;
+  final VoidCallback? onLoadComplete;
 
   @override
   State<FollowUpOfficePage> createState() => _FollowUpOfficePageState();
@@ -78,6 +80,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
       _rows = rows;
       _loading = false;
     });
+    widget.onLoadComplete?.call();
   }
 
   Future<_TaskOption?> _selectTask() async {

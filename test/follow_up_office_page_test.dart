@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/services/task_store.dart';
 
 import 'package:arvin/follow_up_entry_page.dart';
-import 'package:arvin/follow_up_office_page.dart';
 import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/follow_up.dart';
 import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
 
 
 
@@ -30,10 +30,7 @@ void main() {
 
   testWidgets('shows dedicated follow-up office shell', (tester) async {
     await setCanonicalSqliteFixture(<String, Object>{});
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('دفتر پیگیری'), findsOneWidget);
     expect(find.text('ثبت پیگیری'), findsOneWidget);
@@ -51,10 +48,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await _pumpStableFrames(tester);
@@ -88,10 +82,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await _pumpStableFrames(tester);
@@ -134,10 +125,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await _pumpStableFrames(tester);
@@ -220,10 +208,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('کار منتظر'), findsOneWidget);
     expect(find.text('کار پاسخ‌گرفته'), findsNWidgets(2));
@@ -297,8 +282,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(const MaterialApp(home: FollowUpOfficePage()));
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.byTooltip('فقط پیگیری‌های موعدرسیده'), findsNothing);
     expect(find.text('کار موعدرسیده'), findsOneWidget);
@@ -328,10 +312,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('تماس اولیه'), findsOneWidget);
     await tester.tap(find.byTooltip('ویرایش پیگیری'));
@@ -377,14 +358,10 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: FollowUpOfficePage(
-          repository: _ThrowingFollowUpRepository(),
-        ),
-      ),
+    await pumpFollowUpOfficePageAndWait(
+      tester,
+      repository: const _ThrowingFollowUpRepository(),
     );
-    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await _pumpStableFrames(tester);
@@ -410,10 +387,7 @@ void main() {
   testWidgets('asks the user to create a task when the list is empty',
       (tester) async {
     await setCanonicalSqliteFixture(<String, Object>{});
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await _pumpStableFrames(tester);
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await tester.pump();

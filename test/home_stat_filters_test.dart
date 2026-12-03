@@ -1,8 +1,8 @@
-import 'package:arvin/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
 
 
 
@@ -24,8 +24,7 @@ void main() {
   });
 
   testWidgets('Home exposes the four final grouping controls', (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('زمان'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
@@ -45,8 +44,7 @@ void main() {
 
   testWidgets('Home notification remains physically left of menu in RTL',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final notificationCenter = tester.getCenter(
       find.byKey(const ValueKey('home-notifications')),
@@ -63,8 +61,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('بسم الله الرحمن الرحیم'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-canonical-search')), findsOneWidget);
@@ -78,8 +75,7 @@ void main() {
 
   testWidgets('Home grouping does not mutate canonical task storage',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString('arvin.tasks');
@@ -93,8 +89,7 @@ void main() {
   });
   testWidgets('Home time filter exposes precise date and time range controls',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     await tester.tap(find.text('زمان'));
     await _pumpStableFrames(tester);

@@ -1,8 +1,8 @@
-import 'package:arvin/main.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/async_page_harness.dart';
 
 
 
@@ -23,8 +23,7 @@ void main() {
       'arvin.settings.fontSize': 20.0,
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final homeContext = tester.element(find.byKey(const ValueKey('home-bismillah')));
     final homeScaler = MediaQuery.textScalerOf(homeContext);
@@ -63,8 +62,7 @@ void main() {
       'arvin.settings.themeMode': 'dark',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final homeContext = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(homeContext).brightness, Brightness.dark);
@@ -76,8 +74,7 @@ void main() {
           '[{"id":"home-canonical","title":"کار قابل نمایش"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byKey(const ValueKey('home-my-tasks')), findsNothing);
     expect(find.text('کارهای من'), findsNothing);
@@ -89,8 +86,7 @@ void main() {
   testWidgets('Home More opens canonical Settings page', (tester) async {
     SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     await tester.tap(find.byIcon(Icons.menu_rounded));
     await _pumpStableFrames(tester);
@@ -128,8 +124,7 @@ void main() {
           '[{"id":"dated-off","title":"کار شمسی اجباری","followUpEnabled":true,"followUpDate":"2026-08-26T10:00:00.000","dueDate":"2026-08-26T12:00:00.000"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('کار شمسی اجباری'), findsOneWidget);
     expect(find.textContaining('۱۴۰۵/۰۶/۰۴'), findsWidgets);
@@ -144,8 +139,7 @@ void main() {
           '[{"id":"dated","title":"کار تاریخ‌دار","followUpEnabled":true,"followUpDate":"2026-08-26T10:00:00.000"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpStableFrames(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('کار تاریخ‌دار'), findsOneWidget);
     expect(find.textContaining('2026/08/26'), findsNothing);

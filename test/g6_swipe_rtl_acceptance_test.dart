@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:arvin/main.dart';
+import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
 
 
 
@@ -38,15 +39,7 @@ void main() {
       'arvin.tasks': '[{"id":"rtl-right","title":"حرکت به راست"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await _pumpStableFrames(tester);
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
@@ -80,15 +73,7 @@ void main() {
           '[{"id":"move-today","title":"$taskTitle","dueDate":"2026-09-20T10:00:00.000Z"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await _pumpStableFrames(tester);
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
@@ -113,15 +98,7 @@ void main() {
       'arvin.tasks': '[{"id":"rtl-left","title":"حرکت به چپ"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await _pumpStableFrames(tester);
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
@@ -153,15 +130,7 @@ void main() {
     await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"$taskId","title":"$taskTitle"}]',
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await _pumpStableFrames(tester);
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.endToStart);
@@ -192,15 +161,7 @@ void main() {
     await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"$taskId","title":"$taskTitle"}]',
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await _pumpStableFrames(tester);
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.startToEnd);
