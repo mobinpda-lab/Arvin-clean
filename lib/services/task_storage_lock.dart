@@ -289,7 +289,10 @@ class TaskStorageLock {
         entry.complete();
       } finally {
         _running = false;
-        _drain();
+        // Defer the next Runner until this completion callback has unwound.
+        // Flutter's runAsync boundary must not be re-entered from the
+        // previous Runner's completion stack.
+        Zone.root.scheduleMicrotask(_drain);
       }
     }
 
@@ -301,7 +304,10 @@ class TaskStorageLock {
         entry.complete();
       } finally {
         _running = false;
-        _drain();
+        // Defer the next Runner until this completion callback has unwound.
+        // Flutter's runAsync boundary must not be re-entered from the
+        // previous Runner's completion stack.
+        Zone.root.scheduleMicrotask(_drain);
       }
     }
 
