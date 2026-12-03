@@ -581,3 +581,10 @@ Shard totals: test-0 272/6 failed; test-1 173/4; test-2 199/5; test-3 128/4; tes
 Issue #3646 / COMMAND 97-R remains OPEN / NOT ACCEPTED. Stop, Follow-up, Snooze and Complete semantics are defined in the Issue, but the dedicated four-action UI and device acceptance are not proven.
 
 **Acceptance:** NOT ACCEPTED. **Release:** NO-GO. These results are tied to the stated source SHA and do not transfer to later commits. The following audit-document commits do not constitute a product fix or acceptance. Main remains unchanged; no merge, release, deployment, branch deletion, PR closure, force push or production-data migration was performed.
+
+
+## Live correction — Home filter implementation source reconciliation — 2026-12-03
+
+Do not treat “implement five Home filters including Center” as unstarted work. On candidate `cd90754f81bece22ed9e95a70368fe5f63e09ee7`, the five filter cards and Center filter state/UI/projection are already present in `lib/main.dart`. The current test source covers Center search, no-Center, clear, multi-Center OR, multi-Tag OR and cross-dimension AND. The next Home action is exact-SHA test completion, visual/device validation and any test-proven defect repair—not another duplicate implementation.
+
+The old 2026-11-19 report saying HomeGroupingService has four groups is stale: current `home_grouping_service.dart` returns five groups. Keep the two implementations aligned through regression coverage; do not make a speculative UI rewrite.
