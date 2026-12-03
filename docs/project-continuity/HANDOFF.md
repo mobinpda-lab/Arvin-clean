@@ -375,3 +375,14 @@ Keep all assertions/timeouts intact. No Main write, merge, release, deployment, 
 Start from `docs/project-continuity/ARVIN_COMPLETE_OUTPUT_MAP.md`. It is the authoritative map from each completion workstream to its concrete code/docs output, existing GitHub Actions workflow, expected evidence artifact, and acceptance gate.
 
 Do not re-create the plan in another issue or duplicate its requirements. Poll active exact-SHA workflows first; then use the first failed/cancelled gate to choose the next root-cause fix. Do not start overlapping duplicate runs while the existing run is active. Reuse the physical Main-v7 fixture and existing v7→v9 tests. Preserve Main read-only and keep release NO-GO until official signing and all product/data gates pass.
+
+
+## LIVE HANDOFF — 2026-12-03 — candidate cd90754f81bece22ed9e95a70368fe5f63e09ee7
+
+- Canonical PR #3495 / `recovery-02/main-based-integration`; Main `45e4202b03a434459e4c021a04efa7e8396359db` read-only.
+- PR at checkpoint start: OPEN / DRAFT / UNMERGED; 1,195 commits ahead, 440 changed files. Documentation sync changes HEAD; refetch exact SHA and rerun workflows before any further claim.
+- Home correction: five filters are implemented in `lib/main.dart`, including Center state, search, active chip, no-Center option, apply/clear and visible Task predicate. Test source covers multi-Center OR, multi-Tag OR, Center+Tag AND, clearing and search. Historical docs stating Center absent are stale. HomeGroupingService has five time groups. Do not duplicate implementation; wait for exact-SHA test outcomes.
+- Exact candidate Build `47136655555`: Analyze SUCCESS job `144360534849`; test-1 IN_PROGRESS job `144360534975`; other shards/APK jobs queued. Device Smoke `47136655748`, COMMAND 20-E `47136655738`, Calendar Provider `47136655765`, Governance `47136655763`, Follow-up Persistence `47136655441` non-terminal/no PASS.
+- Release signing source is fail-closed and certificate-pinned. Owner must configure the five named repository Actions Secrets; never send keystore/passwords in chat. No production signing acceptance yet.
+- Next: poll existing exact-SHA runs (do not duplicate); fix only proven failures; rerun all gates after documentation HEAD moves; continue complete v7→v20 migration and independent restore proof; review all 1,195 commits/440 files; resolve #2102 and #1901 before merge/release.
+- Product acceptance NOT ACCEPTED; Release NO-GO. No Main write, merge, deployment, destructive DB action, force push or history rewrite.
