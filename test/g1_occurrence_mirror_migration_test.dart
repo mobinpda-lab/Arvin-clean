@@ -57,8 +57,9 @@ void main() {
       );
       expect(checklist.map((row) => row['value']).toList(), <String>['first', 'second']);
 
-      // A valid retry/rebuild must replace the derived mirror from the source
-      // envelope, not leave stale normalized values behind.
+      // Once the marker is present, ordinary executor initialization must
+      // not erase or rebuild the mirror. TaskStore dual-writes future changes.
+      // An explicit post-legacy-import rebuild is the only forced path.
       final replacementState = <String, dynamic>{
         'status': 'skipped',
         'completionDate': null,
@@ -81,6 +82,22 @@ void main() {
         'SELECT state_json FROM task_occurrences WHERE task_id = ?',
         <Object?>[taskId],
       );
+      expect(jsonDecode(states.single['state_json'] as String), initialState);
+      checklist = await database.runSelect(
+        '''SELECT value FROM task_occurrence_checklist_items
+           WHERE task_id = ? ORDER BY item_ordinal''',
+        <Object?>[taskId],
+      );
+      expect(checklist.map((row) => row['value']).toList(), <String>['first', 'second']);
+
+      await const G1OccurrenceMirrorV1Migration().migrate(
+        database,
+        forceRebuild: true,
+      );
+      states = await database.runSelect(
+        'SELECT state_json FROM task_occurrences WHERE task_id = ?',
+        <Object?>[taskId],
+      );
       expect(jsonDecode(states.single['state_json'] as String), replacementState);
       checklist = await database.runSelect(
         '''SELECT value FROM task_occurrence_checklist_items
@@ -99,7 +116,10 @@ void main() {
         ],
       );
       await expectLater(
-        const G1OccurrenceMirrorV1Migration().migrate(database),
+        const G1OccurrenceMirrorV1Migration().migrate(
+          database,
+          forceRebuild: true,
+        ),
         throwsA(isA<FormatException>()),
       );
 
