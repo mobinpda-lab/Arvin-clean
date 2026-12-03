@@ -236,6 +236,62 @@ void main() {
     expect(projects.single.itemIds, ['legacy-task']);
   });
 
+  test('ambiguous legacy Project memberships stay unassigned and preserved', () async {
+    final database = NativeDatabase.memory();
+    addTearDown(database.close);
+    final tasks = TaskStore(executor: database);
+    await tasks.save([Task(id: 'ambiguous-task', title: 'کار مبهم')]);
+
+    await database.runInsert(
+      '''INSERT INTO projects
+         (id, name, color_value, is_archived, legacy_payload_json)
+         VALUES (?, ?, ?, 0, ?)''',
+      <Object?>['legacy-a', 'الف', 0xFF4A4CAB, '{}'],
+    );
+    await database.runInsert(
+      '''INSERT INTO projects
+         (id, name, color_value, is_archived, legacy_payload_json)
+         VALUES (?, ?, ?, 0, ?)''',
+      <Object?>['legacy-b', 'ب', 0xFF4A4CAB, '{}'],
+    );
+    await database.runInsert(
+      'INSERT INTO project_items(project_id, task_id, ordinal) VALUES (?, ?, ?)',
+      <Object?>['legacy-a', 'ambiguous-task', 0],
+    );
+    await database.runInsert(
+      'INSERT INTO project_items(project_id, task_id, ordinal) VALUES (?, ?, ?)',
+      <Object?>['legacy-b', 'ambiguous-task', 0],
+    );
+
+    final store = ProjectStore(executor: database);
+    final loaded = await store.load();
+    expect(loaded.every((project) => project.itemIds.isEmpty), isTrue);
+    expect((await tasks.load()).single.projectId, isNull);
+    expect(
+      await database.runSelect(
+        'SELECT COUNT(*) AS count FROM project_items WHERE task_id = ?',
+        const <Object?>['ambiguous-task'],
+      ).then((rows) => (rows.single['count'] as num).toInt()),
+      2,
+    );
+    expect(
+      await database.runSelect(
+        "SELECT code FROM arvin_migration_exceptions WHERE entity_id = ?",
+        const <Object?>['ambiguous-task'],
+      ).then((rows) => rows.map((row) => row['code']).toList()),
+      contains('TASK_MULTIPLE_LEGACY_PROJECTS'),
+    );
+
+    await store.upsert([loaded.first.copyWith(title: 'الف ویرایش‌شده')]);
+    expect(
+      await database.runSelect(
+        'SELECT COUNT(*) AS count FROM project_items WHERE task_id = ?',
+        const <Object?>['ambiguous-task'],
+      ).then((rows) => (rows.single['count'] as num).toInt()),
+      2,
+    );
+  });
+
   test('legacy project json migrates into SQL and stays canonical', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       ProjectStore.key: '[{"id":"legacy","title":"قدیمی"}]',

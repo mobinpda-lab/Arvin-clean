@@ -514,8 +514,7 @@ class ProjectStore {
     if (existing.isEmpty) {
       await _insertProject(executor, project);
     } else {
-    Map<String, dynamic> previousEnvelope = <String, dynamic>{};
-    if (existing.isNotEmpty) {
+      Map<String, dynamic> previousEnvelope = <String, dynamic>{};
       final raw = existing.single['legacy_payload_json'];
       if (raw is String && raw.trim().isNotEmpty) {
         final decoded = jsonDecode(raw);
@@ -524,109 +523,108 @@ class ProjectStore {
         }
         previousEnvelope = Map<String, dynamic>.from(decoded);
       }
-    }
-    final envelope = <String, dynamic>{
-      ...previousEnvelope,
-      ...codec.encode(project),
-    };
-    final legacyCenterId = project.legacyFields.containsKey('legacyCenterId')
-        ? project.legacyFields['legacyCenterId']
-        : existing.isNotEmpty
-            ? existing.single['legacy_center_id']
-            : null;
-    if (legacyCenterId is String) {
-      envelope['legacyCenterId'] = legacyCenterId;
-    }
-    await executor.runInsert(
-      '''INSERT INTO projects
-         (id, name, color_value, is_archived, legacy_center_id, legacy_payload_json)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           name = excluded.name,
-           color_value = excluded.color_value,
-           is_archived = excluded.is_archived,
-           legacy_center_id = excluded.legacy_center_id,
-           legacy_payload_json = excluded.legacy_payload_json''',
-      <Object?>[
-        project.id,
-        project.title,
-        project.colorValue,
-        project.isArchived ? 1 : 0,
-        legacyCenterId,
-        jsonEncode(envelope),
-      ],
-    );
+      final envelope = <String, dynamic>{
+        ...previousEnvelope,
+        ...codec.encode(project),
+      };
+      final legacyCenterId = project.legacyFields.containsKey('legacyCenterId')
+          ? project.legacyFields['legacyCenterId']
+          : existing.single['legacy_center_id'];
+      if (legacyCenterId is String) {
+        envelope['legacyCenterId'] = legacyCenterId;
+      }
+      await executor.runInsert(
+        '''INSERT INTO projects
+           (id, name, color_value, is_archived, legacy_center_id, legacy_payload_json)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             name = excluded.name,
+             color_value = excluded.color_value,
+             is_archived = excluded.is_archived,
+             legacy_center_id = excluded.legacy_center_id,
+             legacy_payload_json = excluded.legacy_payload_json''',
+        <Object?>[
+          project.id,
+          project.title,
+          project.colorValue,
+          project.isArchived ? 1 : 0,
+          legacyCenterId,
+          jsonEncode(envelope),
+        ],
+      );
     }
     if (project.itemIdsSpecified) {
-      final desiredTaskIds = project.itemIds.toSet();
-      if (desiredTaskIds.length != project.itemIds.length) {
-        throw ArgumentError('Duplicate Task id in Project ${project.id}.');
-      }
-      final existingRows = await executor.runSelect(
-        'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
-        <Object?>[project.id],
+      await _synchronizeProjectTaskMembership(executor, project);
+    }
+  }
+
+  Future<void> _synchronizeProjectTaskMembership(
+    QueryExecutor executor,
+    ProjectPlan project,
+  ) async {
+    final desiredTaskIds = project.itemIds.toSet();
+    if (desiredTaskIds.length != project.itemIds.length) {
+      throw ArgumentError('Duplicate Task id in Project ${project.id}.');
+    }
+
+    // Compare against the canonical direct assignment, not the legacy join
+    // table. Unresolved multi-membership evidence is deliberately left intact.
+    final activeRows = await executor.runSelect(
+      'SELECT id FROM tasks WHERE project_id = ? ORDER BY storage_ordinal, id',
+      <Object?>[project.id],
+    );
+    final activeTaskIds = activeRows.map((row) => row['id'] as String).toSet();
+
+    for (final taskId in activeTaskIds.difference(desiredTaskIds)) {
+      final memberships = await executor.runSelect(
+        'SELECT project_id FROM project_items WHERE task_id = ?',
+        <Object?>[taskId],
       );
-      final existingTaskIds = existingRows
-          .map((row) => row['task_id'] as String)
-          .toSet();
-
-      for (final taskId in existingTaskIds.difference(desiredTaskIds)) {
-        final taskRows = await executor.runSelect(
-          'SELECT project_id FROM tasks WHERE id = ?',
-          <Object?>[taskId],
-        );
-        if (taskRows.isEmpty) {
-          throw StateError('Project ${project.id} references missing Task $taskId.');
-        }
-        final memberships = await executor.runSelect(
-          'SELECT project_id FROM project_items WHERE task_id = ?',
-          <Object?>[taskId],
-        );
-        if (memberships.length > 1) {
-          throw StateError('Ambiguous historical Project membership for Task $taskId.');
-        }
-        final directProjectId = taskRows.single['project_id'] as String?;
-        if (directProjectId != null && directProjectId != project.id) {
-          throw StateError('Task $taskId is assigned to Project $directProjectId, not ${project.id}.');
-        }
-        await ProjectTaskMembershipSqlWriter.assign(
-          executor: executor,
-          taskId: taskId,
-          projectId: null,
-        );
+      if (memberships.length > 1) {
+        throw StateError('Ambiguous historical Project membership for Task $taskId.');
       }
+      await ProjectTaskMembershipSqlWriter.assign(
+        executor: executor,
+        taskId: taskId,
+        projectId: null,
+      );
+    }
 
-      for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
-        final taskId = project.itemIds[ordinal];
-        final taskRows = await executor.runSelect(
-          'SELECT project_id FROM tasks WHERE id = ?',
-          <Object?>[taskId],
-        );
-        if (taskRows.isEmpty) {
-          throw ArgumentError('Unknown Task in Project membership: $taskId');
-        }
-        final memberships = await executor.runSelect(
-          'SELECT project_id FROM project_items WHERE task_id = ?',
-          <Object?>[taskId],
-        );
-        if (memberships.length > 1) {
-          throw StateError('Ambiguous historical Project membership for Task $taskId.');
-        }
-        final directProjectId = taskRows.single['project_id'] as String?;
-        if (directProjectId != null && directProjectId != project.id) {
-          throw StateError('Task $taskId is already assigned to Project $directProjectId.');
-        }
-        if (memberships.isNotEmpty &&
-            memberships.single['project_id'] != project.id) {
-          throw StateError('Task $taskId has a conflicting legacy Project membership.');
-        }
-        await ProjectTaskMembershipSqlWriter.assign(
-          executor: executor,
-          taskId: taskId,
-          projectId: project.id,
-          ordinal: ordinal,
-        );
+    for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
+      final taskId = project.itemIds[ordinal];
+      final taskRows = await executor.runSelect(
+        'SELECT project_id FROM tasks WHERE id = ?',
+        <Object?>[taskId],
+      );
+      if (taskRows.isEmpty) {
+        throw ArgumentError('Unknown Task in Project membership: $taskId');
       }
+      final directProjectId = taskRows.single['project_id'] as String?;
+      final memberships = await executor.runSelect(
+        'SELECT project_id FROM project_items WHERE task_id = ?',
+        <Object?>[taskId],
+      );
+
+      if (memberships.length > 1) {
+        // If the canonical direct link already selects this Project, preserve
+        // the old conflicting rows as unresolved evidence rather than rewriting
+        // them during an unrelated Project metadata edit.
+        if (directProjectId == project.id) continue;
+        throw StateError('Ambiguous historical Project membership for Task $taskId.');
+      }
+      if (directProjectId != null && directProjectId != project.id) {
+        throw StateError('Task $taskId is already assigned to Project $directProjectId.');
+      }
+      if (memberships.isNotEmpty &&
+          memberships.single['project_id'] != project.id) {
+        throw StateError('Task $taskId has a conflicting legacy Project membership.');
+      }
+      await ProjectTaskMembershipSqlWriter.assign(
+        executor: executor,
+        taskId: taskId,
+        projectId: project.id,
+        ordinal: ordinal,
+      );
     }
   }
 
