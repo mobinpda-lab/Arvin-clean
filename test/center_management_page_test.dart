@@ -57,6 +57,18 @@ void main() {
   }
 
 
+
+
+  Future<void> pumpCenterFrames(WidgetTester tester) async {
+    // Center pages keep framework tickers (including text cursor/ink effects)
+    // alive. pumpAndSettle waits for every ticker and can therefore hang even
+    // after the async page/storage work has completed. Advance a bounded window
+    // long enough for route/dialog transitions without requiring global idle.
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<T> pumpFuture<T>(
     WidgetTester tester,
     Future<T> Function() operation,
@@ -130,7 +142,7 @@ void main() {
       timeout: const Duration(seconds: 20),
       operation: 'Center page did not report load completion',
     );
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
   }
 
   test('concurrent CenterStore reads share one initialization path', () async {
@@ -183,10 +195,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('center-row-center-a')).last);
     debugPrintSynchronously('CENTER_CASE_STAGE=center_row_tapped');
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.byTooltip('عملیات مرکز').first);
     debugPrintSynchronously('CENTER_CASE_STAGE=actions_opened');
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('ویرایش').last);
     debugPrintSynchronously('CENTER_CASE_STAGE=edit_opened');
     // The edit dialog autofocuses its TextField; do not wait for the cursor
@@ -195,7 +207,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'مرکز الف ویرایش');
     await tester.tap(find.text('ذخیره').last);
     debugPrintSynchronously('CENTER_CASE_STAGE=save_tapped');
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(find.text('مرکز الف ویرایش'), findsOneWidget);
     debugPrintSynchronously('CENTER_CASE_STAGE=assertions_complete');
@@ -212,15 +224,15 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField).last, 'مرکز تازه');
     await tester.tap(find.text('ذخیره').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     expect(find.text('مرکز تازه'), findsOneWidget);
 
     await tester.tap(find.byTooltip('عملیات مرکز').first);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('بایگانی').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('بایگانی').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(find.text('مرکز تازه'), findsNothing);
     final loadedCenters = await pumpFuture(tester, () => centers.load());
@@ -230,15 +242,15 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('center-archived-filter')));
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     expect(find.text('مرکز تازه'), findsOneWidget);
 
     await tester.tap(find.byTooltip('عملیات مرکز').first);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('بازیابی').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('بازیابی').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(
       await pumpFuture(tester, () => centers.load(includeArchived: false)),
@@ -254,12 +266,12 @@ void main() {
     await pumpPage(tester);
 
     await tester.tap(find.byTooltip('عملیات مرکز').first);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('حذف').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     expect(find.text('حذف مرکز'), findsOneWidget);
     await tester.tap(find.text('حذف').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(await pumpFuture(tester, () => centers.findById('center-delete')), isNull);
     expect(find.text('مرکز قابل حذف'), findsNothing);
@@ -277,11 +289,11 @@ void main() {
     await pumpPage(tester);
 
     await tester.tap(find.byTooltip('عملیات مرکز').first);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('حذف').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.text('حذف').last);
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(
       find.textContaining('به 1 پروژه و 0 کار متصل است'),
@@ -310,7 +322,7 @@ void main() {
     expect(find.text('فعال • 0 پروژه'), findsOneWidget);
 
     await tester.tap(find.text('مرکز الف'));
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(find.text('پروژه‌های مرتبط (1)'), findsOneWidget);
     expect(find.text('پروژه الف'), findsOneWidget);
@@ -324,14 +336,14 @@ void main() {
     await pumpPage(tester);
 
     await tester.tap(find.text('مرکز الف'));
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
     await tester.tap(find.byKey(const ValueKey('center-edit-project-links')));
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(find.text('پروژه‌های «مرکز الف»'), findsOneWidget);
     await tester.tap(find.text('پروژه الف'));
     await tester.tap(find.text('ذخیره ارتباط‌ها'));
-    await tester.pumpAndSettle();
+    await pumpCenterFrames(tester);
 
     expect(
       await pumpFuture(tester, () => centers.projectIdsForCenter('center-a')),

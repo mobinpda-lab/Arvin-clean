@@ -175,7 +175,7 @@ void main() {
       },
     ));
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byKey(const Key('plaintext_backup_warning')), findsOneWidget);
     expect(
@@ -192,7 +192,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('create_backup_button')));
     await _pumpUntilComplete(tester, backupComplete, operation: 'Plaintext backup');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(service.writeCount, 1);
     expect(service.lastEncryptionPassphrase, isNull);
@@ -212,12 +212,12 @@ void main() {
       if (!directoryLoaded.isCompleted) directoryLoaded.complete();
     }));
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const Key('create_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.enterText(
       find.byKey(const Key('backup_passphrase_field')),
@@ -244,7 +244,7 @@ void main() {
     // The backup action starts in tester.runAsync, so TaskStorageLock captures
     // a real async zone; wait for its completion signal before settling frames.
     await _pumpUntilComplete(tester, backupComplete, operation: 'Encrypted backup');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(service.writeCount, 1);
     expect(service.lastEncryptionPassphrase, 'secret-123');
@@ -270,7 +270,7 @@ void main() {
       ),
     );
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('پوشه انتخاب شده است'), findsOneWidget);
 
     final encryptionTile = find.byKey(const Key('backup_encryption_toggle'));
@@ -278,7 +278,7 @@ void main() {
     await tester.tap(
       find.descendant(of: encryptionTile, matching: find.byType(Switch)),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(
       tester.widget<SwitchListTile>(encryptionTile).value,
       isTrue,
@@ -292,7 +292,7 @@ void main() {
     await tester.ensureVisible(createBackupButton);
     // ensureVisible updates the scroll position; pump the new layout before
     // calculating the gesture's hit-test location.
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(tester.widget<FilledButton>(createBackupButton).onPressed, isNotNull);
     expect(
       createBackupButton.hitTestable(),
@@ -311,10 +311,10 @@ void main() {
       timeout: const Duration(seconds: 2),
       operation: 'Encrypted backup passphrase dialog',
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byKey(const Key('backup_passphrase_cancel')), findsOneWidget);
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(loadCount, 0);
     expect(service.writeCount, 0);
@@ -339,7 +339,7 @@ void main() {
         replaceTasks: (_) async => replaceCount += 1,
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
     await tester.pump();
@@ -358,7 +358,7 @@ void main() {
     expect(replaceCount, 0);
 
     await tester.tap(find.byKey(const Key('restore_confirm_cancel')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(replaceCount, 0);
     expect(find.text('اطلاعات با موفقیت بازیابی شد'), findsNothing);
@@ -391,10 +391,10 @@ void main() {
         },
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const Key('restore_encrypted_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(
       find.byKey(const Key('restore_passphrase_field')),
       'restore-secret',
@@ -411,7 +411,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
     await _pumpUntilComplete(tester, restoreComplete, operation: 'Encrypted restore');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(replaceCount, 1);
     expect(replaced, hasLength(2));
@@ -432,16 +432,16 @@ void main() {
         replaceTasks: (_) async => replaceCount += 1,
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const Key('restore_encrypted_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(
       find.byKey(const Key('restore_passphrase_field')),
       'wrong-secret',
     );
     await tester.tap(find.byKey(const Key('restore_passphrase_confirm')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(service.readCount, 1);
     expect(service.lastReadPassphrase, 'wrong-secret');
@@ -473,10 +473,10 @@ void main() {
         },
       ));
       await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('create_backup_button')));
       await _pumpUntilComplete(tester, backupComplete, operation: 'Project backup');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final projects = service.lastPayload?['projects'] as List<dynamic>?;
       expect(projects, hasLength(1));
@@ -555,13 +555,13 @@ void main() {
           },
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await _pumpUntilComplete(tester, restoreComplete, operation: 'Restore rollback');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       expect(localTasks.single['id'], 'old-task');
       final categoriesAfterRollback = await _pumpFuture(tester, () => TaskStore().loadCategories());
@@ -612,13 +612,13 @@ void main() {
           if (!restoreComplete.isCompleted) restoreComplete.complete();
         },
       ));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await _pumpUntilComplete(tester, restoreComplete, operation: 'Modern Project restore');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final projects = await _pumpFuture(tester, () => ProjectStore().load());
       expect(projects.map((project) => project.id), ['restored-project']);
@@ -655,13 +655,13 @@ void main() {
           if (!restoreComplete.isCompleted) restoreComplete.complete();
         },
       ));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await _pumpUntilComplete(tester, restoreComplete, operation: 'Legacy Project restore');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final projects = await _pumpFuture(tester, () => ProjectStore().load());
       expect(projects.map((project) => project.id), ['local-project']);
@@ -688,12 +688,12 @@ void main() {
       },
     ));
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const Key('create_backup_button')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(
       find.byKey(const Key('backup_passphrase_field')),
       'memory-only-secret',
@@ -704,7 +704,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('backup_passphrase_confirm')));
     await _pumpUntilComplete(tester, backupComplete, operation: 'Passphrase backup');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys(), <String>{ArvinBackupManager.directoryKey});

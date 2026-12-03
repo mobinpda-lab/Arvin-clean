@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/flutter_async_cleanup.dart';
+import 'support/async_page_harness.dart';
 
 Future<T> _pumpStorage<T>(
   WidgetTester tester,
@@ -49,8 +50,7 @@ void main() {
       (tester) async {
     _installStorageRunner(tester);
     await _pumpStorage(tester, TaskStore.resetTestDatabase);
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpHome(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byKey(const ValueKey('home-menu')), findsOneWidget);
     expect(find.byTooltip('پشتیبان'), findsNothing);
@@ -66,8 +66,7 @@ void main() {
   testWidgets('Home uses the canonical header identity block', (tester) async {
     _installStorageRunner(tester);
     await _pumpStorage(tester, TaskStore.resetTestDatabase);
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpHome(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byType(AppBar), findsNothing);
     expect(find.byKey(const ValueKey('home-bismillah')), findsOneWidget);
@@ -92,8 +91,7 @@ void main() {
       'arvin.tasks': '[{"id":"compact-task","title":"کار جمع‌وجور"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpHome(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final task = find.byKey(const ValueKey('compact-task'));
     final taskCard = find.descendant(of: task, matching: find.byType(Padding)).first;
@@ -135,8 +133,7 @@ void main() {
       'arvin.tasks': '[{"id":"normal-task","title":"کار عادی"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpHome(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byKey(const ValueKey('home-canonical-add')), findsOneWidget);
     expect(find.text('تاریخ‌گذشته'), findsOneWidget);
@@ -156,8 +153,7 @@ void main() {
           '[{"id":"archive-me","title":"برای بایگانی"},{"id":"trash-me","title":"برای حذف"}]',
     });
 
-    await tester.pumpWidget(const ArvinApp());
-    await _pumpHome(tester);
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final dismissibles =
         tester.widgetList<Dismissible>(find.byType(Dismissible)).toList();

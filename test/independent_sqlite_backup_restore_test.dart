@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:arvin/backup_manager.dart';
@@ -144,6 +145,17 @@ void main() {
         'category': 'پروژه مستقل',
         'tags': <String>['پشتیبان'],
         'checklist': <String>['مرحله اول', 'مرحله دوم'],
+        'occurrenceHistory': <String, dynamic>{
+          '2026-11-20T08:00:00.000Z': <String, dynamic>{
+            'status': 'completed',
+            'completionDate': null,
+            'result': null,
+            'futureOccurrenceField': <String, dynamic>{'revision': 9, 'kept': true},
+          },
+        },
+        'checklistOccurrences': <String, dynamic>{
+          '2026-11-20T08:00:00.000Z': <String>['مرحله اول انجام شد', 'مرحله دوم باقی است'],
+        },
         'notebookKind': null,
         'templateTaskId': null,
         'focusDate': null,
@@ -317,6 +329,42 @@ void main() {
         expect(restored.extensionData['futureTaskField'], {'retained': true, 'revision': 4});
         expect(restored.people.map((person) => person.id), <String>[personId]);
         expect(restored.categoryId, taskCategory.id);
+
+        expect(
+          restored.occurrenceHistory['2026-11-20T08:00:00.000Z'],
+          <String, dynamic>{
+            'status': 'completed',
+            'completionDate': null,
+            'result': null,
+            'futureOccurrenceField': <String, dynamic>{'revision': 9, 'kept': true},
+          },
+        );
+        expect(
+          restored.checklistOccurrences['2026-11-20T08:00:00.000Z'],
+          <String>['مرحله اول انجام شد', 'مرحله دوم باقی است'],
+        );
+        final occurrenceRows = await databaseB.runSelect(
+          'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
+          <Object?>[taskId, '2026-11-20T08:00:00.000Z'],
+        );
+        expect(occurrenceRows, hasLength(1));
+        expect(
+          jsonDecode(occurrenceRows.single['state_json'] as String),
+          restored.occurrenceHistory['2026-11-20T08:00:00.000Z'],
+        );
+        final occurrenceChecklistRows = await databaseB.runSelect(
+          '''SELECT item_ordinal, value FROM task_occurrence_checklist_items
+             WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal''',
+          <Object?>[taskId, '2026-11-20T08:00:00.000Z'],
+        );
+        expect(
+          occurrenceChecklistRows.map((row) => row['value']).toList(),
+          <String>['مرحله اول انجام شد', 'مرحله دوم باقی است'],
+        );
+        expect(
+          occurrenceChecklistRows.map((row) => row['item_ordinal']).toList(),
+          <int>[0, 1],
+        );
 
         // Compare the complete canonical Task envelope, not only selected
         // fields, so unknown/nullable/model-owned data cannot silently drift.

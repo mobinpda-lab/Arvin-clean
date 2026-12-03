@@ -2,11 +2,20 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:arvin/main.dart';
 import 'package:arvin/services/app_settings_service.dart';
-import 'package:arvin/services/task_store.dart';
+import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
+
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 void main() {
   test('Swipe action labels retain Persian wording while retired action stays unavailable', () {
@@ -14,11 +23,6 @@ void main() {
     expect(source, contains("TaskSwipeAction.complete => 'انجام‌شدن'"));
     expect(source, contains("TaskSwipeAction.convertToFollowUp => 'ثبت پیگیری'"));
     expect(source, contains('where((action) => action != TaskSwipeAction.convertToFollowUp)'));
-  });
-
-  setUp(() async {
-    await TaskStore.resetTestDatabase();
-    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets('RTL physical right swipe uses the configured right action',
@@ -30,32 +34,24 @@ void main() {
       swipeLeftAction: TaskSwipeAction.trash,
     );
 
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"rtl-right","title":"حرکت به راست"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isTrue);
     expect(find.text('حرکت به راست'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'بایگانی'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حرکت به راست'), findsOneWidget);
   });
@@ -71,25 +67,17 @@ void main() {
       swipeLeftAction: TaskSwipeAction.none,
     );
 
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks':
           '[{"id":"move-today","title":"$taskTitle","dueDate":"2026-09-20T10:00:00.000Z"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text(taskTitle), findsOneWidget);
@@ -105,32 +93,24 @@ void main() {
       swipeLeftAction: TaskSwipeAction.trash,
     );
 
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"rtl-left","title":"حرکت به چپ"}]',
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.startToEnd);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isTrue);
     expect(find.text('حرکت به چپ'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'سطل زباله'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حرکت به چپ'), findsOneWidget);
   });
@@ -146,22 +126,14 @@ void main() {
       swipeRightAction: TaskSwipeAction.convertToFollowUp,
       swipeLeftAction: TaskSwipeAction.none,
     );
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"$taskId","title":"$taskTitle"}]',
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text('ثبت پیگیری'), findsNothing);
@@ -185,22 +157,14 @@ void main() {
       swipeRightAction: TaskSwipeAction.none,
       swipeLeftAction: TaskSwipeAction.convertToFollowUp,
     );
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"$taskId","title":"$taskTitle"}]',
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(settings: settings),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpHomePageAndWaitForLoad(tester, settings: settings);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.startToEnd);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text('ثبت پیگیری'), findsNothing);

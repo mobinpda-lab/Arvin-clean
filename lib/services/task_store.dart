@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/person_reference.dart';
 import '../models/task.dart';
 import 'g1_drift_schema.dart';
+import 'g1_occurrence_mirror_v1_migration.dart';
 import 'sql_task_migration_writer.dart';
 import 'task_storage_lock.dart';
 import 'project_task_membership_sql_writer.dart';
@@ -559,6 +560,8 @@ class TaskStore {
     await _seedCategoryCatalog(executor);
     if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
       await G1DriftSchema.migrateTaskPeople(executor);
+      // G1DriftSchema.install already reconciles the Occurrence mirror for
+      // every newly opened executor. Do not rebuild it a second time here.
       return;
     }
 
@@ -573,6 +576,10 @@ class TaskStore {
     // once more to include its newly inserted Task category values.
     await _seedCategoryCatalog(executor);
     await G1DriftSchema.markLegacyMigrationComplete(executor);
+    await const G1OccurrenceMirrorV1Migration().migrate(
+      executor,
+      forceRebuild: true,
+    );
   }
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
@@ -1047,6 +1054,31 @@ class TaskStore {
         'INSERT INTO task_tags (task_id, tag_id, ordinal) VALUES (?, ?, ?)',
         <Object?>[task.id, tagId, ordinal],
       );
+    }
+
+    // Dual-write normalized Occurrence rows while the JSON Task envelope
+    // remains the authoritative compatibility source. The enclosing TaskStore
+    // transaction makes this write atomic with the Task and its other relations.
+    final occurrenceKeys = <String>{
+      ...task.occurrenceHistory.keys,
+      ...task.checklistOccurrences.keys,
+    }.toList()..sort();
+    for (final occurrenceKey in occurrenceKeys) {
+      final state = task.occurrenceHistory[occurrenceKey] ?? const <String, dynamic>{};
+      await executor.runInsert(
+        '''INSERT INTO task_occurrences (task_id, occurrence_key, state_json)
+           VALUES (?, ?, ?)''',
+        <Object?>[task.id, occurrenceKey, jsonEncode(state)],
+      );
+      final checklistValues = task.checklistOccurrences[occurrenceKey] ?? const <String>[];
+      for (var itemOrdinal = 0; itemOrdinal < checklistValues.length; itemOrdinal++) {
+        await executor.runInsert(
+          '''INSERT INTO task_occurrence_checklist_items
+             (task_id, occurrence_key, item_ordinal, value)
+             VALUES (?, ?, ?, ?)''',
+          <Object?>[task.id, occurrenceKey, itemOrdinal, checklistValues[itemOrdinal]],
+        );
+      }
     }
   }
 
