@@ -31,6 +31,43 @@ void main() {
   );
 
   testWidgets(
+    'waitForRealAsync resumes widget continuations between serialized storage operations',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final completed = Completer<void>();
+      var completedOperations = 0;
+
+      Future<void> startWidgetAsyncFlow() async {
+        await TaskStorageLock.synchronized<void>(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        completedOperations++;
+
+        await TaskStorageLock.synchronized<void>(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        completedOperations++;
+        completed.complete();
+      }
+
+      unawaited(startWidgetAsyncFlow());
+
+      await waitForRealAsync(
+        tester,
+        completed.future,
+        timeout: const Duration(seconds: 2),
+        operation: 'Widget continuation after sequential storage handoffs',
+      );
+
+      expect(completedOperations, 2);
+    },
+  );
+
+  testWidgets(
     'TaskStorageLock does not re-enter runAsync from synchronous completion listeners',
     (tester) async {
       var completionListenerActive = false;
