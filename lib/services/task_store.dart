@@ -810,10 +810,9 @@ class TaskStore {
 
     await executor.runCustom('BEGIN');
     try {
-      // ProjectStore is the sole writer of project_items. TaskStore replaces
-      // Task rows in this transaction, so defer FK checks until COMMIT:
-      // unchanged IDs can be reinserted without touching the membership table;
-      // omitting a still-linked Task fails the commit and rolls back the rewrite.
+      // ProjectTaskMembershipSqlWriter is the shared writer for the direct
+      // Task.project_id and its compatibility membership row. Defer FK checks
+      // while Task rows are replaced, then reconcile only changed assignments.
       await executor.runCustom('PRAGMA defer_foreign_keys = ON');
       // Keep unknown legacy fields when an existing SQL Task is rewritten.
       // Read them before deleting the task rows; otherwise _canonicalEnvelope

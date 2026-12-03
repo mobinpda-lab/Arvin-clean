@@ -513,8 +513,7 @@ class ProjectStore {
     );
     if (existing.isEmpty) {
       await _insertProject(executor, project);
-      return;
-    }
+    } else {
     Map<String, dynamic> previousEnvelope = <String, dynamic>{};
     if (existing.isNotEmpty) {
       final raw = existing.single['legacy_payload_json'];
@@ -557,6 +556,7 @@ class ProjectStore {
         jsonEncode(envelope),
       ],
     );
+    }
     if (project.itemIdsSpecified) {
       final desiredTaskIds = project.itemIds.toSet();
       if (desiredTaskIds.length != project.itemIds.length) {
