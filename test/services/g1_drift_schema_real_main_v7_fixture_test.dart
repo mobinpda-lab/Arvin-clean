@@ -134,13 +134,14 @@ void main() {
       NativeDatabase? database;
       try {
         SharedPreferences.setMockInitialValues(<String, Object>{});
-        database = await _copyMainV7Fixture(directory, 'stage.sqlite');
-        await database.ensureOpen(const _MainV7FixtureSchema());
-        final original = await _captureLegacySnapshot(database);
+        final db = await _copyMainV7Fixture(directory, 'stage.sqlite');
+        database = db;
+        await db.ensureOpen(const _MainV7FixtureSchema());
+        final original = await _captureLegacySnapshot(db);
 
         await expectLater(
           const G1MainV7ToV8Migration().migrate(
-            database,
+            db,
             failureInjector: (stage) {
               if (stage == 'after_v7_to_v8_schema') {
                 throw StateError('injected Main v7→v8 stage failure');
@@ -151,23 +152,23 @@ void main() {
         );
 
         expect(
-          await database.runSelect(
+          await db.runSelect(
             'SELECT value FROM arvin_storage_meta WHERE key = ?',
             const [G1MainV7ToV8Migration.markerKey],
           ),
           isEmpty,
           reason: 'A failed v7→v8 transaction must not publish its marker.',
         );
-        await _expectLegacySnapshotPreserved(database, original);
+        await _expectLegacySnapshotPreserved(db, original);
 
-        await const G1MainV7ToV8Migration().migrate(database);
-        final v8Marker = await database.runSelect(
+        await const G1MainV7ToV8Migration().migrate(db);
+        final v8Marker = await db.runSelect(
           'SELECT value FROM arvin_storage_meta WHERE key = ?',
           const [G1MainV7ToV8Migration.markerKey],
         );
         expect(v8Marker.single['value'], '8');
 
-        final centersBeforeV9 = await database.runSelect(
+        final centersBeforeV9 = await db.runSelect(
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'centers'",
           const [],
         );
@@ -177,23 +178,23 @@ void main() {
           reason: 'Center hierarchy belongs to the subsequent v8→v9 stage.',
         );
 
-        final v8Snapshot = await _captureLegacySnapshot(database);
-        await const G1MainV7ToV8Migration().migrate(database);
-        await _expectLegacySnapshotPreserved(database, v8Snapshot);
+        final v8Snapshot = await _captureLegacySnapshot(db);
+        await const G1MainV7ToV8Migration().migrate(db);
+        await _expectLegacySnapshotPreserved(db, v8Snapshot);
 
-        await G1DriftSchema.install(database);
-        final v9Marker = await database.runSelect(
+        await G1DriftSchema.install(db);
+        final v9Marker = await db.runSelect(
           'SELECT value FROM arvin_storage_meta WHERE key = ?',
           const ['rev10_hierarchy_schema_version'],
         );
         expect(v9Marker.single['value'], '9');
         expect(
-          (await database.runSelect('PRAGMA integrity_check', const []))
+          (await db.runSelect('PRAGMA integrity_check', const []))
               .single.values.first,
           'ok',
         );
         expect(
-          await database.runSelect('PRAGMA foreign_key_check', const []),
+          await db.runSelect('PRAGMA foreign_key_check', const []),
           isEmpty,
         );
       } finally {
