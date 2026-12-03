@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,9 +45,13 @@ void main() {
       final first = TaskStorageLock.synchronized<int>(() async => 41);
       final second = first.then((value) {
         completionListenerActive = true;
-        final queued = TaskStorageLock.synchronized<int>(() async => value + 1);
-        completionListenerActive = false;
-        return queued;
+        // The lock must defer its next Runner until after this completion
+        // callback unwinds. This earlier microtask clears the guard before a
+        // correctly deferred queue drain, but not before a synchronous drain.
+        Zone.root.scheduleMicrotask(() {
+          completionListenerActive = false;
+        });
+        return TaskStorageLock.synchronized<int>(() async => value + 1);
       });
 
       final result = await waitForRealAsync(
