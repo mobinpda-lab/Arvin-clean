@@ -840,7 +840,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     )
                   : ListView(
                       key: const ValueKey('calendar-selected-day-list'),
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
                       children: [
                         if (selectedDailyContent != null) ...[
                           _DailyContentCard(
