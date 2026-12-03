@@ -2246,3 +2246,15 @@ All remediation is now tied to specific repository outputs, named CI workflows/a
 No duplicate issue or parallel migration runner is authorized. Every checkpoint must include exact SHA, commit paths, run/job IDs, artifact names, test result, data parity/rollback evidence, remaining blocker and acceptance state.
 
 At authoring: product acceptance NOT ACCEPTED; release NO-GO; Main read-only.
+
+
+## CURRENT LIVE CHECKPOINT — 2026-12-03 — candidate cd90754f81bece22ed9e95a70368fe5f63e09ee7
+
+- Repository: `mobinpda-lab/Arvin-clean`; canonical PR #3495; branch `recovery-02/main-based-integration`; Main `45e4202b03a434459e4c021a04efa7e8396359db` read-only.
+- At checkpoint start PR #3495 was OPEN / DRAFT / UNMERGED, 1,195 commits ahead, 440 changed files. This documentation batch advances HEAD; refetch PR and runs after the final docs commit. No Main write, merge, release or deployment.
+- **Home filter correction:** live `lib/main.dart` has five RTL filters Time, Center, Project, Category, Tags. Center has state, search, active chip, no-Center option, apply/clear and actual Task-projection predicate. Existing `test/home/home_filter_contract_test.dart` covers five time groups, multi-Center OR + multi-Tag OR + cross-dimension AND, clear, no-Center and Center search. The older 2026-11-19 source report claiming Center absent is stale and explicitly superseded by this source audit. `HomeGroupingService` also returns five time groups.
+- Exact candidate Build run `47136655555`: Analyze job `144360534849` SUCCESS; test-1 job `144360534975` IN_PROGRESS; test-0, test-2, test-3, test-4, test-5 and APK jobs queued. Device Smoke `47136655748`, COMMAND 20-E `47136655738`, Calendar Provider `47136655765`, Governance `47136655763`, Follow-up Persistence `47136655441` remain non-terminal / no PASS observed. Re-run all gates after this docs commit on the resulting exact SHA.
+- Signing remediation is implemented in source/workflow but production secrets are not available to the connector and no real signing run has proven the certificate; official release signing remains BLOCKED pending protected GitHub Actions Secrets and exact release verification.
+- Entity implementation is mixed: Task/Project/Center/Category/Tag/FollowUp/Reminder/Calendar/Notebook/Reports/Next Action/Backup paths exist to varying degrees; full lifecycle, migration, relationship parity and independent restore acceptance remain open. No entity is declared fully accepted solely from source presence.
+- Issue #2102 OPEN; PR #1901 OPEN / UNMERGED. The 1,195-commit compare range still requires full unique-commit and dependency review.
+- Product acceptance NOT ACCEPTED. Release NO-GO.
