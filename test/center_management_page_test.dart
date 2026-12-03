@@ -68,7 +68,8 @@ void main() {
         timeout: const Duration(seconds: 20),
         operation: 'Center database operation',
       );
-      await tester.pump();
+      // The storage Runner owns runAsync until its completion handoff unwinds.
+      // Do not start a guarded WidgetTester frame from this continuation.
       return value;
     } on TimeoutException {
       debugPrint('CENTER_STORAGE_TRACE_BEGIN');
@@ -100,7 +101,7 @@ void main() {
         timeout: const Duration(seconds: 20),
         operation: 'Center database operation',
       );
-      await tester.pump();
+      // Frame advancement belongs to the widget test after this Future returns.
     } on TimeoutException {
       debugPrint('CENTER_STORAGE_TRACE_BEGIN');
       for (final line in _storageTraceWriter.lines.take(40)) {

@@ -28,7 +28,8 @@ Future<T> _pumpStorage<T>(
     timeout: const Duration(seconds: 20),
     operation: 'Canonical calendar test storage operation',
   );
-  await tester.pump();
+  // Do not pump while the storage Runner's runAsync handoff is unwinding.
+  // The caller owns any UI frame advancement after this Future completes.
   return value;
 }
 

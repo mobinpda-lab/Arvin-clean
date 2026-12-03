@@ -92,8 +92,8 @@ Future<void> _runAsyncAction(
   WidgetTester tester,
   Future<void> Function() action,
 ) async {
-  // The storage Runner owns tester.runAsync; pump FakeAsync until the lock
-  // publishes its completion after Runner release.
+  // The storage Runner owns tester.runAsync. Await its completion signal
+  // without pumping the FakeAsync binding during the Runner handoff.
   await waitForRealAsync(
     tester,
     TaskStorageLock.synchronized<void>(
@@ -114,7 +114,7 @@ Future<T> _pumpFuture<T>(
     timeout: const Duration(seconds: 20),
     operation: 'Backup database operation',
   );
-  await tester.pump();
+  // The caller advances frames after the storage Runner has fully released.
   return value;
 }
 
@@ -128,7 +128,7 @@ Future<void> _pumpFutureVoid(
     timeout: const Duration(seconds: 20),
     operation: 'Backup database operation',
   );
-  await tester.pump();
+  // The caller advances frames after the storage Runner has fully released.
 }
 
 Future<void> _pumpUntilComplete(
