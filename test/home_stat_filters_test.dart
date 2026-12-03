@@ -3,6 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -14,7 +24,7 @@ void main() {
 
   testWidgets('Home exposes the four final grouping controls', (tester) async {
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('زمان'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
@@ -35,7 +45,7 @@ void main() {
   testWidgets('Home notification remains physically left of menu in RTL',
       (tester) async {
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final notificationCenter = tester.getCenter(
       find.byKey(const ValueKey('home-notifications')),
@@ -53,7 +63,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('بسم الله الرحمن الرحیم'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-canonical-search')), findsOneWidget);
@@ -68,25 +78,25 @@ void main() {
   testWidgets('Home grouping does not mutate canonical task storage',
       (tester) async {
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString('arvin.tasks');
 
     await tester.tap(find.text('دسته'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(prefs.getString('arvin.tasks'), before);
   });
   testWidgets('Home time filter exposes precise date and time range controls',
       (tester) async {
     await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('زمان'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final sheetScrollable = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(find.text('از تاریخ'), 300, scrollable: sheetScrollable);
