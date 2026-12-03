@@ -72,6 +72,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
 ) async {
+  var countedAsActiveRunner = false;
   try {
     // Do not count a runner as active while it is waiting for the current
     // FakeAsync pump to unwind. waitForRealAsync must remain free to pump the
@@ -84,6 +85,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
     }
 
     _activeFlutterAsyncRunners++;
+    countedAsActiveRunner = true;
     await tester.runAsync<void>(() async {
       await work();
     });
@@ -93,6 +95,10 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
       Error.throwWithStackTrace(exception, StackTrace.current);
     }
   } finally {
-    _activeFlutterAsyncRunners--;
+    // A runner waiting for the active FakeAsync pump never incremented the
+    // counter, so it must not decrement another runner's ownership here.
+    if (countedAsActiveRunner) {
+      _activeFlutterAsyncRunners--;
+    }
   }
 }
