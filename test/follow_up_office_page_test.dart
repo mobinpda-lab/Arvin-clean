@@ -10,6 +10,16 @@ import 'package:arvin/follow_up_office_page.dart';
 import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/follow_up.dart';
 
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   setUp(() async {
     await TaskStore.resetTestDatabase();
@@ -26,7 +36,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('دفتر پیگیری'), findsOneWidget);
     expect(find.text('ثبت پیگیری'), findsOneWidget);
@@ -47,16 +57,16 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'تماس با مشتری');
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ دریافت شد');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -84,10 +94,10 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'پیام ارسال شد');
     await tester.tap(find.text('منتظر پاسخ دیگران'));
     await tester.pump();
@@ -99,7 +109,7 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(const ValueKey('follow-up-entry-result'))).enabled, isFalse);
 
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -130,22 +140,22 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('انتخاب کار'), findsOneWidget);
     expect(find.text('کار اول'), findsOneWidget);
     expect(find.text('کار دوم'), findsOneWidget);
 
     await tester.tap(find.text('کار دوم'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'پیگیری کار دوم');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final first = Map<String, dynamic>.from(tasks[0] as Map);
@@ -216,14 +226,14 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار منتظر'), findsOneWidget);
     expect(find.text('کار پاسخ‌گرفته'), findsNWidgets(2));
     expect(find.text('کار منتظر فارسی'), findsOneWidget);
 
     await tester.tap(find.byTooltip('فقط منتظر پاسخ'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار منتظر'), findsOneWidget);
     expect(find.text('کار منتظر فارسی'), findsOneWidget);
@@ -291,7 +301,7 @@ void main() {
     });
 
     await tester.pumpWidget(const MaterialApp(home: FollowUpOfficePage()));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byTooltip('فقط پیگیری‌های موعدرسیده'), findsNothing);
     expect(find.text('کار موعدرسیده'), findsOneWidget);
@@ -324,11 +334,11 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('تماس اولیه'), findsOneWidget);
     await tester.tap(find.byTooltip('ویرایش پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
     expect(find.text('ویرایش پیگیری'), findsOneWidget);
@@ -343,7 +353,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'تماس ویرایش‌شده');
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ نهایی');
     await tapVisible(tester, 'ذخیره تغییرات');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -377,13 +387,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'نباید ذخیره شود');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(
       find.text('ثبت پیگیری انجام نشد؛ دوباره تلاش کنید'),
@@ -406,7 +416,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await tester.pump();
