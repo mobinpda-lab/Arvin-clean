@@ -61,12 +61,16 @@ class ProjectStore {
   }
 
   Future<void> _initialize(QueryExecutor executor) async {
-    await arvinTraceOperation<void>(
-      'project_store.initialize.schema_install',
-      () => TaskStorageLock.synchronized<void>(
+    // Enter the storage Runner before starting the outer trace span.
+    // In widget tests, tracing START in the caller's FakeAsync zone before
+    // TaskStorageLock invokes its real-async Runner can stall initialization
+    // before the schema-install callback is reached.
+    await TaskStorageLock.synchronized<void>(
+      () => arvinTraceOperation<void>(
+        'project_store.initialize.schema_install',
         () => G1DriftSchema.install(executor),
-        operationName: 'project_store.schema_install',
       ),
+      operationName: 'project_store.schema_install',
     );
     // Tasks own the referenced identity. Initialize them in their own lock
     // operation before the Project migration lock is acquired.
