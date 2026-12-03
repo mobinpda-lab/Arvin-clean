@@ -32,7 +32,7 @@ void main() {
         id: 'project-1',
         title: 'کاری',
         colorValue: 0xFF2F80ED,
-        itemIds: const ['task-1', 'task-2'],
+        itemIds: const ['task-2', 'task-1'],
       ),
     ];
 
@@ -43,7 +43,7 @@ void main() {
     expect(restored.single.id, 'project-1');
     expect(restored.single.title, 'کاری');
     expect(restored.single.colorValue, 0xFF2F80ED);
-    expect(restored.single.itemIds, ['task-1', 'task-2']);
+    expect(restored.single.itemIds, ['task-2', 'task-1']);
     expect(
       (await taskStore.load()).map((task) => task.projectId).toList(),
       ['project-1', 'project-1'],
@@ -53,7 +53,7 @@ void main() {
         'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
         const <Object?>['project-1'],
       ).then((rows) => rows.map((row) => row['task_id']).toList()),
-      ['task-1', 'task-2'],
+      ['task-2', 'task-1'],
     );
   });
 

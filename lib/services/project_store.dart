@@ -214,8 +214,15 @@ class ProjectStore {
       final result = <ProjectPlan>[];
       for (final row in rows) {
         final itemRows = await executor.runSelect(
-          'SELECT id FROM tasks WHERE project_id = ? ORDER BY storage_ordinal, id',
-          <Object?>[row['id']],
+          '''SELECT tasks.id
+             FROM tasks
+             LEFT JOIN project_items
+               ON project_items.task_id = tasks.id
+              AND project_items.project_id = ?
+             WHERE tasks.project_id = ?
+             ORDER BY COALESCE(project_items.ordinal, tasks.storage_ordinal),
+                      tasks.storage_ordinal, tasks.id''',
+          <Object?>[row['id'], row['id']],
         );
         // Hydrate the complete REV10 graph from its normalized relations.
         // These are read projections only: CenterStore and ProjectCategoryStore
