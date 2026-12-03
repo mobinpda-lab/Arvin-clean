@@ -559,7 +559,8 @@ class TaskStore {
     await _seedCategoryCatalog(executor);
     if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
       await G1DriftSchema.migrateTaskPeople(executor);
-      await const G1OccurrenceMirrorV1Migration().migrate(executor);
+      // G1DriftSchema.install already reconciles the Occurrence mirror for
+      // every newly opened executor. Do not rebuild it a second time here.
       return;
     }
 
