@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/main.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/task.dart';
@@ -18,10 +17,14 @@ void main() {
     final tomorrow = today.add(const Duration(days: 1));
     final future = today.add(const Duration(days: 4));
     final past = today.subtract(const Duration(days: 1));
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('arvin.tasks',
-      '[{"id":"past","title":"گذشته","dueDate":"${past.toIso8601String()}"},{"id":"completed-past","title":"گذشته تکمیل‌شده","dueDate":"${past.toIso8601String()}","completed":true},{"id":"today","title":"امروز","dueDate":"${today.toIso8601String()}"},{"id":"tomorrow","title":"کار فردا","dueDate":"${tomorrow.toIso8601String()}"},{"id":"future","title":"آینده","dueDate":"${future.toIso8601String()}"},{"id":"none","title":"بی‌زمان"}]');
+    await TaskStore().save(<Task>[
+      Task(id: 'past', title: 'گذشته', dueDate: past),
+      Task(id: 'completed-past', title: 'گذشته تکمیل‌شده', dueDate: past, completed: true),
+      Task(id: 'today', title: 'امروز', dueDate: today),
+      Task(id: 'tomorrow', title: 'کار فردا', dueDate: tomorrow),
+      Task(id: 'future', title: 'آینده', dueDate: future),
+      Task(id: 'none', title: 'بی‌زمان'),
+    ]);
 
     await tester.pumpWidget(const ArvinApp());
     await tester.pumpAndSettle();
@@ -93,15 +96,12 @@ void main() {
   testWidgets('Home multi-tag selection is OR within Tags and excludes unmatched tasks', (tester) async {
     await TaskStore.resetTestDatabase();
     addTearDown(() => TaskStore.resetTestDatabase());
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'arvin.tasks',
-      '[{"id":"tag-first","title":"فقط برچسب اول","tags":["برچسب اول"]},'
-      '{"id":"tag-second","title":"فقط برچسب دوم","tags":["برچسب دوم"]},'
-      '{"id":"tag-both","title":"هر دو برچسب","tags":["برچسب اول","برچسب دوم"]},'
-      '{"id":"tag-other","title":"برچسب نامرتبط","tags":["برچسب دیگر"]}]',
-    );
+    await TaskStore().save(<Task>[
+      Task(id: 'tag-first', title: 'فقط برچسب اول', tags: const <String>['برچسب اول']),
+      Task(id: 'tag-second', title: 'فقط برچسب دوم', tags: const <String>['برچسب دوم']),
+      Task(id: 'tag-both', title: 'هر دو برچسب', tags: const <String>['برچسب اول', 'برچسب دوم']),
+      Task(id: 'tag-other', title: 'برچسب نامرتبط', tags: const <String>['برچسب دیگر']),
+    ]);
 
     await tester.pumpWidget(const ArvinApp());
     await tester.pumpAndSettle();
