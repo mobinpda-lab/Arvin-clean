@@ -281,19 +281,28 @@ class TaskStorageLock {
     final work = entry.zone.run(entry.run);
 
     void completeEntry() {
-      // Publish caller completion only after the Runner Future and this queue
-      // entry have fully settled. This prevents cleanup from re-entering a
-      // still-owned native async runner.
-      _running = false;
-      entry.complete();
-      _drain();
+      // Keep the queue owned while synchronous Completer listeners run.
+      // A listener may enqueue the next storage operation immediately; if
+      // _running is cleared first, _drain can re-enter WidgetTester's runAsync
+      // before this completion stack has unwound.
+      try {
+        entry.complete();
+      } finally {
+        _running = false;
+        _drain();
+      }
     }
 
     void failEntry(Object error, StackTrace stackTrace) {
-      _running = false;
-      entry.fail(error, stackTrace);
-      entry.complete();
-      _drain();
+      // Match the success path: synchronous failure listeners must not start
+      // another runner re-entrantly while this queue entry is completing.
+      try {
+        entry.fail(error, stackTrace);
+        entry.complete();
+      } finally {
+        _running = false;
+        _drain();
+      }
     }
 
     if (entry.synchronousCompletionForTesting) {
