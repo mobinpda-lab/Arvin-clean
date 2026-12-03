@@ -240,19 +240,19 @@ class G1MainV7ToV8Migration {
     final missing = <String>[];
     for (final entry in requiredColumns.entries) {
       final rows = await executor.runSelect(
-        "PRAGMA table_info('\${entry.key}')",
+        "PRAGMA table_info('${entry.key}')",
         const [],
       );
       final present = rows.map((row) => row['name'] as String).toSet();
       for (final column in entry.value) {
         if (!present.contains(column)) {
-          missing.add('\${entry.key}.\$column');
+          missing.add('${entry.key}.$column');
         }
       }
     }
     if (missing.isNotEmpty) {
       throw StateError(
-        'G1 v8 base schema validation failed; missing: \${missing.join(', ')}',
+        'G1 v8 base schema validation failed; missing: ${missing.join(', ')}',
       );
     }
   }
@@ -278,7 +278,7 @@ class G1MainV7ToV8Migration {
       G1Rev10HierarchyV9Migration.markerKey,
     );
     if (hierarchyMarker != null) {
-      if (hierarchyMarker != '\${G1Rev10HierarchyV9Migration.targetSchemaVersion}') {
+      if (hierarchyMarker != '${G1Rev10HierarchyV9Migration.targetSchemaVersion}') {
         throw StateError('Unexpected existing hierarchy marker: $hierarchyMarker');
       }
       await _validateV8(executor);
