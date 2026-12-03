@@ -387,16 +387,19 @@ void main() {
   testWidgets('failed independent Reminder write is surfaced without requesting sync', (tester) async {
     _installStorageRunner(tester);
     await _pumpStorage(tester, TaskStore.resetTestDatabase);
-    final tasks = await _seedConflictTasks(tester, persist: false);
-    SharedPreferences.setMockInitialValues({
-      'arvin.tasks': '[]',
-      'arvin.calendar.externalLinks': jsonEncode(_conflictLinks()),
-    });
+    // Persist canonical Tasks first; the failure must occur at the real SQL
+    // write boundary, not because the UI is holding an unpersisted fixture.
+    final tasks = await _seedConflictTasks(tester);
+    await _pumpStorage(tester, () => TaskStore.sharedTestExecutor.runCustom(
+      "CREATE TRIGGER fail_reminder_task_write BEFORE DELETE ON tasks "
+      "BEGIN SELECT RAISE(ABORT, 'injected reminder persistence failure'); END",
+    ));
     await _mockCalendarProvider(events: _providerConflictEvents());
     var syncCalls = 0;
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
+        onRefreshTasks: () => TaskStore().load(),
         onRetryCalendarSync: () async { syncCalls++; },
       ),
     ));
@@ -411,6 +414,8 @@ void main() {
     await _pumpRouteTransition(tester);
     expect(find.text('تغییر یادآور یا همگام‌سازی انجام نشد؛ وضعیت تقویم را بررسی کنید.'), findsOneWidget);
     expect(syncCalls, 0);
+    final persisted = await _pumpStorage(tester, () => TaskStore().load());
+    expect(persisted.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, _conflictWhen());
   });
 
   testWidgets('next action opens canonical ranked suggestion page',
