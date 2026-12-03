@@ -84,11 +84,11 @@ void main() {
       // Do not start a guarded WidgetTester frame from this continuation.
       return value;
     } on TimeoutException {
-      debugPrint('CENTER_STORAGE_TRACE_BEGIN');
+      debugPrintSynchronously('CENTER_STORAGE_TRACE_BEGIN');
       for (final line in _storageTraceWriter.lines.take(40)) {
-        debugPrint(line);
+        debugPrintSynchronously(line);
       }
-      debugPrint('CENTER_STORAGE_TRACE_END');
+      debugPrintSynchronously('CENTER_STORAGE_TRACE_END');
       rethrow;
     }
   }
@@ -115,11 +115,11 @@ void main() {
       );
       // Frame advancement belongs to the widget test after this Future returns.
     } on TimeoutException {
-      debugPrint('CENTER_STORAGE_TRACE_BEGIN');
+      debugPrintSynchronously('CENTER_STORAGE_TRACE_BEGIN');
       for (final line in _storageTraceWriter.lines.take(40)) {
-        debugPrint(line);
+        debugPrintSynchronously(line);
       }
-      debugPrint('CENTER_STORAGE_TRACE_END');
+      debugPrintSynchronously('CENTER_STORAGE_TRACE_END');
       rethrow;
     }
   }
