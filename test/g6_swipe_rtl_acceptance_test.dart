@@ -8,6 +8,16 @@ import 'package:arvin/main.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/services/task_store.dart';
 
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   test('Swipe action labels retain Persian wording while retired action stays unavailable', () {
     final source = File('lib/settings_page.dart').readAsStringSync();
@@ -42,20 +52,20 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isTrue);
     expect(find.text('حرکت به راست'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'بایگانی'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حرکت به راست'), findsOneWidget);
   });
@@ -84,12 +94,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text(taskTitle), findsOneWidget);
@@ -117,20 +127,20 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final result =
         await dismissible.confirmDismiss!(DismissDirection.startToEnd);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isTrue);
     expect(find.text('حرکت به چپ'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'سطل زباله'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حرکت به چپ'), findsOneWidget);
   });
@@ -157,11 +167,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text('ثبت پیگیری'), findsNothing);
@@ -196,11 +206,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible).first);
     final result = await dismissible.confirmDismiss!(DismissDirection.startToEnd);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isFalse);
     expect(find.text('ثبت پیگیری'), findsNothing);
