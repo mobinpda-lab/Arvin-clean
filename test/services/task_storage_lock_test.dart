@@ -5,12 +5,45 @@ import 'package:arvin/services/arvin_async_trace.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:drift/native.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/flutter_async_cleanup.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'TaskStore load enters the real-async storage runner before starting trace',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final database = NativeDatabase.memory();
+      final store = TaskStore(executor: database);
+      final loaded = await waitForRealAsync(
+        tester,
+        store.load(),
+        timeout: const Duration(seconds: 20),
+        operation: 'TaskStore.load must complete through the native storage runner',
+      );
+      expect(loaded, isEmpty);
+
+      await waitForRealAsync(
+        tester,
+        TaskStorageLock.synchronized<void>(
+          () => database.close(),
+          operationName: 'task_store.test_close',
+        ),
+        timeout: const Duration(seconds: 20),
+        operation: 'TaskStore test database must close cleanly',
+      );
+    },
+  );
 
   test('uses the requested operation name in storage trace events', () async {
     final writer = _FailingTraceWriter(
