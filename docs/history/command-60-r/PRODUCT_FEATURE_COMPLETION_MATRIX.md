@@ -32,3 +32,12 @@ Acceptance requires create/view/edit/delete, close/reopen persistence, cross-ent
 - Settings text-size slider is present (12–24); do not report it as absent. Font-family picker remains absent and font authority is unresolved.
 - PersonDirectoryPage is present with CRUD flows; its delete-dialog test expected only the second sentence while the actual dialog includes a person-specific introduction. PR #3547 corrects the assertion to the full rendered copy; pending CI.
 - Primary navigation shared design tokens are in PR #3548; this does not complete feature behavior or redesign all pages.
+
+
+---
+
+## LIVE SOURCE RECONCILIATION — 2026-12-03
+
+The 2026-11-19 rows above are a historical baseline, not current source status. Current candidate `cd90754f81bece22ed9e95a70368fe5f63e09ee7` has a first-class Center model/store/management page and five Home filter dimensions. `lib/main.dart` wires Center selection/search/chips/no-Center/apply/clear into the actual Task projection. The Home contract test covers multi-Center OR, multi-Tag OR, AND across dimensions, clear and search. Reclassify Center/Home as **IMPLEMENTED IN SOURCE / ACCEPTANCE PENDING**, not “Center filter absent.”
+
+This does not accept all Center↔Project M2M or Project↔Category M2M store/backup/report consumers. Those relationship parity and restore gates remain open. Other entity rows remain provisional until current exact-SHA lifecycle, persistence, relation and restore evidence is recorded.
