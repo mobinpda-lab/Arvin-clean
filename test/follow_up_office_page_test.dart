@@ -2,13 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/services/task_store.dart';
 
 import 'package:arvin/follow_up_entry_page.dart';
 import 'package:arvin/follow_up_office_page.dart';
 import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/follow_up.dart';
+import 'support/canonical_sqlite_fixture.dart';
 
 
 
@@ -21,9 +21,6 @@ Future<void> _pumpStableFrames(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() async {
-    await TaskStore.resetTestDatabase();
-  });
   Future<void> tapVisible(WidgetTester tester, String label) async {
     final finder = find.text(label);
     await tester.ensureVisible(finder);
@@ -32,7 +29,7 @@ void main() {
   }
 
   testWidgets('shows dedicated follow-up office shell', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await setCanonicalSqliteFixture(<String, Object>{});
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
@@ -44,7 +41,7 @@ void main() {
 
   testWidgets('adds and persists a follow-up for the only task',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -81,7 +78,7 @@ void main() {
 
   testWidgets('marks a new follow-up as waiting and persists canonical token',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -122,7 +119,7 @@ void main() {
 
   testWidgets('selects one of multiple tasks and persists only to that task',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -172,7 +169,7 @@ void main() {
 
   testWidgets('waiting filter uses only each task latest follow-up result',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 'waiting',
@@ -242,7 +239,7 @@ void main() {
   });
 
   testWidgets('legacy Next Follow-up dates never create an automatic due filter', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 'due',
@@ -313,7 +310,7 @@ void main() {
 
   testWidgets('edits an existing follow-up without creating a duplicate',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -370,7 +367,7 @@ void main() {
 
   testWidgets('shows a retry message and keeps data unchanged on write error',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -412,7 +409,7 @@ void main() {
 
   testWidgets('asks the user to create a task when the list is empty',
       (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await setCanonicalSqliteFixture(<String, Object>{});
     await tester.pumpWidget(
       const MaterialApp(home: FollowUpOfficePage()),
     );
