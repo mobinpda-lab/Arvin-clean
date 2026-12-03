@@ -160,6 +160,40 @@ jobs:
           print(f'Android V2 audit passed: {activities[0]}')
           PY
 
+      - name: Configure official Android release signing
+        if: steps.release_state.outputs.already_released != 'true'
+        env:
+          ARVIN_ANDROID_KEYSTORE_BASE64: ${{ secrets.ARVIN_ANDROID_KEYSTORE_BASE64 }}
+          ARVIN_ANDROID_STORE_PASSWORD: ${{ secrets.ARVIN_ANDROID_STORE_PASSWORD }}
+          ARVIN_ANDROID_KEY_ALIAS: ${{ secrets.ARVIN_ANDROID_KEY_ALIAS }}
+          ARVIN_ANDROID_KEY_PASSWORD: ${{ secrets.ARVIN_ANDROID_KEY_PASSWORD }}
+          ARVIN_ANDROID_CERT_SHA256: ${{ secrets.ARVIN_ANDROID_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ARVIN_ANDROID_KEYSTORE_BASE64 ARVIN_ANDROID_STORE_PASSWORD ARVIN_ANDROID_KEY_ALIAS ARVIN_ANDROID_KEY_PASSWORD ARVIN_ANDROID_CERT_SHA256; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "RELEASE_SIGNING=BLOCKED missing GitHub Actions secret: $name" >&2
+              exit 1
+            fi
+          done
+          expected="$(printf '%s' "$ARVIN_ANDROID_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [[ ! "$expected" =~ ^[0-9A-F]{64}$ ]]; then
+            echo "RELEASE_SIGNING=BLOCKED certificate SHA-256 must contain exactly 64 hexadecimal characters" >&2
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/arvin-release-signing.jks"
+          printf '%s' "$ARVIN_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+          chmod 600 "$keystore"
+          {
+            echo "ARVIN_ANDROID_KEYSTORE_FILE=$keystore"
+            echo "ARVIN_ANDROID_STORE_PASSWORD=$ARVIN_ANDROID_STORE_PASSWORD"
+            echo "ARVIN_ANDROID_KEY_ALIAS=$ARVIN_ANDROID_KEY_ALIAS"
+            echo "ARVIN_ANDROID_KEY_PASSWORD=$ARVIN_ANDROID_KEY_PASSWORD"
+            echo "ARVIN_ANDROID_CERT_SHA256=$expected"
+          } >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING_INPUTS=CONFIGURED"
       - name: Test and build release APK from locked inputs
         if: steps.release_state.outputs.already_released != 'true'
         run: |
@@ -169,6 +203,16 @@ jobs:
           flutter analyze
           flutter test
           flutter build apk --release -t lib/main.dart
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          apksigner_path="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner_path"
+          "$apksigner_path" sign --ks "$ARVIN_ANDROID_KEYSTORE_FILE" --ks-key-alias "$ARVIN_ANDROID_KEY_ALIAS" --ks-pass env:ARVIN_ANDROID_STORE_PASSWORD --key-pass env:ARVIN_ANDROID_KEY_PASSWORD "$apk"
+          verify_output="$("$apksigner_path" verify --verbose --print-certs "$apk" 2>&1)"
+          printf '%s\n' "$verify_output"
+          actual_cert="$(printf '%s\n' "$verify_output" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test -n "$actual_cert"
+          test "$actual_cert" = "$ARVIN_ANDROID_CERT_SHA256"
+          echo "OFFICIAL_RELEASE_CERTIFICATE=VERIFIED"
           mkdir -p "$RELEASE_EVIDENCE"
           cp build/app/outputs/flutter-apk/app-release.apk "$RELEASE_EVIDENCE/arvin-${{ steps.release_state.outputs.app_version }}-build${{ steps.release_state.outputs.build_number }}.apk"
           sha256sum "$RELEASE_EVIDENCE/arvin-${{ steps.release_state.outputs.app_version }}-build${{ steps.release_state.outputs.build_number }}.apk" | tee "$RELEASE_EVIDENCE/artifact.sha256"
@@ -191,6 +235,8 @@ jobs:
           LOCKFILE=pubspec.lock
           BUILD_RESULT=success
           TEST_RESULT=success
+          SIGNING_STATUS=OFFICIAL_CERTIFICATE_VERIFIED
+          SIGNING_CERT_SHA256=$ARVIN_ANDROID_CERT_SHA256
           RELEASE_ARTIFACT=arvin-${{ steps.release_state.outputs.app_version }}-build${{ steps.release_state.outputs.build_number }}.apk
           APP_VERSION=${{ steps.release_state.outputs.app_version }}
           BUILD_NUMBER=${{ steps.release_state.outputs.build_number }}
