@@ -290,6 +290,24 @@ void main() {
       ).then((rows) => (rows.single['count'] as num).toInt()),
       2,
     );
+
+    // An explicit owner selection resolves the active assignment while the
+    // original conflicting Project IDs remain available in migration history.
+    await store.assignTaskMembership(
+      taskId: 'ambiguous-task',
+      projectId: 'legacy-a',
+    );
+    final resolved = await store.load();
+    expect(resolved.singleWhere((project) => project.id == 'legacy-a').itemIds,
+        ['ambiguous-task']);
+    expect(resolved.singleWhere((project) => project.id == 'legacy-b').itemIds,
+        isEmpty);
+    final exception = await database.runSelect(
+      "SELECT details_json FROM arvin_migration_exceptions WHERE entity_id = ? AND code = 'TASK_MULTIPLE_LEGACY_PROJECTS'",
+      const <Object?>['ambiguous-task'],
+    );
+    expect(exception, hasLength(1));
+    expect(exception.single['details_json'], contains('legacy-b'));
   });
 
   test('legacy project json migrates into SQL and stays canonical', () async {
