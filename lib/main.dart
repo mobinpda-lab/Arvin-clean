@@ -2636,7 +2636,9 @@ class _HomePageState extends State<HomePage> {
       selected: ArvinPrimaryDestination.more,
       onSelected: (destination) => _onPrimaryChildDestinationSelected(
         destination,
-        current: ArvinPrimaryDestination.more,
+        // The visible More destination must remain actionable even though
+        // Next Action is a subpage reached from More.
+        current: ArvinPrimaryDestination.nextAction,
       ),
       child: TaskNextActionPage(tasks: _searchSource),
     );
