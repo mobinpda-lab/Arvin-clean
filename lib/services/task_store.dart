@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -556,7 +557,7 @@ class TaskStore {
     // Test-only diagnostics: identify a stalled migration stage without
     // exposing task contents or adding production logging.
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      print('TASK_STORE_INIT_STAGE=$stage');
+      debugPrint('TASK_STORE_INIT_STAGE=$stage');
     }
   }
 
@@ -706,7 +707,7 @@ class TaskStore {
     // Test-only diagnostics: locate post-initialization SQL/decode stalls
     // without logging task identifiers or user content.
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      print('TASK_STORE_LOAD_STAGE=$stage');
+      debugPrint('TASK_STORE_LOAD_STAGE=$stage');
     }
   }
 
