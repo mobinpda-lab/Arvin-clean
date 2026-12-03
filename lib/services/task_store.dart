@@ -12,6 +12,7 @@ import '../models/task.dart';
 import 'g1_drift_schema.dart';
 import 'sql_task_migration_writer.dart';
 import 'task_storage_lock.dart';
+import 'project_task_membership_sql_writer.dart';
 import 'arvin_async_trace.dart';
 
 typedef TaskMutation<T> = T Function(List<Task> tasks);
@@ -909,6 +910,17 @@ class TaskStore {
           ],
         );
         await _writeRelations(executor, task);
+      }
+      for (final task in tasks) {
+        final previousProjectId =
+            existingAssignments[task.id]?['project_id'] as String?;
+        if (previousProjectId != task.projectId) {
+          await ProjectTaskMembershipSqlWriter.assign(
+            executor: executor,
+            taskId: task.id,
+            projectId: task.projectId,
+          );
+        }
       }
       await G1DriftSchema.migrateTaskPeople(executor);
       await executor.runCustom('COMMIT');

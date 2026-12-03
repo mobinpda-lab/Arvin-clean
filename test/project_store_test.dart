@@ -44,6 +44,17 @@ void main() {
     expect(restored.single.title, 'کاری');
     expect(restored.single.colorValue, 0xFF2F80ED);
     expect(restored.single.itemIds, ['task-1', 'task-2']);
+    expect(
+      (await taskStore.load()).map((task) => task.projectId).toList(),
+      ['project-1', 'project-1'],
+    );
+    expect(
+      await database.runSelect(
+        'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
+        const <Object?>['project-1'],
+      ).then((rows) => rows.map((row) => row['task_id']).toList()),
+      ['task-1', 'task-2'],
+    );
   });
 
   test('empty storage loads safely and clear removes project collection', () async {

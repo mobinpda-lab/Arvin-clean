@@ -9,6 +9,7 @@ import '../models/goal_project.dart';
 import 'g1_drift_schema.dart';
 import 'project_plan_codec.dart';
 import 'project_category_sql_writer.dart';
+import 'project_task_membership_sql_writer.dart';
 import 'task_store.dart';
 import 'task_storage_lock.dart';
 import 'arvin_async_trace.dart';
@@ -84,33 +85,122 @@ class ProjectStore {
           const [],
         ),
       );
-      if (marker.isNotEmpty && marker.single['value'] == '1') return;
-
-      final prefs = await arvinTraceOperation<SharedPreferences>(
-        'project_store.legacy_migration.preferences_load',
-        () => SharedPreferences.getInstance(),
-      );
-      final raw = prefs.getString(key);
-      if (raw != null && raw.trim().isNotEmpty) {
-        final projects = codec.decodeList(jsonDecode(raw));
-        await executor.runCustom('BEGIN');
-        try {
-          for (var ordinal = 0; ordinal < projects.length; ordinal++) {
-            await _insertProject(executor, projects[ordinal]);
+      if (marker.isEmpty || marker.single['value'] != '1') {
+        final prefs = await arvinTraceOperation<SharedPreferences>(
+          'project_store.legacy_migration.preferences_load',
+          () => SharedPreferences.getInstance(),
+        );
+        final raw = prefs.getString(key);
+        if (raw != null && raw.trim().isNotEmpty) {
+          final projects = codec.decodeList(jsonDecode(raw));
+          await executor.runCustom('BEGIN');
+          try {
+            for (var ordinal = 0; ordinal < projects.length; ordinal++) {
+              await _insertProject(executor, projects[ordinal]);
+            }
+            await executor.runCustom('COMMIT');
+          } catch (_) {
+            try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+            rethrow;
           }
-          await executor.runCustom('COMMIT');
-        } catch (_) {
-          try { await executor.runCustom('ROLLBACK'); } catch (_) {}
-          rethrow;
         }
-      }
 
-      await executor.runCustom(
-        "INSERT INTO arvin_storage_meta (key, value) VALUES ('legacy_projects_migrated', '1') "
-        "ON CONFLICT(key) DO UPDATE SET value = '1'",
-      );
+        await executor.runCustom(
+          "INSERT INTO arvin_storage_meta (key, value) VALUES ('legacy_projects_migrated', '1') "
+          "ON CONFLICT(key) DO UPDATE SET value = '1'",
+        );
+      }
+      await _reconcileLegacyTaskProjectMemberships(executor);
     }, operationName: 'project_store.legacy_migration'),
     );
+  }
+
+  Future<void> _reconcileLegacyTaskProjectMemberships(
+    QueryExecutor executor,
+  ) async {
+    const markerKey = 'project_task_membership_sync_v1';
+    final marker = await executor.runSelect(
+      'SELECT value FROM arvin_storage_meta WHERE key = ?',
+      <Object?>[markerKey],
+    );
+    if (marker.isNotEmpty) {
+      if (marker.single['value'] != '1') {
+        throw StateError('Unexpected Project membership repair marker.');
+      }
+      return;
+    }
+
+    await executor.runCustom('BEGIN');
+    try {
+      final rows = await executor.runSelect(
+        'SELECT task_id, project_id, ordinal FROM project_items ORDER BY task_id, ordinal',
+        const <Object?>[],
+      );
+      final byTask = <String, List<Map<String, Object?>>>{};
+      for (final row in rows) {
+        final taskId = row['task_id'] as String;
+        (byTask[taskId] ??= <Map<String, Object?>>[]).add(row);
+      }
+      for (final entry in byTask.entries) {
+        final taskId = entry.key;
+        final memberships = entry.value;
+        final taskRows = await executor.runSelect(
+          'SELECT project_id FROM tasks WHERE id = ?',
+          <Object?>[taskId],
+        );
+        if (taskRows.isEmpty) continue;
+        final directProjectId = taskRows.single['project_id'] as String?;
+        String? code;
+        Map<String, Object?> details = <String, Object?>{};
+        if (memberships.length > 1) {
+          code = 'TASK_MULTIPLE_LEGACY_PROJECTS';
+          details = <String, Object?>{
+            'projectIds': memberships.map((row) => row['project_id']).toList(),
+            'directProjectId': directProjectId,
+          };
+        } else {
+          final legacyProjectId = memberships.single['project_id'] as String;
+          if (directProjectId == null) {
+            await ProjectTaskMembershipSqlWriter.assign(
+              executor: executor,
+              taskId: taskId,
+              projectId: legacyProjectId,
+              ordinal: (memberships.single['ordinal'] as num).toInt(),
+            );
+          } else if (directProjectId != legacyProjectId) {
+            code = 'TASK_PROJECT_MEMBERSHIP_MISMATCH';
+            details = <String, Object?>{
+              'legacyProjectId': legacyProjectId,
+              'directProjectId': directProjectId,
+            };
+          }
+        }
+        if (code != null) {
+          await executor.runInsert(
+            '''INSERT OR IGNORE INTO arvin_migration_exceptions
+               (id, migration_key, entity_type, entity_id, code, details_json, created_at)
+               VALUES (?, ?, 'task', ?, ?, ?, ?)''',
+            <Object?>[
+              'project-membership-v1:$taskId:$code',
+              markerKey,
+              taskId,
+              code,
+              jsonEncode(details),
+              DateTime.now().toUtc().toIso8601String(),
+            ],
+          );
+        }
+      }
+      await executor.runInsert(
+        '''INSERT INTO arvin_storage_meta(key, value) VALUES (?, '1')
+           ON CONFLICT(key) DO UPDATE SET value = '1' ''',
+        <Object?>[markerKey],
+      );
+      await executor.runCustom('COMMIT');
+    } catch (_) {
+      try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+      rethrow;
+    }
   }
 
   Future<List<ProjectPlan>> load() async {
@@ -124,7 +214,7 @@ class ProjectStore {
       final result = <ProjectPlan>[];
       for (final row in rows) {
         final itemRows = await executor.runSelect(
-          'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
+          'SELECT id FROM tasks WHERE project_id = ? ORDER BY storage_ordinal, id',
           <Object?>[row['id']],
         );
         // Hydrate the complete REV10 graph from its normalized relations.
@@ -153,7 +243,7 @@ class ProjectStore {
           'title': row['name'],
           'colorValue': row['color_value'],
           'isArchived': (row['is_archived'] as num?)?.toInt() == 1,
-          'itemIds': itemRows.map((item) => item['task_id'] as String).toList(),
+          'itemIds': itemRows.map((item) => item['id'] as String).toList(),
         };
         final legacyCenterId = row['legacy_center_id'];
         if (legacyCenterId is String) {
@@ -297,20 +387,11 @@ class ProjectStore {
           }
         }
 
-        await executor.runDelete(
-          'DELETE FROM project_items WHERE task_id = ?',
-          <Object?>[normalizedTaskId],
+        await ProjectTaskMembershipSqlWriter.assign(
+          executor: executor,
+          taskId: normalizedTaskId,
+          projectId: projectId,
         );
-        await executor.runUpdate(
-          'UPDATE tasks SET project_id = ? WHERE id = ?',
-          <Object?>[projectId, normalizedTaskId],
-        );
-        if (projectId != null) {
-          await executor.runInsert(
-            'INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, 0)',
-            <Object?>[projectId, normalizedTaskId],
-          );
-        }
         await executor.runCustom('COMMIT');
       } catch (_) {
         try { await executor.runCustom('ROLLBACK'); } catch (_) {}
@@ -402,6 +483,7 @@ class ProjectStore {
     String projectId,
   ) async {
     for (final table in const <String>[
+      'tasks',
       'project_items',
       'center_projects',
       'project_categories',
@@ -476,20 +558,73 @@ class ProjectStore {
       ],
     );
     if (project.itemIdsSpecified) {
-      await executor.runDelete(
-        'DELETE FROM project_items WHERE project_id = ?',
+      final desiredTaskIds = project.itemIds.toSet();
+      if (desiredTaskIds.length != project.itemIds.length) {
+        throw ArgumentError('Duplicate Task id in Project ${project.id}.');
+      }
+      final existingRows = await executor.runSelect(
+        'SELECT task_id FROM project_items WHERE project_id = ? ORDER BY ordinal',
         <Object?>[project.id],
       );
-      final seenTaskIds = <String>{};
+      final existingTaskIds = existingRows
+          .map((row) => row['task_id'] as String)
+          .toSet();
+
+      for (final taskId in existingTaskIds.difference(desiredTaskIds)) {
+        final taskRows = await executor.runSelect(
+          'SELECT project_id FROM tasks WHERE id = ?',
+          <Object?>[taskId],
+        );
+        if (taskRows.isEmpty) {
+          throw StateError('Project ${project.id} references missing Task $taskId.');
+        }
+        final memberships = await executor.runSelect(
+          'SELECT project_id FROM project_items WHERE task_id = ?',
+          <Object?>[taskId],
+        );
+        if (memberships.length > 1) {
+          throw StateError('Ambiguous historical Project membership for Task $taskId.');
+        }
+        final directProjectId = taskRows.single['project_id'] as String?;
+        if (directProjectId != null && directProjectId != project.id) {
+          throw StateError('Task $taskId is assigned to Project $directProjectId, not ${project.id}.');
+        }
+        await ProjectTaskMembershipSqlWriter.assign(
+          executor: executor,
+          taskId: taskId,
+          projectId: null,
+        );
+      }
+
       for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
         final taskId = project.itemIds[ordinal];
-        if (!seenTaskIds.add(taskId)) {
-          throw ArgumentError('Duplicate Task id $taskId in Project ${project.id}.');
+        final taskRows = await executor.runSelect(
+          'SELECT project_id FROM tasks WHERE id = ?',
+          <Object?>[taskId],
+        );
+        if (taskRows.isEmpty) {
+          throw ArgumentError('Unknown Task in Project membership: $taskId');
         }
-        await executor.runInsert(
-          '''INSERT INTO project_items (project_id, task_id, ordinal)
-             VALUES (?, ?, ?)''',
-          <Object?>[project.id, taskId, ordinal],
+        final memberships = await executor.runSelect(
+          'SELECT project_id FROM project_items WHERE task_id = ?',
+          <Object?>[taskId],
+        );
+        if (memberships.length > 1) {
+          throw StateError('Ambiguous historical Project membership for Task $taskId.');
+        }
+        final directProjectId = taskRows.single['project_id'] as String?;
+        if (directProjectId != null && directProjectId != project.id) {
+          throw StateError('Task $taskId is already assigned to Project $directProjectId.');
+        }
+        if (memberships.isNotEmpty &&
+            memberships.single['project_id'] != project.id) {
+          throw StateError('Task $taskId has a conflicting legacy Project membership.');
+        }
+        await ProjectTaskMembershipSqlWriter.assign(
+          executor: executor,
+          taskId: taskId,
+          projectId: project.id,
+          ordinal: ordinal,
         );
       }
     }

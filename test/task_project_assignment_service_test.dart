@@ -56,6 +56,36 @@ void main() {
     expect(await service.projectIdForTask('task-1'), isNull);
   });
 
+  test('TaskStore direct assignment stays synchronized with Project membership', () async {
+    final projectStore = ProjectStore(executor: database);
+    final taskStore = TaskStore(executor: database);
+    await projectStore.save([ProjectPlan(id: 'project-a', title: 'الف')]);
+    await taskStore.save([Task(
+      id: 'task-direct',
+      title: 'کار مستقیم',
+      projectId: 'project-a',
+    )]);
+
+    expect((await projectStore.load()).single.itemIds, ['task-direct']);
+    expect(
+      await database.runSelect(
+        'SELECT project_id FROM project_items WHERE task_id = ?',
+        const <Object?>['task-direct'],
+      ).then((rows) => rows.single['project_id']),
+      'project-a',
+    );
+
+    await taskStore.save([Task(id: 'task-direct', title: 'کار مستقل')]);
+    expect((await projectStore.load()).single.itemIds, isEmpty);
+    expect(
+      await database.runSelect(
+        'SELECT COUNT(*) AS count FROM project_items WHERE task_id = ?',
+        const <Object?>['task-direct'],
+      ).then((rows) => (rows.single['count'] as num).toInt()),
+      0,
+    );
+  });
+
   test('createProject persists through the canonical ProjectStore boundary', () async {
     final store = ProjectStore(executor: database);
     final service = TaskProjectAssignmentService(store: store);
