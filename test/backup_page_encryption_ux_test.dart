@@ -131,6 +131,13 @@ Future<void> _pumpFutureVoid(
   // The caller advances frames after the storage Runner has fully released.
 }
 
+
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<void> _pumpUntilComplete(
   WidgetTester tester,
   Completer<void> completion, {
