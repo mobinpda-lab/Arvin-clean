@@ -121,55 +121,10 @@ class G1DriftSchema implements QueryExecutorUser {
     await executor.runCustom('PRAGMA foreign_keys = ON');
     await executor.runCustom('PRAGMA busy_timeout = 5000');
     await executor.runCustom('PRAGMA synchronous = NORMAL');
-    await executor.runCustom('BEGIN');
-    try {
-      for (final statement in _statements) {
-        await executor.runCustom(statement);
-      }
-      final taskColumns = await executor.runSelect("PRAGMA table_info('tasks')", const []);
-      if (!taskColumns.any((row) => row['name'] == 'storage_ordinal')) {
-        await executor.runCustom('ALTER TABLE tasks ADD COLUMN storage_ordinal INTEGER NOT NULL DEFAULT 0');
-      }
-      if (!taskColumns.any((row) => row['name'] == 'legacy_payload_json')) {
-        await executor.runCustom('ALTER TABLE tasks ADD COLUMN legacy_payload_json TEXT NULL');
-      }
-      if (!taskColumns.any((row) => row['name'] == 'completed_at')) {
-        await executor.runCustom('ALTER TABLE tasks ADD COLUMN completed_at TEXT NULL');
-      }
-      final followUpColumns = await executor.runSelect("PRAGMA table_info('follow_ups')", const []);
-      if (!followUpColumns.any((row) => row['name'] == 'title')) {
-        await executor.runCustom('ALTER TABLE follow_ups ADD COLUMN title TEXT NULL');
-      }
-      if (!followUpColumns.any((row) => row['name'] == 'waiting_for_response')) {
-        await executor.runCustom(
-          'ALTER TABLE follow_ups ADD COLUMN waiting_for_response INTEGER NOT NULL DEFAULT 0',
-        );
-      }
-      if (!followUpColumns.any((row) => row['name'] == 'extension_json')) {
-        await executor.runCustom('ALTER TABLE follow_ups ADD COLUMN extension_json TEXT NULL');
-      }
-      final projectColumns = await executor.runSelect("PRAGMA table_info('projects')", const []);
-      if (!projectColumns.any((row) => row['name'] == 'color_value')) {
-        await executor.runCustom('ALTER TABLE projects ADD COLUMN color_value INTEGER NOT NULL DEFAULT 4283059371');
-      }
-      if (!projectColumns.any((row) => row['name'] == 'is_archived')) {
-        await executor.runCustom('ALTER TABLE projects ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0');
-      }
-      if (!projectColumns.any((row) => row['name'] == 'legacy_payload_json')) {
-        await executor.runCustom('ALTER TABLE projects ADD COLUMN legacy_payload_json TEXT NULL');
-      }
-      await migrateTaskPeople(executor);
-      // Do not write PRAGMA user_version here. The canonical migration marker
-      // is arvin_storage_meta, and this install path can be reached by more
-      // than one SQLite connection (for example app + Android smoke tooling).
-      // A user_version write acquires a database-wide lock and can fail even
-      // though the schema itself is already installed. Schema DDL above is
-      // idempotent and the marker remains the canonical cutover boundary.
-      await executor.runCustom('COMMIT');
-    } catch (_) {
-      try { await executor.runCustom('ROLLBACK'); } catch (_) {}
-      rethrow;
-    }
+    await G1MainV7ToV8Migration().migrate(
+      executor,
+      failureInjector: failureInjector,
+    );
     await G1Rev10HierarchyV9Migration(failureInjector: failureInjector)
         .migrate(executor);
     await const G1PersonDirectoryExclusionV1Migration().migrate(executor);
@@ -231,5 +186,193 @@ class G1DriftSchema implements QueryExecutorUser {
       "INSERT INTO arvin_storage_meta (key, value) VALUES ('legacy_tasks_migrated', '1') "
       "ON CONFLICT(key) DO UPDATE SET value = '1'",
     );
+  }
+}
+
+
+/// Explicit, transactional base-schema migration from the protected Main v7
+/// database to the canonical REV10 v8 foundation. The v9 hierarchy migration
+/// runs only after this stage has committed and validated its marker.
+class G1MainV7ToV8Migration {
+  const G1MainV7ToV8Migration();
+
+  static const int sourceSchemaVersion = 7;
+  static const int targetSchemaVersion = 8;
+  static const String markerKey = 'g1_main_v7_to_v8_base_schema';
+
+  Future<String?> _readMarker(QueryExecutor executor, String key) async {
+    final metaTable = await executor.runSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'arvin_storage_meta'",
+      const [],
+    );
+    if (metaTable.isEmpty) return null;
+    final rows = await executor.runSelect(
+      'SELECT value FROM arvin_storage_meta WHERE key = ?',
+      <Object?>[key],
+    );
+    return rows.isEmpty ? null : rows.single['value']?.toString();
+  }
+
+  Future<void> _writeMarker(QueryExecutor executor) async {
+    await executor.runInsert(
+      '''INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value''',
+      <Object?>[markerKey, '$targetSchemaVersion'],
+    );
+  }
+
+  Future<void> _validateV8(QueryExecutor executor) async {
+    const requiredColumns = <String, List<String>>{
+      'tasks': <String>['id', 'storage_ordinal', 'legacy_payload_json', 'completed_at'],
+      'follow_ups': <String>['id', 'task_id', 'title', 'waiting_for_response', 'extension_json'],
+      'projects': <String>['id', 'color_value', 'is_archived', 'legacy_payload_json'],
+      'project_items': <String>['project_id', 'task_id', 'ordinal'],
+      'taxonomy_categories': <String>['name'],
+      'tags': <String>['id', 'name'],
+      'task_tags': <String>['task_id', 'tag_id', 'ordinal'],
+      'checklist_items': <String>['task_id', 'ordinal', 'value'],
+      'task_people': <String>['task_id', 'person_id', 'person_json', 'ordinal'],
+      'people': <String>['id', 'name', 'created_at', 'updated_at'],
+      'follow_up_people': <String>['follow_up_id', 'person_id', 'ordinal'],
+      'arvin_storage_meta': <String>['key', 'value'],
+    };
+
+    final missing = <String>[];
+    for (final entry in requiredColumns.entries) {
+      final rows = await executor.runSelect(
+        "PRAGMA table_info('\${entry.key}')",
+        const [],
+      );
+      final present = rows.map((row) => row['name'] as String).toSet();
+      for (final column in entry.value) {
+        if (!present.contains(column)) {
+          missing.add('\${entry.key}.\$column');
+        }
+      }
+    }
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'G1 v8 base schema validation failed; missing: \${missing.join(', ')}',
+      );
+    }
+  }
+
+  Future<void> migrate(
+    QueryExecutor executor, {
+    G1HierarchyFailureInjector? failureInjector,
+  }) async {
+    final existingMarker = await _readMarker(executor, markerKey);
+    if (existingMarker != null) {
+      if (existingMarker != '$targetSchemaVersion') {
+        throw StateError('Unexpected G1 v7→v8 marker: $existingMarker');
+      }
+      await _validateV8(executor);
+      return;
+    }
+
+    // Databases created by the previous canonical installer already committed
+    // v9, which necessarily ran after the same base-schema work. Validate that
+    // schema and backfill the new audit marker without replaying data updates.
+    final hierarchyMarker = await _readMarker(
+      executor,
+      G1Rev10HierarchyV9Migration.markerKey,
+    );
+    if (hierarchyMarker != null) {
+      if (hierarchyMarker != '\${G1Rev10HierarchyV9Migration.targetSchemaVersion}') {
+        throw StateError('Unexpected existing hierarchy marker: $hierarchyMarker');
+      }
+      await _validateV8(executor);
+      await executor.runCustom('BEGIN');
+      try {
+        await _writeMarker(executor);
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try {
+          await executor.runCustom('ROLLBACK');
+        } catch (_) {}
+        rethrow;
+      }
+      return;
+    }
+
+    await executor.runCustom('BEGIN');
+    try {
+      for (final statement in G1DriftSchema._statements) {
+        await executor.runCustom(statement);
+      }
+
+      final taskColumns = await executor.runSelect(
+        "PRAGMA table_info('tasks')",
+        const [],
+      );
+      if (!taskColumns.any((row) => row['name'] == 'storage_ordinal')) {
+        await executor.runCustom(
+          'ALTER TABLE tasks ADD COLUMN storage_ordinal INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+      if (!taskColumns.any((row) => row['name'] == 'legacy_payload_json')) {
+        await executor.runCustom(
+          'ALTER TABLE tasks ADD COLUMN legacy_payload_json TEXT NULL',
+        );
+      }
+      if (!taskColumns.any((row) => row['name'] == 'completed_at')) {
+        await executor.runCustom(
+          'ALTER TABLE tasks ADD COLUMN completed_at TEXT NULL',
+        );
+      }
+
+      final followUpColumns = await executor.runSelect(
+        "PRAGMA table_info('follow_ups')",
+        const [],
+      );
+      if (!followUpColumns.any((row) => row['name'] == 'title')) {
+        await executor.runCustom(
+          'ALTER TABLE follow_ups ADD COLUMN title TEXT NULL',
+        );
+      }
+      if (!followUpColumns.any((row) => row['name'] == 'waiting_for_response')) {
+        await executor.runCustom(
+          'ALTER TABLE follow_ups ADD COLUMN waiting_for_response INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+      if (!followUpColumns.any((row) => row['name'] == 'extension_json')) {
+        await executor.runCustom(
+          'ALTER TABLE follow_ups ADD COLUMN extension_json TEXT NULL',
+        );
+      }
+
+      final projectColumns = await executor.runSelect(
+        "PRAGMA table_info('projects')",
+        const [],
+      );
+      if (!projectColumns.any((row) => row['name'] == 'color_value')) {
+        await executor.runCustom(
+          'ALTER TABLE projects ADD COLUMN color_value INTEGER NOT NULL DEFAULT 4283059371',
+        );
+      }
+      if (!projectColumns.any((row) => row['name'] == 'is_archived')) {
+        await executor.runCustom(
+          'ALTER TABLE projects ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+      if (!projectColumns.any((row) => row['name'] == 'legacy_payload_json')) {
+        await executor.runCustom(
+          'ALTER TABLE projects ADD COLUMN legacy_payload_json TEXT NULL',
+        );
+      }
+
+      await G1DriftSchema.migrateTaskPeople(executor);
+      await _validateV8(executor);
+      if (failureInjector != null) {
+        await failureInjector('after_v7_to_v8_schema');
+      }
+      await _writeMarker(executor);
+      await executor.runCustom('COMMIT');
+    } catch (_) {
+      try {
+        await executor.runCustom('ROLLBACK');
+      } catch (_) {}
+      rethrow;
+    }
   }
 }
