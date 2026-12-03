@@ -576,6 +576,13 @@ class ProjectStore {
     final activeTaskIds = activeRows.map((row) => row['id'] as String).toSet();
 
     for (final taskId in activeTaskIds.difference(desiredTaskIds)) {
+      final taskRows = await executor.runSelect(
+        'SELECT center_id, category_id FROM tasks WHERE id = ?',
+        <Object?>[taskId],
+      );
+      if (taskRows.isEmpty) {
+        throw StateError('Project ${project.id} references missing Task $taskId.');
+      }
       final memberships = await executor.runSelect(
         'SELECT project_id FROM project_items WHERE task_id = ?',
         <Object?>[taskId],
@@ -583,6 +590,13 @@ class ProjectStore {
       if (memberships.length > 1) {
         throw StateError('Ambiguous historical Project membership for Task $taskId.');
       }
+      await _validateProjectTaskAssignmentEdges(
+        executor,
+        taskId: taskId,
+        projectId: null,
+        centerId: taskRows.single['center_id'] as String?,
+        categoryId: taskRows.single['category_id'] as String?,
+      );
       await ProjectTaskMembershipSqlWriter.assign(
         executor: executor,
         taskId: taskId,
@@ -593,7 +607,7 @@ class ProjectStore {
     for (var ordinal = 0; ordinal < project.itemIds.length; ordinal++) {
       final taskId = project.itemIds[ordinal];
       final taskRows = await executor.runSelect(
-        'SELECT project_id FROM tasks WHERE id = ?',
+        'SELECT project_id, center_id, category_id FROM tasks WHERE id = ?',
         <Object?>[taskId],
       );
       if (taskRows.isEmpty) {
@@ -615,6 +629,13 @@ class ProjectStore {
       if (directProjectId != null && directProjectId != project.id) {
         throw StateError('Task $taskId is already assigned to Project $directProjectId.');
       }
+      await _validateProjectTaskAssignmentEdges(
+        executor,
+        taskId: taskId,
+        projectId: project.id,
+        centerId: taskRows.single['center_id'] as String?,
+        categoryId: taskRows.single['category_id'] as String?,
+      );
       if (memberships.isNotEmpty &&
           memberships.single['project_id'] != project.id) {
         throw StateError('Task $taskId has a conflicting legacy Project membership.');
@@ -625,6 +646,52 @@ class ProjectStore {
         projectId: project.id,
         ordinal: ordinal,
       );
+    }
+  }
+
+  Future<void> _validateProjectTaskAssignmentEdges(
+    QueryExecutor executor, {
+    required String taskId,
+    required String? projectId,
+    required String? centerId,
+    required String? categoryId,
+  }) async {
+    if (projectId != null && centerId != null) {
+      final centerEdges = await executor.runSelect(
+        'SELECT 1 FROM center_projects WHERE center_id = ? AND project_id = ? LIMIT 1',
+        <Object?>[centerId, projectId],
+      );
+      if (centerEdges.isEmpty) {
+        throw StateError(
+          'Task $taskId cannot join Center $centerId to Project $projectId: the relationship does not exist.',
+        );
+      }
+    }
+    if (projectId != null && categoryId != null) {
+      final categoryEdges = await executor.runSelect(
+        'SELECT 1 FROM project_categories WHERE project_id = ? AND category_id = ? LIMIT 1',
+        <Object?>[projectId, categoryId],
+      );
+      if (categoryEdges.isEmpty) {
+        throw StateError(
+          'Task $taskId cannot join Project $projectId to Category $categoryId: the relationship does not exist.',
+        );
+      }
+    }
+    if (projectId == null && centerId != null && categoryId != null) {
+      final paths = await executor.runSelect(
+        '''SELECT 1
+           FROM center_projects cp
+           INNER JOIN project_categories pc ON pc.project_id = cp.project_id
+           WHERE cp.center_id = ? AND pc.category_id = ?
+           LIMIT 1''',
+        <Object?>[centerId, categoryId],
+      );
+      if (paths.isEmpty) {
+        throw StateError(
+          'Task $taskId cannot clear its Project while Center $centerId and Category $categoryId have no shared Project path.',
+        );
+      }
     }
   }
 
