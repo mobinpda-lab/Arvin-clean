@@ -1337,3 +1337,14 @@ The complete ordered queue, stable AUD IDs, existing Issue owners, deduplication
 - Rerun request for cancelled jobs was rejected by GitHub (HTTP 403: workflow run already running).
 - Source audit confirmed physical Main-v7 fixture and v7→v9 tests already exist. Their exact-head execution remains unverified; no duplicate implementation was added.
 - Next: trigger fresh exact-head Build/trace and COMMAND 20-E; inspect focused first failures; then continue DB-MIG-001, M2M, independent backup/restore, official signing and product acceptance. No production source/schema/data was changed.
+
+
+## 2026-12-03 — consolidated quality/signing and documentation correction
+
+Candidate before documentation sync: `cd90754f81bece22ed9e95a70368fe5f63e09ee7`.
+
+- Repaired four confirmed analyzer/test blockers found in COMMAND 20-E logs: missing Backup test frame helper, missing TaskStore import, malformed Home fixture map, and unused Home regression import.
+- Removed Android Release's Debug-signing fallback. Internal PR Release APK is explicitly unsigned and named `release-unsigned`. Manual Release Closure now requires official protected signing inputs and verifies the configured certificate SHA-256 before release evidence is accepted.
+- Exact candidate Build Analyze job `144360534849` SUCCESS. Test-1 `144360534975` IN_PROGRESS; remaining quality shards/APKs queued. Other exact-candidate workflow runs have no terminal PASS at last poll.
+- Corrected stale Home documentation: source contains all five filter dimensions and Center's actual projection predicate. Current test source covers Center search, no-Center, clear, multi-Center OR and Center+Tag AND-across-dimensions. No exact-SHA test PASS is claimed.
+- Main remains read-only; PR #3495 remains the only active development path. Issue #2102 and PR #1901 remain open. No merge/release.
