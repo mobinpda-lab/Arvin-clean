@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/services/app_settings_service.dart';
+import 'package:arvin/services/task_store.dart';
 import 'support/canonical_sqlite_fixture.dart';
 import 'support/async_page_harness.dart';
 
