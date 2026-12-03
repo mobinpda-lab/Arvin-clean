@@ -28,7 +28,8 @@ Future<T> _pumpStorage<T>(
     timeout: const Duration(seconds: 20),
     operation: 'Canonical calendar test storage operation',
   );
-  await tester.pump();
+  // The storage runner's cleanup handshake already pumps when required.
+  // Avoid a second guarded pump racing that handshake.
   return value;
 }
 
