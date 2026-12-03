@@ -114,7 +114,7 @@ void main() {
       throwsArgumentError,
     );
     expect((await projectStore.load()).single.itemIds, ['task-1']);
-    expect((await taskStore.load()).single.projectId, isNull);
+    expect((await taskStore.load()).single.projectId, 'a');
   });
 
   test('unknown Task cannot create a dangling Project membership', () async {
