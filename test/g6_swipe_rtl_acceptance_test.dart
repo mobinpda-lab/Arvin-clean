@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/main.dart';
 import 'package:arvin/services/app_settings_service.dart';
-import 'package:arvin/services/task_store.dart';
 import 'support/canonical_sqlite_fixture.dart';
 
 
@@ -24,11 +23,6 @@ void main() {
     expect(source, contains("TaskSwipeAction.complete => 'انجام‌شدن'"));
     expect(source, contains("TaskSwipeAction.convertToFollowUp => 'ثبت پیگیری'"));
     expect(source, contains('where((action) => action != TaskSwipeAction.convertToFollowUp)'));
-  });
-
-  setUp(() async {
-    await TaskStore.resetTestDatabase();
-    await setCanonicalSqliteFixture({});
   });
 
   testWidgets('RTL physical right swipe uses the configured right action',
