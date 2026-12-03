@@ -1,7 +1,7 @@
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'support/canonical_sqlite_fixture.dart';
 import 'support/async_page_harness.dart';
 
 
@@ -19,7 +19,7 @@ void main() {
 
   testWidgets('font size preference scales explicit text across the real app shell',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.settings.fontSize': 20.0,
     });
 
@@ -58,7 +58,7 @@ void main() {
   });
 
   testWidgets('saved dark theme is applied by the real app shell', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.settings.themeMode': 'dark',
     });
 
@@ -69,7 +69,7 @@ void main() {
   });
 
   testWidgets('Home keeps legacy task actions out of the primary surface', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks':
           '[{"id":"home-canonical","title":"کار قابل نمایش"}]',
     });
@@ -84,7 +84,7 @@ void main() {
   });
 
   testWidgets('Home More opens canonical Settings page', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    await setCanonicalSqliteFixture({});
 
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
@@ -118,7 +118,7 @@ void main() {
 
   testWidgets('Home keeps user-visible dates Jalali when legacy preference is off',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.settings.usePersianDate': false,
       'arvin.tasks':
           '[{"id":"dated-off","title":"کار شمسی اجباری","followUpEnabled":true,"followUpDate":"2026-08-26T10:00:00.000","dueDate":"2026-08-26T12:00:00.000"}]',
@@ -133,7 +133,7 @@ void main() {
 
   testWidgets('Persian date preference changes real Home follow-up rendering',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.settings.usePersianDate': true,
       'arvin.tasks':
           '[{"id":"dated","title":"کار تاریخ‌دار","followUpEnabled":true,"followUpDate":"2026-08-26T10:00:00.000"}]',

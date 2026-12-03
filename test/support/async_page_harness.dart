@@ -38,7 +38,15 @@ Future<void> pumpArvinAppAndWaitForHomeLoad(WidgetTester tester) async {
       },
     ),
   );
-  await _waitForLoad(tester, loaded, 'Arvin Home SQLite load');
+  await tester.runAsync<void>(() async {
+    await Future.wait<void>(<Future<void>>[
+      loaded.future,
+      AppSettingsService().load().then<void>((_) {}),
+    ]).timeout(_pageLoadWatchdog);
+  });
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 Future<void> pumpHomePageAndWaitForLoad(
