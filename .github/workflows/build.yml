@@ -27,7 +27,7 @@ jobs:
   quality:
     # Draft PRs are valid product work and must receive real quality/build evidence.
     # Bound a stuck Flutter test process; individual test/watchdog limits remain unchanged.
-    timeout-minutes: 30
+    timeout-minutes: 20
     # Test execution is sharded across independent runners to reduce wall-clock time
     # without reducing coverage: every test shard is required by the quality gate.
     runs-on: ubuntu-latest
@@ -92,7 +92,7 @@ jobs:
       - name: Test
         id: test
         if: startsWith(matrix.lane, 'test-')
-        timeout-minutes: 30
+        timeout-minutes: 15
         env:
           SHARD_INDEX: ${{ fromJSON(matrix.lane == 'test-0' && '0' || matrix.lane == 'test-1' && '1' || matrix.lane == 'test-2' && '2' || matrix.lane == 'test-3' && '3' || matrix.lane == 'test-4' && '4' || '5') }}
           ARVIN_MISSION_ID: 178-R
@@ -222,7 +222,7 @@ jobs:
   trace-evidence:
     name: trace JSONL evidence
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       FLUTTER_VERSION: '3.47.0'
       TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha != '' && inputs.target_sha || github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
@@ -252,7 +252,7 @@ jobs:
         run: bash .github/scripts/test-trace-workflow-aggregation.sh
       - name: Run independent JSONL trace tests
         id: trace_tests
-        timeout-minutes: 30
+        timeout-minutes: 15
         run: bash .github/scripts/trace-workflow-aggregate.sh
       - name: Write artifact metadata without fabricating Trace JSONL
         if: ${{ always() }}
