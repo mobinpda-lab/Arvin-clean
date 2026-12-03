@@ -702,17 +702,32 @@ class TaskStore {
     }
   }
 
+  void _logLoadStage(String stage) {
+    // Test-only diagnostics: locate post-initialization SQL/decode stalls
+    // without logging task identifiers or user content.
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      print('TASK_STORE_LOAD_STAGE=$stage');
+    }
+  }
+
   Future<List<Task>> _loadUnlocked() async {
+    _logLoadStage('START');
     final executor = _database;
     await arvinTraceFuture('task.store.ensure_ready', _ensureReady());
+    _logLoadStage('ENSURE_READY_COMPLETED');
+    _logLoadStage('TASK_SELECT_STARTED');
     final rows = await executor.runSelect(
       'SELECT * FROM tasks ORDER BY storage_ordinal, id',
       const [],
     );
+    _logLoadStage('TASK_SELECT_COMPLETED:count=${rows.length}');
     final tasks = <Task>[];
-    for (final row in rows) {
-      tasks.add(await _decodeTask(executor, row));
+    for (var index = 0; index < rows.length; index++) {
+      _logLoadStage('TASK_DECODE_STARTED:index=$index');
+      tasks.add(await _decodeTask(executor, rows[index]));
+      _logLoadStage('TASK_DECODE_COMPLETED:index=$index');
     }
+    _logLoadStage('COMPLETED:count=${tasks.length}');
     return tasks;
   }
 
