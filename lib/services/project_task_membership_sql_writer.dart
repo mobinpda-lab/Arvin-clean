@@ -42,5 +42,16 @@ class ProjectTaskMembershipSqlWriter {
         <Object?>[projectId, taskId, ordinal],
       );
     }
+    // A deliberate reassignment resolves only the two Project-membership
+    // exceptions produced by the one-time legacy reconciliation.
+    await executor.runDelete(
+      '''DELETE FROM arvin_migration_exceptions
+         WHERE entity_type = 'task' AND entity_id = ?
+           AND code IN (
+             'TASK_MULTIPLE_LEGACY_PROJECTS',
+             'TASK_PROJECT_MEMBERSHIP_MISMATCH'
+           )''',
+      <Object?>[taskId],
+    );
   }
 }
