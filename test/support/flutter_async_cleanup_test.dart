@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:arvin/services/task_storage_lock.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'flutter_async_cleanup.dart';
@@ -130,4 +131,65 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 8)),
   );
+
+  testWidgets(
+    'storage started from initState waits until pumpWidget releases the binding',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final completed = Completer<void>();
+      await tester.pumpWidget(_StorageStartedInInitState(completed: completed));
+
+      await waitForRealAsync(
+        tester,
+        completed.future,
+        timeout: const Duration(seconds: 2),
+        operation: 'Storage started during pumpWidget must complete after pump release',
+      );
+
+      expect(completed.isCompleted, isTrue);
+    },
+  );
+
+}
+
+
+class _StorageStartedInInitState extends StatefulWidget {
+  const _StorageStartedInInitState({required this.completed});
+
+  final Completer<void> completed;
+
+  @override
+  State<_StorageStartedInInitState> createState() =>
+      _StorageStartedInInitStateState();
+}
+
+class _StorageStartedInInitStateState
+    extends State<_StorageStartedInInitState> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      TaskStorageLock.synchronized<void>(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }).then<void>(
+        (_) {
+          if (!widget.completed.isCompleted) {
+            widget.completed.complete();
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!widget.completed.isCompleted) {
+            widget.completed.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
