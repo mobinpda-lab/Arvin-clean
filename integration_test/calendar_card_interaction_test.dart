@@ -197,7 +197,6 @@ void main() {
         cardTile,
         320,
         scrollable: calendarScrollable,
-        alignment: 0.0,
       );
       debugPrint(
         'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '
