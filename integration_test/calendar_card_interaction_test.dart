@@ -194,9 +194,10 @@ void main() {
         'targetKey=${cardKey.value}',
       );
       await tester.scrollUntilVisible(
-        card,
+        cardTile,
         320,
         scrollable: calendarScrollable,
+        alignment: 0.0,
       );
       debugPrint(
         'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '
@@ -204,10 +205,9 @@ void main() {
         'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
         'targetFound=${card.evaluate().length}',
       );
-      // scrollUntilVisible above already brought this exact Card into view.
-      // A second ensureVisible/pump cycle can recycle the lazy ListView child
-      // after the first strict presence assertion, making the test inspect a
-      // detached finder instead of the rendered card.
+      // Align the actual interactive ListTile at the start of the visible list.
+      // Scrolling only the outer Card can leave the tile's center underneath
+      // the bottom navigation overlay on Android, so a tap may miss the tile.
       expect(card, findsOneWidget);
       expect(cardTile, findsOneWidget);
       expect(
