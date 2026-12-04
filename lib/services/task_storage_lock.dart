@@ -278,13 +278,7 @@ class TaskStorageLock {
 
     _running = true;
     final entry = _queue.removeFirst();
-    // In widget tests, the Runner crosses WidgetTester's real-async boundary.
-    // Keep the lock's own await/continuation chain out of FakeAsync too;
-    // otherwise it can stall after the SQLite action has completed, preventing
-    // the caller from reaching the next serialized initialization phase.
-    final work = entry.synchronousCompletionForTesting
-        ? Zone.root.run(entry.run)
-        : entry.zone.run(entry.run);
+    final work = entry.zone.run(entry.run);
 
     void scheduleNextEntry() {
       if (entry.synchronousCompletionForTesting) {
