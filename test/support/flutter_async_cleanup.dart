@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 int _activeFlutterAsyncRunners = 0;
+int _pendingFlutterAsyncRunners = 0;
 bool _fakeAsyncPumpInProgress = false;
 
 /// Awaits an operation that is completed by Flutter's real-async runner.
@@ -41,7 +42,9 @@ Future<T> waitForRealAsync<T>(
   );
 
   while (!completion.isCompleted) {
-    if (_activeFlutterAsyncRunners == 0 && !_fakeAsyncPumpInProgress) {
+    if (_activeFlutterAsyncRunners == 0 &&
+        _pendingFlutterAsyncRunners == 0 &&
+        !_fakeAsyncPumpInProgress) {
       _fakeAsyncPumpInProgress = true;
       try {
         // Flush only FakeAsync continuations. A runner that is requested by
@@ -78,6 +81,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   final callerZone = Zone.current;
   final completion = Completer<void>();
   var countedAsActiveRunner = false;
+  _pendingFlutterAsyncRunners++;
 
   void finishSuccess() {
     if (countedAsActiveRunner) {
@@ -114,6 +118,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
         return;
       }
 
+      _pendingFlutterAsyncRunners--;
       try {
         callerZone.run(() {
           _activeFlutterAsyncRunners++;
