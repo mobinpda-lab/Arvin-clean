@@ -65,49 +65,100 @@ Future<T> waitForRealAsync<T>(
 
 /// Runs storage callbacks through Flutter's supported real-async boundary.
 ///
-/// The active count lets waitForRealAsync avoid pumping while runAsync owns
-/// the binding. If a widget continuation requests another storage operation
-/// during a pump, that runner waits until the current pump has unwound.
+/// The runner is invoked in the captured test Zone, but its completion handler
+/// is registered in Zone.root. This is important: awaiting runAsync directly
+/// from FakeAsync keeps the active-runner counter raised until a FakeAsync
+/// continuation runs, while waitForRealAsync deliberately does not pump while
+/// that counter is raised. Releasing ownership from the root Zone breaks that
+/// cycle; the next wait loop can then pump the caller's continuation safely.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
-) async {
+) {
+  final callerZone = Zone.current;
+  final completion = Completer<void>();
   var countedAsActiveRunner = false;
-  try {
-    // Do not count a runner as active while it is waiting for the current
-    // FakeAsync pump to unwind. waitForRealAsync must remain free to pump the
-    // continuation that releases this wait; otherwise both sides can wait
-    // forever. Increment only after the handshake has completed.
-    // Wait until any FakeAsync pump has unwound, then yield one real
-    // event-loop turn. This also lets a pumpWidget/tap that started the
-    // storage operation finish before entering WidgetTester.runAsync.
-    while (true) {
-      while (_fakeAsyncPumpInProgress) {
-        await Zone.root.run(
-          () => Future<void>.delayed(const Duration(milliseconds: 1)),
-        );
-      }
-      await Zone.root.run(
-        () => Future<void>.delayed(Duration.zero),
-      );
-      if (!_fakeAsyncPumpInProgress) break;
-    }
 
-    _activeFlutterAsyncRunners++;
-    countedAsActiveRunner = true;
-    await tester.runAsync<void>(() async {
-      await work();
-    });
-
-    final exception = tester.takeException();
-    if (exception != null) {
-      Error.throwWithStackTrace(exception, StackTrace.current);
-    }
-  } finally {
-    // A runner waiting for the active FakeAsync pump never incremented the
-    // counter, so it must not decrement another runner's ownership here.
+  void finishSuccess() {
     if (countedAsActiveRunner) {
       _activeFlutterAsyncRunners--;
+      countedAsActiveRunner = false;
+    }
+    if (!completion.isCompleted) completion.complete();
+  }
+
+  void finishError(Object error, StackTrace stackTrace) {
+    if (countedAsActiveRunner) {
+      _activeFlutterAsyncRunners--;
+      countedAsActiveRunner = false;
+    }
+    if (!completion.isCompleted) {
+      completion.completeError(error, stackTrace);
     }
   }
+
+  void startAfterPumpRelease() {
+    if (_fakeAsyncPumpInProgress) {
+      Zone.root.createTimer(
+        const Duration(milliseconds: 1),
+        startAfterPumpRelease,
+      );
+      return;
+    }
+
+    // Give pumpWidget/tap and its caller continuation one real event-loop
+    // turn to unwind before attempting to acquire runAsync ownership.
+    Zone.root.createTimer(Duration.zero, () {
+      if (_fakeAsyncPumpInProgress) {
+        startAfterPumpRelease();
+        return;
+      }
+
+      try {
+        callerZone.run(() {
+          _activeFlutterAsyncRunners++;
+          countedAsActiveRunner = true;
+
+          final runFuture = tester.runAsync<void>(() async {
+            await work();
+          });
+          if (runFuture == null) {
+            finishError(
+              StateError('WidgetTester.runAsync did not start the storage Runner'),
+              StackTrace.current,
+            );
+            return;
+          }
+
+          // Register the completion callback in the real root Zone. The
+          // callback releases the active count before the lock's Future
+          // continuation is pumped in the original FakeAsync Zone.
+          Zone.root.run(() {
+            runFuture.then<void>(
+              (_) {
+                try {
+                  final exception = callerZone.run(tester.takeException);
+                  if (exception != null) {
+                    finishError(exception, StackTrace.current);
+                  } else {
+                    finishSuccess();
+                  }
+                } catch (error, stackTrace) {
+                  finishError(error, stackTrace);
+                }
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                finishError(error, stackTrace);
+              },
+            );
+          });
+        });
+      } catch (error, stackTrace) {
+        finishError(error, stackTrace);
+      }
+    });
+  }
+
+  startAfterPumpRelease();
+  return completion.future;
 }
