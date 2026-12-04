@@ -221,10 +221,35 @@ void main() {
     await _pumpUntilComplete(tester, directoryLoaded, operation: 'Backup directory load');
     await _pumpStableFrames(tester);
 
-    await tester.tap(find.byKey(const Key('backup_encryption_toggle')));
+    final encryptionTile = find.byKey(const Key('backup_encryption_toggle'));
+    await tester.ensureVisible(encryptionTile);
+    await tester.tap(
+      find.descendant(of: encryptionTile, matching: find.byType(Switch)),
+    );
     await _pumpStableFrames(tester);
-    await tester.tap(find.byKey(const Key('create_backup_button')));
+    expect(
+      tester.widget<SwitchListTile>(encryptionTile).value,
+      isTrue,
+      reason: 'Encrypted backup test must prove encryption is enabled before requesting the password.',
+    );
+
+    // Enabling encryption inserts a warning card that can move the action
+    // below the viewport. Make the real button visible and hit-testable first.
+    final createBackupButton = find.byKey(const Key('create_backup_button'));
+    await tester.ensureVisible(createBackupButton);
     await _pumpStableFrames(tester);
+    expect(createBackupButton.hitTestable(), findsOneWidget);
+    await tester.tap(createBackupButton);
+    await waitForRealAsync(
+      tester,
+      Zone.root.run(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      ),
+      timeout: const Duration(seconds: 2),
+      operation: 'Encrypted backup passphrase dialog',
+    );
+    await _pumpStableFrames(tester);
+    expect(find.byKey(const Key('backup_passphrase_field')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('backup_passphrase_field')),
