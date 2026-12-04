@@ -320,22 +320,90 @@ void main() {
     expect(migratedTask.single['completed_at'], isNull);
   });
 
-  test('file-backed v7 database preserves legacy identities and payloads after reopen', () async {
-    final directory = await Directory.systemTemp.createTemp('arvin-v7-file-');
-    final file = File('${directory.path}/arvin-v7.sqlite');
+  test('file-backed Main v7 database migrates to v9 and preserves data after reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('arvin-main-v7-file-');
+    final file = File('${directory.path}/arvin-main-v7.sqlite');
     NativeDatabase? fileDatabase;
     try {
       fileDatabase = NativeDatabase(file);
-      await G1DriftSchema.install(fileDatabase);
+      // Open only the executor. The fixture below intentionally creates the
+      // exact protected Main v7 table shape; do not install the current v9
+      // schema before exercising the migration under test.
+      await fileDatabase.ensureOpen(G1DriftSchema());
+      await fileDatabase.runCustom('PRAGMA foreign_keys = ON');
+      final v7Statements = <String>[
+        '''CREATE TABLE tasks (
+          id TEXT NOT NULL PRIMARY KEY, storage_ordinal INTEGER NOT NULL DEFAULT 0,
+          title TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NULL,
+          updated_at TEXT NULL, due_date TEXT NULL, follow_up_enabled INTEGER NOT NULL,
+          follow_up_date TEXT NULL, category TEXT NULL, notebook_kind TEXT NULL,
+          reminder_date TEXT NULL, priority TEXT NOT NULL, archived INTEGER NOT NULL,
+          trashed INTEGER NOT NULL, completed INTEGER NOT NULL, completed_at TEXT NULL,
+          recurrence_json TEXT NULL, legacy_payload_json TEXT NULL
+        )''',
+        '''CREATE TABLE follow_ups (
+          id TEXT NOT NULL PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id),
+          date_time TEXT NOT NULL, title TEXT NULL, note TEXT NOT NULL, result TEXT NULL,
+          reminder_date TEXT NULL, next_follow_up TEXT NULL, completed INTEGER NOT NULL,
+          waiting_for_response INTEGER NOT NULL DEFAULT 0,
+          ordinal INTEGER NOT NULL, UNIQUE (task_id, ordinal)
+        )''',
+        '''CREATE TABLE projects (
+          id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+          color_value INTEGER NOT NULL DEFAULT 4283059371,
+          is_archived INTEGER NOT NULL DEFAULT 0, legacy_payload_json TEXT NULL
+        )''',
+        '''CREATE TABLE project_items (
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          task_id TEXT NOT NULL REFERENCES tasks(id), ordinal INTEGER NOT NULL,
+          PRIMARY KEY (project_id, task_id)
+        )''',
+        '''CREATE TABLE taxonomy_categories (
+          name TEXT NOT NULL PRIMARY KEY, created_at TEXT NOT NULL
+        )''',
+        '''CREATE TABLE tags (
+          id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL
+        )''',
+        '''CREATE TABLE task_tags (
+          task_id TEXT NOT NULL REFERENCES tasks(id),
+          tag_id TEXT NOT NULL REFERENCES tags(id), ordinal INTEGER NOT NULL,
+          PRIMARY KEY (task_id, tag_id)
+        )''',
+        '''CREATE TABLE checklist_items (
+          task_id TEXT NOT NULL REFERENCES tasks(id), ordinal INTEGER NOT NULL,
+          value TEXT NOT NULL, PRIMARY KEY (task_id, ordinal)
+        )''',
+        '''CREATE TABLE task_people (
+          task_id TEXT NOT NULL REFERENCES tasks(id), person_id TEXT NOT NULL,
+          person_json TEXT NOT NULL, ordinal INTEGER NOT NULL,
+          PRIMARY KEY (task_id, person_id)
+        )''',
+        '''CREATE TABLE people (
+          id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )''',
+        '''CREATE TABLE follow_up_people (
+          follow_up_id TEXT NOT NULL REFERENCES follow_ups(id),
+          person_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+          PRIMARY KEY (follow_up_id, person_id)
+        )''',
+        '''CREATE TABLE arvin_storage_meta (
+          key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL
+        )''',
+      ];
+      for (final statement in v7Statements) {
+        await fileDatabase.runCustom(statement);
+      }
+
       await fileDatabase.runCustom(
         '''INSERT INTO tasks (
           id, storage_ordinal, title, description, follow_up_enabled,
-          priority, archived, trashed, completed, legacy_payload_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+          category, priority, archived, trashed, completed, legacy_payload_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         <Object?>[
           'task-v7-001', 7, 'کار تاریخی', 'شرح تاریخی', 1,
-          'high', 0, 0, 1,
-          '{"unknownTaskField":{"source":"v7","revision":4}}',
+          'شخصی', 'high', 0, 0, 1,
+          '{"unknownTaskField":{"source":"main-v7","revision":4}}',
         ],
       );
       await fileDatabase.runCustom(
@@ -347,17 +415,17 @@ void main() {
         ],
       );
       await fileDatabase.runCustom(
-        '''INSERT INTO project_items (project_id, task_id, ordinal)
-           VALUES (?, ?, ?)''',
+        'INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, ?)',
         <Object?>['project-v7-001', 'task-v7-001', 3],
       );
       await fileDatabase.runCustom(
         '''INSERT INTO follow_ups (
-          id, task_id, date_time, note, completed, ordinal
-        ) VALUES (?, ?, ?, ?, ?, ?)''',
+          id, task_id, date_time, title, note, result, completed, ordinal
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
         <Object?>[
           'follow-up-v7-001', 'task-v7-001',
-          '2026-10-01T09:30:00.000Z', 'پیگیری تاریخی', 0, 2,
+          '2026-10-01T09:30:00.000Z', 'تماس تاریخی',
+          'پیگیری تاریخی', 'منتظر پاسخ', 0, 2,
         ],
       );
       await fileDatabase.runCustom(
@@ -368,32 +436,91 @@ void main() {
         'INSERT INTO task_tags (task_id, tag_id, ordinal) VALUES (?, ?, ?)',
         <Object?>['task-v7-001', 'tag-v7-001', 1],
       );
+      await fileDatabase.runCustom(
+        'INSERT INTO checklist_items (task_id, ordinal, value) VALUES (?, ?, ?)',
+        <Object?>['task-v7-001', 0, 'چک‌لیست تاریخی'],
+      );
+      await fileDatabase.runCustom(
+        'INSERT INTO task_people (task_id, person_id, person_json, ordinal) VALUES (?, ?, ?, ?)',
+        <Object?>[
+          'task-v7-001', 'person-v7-001',
+          '{"id":"person-v7-001","displayName":"مخاطب تاریخی","futurePersonField":"keep"}',
+          0,
+        ],
+      );
+      await fileDatabase.runCustom(
+        'INSERT INTO people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+        <Object?>[
+          'person-v7-001', 'نام قدیمی',
+          '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
+        ],
+      );
+      await fileDatabase.runCustom(
+        'INSERT INTO follow_up_people (follow_up_id, person_id, ordinal) VALUES (?, ?, ?)',
+        <Object?>['follow-up-v7-001', 'person-v7-001', 0],
+      );
+      await fileDatabase.runCustom(
+        'INSERT INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
+        <Object?>['شخصی', '2026-01-01T00:00:00.000Z'],
+      );
+
+      // The database is still Main v7 here: it has no Center hierarchy,
+      // Task foreign-key dimensions, or v8 extension_json column.
+      final beforeColumns = await fileDatabase.runSelect(
+        "PRAGMA table_info('tasks')",
+        const [],
+      );
+      expect(beforeColumns.map((row) => row['name']), isNot(contains('center_id')));
+      final beforeFollowUpColumns = await fileDatabase.runSelect(
+        "PRAGMA table_info('follow_ups')",
+        const [],
+      );
+      expect(beforeFollowUpColumns.map((row) => row['name']), isNot(contains('extension_json')));
+
       await fileDatabase.close();
       fileDatabase = null;
 
+      // Reopen the real v7 file through the canonical v7→v8→v9 installer.
       fileDatabase = NativeDatabase(file);
       await G1DriftSchema.install(fileDatabase);
       await G1DriftSchema.install(fileDatabase);
 
+      final schemaVersion = await fileDatabase.runSelect('PRAGMA user_version', const []);
+      expect(schemaVersion.single.values.first, 9);
+      final v8Marker = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const [G1MainV7ToV8Migration.markerKey],
+      );
+      expect(v8Marker.single['value'], '8');
+      final v9Marker = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const [G1Rev10HierarchyV9Migration.markerKey],
+      );
+      expect(v9Marker.single['value'], '9');
+
       final taskRows = await fileDatabase.runSelect(
-        'SELECT id, title, storage_ordinal, legacy_payload_json FROM tasks WHERE id = ?',
+        '''SELECT id, title, storage_ordinal, legacy_payload_json,
+                  project_id, category_id
+           FROM tasks WHERE id = ?''',
         const <Object?>['task-v7-001'],
       );
       expect(taskRows, hasLength(1));
       expect(taskRows.single['title'], 'کار تاریخی');
       expect(taskRows.single['storage_ordinal'], 7);
+      expect(taskRows.single['project_id'], 'project-v7-001');
+      expect(taskRows.single['category_id'], isNotNull);
       expect(
         taskRows.single['legacy_payload_json'],
-        '{"unknownTaskField":{"source":"v7","revision":4}}',
+        '{"unknownTaskField":{"source":"main-v7","revision":4}}',
       );
 
       final projectRows = await fileDatabase.runSelect(
-        'SELECT id, legacy_payload_json FROM projects WHERE id = ?',
+        'SELECT id, legacy_payload_json, legacy_center_id FROM projects WHERE id = ?',
         const <Object?>['project-v7-001'],
       );
       expect(projectRows, hasLength(1));
-      expect(projectRows.single['legacy_payload_json'],
-          '{"unknownProjectField":"preserve-me"}');
+      expect(projectRows.single['legacy_payload_json'], '{"unknownProjectField":"preserve-me"}');
+      expect(projectRows.single['legacy_center_id'], isNull);
 
       final membershipRows = await fileDatabase.runSelect(
         'SELECT ordinal FROM project_items WHERE project_id = ? AND task_id = ?',
@@ -403,13 +530,21 @@ void main() {
       expect(membershipRows.single['ordinal'], 3);
 
       final followUpRows = await fileDatabase.runSelect(
-        'SELECT id, note, ordinal FROM follow_ups WHERE task_id = ?',
+        'SELECT id, note, result, ordinal, extension_json FROM follow_ups WHERE task_id = ?',
         const <Object?>['task-v7-001'],
       );
       expect(followUpRows, hasLength(1));
       expect(followUpRows.single['id'], 'follow-up-v7-001');
       expect(followUpRows.single['note'], 'پیگیری تاریخی');
+      expect(followUpRows.single['result'], 'منتظر پاسخ');
       expect(followUpRows.single['ordinal'], 2);
+      expect(followUpRows.single['extension_json'], isNull);
+
+      final checklistRows = await fileDatabase.runSelect(
+        'SELECT value, ordinal FROM checklist_items WHERE task_id = ? ORDER BY ordinal',
+        const <Object?>['task-v7-001'],
+      );
+      expect(checklistRows.map((row) => row['value']), ['چک‌لیست تاریخی']);
 
       final tagRows = await fileDatabase.runSelect(
         '''SELECT tags.id, tags.name, task_tags.ordinal
@@ -421,6 +556,44 @@ void main() {
       expect(tagRows.single['id'], 'tag-v7-001');
       expect(tagRows.single['name'], 'برچسب تاریخی');
       expect(tagRows.single['ordinal'], 1);
+
+      final taskPeople = await fileDatabase.runSelect(
+        'SELECT person_id, person_json FROM task_people WHERE task_id = ?',
+        const <Object?>['task-v7-001'],
+      );
+      expect(taskPeople, hasLength(1));
+      expect(
+        taskPeople.single['person_json'],
+        '{"id":"person-v7-001","displayName":"مخاطب تاریخی","futurePersonField":"keep"}',
+      );
+      final people = await fileDatabase.runSelect(
+        'SELECT id, name, created_at FROM people WHERE id = ?',
+        const <Object?>['person-v7-001'],
+      );
+      expect(people.single['name'], 'مخاطب تاریخی');
+      expect(people.single['created_at'], '2026-01-01T00:00:00.000Z');
+
+      final followUpPeople = await fileDatabase.runSelect(
+        'SELECT follow_up_id, person_id, ordinal FROM follow_up_people WHERE follow_up_id = ?',
+        const <Object?>['follow-up-v7-001'],
+      );
+      expect(followUpPeople, hasLength(1));
+      expect(followUpPeople.single['person_id'], 'person-v7-001');
+      expect(followUpPeople.single['ordinal'], 0);
+
+      final projectCategoryLinks = await fileDatabase.runSelect(
+        'SELECT project_id, category_id FROM project_categories',
+        const [],
+      );
+      expect(projectCategoryLinks, isEmpty);
+
+      final integrity = await fileDatabase.runSelect('PRAGMA integrity_check', const []);
+      expect(integrity.single.values.first, 'ok');
+      final foreignKeyViolations = await fileDatabase.runSelect(
+        'PRAGMA foreign_key_check',
+        const [],
+      );
+      expect(foreignKeyViolations, isEmpty);
     } finally {
       await fileDatabase?.close();
       await directory.delete(recursive: true);
