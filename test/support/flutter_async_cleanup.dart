@@ -6,74 +6,148 @@ int _activeFlutterAsyncRunners = 0;
 int _pendingFlutterAsyncRunners = 0;
 bool _fakeAsyncPumpInProgress = false;
 
-/// Awaits an operation that is completed by Flutter's real-async runner.
+/// Awaits an operation completed through Flutter's real-async Runner.
 ///
-/// The timeout remains a wall-clock watchdog in Zone.root. While native work
-/// owns WidgetTester's runAsync boundary, this helper never pumps. Between
-/// runner calls it pumps zero-duration frames so async widget continuations
-/// queued in FakeAsync can resume and start their next serialized operation.
+/// The watchdog and scheduler live in Zone.root. No async/await continuation
+/// in FakeAsync is used to drive this loop: that continuation itself requires
+/// a pump, so awaiting a root Timer here can recreate the exact deadlock this
+/// helper is meant to prevent. Pumps are started only when no Runner is queued
+/// or active, and their completion is observed from Zone.root.
 Future<T> waitForRealAsync<T>(
   WidgetTester tester,
   Future<T> future, {
   required Duration timeout,
   required String operation,
-}) async {
+}) {
+  final callerZone = Zone.current;
   final completion = Completer<T>.sync();
-  late final Timer timer;
-  timer = Zone.root.createTimer(timeout, () {
-    if (completion.isCompleted) return;
-    completion.completeError(
+  var operationCompleted = false;
+  var operationFailed = false;
+  late T result;
+  Object? operationError;
+  StackTrace? operationStackTrace;
+  var pumpInFlight = false;
+  var finished = false;
+  late final Timer watchdog;
+
+  void completeError(Object error, StackTrace stackTrace) {
+    if (finished) return;
+    finished = true;
+    watchdog.cancel();
+    callerZone.run(() {
+      if (!completion.isCompleted) {
+        completion.completeError(error, stackTrace);
+      }
+    });
+  }
+
+  void completeSuccess() {
+    if (finished) return;
+    finished = true;
+    watchdog.cancel();
+    callerZone.run(() {
+      if (!completion.isCompleted) completion.complete(result);
+    });
+  }
+
+  void scheduleTick([Duration delay = Duration.zero]) {
+    if (finished) return;
+    Zone.root.createTimer(delay, tick);
+  }
+
+  void tick() {
+    if (finished) return;
+
+    if (operationCompleted &&
+        _activeFlutterAsyncRunners == 0 &&
+        _pendingFlutterAsyncRunners == 0 &&
+        !_fakeAsyncPumpInProgress &&
+        !pumpInFlight) {
+      if (operationFailed) {
+        completeError(
+          operationError ?? StateError('$operation failed without an error'),
+          operationStackTrace ?? StackTrace.current,
+        );
+      } else {
+        completeSuccess();
+      }
+      return;
+    }
+
+    if (_activeFlutterAsyncRunners == 0 &&
+        _pendingFlutterAsyncRunners == 0 &&
+        !_fakeAsyncPumpInProgress &&
+        !pumpInFlight) {
+      _fakeAsyncPumpInProgress = true;
+      pumpInFlight = true;
+      late final Future<void> pump;
+      try {
+        pump = callerZone.run(() => tester.pump());
+      } catch (error, stackTrace) {
+        _fakeAsyncPumpInProgress = false;
+        pumpInFlight = false;
+        completeError(error, stackTrace);
+        return;
+      }
+
+      // Register in Zone.root so a completed pump can schedule the next
+      // decision without waiting for a FakeAsync continuation.
+      Zone.root.run(() {
+        pump.then<void>(
+          (_) {
+            _fakeAsyncPumpInProgress = false;
+            pumpInFlight = false;
+            scheduleTick();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _fakeAsyncPumpInProgress = false;
+            pumpInFlight = false;
+            completeError(error, stackTrace);
+          },
+        );
+      });
+      return;
+    }
+
+    scheduleTick(const Duration(milliseconds: 1));
+  }
+
+  watchdog = Zone.root.createTimer(timeout, () {
+    completeError(
       TimeoutException('$operation did not complete within $timeout', timeout),
       StackTrace.current,
     );
   });
 
-  future.then(
-    (value) {
-      timer.cancel();
-      if (!completion.isCompleted) completion.complete(value);
-    },
-    onError: (Object error, StackTrace stackTrace) {
-      timer.cancel();
-      if (!completion.isCompleted) {
-        completion.completeError(error, stackTrace);
-      }
-    },
-  );
+  // Attach operation listeners in Zone.root. The Future may be completed by
+  // a synchronous lock completer in FakeAsync; its observer must not depend
+  // on another FakeAsync microtask pump to notice that completion.
+  Zone.root.run(() {
+    future.then<void>(
+      (value) {
+        result = value;
+        operationCompleted = true;
+        scheduleTick();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        operationError = error;
+        operationStackTrace = stackTrace;
+        operationFailed = true;
+        operationCompleted = true;
+        scheduleTick();
+      },
+    );
+  });
 
-  while (!completion.isCompleted) {
-    if (_activeFlutterAsyncRunners == 0 &&
-        _pendingFlutterAsyncRunners == 0 &&
-        !_fakeAsyncPumpInProgress) {
-      _fakeAsyncPumpInProgress = true;
-      try {
-        // Flush only FakeAsync continuations. A runner that is requested by
-        // one of these continuations waits for this pump to release the test
-        // binding before entering tester.runAsync.
-        await tester.pump();
-      } finally {
-        _fakeAsyncPumpInProgress = false;
-      }
-    }
-
-    if (!completion.isCompleted) {
-      await Zone.root.run(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-    }
-  }
-
+  scheduleTick();
   return completion.future;
 }
 
 /// Runs storage callbacks through Flutter's supported real-async boundary.
 ///
 /// The runner is invoked in the captured test Zone, but its completion handler
-/// is registered in Zone.root. This is important: awaiting runAsync directly
-/// from FakeAsync keeps the active-runner counter raised until a FakeAsync
-/// continuation runs, while waitForRealAsync deliberately does not pump while
-/// that counter is raised. Releasing ownership from the root Zone breaks that
-/// cycle; the next wait loop can then pump the caller's continuation safely.
+/// is registered in Zone.root. The active count is released before the lock's
+/// Future continuation is pumped in the original FakeAsync Zone.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
@@ -127,9 +201,6 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
           final runFuture = tester.runAsync<void>(() async {
             await work();
           });
-          // Register the completion callback in the real root Zone. The
-          // callback releases the active count before the lock's Future
-          // continuation is pumped in the original FakeAsync Zone.
           Zone.root.run(() {
             runFuture.then<void>(
               (_) {
