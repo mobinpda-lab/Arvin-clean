@@ -80,7 +80,7 @@ Future<T> waitForRealAsync<T>(
 /// the pump boundary. Zone.root preserves real timers and Future scheduling
 /// without re-entering the guarded WidgetTester pump/runAsync APIs.
 Future<void> runFlutterAsyncWithCleanupHandshake(
-  WidgetTester _tester,
+  WidgetTester tester,
   Future<void> Function() work,
 ) async {
   var countedAsActiveRunner = false;
