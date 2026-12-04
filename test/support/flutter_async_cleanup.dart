@@ -50,12 +50,14 @@ Future<T> waitForRealAsync<T>(
     });
   }
 
+  late void Function() tick;
+
   void scheduleTick([Duration delay = Duration.zero]) {
     if (finished) return;
     Zone.root.createTimer(delay, tick);
   }
 
-  void tick() {
+  tick = () {
     if (finished) return;
 
     if (operationCompleted &&
@@ -110,7 +112,7 @@ Future<T> waitForRealAsync<T>(
     }
 
     scheduleTick(const Duration(milliseconds: 1));
-  }
+  };
 
   watchdog = Zone.root.createTimer(timeout, () {
     completeError(
