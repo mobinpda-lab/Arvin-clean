@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../models/center.dart';
 import 'g1_drift_schema.dart';
@@ -80,17 +81,27 @@ class CenterStore {
     return shared;
   }
 
+  void _logInitStage(String stage) {
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      debugPrint('CENTER_STORE_INIT_STAGE=$stage');
+    }
+  }
+
   Future<void> _initialize(QueryExecutor executor) async {
+    _logInitStage('START');
     await TaskStorageLock.synchronized<void>(
       () => G1DriftSchema.install(executor),
       operationName: 'center_store.schema_install',
     );
+    _logInitStage('SCHEMA_INSTALLED');
     // ProjectStore performs its own serialized prerequisite work after this
     // lock has been released; do not nest the non-reentrant storage lock.
     await arvinTraceFuture(
       'center.store.project_prerequisite',
       ProjectStore(executor: executor).load(),
     );
+    _logInitStage('PROJECT_PREREQUISITE_COMPLETED');
+    _logInitStage('COMPLETED');
   }
 
   Future<List<Center>> load({bool includeArchived = true}) async {
