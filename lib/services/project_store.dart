@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/goal_project.dart';
@@ -60,7 +61,14 @@ class ProjectStore {
     return shared;
   }
 
+  void _logInitStage(String stage) {
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      debugPrint('PROJECT_STORE_INIT_STAGE=$stage');
+    }
+  }
+
   Future<void> _initialize(QueryExecutor executor) async {
+    _logInitStage('START');
     // Enter the storage Runner before starting the outer trace span.
     // In widget tests, tracing START in the caller's FakeAsync zone before
     // TaskStorageLock invokes its real-async Runner can stall initialization
@@ -72,12 +80,14 @@ class ProjectStore {
       ),
       operationName: 'project_store.schema_install',
     );
+    _logInitStage('SCHEMA_INSTALLED');
     // Tasks own the referenced identity. Initialize them in their own lock
     // operation before the Project migration lock is acquired.
     await arvinTraceFuture(
       'project.store.task_prerequisite',
       TaskStore(executor: executor).load(),
     );
+    _logInitStage('TASK_PREREQUISITE_COMPLETED');
 
     await TaskStorageLock.synchronized<void>(
       () => arvinTraceOperation<void>(
@@ -90,11 +100,13 @@ class ProjectStore {
           const [],
         ),
       );
+      _logInitStage('LEGACY_MARKER_READ:${marker.isNotEmpty}');
       if (marker.isEmpty || marker.single['value'] != '1') {
         final prefs = await arvinTraceOperation<SharedPreferences>(
           'project_store.legacy_migration.preferences_load',
           () => SharedPreferences.getInstance(),
         );
+        _logInitStage('PREFERENCES_LOADED');
         final raw = prefs.getString(key);
         if (raw != null && raw.trim().isNotEmpty) {
           final projects = codec.decodeList(jsonDecode(raw));
@@ -116,10 +128,12 @@ class ProjectStore {
         );
       }
       await _reconcileLegacyTaskProjectMemberships(executor);
+      _logInitStage('LEGACY_MIGRATION_COMPLETED');
         },
       ),
       operationName: 'project_store.legacy_migration',
     );
+    _logInitStage('COMPLETED');
   }
 
   Future<void> _reconcileLegacyTaskProjectMemberships(
