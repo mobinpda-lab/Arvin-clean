@@ -122,14 +122,6 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
           final runFuture = tester.runAsync<void>(() async {
             await work();
           });
-          if (runFuture == null) {
-            finishError(
-              StateError('WidgetTester.runAsync did not start the storage Runner'),
-              StackTrace.current,
-            );
-            return;
-          }
-
           // Register the completion callback in the real root Zone. The
           // callback releases the active count before the lock's Future
           // continuation is pumped in the original FakeAsync Zone.
