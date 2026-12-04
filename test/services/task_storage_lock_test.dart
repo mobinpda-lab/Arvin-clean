@@ -7,6 +7,7 @@ import 'package:arvin/services/task_storage_lock.dart';
 import 'package:drift/native.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/flutter_async_cleanup.dart';
@@ -87,6 +88,40 @@ void main() {
           ),
           timeout: const Duration(seconds: 20),
           operation: 'Consecutive storage test database must close cleanly',
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'ProjectStore initialization completes sequential storage phases without a frame pump',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final database = NativeDatabase.memory();
+      final store = ProjectStore(executor: database);
+      try {
+        final projects = await waitForRealAsync(
+          tester,
+          store.load(),
+          timeout: const Duration(seconds: 20),
+          operation:
+              'ProjectStore initialization must complete across serialized storage phases',
+        );
+        expect(projects, isEmpty);
+      } finally {
+        await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized<void>(
+            () => database.close(),
+            operationName: 'project_store.test_close_sequential_phases',
+          ),
+          timeout: const Duration(seconds: 20),
+          operation: 'ProjectStore test database must close cleanly',
         );
       }
     },
