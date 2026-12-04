@@ -74,16 +74,10 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
 ) async {
   var countedAsActiveRunner = false;
   try {
-    // Do not count a runner as active while it is waiting for the current
-    // FakeAsync pump to unwind. waitForRealAsync must remain free to pump the
-    // continuation that releases this wait; otherwise both sides can wait
-    // forever. Increment only after the handshake has completed.
-    while (_fakeAsyncPumpInProgress) {
-      await Zone.root.run(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-    }
-
+    // Claim the real-async boundary before awaiting it. Waiting for an
+    // in-progress FakeAsync pump here can deadlock: the pump may be flushing
+    // an async continuation that is itself awaiting this storage operation.
+    // waitForRealAsync observes this count and will not start another pump.
     _activeFlutterAsyncRunners++;
     countedAsActiveRunner = true;
     await tester.runAsync<void>(() async {
