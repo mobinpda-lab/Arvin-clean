@@ -63,26 +63,26 @@ Future<T> waitForRealAsync<T>(
   return completion.future;
 }
 
-/// Runs storage callbacks through Flutter's supported real-async boundary.
+/// Runs storage callbacks outside the widget test's FakeAsync zone.
 ///
-/// The active count lets waitForRealAsync avoid pumping while runAsync owns
-/// the binding. If a widget continuation requests another storage operation
-/// during a pump, that runner waits until the current pump has unwound.
+/// Native SQLite and platform-backed Futures must progress on real async time,
+/// but entering WidgetTester.runAsync from a frame pump creates a guarded
+/// boundary cycle: the pump awaits the storage Future while runAsync waits for
+/// the pump boundary. Zone.root preserves real timers and Future scheduling
+/// without re-entering the guarded WidgetTester pump/runAsync APIs.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
 ) async {
   var countedAsActiveRunner = false;
   try {
-    // Claim the real-async boundary before awaiting it. Waiting for an
-    // in-progress FakeAsync pump here can deadlock: the pump may be flushing
-    // an async continuation that is itself awaiting this storage operation.
-    // waitForRealAsync observes this count and will not start another pump.
+    // Leave FakeAsync before invoking native work, but do not call
+    // tester.runAsync: the callback can be requested by a widget continuation
+    // while WidgetTester.pump is still active. Waiting for that pump to finish
+    // would deadlock; entering runAsync there causes a guarded API conflict.
     _activeFlutterAsyncRunners++;
     countedAsActiveRunner = true;
-    await tester.runAsync<void>(() async {
-      await work();
-    });
+    await Zone.root.run(work);
 
     final exception = tester.takeException();
     if (exception != null) {
