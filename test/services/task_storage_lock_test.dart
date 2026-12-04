@@ -45,6 +45,53 @@ void main() {
     },
   );
 
+  testWidgets(
+    'TaskStorageLock starts consecutive real-async operations without a frame pump',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final database = NativeDatabase.memory();
+      try {
+        final firstRows = await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized(() async {
+            await database.ensureOpen(G1DriftSchema());
+            return database.runSelect('SELECT 1 AS value', const []);
+          }),
+          timeout: const Duration(seconds: 20),
+          operation: 'First native storage operation must complete',
+        );
+        expect(firstRows.single['value'], 1);
+
+        // ProjectStore initialization performs another lock operation
+        // immediately after schema installation. This must not re-enter
+        // WidgetTester's runAsync before the previous ownership is released.
+        final secondRows = await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized(
+            () => database.runSelect('SELECT 2 AS value', const []),
+          ),
+          timeout: const Duration(seconds: 20),
+          operation: 'Second native storage operation must complete without pump',
+        );
+        expect(secondRows.single['value'], 2);
+      } finally {
+        await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized<void>(
+            () => database.close(),
+            operationName: 'task_storage_lock.test_close_consecutive',
+          ),
+          timeout: const Duration(seconds: 20),
+          operation: 'Consecutive storage test database must close cleanly',
+        );
+      }
+    },
+  );
+
   test('uses the requested operation name in storage trace events', () async {
     final writer = _FailingTraceWriter(
       failEvent: 'NEVER',
