@@ -280,6 +280,17 @@ class TaskStorageLock {
     final entry = _queue.removeFirst();
     final work = entry.zone.run(entry.run);
 
+    void scheduleNextEntry() {
+      if (entry.synchronousCompletionForTesting) {
+        // A microtask can run before WidgetTester's runAsync Future has fully
+        // unwound and released its guarded ownership. Start the next test Runner
+        // on the next real event-loop turn; production keeps microtask latency.
+        Zone.root.createTimer(Duration.zero, _drain);
+      } else {
+        Zone.root.scheduleMicrotask(_drain);
+      }
+    }
+
     void completeEntry() {
       // Keep the queue owned while synchronous Completer listeners run.
       // A listener may enqueue the next storage operation immediately; if
@@ -292,7 +303,7 @@ class TaskStorageLock {
         // Defer the next Runner until this completion callback has unwound.
         // Flutter's runAsync boundary must not be re-entered from the
         // previous Runner's completion stack.
-        Zone.root.scheduleMicrotask(_drain);
+        scheduleNextEntry();
       }
     }
 
@@ -307,7 +318,7 @@ class TaskStorageLock {
         // Defer the next Runner until this completion callback has unwound.
         // Flutter's runAsync boundary must not be re-entered from the
         // previous Runner's completion stack.
-        Zone.root.scheduleMicrotask(_drain);
+        scheduleNextEntry();
       }
     }
 
