@@ -81,9 +81,9 @@ Widget _app({
   );
 }
 
-void _installStorageRunner() {
+void _installStorageRunner(WidgetTester tester) {
   TaskStorageLock.setWorkRunnerForTesting(
-    (work) => work(),
+    (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
   );
   addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
 }
@@ -161,7 +161,7 @@ void main() {
 
   testWidgets('plaintext backup remains default and does not prompt',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService();
     final backupComplete = Completer<void>();
     final link = ExternalCalendarEventLink(
@@ -209,7 +209,7 @@ void main() {
 
   testWidgets('encrypted backup requires matching non-empty confirmation',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService();
     final backupComplete = Completer<void>();
     final directoryLoaded = Completer<void>();
@@ -259,7 +259,7 @@ void main() {
   });
 
   testWidgets('cancelling encrypted backup performs no write', (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService();
     var loadCount = 0;
     final directoryLoaded = Completer<void>();
@@ -329,7 +329,7 @@ void main() {
 
   testWidgets('restore confirmation cancel never replaces local tasks',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService()
       ..readResult = <String, dynamic>{
         'type': ArvinBackupService.backupType,
@@ -373,7 +373,7 @@ void main() {
 
   testWidgets('encrypted restore reconciles backup and local tasks by ID',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService()
       ..readResult = <String, dynamic>{
         'type': ArvinBackupService.backupType,
@@ -428,7 +428,7 @@ void main() {
 
   testWidgets('wrong encrypted restore passphrase never mutates local tasks',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService()
       ..readError = const FormatException('authentication failed');
     var replaceCount = 0;
@@ -457,7 +457,7 @@ void main() {
   });
 
   testWidgets('Backup page includes canonical Projects in the existing backup', (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     await ProjectStore.resetTestDatabase();
     try {
       final project = ProjectPlan(
@@ -496,7 +496,7 @@ void main() {
   });
 
   testWidgets('Backup page restores Projects and rolls back taxonomy after a late restore failure', (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     await TaskStore.resetTestDatabase();
     await ProjectStore.resetTestDatabase();
     try {
@@ -591,7 +591,7 @@ void main() {
   });
 
   testWidgets('Backup page applies Projects from a modern backup', (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     await ProjectStore.resetTestDatabase();
     try {
       final restoreComplete = Completer<void>();
@@ -637,7 +637,7 @@ void main() {
   });
 
   testWidgets('Backup page preserves local Projects for a legacy backup without Projects', (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     await ProjectStore.resetTestDatabase();
     try {
       final localProject = ProjectPlan(
@@ -681,7 +681,7 @@ void main() {
 
   testWidgets('passphrase is operation scoped and never persisted',
       (tester) async {
-    _installStorageRunner();
+    _installStorageRunner(tester);
     final service = _FakeBackupService();
     final backupComplete = Completer<void>();
     final directoryLoaded = Completer<void>();
