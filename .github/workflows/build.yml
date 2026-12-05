@@ -100,7 +100,7 @@ jobs:
           TRACE_ARTIFACT_OUTPUT: ${{ github.workspace }}/arvin-trace/${{ matrix.lane }}.jsonl
         run: |
           set -euo pipefail
-          mkdir -p "$(dirname "$ARVIN_TRACE_OUTPUT")"
+          mkdir -p "$(dirname "$TRACE_ARTIFACT_OUTPUT")"
           # These harnesses require the pinned historical V19 checkout and dedicated SQLite fixtures.
           mapfile -t test_files < <(find test -type f -name '*_test.dart' ! -name 'command49_v19_safety_test.dart' ! -name 'command50_occurrence_forensic_test.dart' | sort)
           test "${#test_files[@]}" -gt 0
@@ -153,7 +153,7 @@ if records:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as output:
         for raw in records:
-            output.write(raw + "\\n")
+            output.write(raw + "\n")
 print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
 PY
           exit "$test_exit_code"
