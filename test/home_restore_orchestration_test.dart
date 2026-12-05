@@ -176,10 +176,10 @@ void main() {
       await _pumpStableFrames(tester);
       await tester.tap(find.text('پشتیبان‌گیری'));
       await _pumpStableFrames(tester);
-      await tester.tap(find.text('Restore از فایل'));
+      await tester.tap(find.byKey(const ValueKey('restore_plain_backup_button')));
       await _pumpStableFrames(tester);
 
-      expect(find.text('بازیابی اطلاعات'), findsOneWidget);
+      expect(find.text('تأیید بازیابی'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
       await waitForRealAsync(
         tester,
