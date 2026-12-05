@@ -63,6 +63,15 @@ Future<T> _pumpFuture<T>(
   }
 }
 
+Future<void> _pumpStableFrames(
+  WidgetTester tester, {
+  int frames = 10,
+}) async {
+  for (var index = 0; index < frames; index++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<void> _pumpArvinApp(WidgetTester tester) async {
   final loaded = Completer<void>();
   await arvinTraceOperation<void>('home.test_pump', () async {
@@ -85,7 +94,34 @@ Future<void> _pumpArvinApp(WidgetTester tester) async {
     debugPrint('HOME_STORAGE_TRACE_END');
     rethrow;
   }
-  await tester.pumpAndSettle();
+  await _pumpStableFrames(tester);
+}
+
+Future<void> _pumpDirectHomePage(
+  WidgetTester tester,
+  AppSettings settings,
+) async {
+  final loaded = Completer<void>();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: HomePage(
+          settings: settings,
+          onLoadComplete: () {
+            if (!loaded.isCompleted) loaded.complete();
+          },
+        ),
+      ),
+    ),
+  );
+  await waitForRealAsync(
+    tester,
+    loaded.future,
+    timeout: const Duration(seconds: 20),
+    operation: 'Direct HomePage canonical store load',
+  );
+  await _pumpStableFrames(tester);
 }
 
 void main() {
@@ -163,7 +199,7 @@ void main() {
     expect(find.textContaining('موعد گذشته:'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('task-card-clear-due-overdue-preserved')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار عقب‌افتادهٔ مهم'), findsOneWidget);
     expect(find.textContaining('موعد گذشته:'), findsNothing);
@@ -190,7 +226,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار با چک‌لیست خاموش'), findsOneWidget);
     expect(
@@ -217,11 +253,11 @@ void main() {
     expect(find.text('کار انجام‌نشده'), findsOneWidget);
     expect(find.text('کار انجام‌نشده'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-more-task-filters')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-my-tasks-completed')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار انجام‌شده قدیمی'), findsOneWidget);
     expect(find.text('کار انجام‌نشده'), findsNothing);
@@ -251,29 +287,29 @@ void main() {
     expect(find.text('برچسب‌ها'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-time')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('امروز').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('مرکز الف').last);
     await tester.tap(find.text('مرکز ب').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('کار نامرتبط'), findsOneWidget);
     expect(find.text('کار خارج'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-category')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('اتاق').last);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('نوزاد'));
     await tester.tap(find.text('تعویض'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار منطبق'), findsOneWidget);
     expect(find.text('کار نامرتبط'), findsNothing);
@@ -361,15 +397,15 @@ void main() {
       timeout: const Duration(seconds: 20),
       operation: 'Move active Task to trash',
     );
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(result, isTrue);
     expect(find.text('کار فعال'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'سطل زباله'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.text('کار فعال'), findsOneWidget);
   });
 
@@ -383,32 +419,38 @@ void main() {
 
     await _pumpArvinApp(tester);
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'سطل زباله'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حذف آزمایشی'), findsOneWidget);
     var dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     expect(dismissible.direction, DismissDirection.horizontal);
     final cancelled =
         dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('حذف دائمی'), findsOneWidget);
     expect(find.textContaining('قابل بازگشت نیست'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'لغو'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(await cancelled, isFalse);
     expect(find.text('حذف آزمایشی'), findsOneWidget);
 
     dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     final confirmed =
         dismissible.confirmDismiss!(DismissDirection.endToStart);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'حذف برای همیشه'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
-    expect(await confirmed, isTrue);
+    final deleteResult = await waitForRealAsync(
+      tester,
+      confirmed,
+      timeout: const Duration(seconds: 20),
+      operation: 'Confirm permanent deletion from Trash',
+    );
+    expect(deleteResult, isTrue);
     expect(find.text('حذف آزمایشی'), findsNothing);
     expect(find.text('سطل زباله خالی است'), findsOneWidget);
   });
@@ -425,14 +467,14 @@ void main() {
     expect(find.text('کار بایگانی'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'بایگانی'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار بایگانی'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'بازگردانی به فعال'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'بازگردانی به فعال'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار بایگانی'), findsOneWidget);
     expect(find.text('بایگانی خالی است'), findsNothing);
@@ -450,14 +492,14 @@ void main() {
     expect(find.text('کار سطل'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.widgetWithText(ListTile, 'سطل زباله'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار سطل'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'بازگردانی به فعال'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'بازگردانی به فعال'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار سطل'), findsOneWidget);
     expect(find.text('کاری برای نمایش وجود ندارد'), findsNothing);
@@ -479,9 +521,9 @@ void main() {
     expect(find.byKey(const ValueKey('home-canonical-add')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-more-quick-capture')));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(
       find.text(
@@ -501,22 +543,15 @@ void main() {
           '[{"id":"right-task","title":"بایگانی راست"},{"id":"left-task","title":"سطل چپ"}]',
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(
-            settings: AppSettings(
-              themeMode: ThemeMode.light,
-              usePersianDate: true,
-              swipeRightAction: TaskSwipeAction.archive,
-              swipeLeftAction: TaskSwipeAction.trash,
-            ),
-          ),
-        ),
+    await _pumpDirectHomePage(
+      tester,
+      const AppSettings(
+        themeMode: ThemeMode.light,
+        usePersianDate: true,
+        swipeRightAction: TaskSwipeAction.archive,
+        swipeLeftAction: TaskSwipeAction.trash,
       ),
     );
-    await _pumpFuture(tester, () => TaskStore().load());
 
     final cards = find.byType(Dismissible);
     expect(cards, findsNWidgets(2));
@@ -528,20 +563,26 @@ void main() {
       find.byKey(const ValueKey('left-task')),
     );
 
-    expect(
-      await rightCard.confirmDismiss!(DismissDirection.endToStart),
-      isTrue,
+    final rightResult = await waitForRealAsync(
+      tester,
+      rightCard.confirmDismiss!(DismissDirection.endToStart),
+      timeout: const Duration(seconds: 20),
+      operation: 'Archive Task through RTL right swipe',
     );
+    expect(rightResult, isTrue);
     await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('بایگانی راست'), findsNothing);
 
     final remaining = tester.widget<Dismissible>(
       find.byKey(const ValueKey('left-task')),
     );
-    expect(
-      await remaining.confirmDismiss!(DismissDirection.startToEnd),
-      isTrue,
+    final leftResult = await waitForRealAsync(
+      tester,
+      remaining.confirmDismiss!(DismissDirection.startToEnd),
+      timeout: const Duration(seconds: 20),
+      operation: 'Trash Task through RTL left swipe',
     );
+    expect(leftResult, isTrue);
     final stored = await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('سطل چپ'), findsNothing);
     expect(stored.singleWhere((task) => task.id == 'right-task').archived, isTrue);
@@ -557,22 +598,15 @@ void main() {
           '[{"id":"move","title":"انتقال امروز","dueDate":"2026-09-26T10:00:00.000"},{"id":"none","title":"بدون عمل"}]',
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: HomePage(
-            settings: AppSettings(
-              themeMode: ThemeMode.light,
-              usePersianDate: true,
-              swipeRightAction: TaskSwipeAction.moveToToday,
-              swipeLeftAction: TaskSwipeAction.none,
-            ),
-          ),
-        ),
+    await _pumpDirectHomePage(
+      tester,
+      const AppSettings(
+        themeMode: ThemeMode.light,
+        usePersianDate: true,
+        swipeRightAction: TaskSwipeAction.moveToToday,
+        swipeLeftAction: TaskSwipeAction.none,
       ),
     );
-    await _pumpFuture(tester, () => TaskStore().load());
     expect(find.byKey(const ValueKey('move')), findsOneWidget);
     expect(find.byKey(const ValueKey('none')), findsOneWidget);
     final moveCard = tester.widget<Dismissible>(
