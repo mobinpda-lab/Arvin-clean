@@ -720,11 +720,18 @@ void main() {
       await TaskStore(executor: database).save([original]);
 
       for (var cycle = 1; cycle <= 5; cycle++) {
+        final store = TaskStore(executor: database);
+        final current = (await store.load()).single;
+        current.description = 'پس از چرخه $cycle';
+        await store.save([current]);
+
         await database.close();
         database = NativeDatabase(databaseFile);
-        final store = TaskStore(executor: database);
-        final loaded = (await store.load()).single;
+        final reopenedStore = TaskStore(executor: database);
+        final loaded = (await reopenedStore.load()).single;
 
+        expect(loaded.description, 'پس از چرخه $cycle',
+            reason: 'write survived cycle $cycle');
         expect(loaded.id, 'durability-task', reason: 'cycle $cycle');
         expect(loaded.title, 'چرخه دوام SQLite', reason: 'cycle $cycle');
         expect(loaded.tags, const ['durability-tag'], reason: 'cycle $cycle');
@@ -747,8 +754,6 @@ void main() {
         expect(loaded.extensionData['nullableMetadata'], isNull,
             reason: 'cycle $cycle');
 
-        loaded.description = 'پس از چرخه $cycle';
-        await store.save([loaded]);
       }
     } finally {
       await database.close();

@@ -857,10 +857,10 @@ class TaskStore {
     try {
       // ProjectTaskMembershipSqlWriter is the shared writer for the direct
       // Task.project_id and its compatibility membership row. Defer FK checks
-      // while Task rows are replaced, then reconcile only changed assignments.
+      // while changed assignments and true Task deletions are reconciled.
       await executor.runCustom('PRAGMA defer_foreign_keys = ON');
       // Keep unknown legacy fields when an existing SQL Task is rewritten.
-      // Read them before deleting the task rows; otherwise _canonicalEnvelope
+      // Read them before any Task-row deletion; otherwise _canonicalEnvelope
       // cannot recover the previous envelope after the DELETE.
       final legacyPayloads = <String, Map<String, dynamic>>{};
       final existingAssignments = <String, Map<String, Object?>>{};
@@ -913,7 +913,28 @@ class TaskStore {
       await executor.runCustom('DELETE FROM checklist_items');
       await executor.runCustom('DELETE FROM follow_up_people');
       await executor.runCustom('DELETE FROM follow_ups');
-      await executor.runCustom('DELETE FROM tasks');
+      // TaskStore owns task rows and their child relations, while ProjectStore
+      // owns project_items. Preserve existing Task rows in place so ordinary
+      // edits never transiently orphan ProjectStore's foreign keys.
+      final incomingTaskIds = <String>{};
+      for (final task in tasks) {
+        if (!incomingTaskIds.add(task.id)) {
+          throw ArgumentError.value(
+            task.id,
+            'tasks',
+            'Duplicate Task IDs are not allowed in a snapshot.',
+          );
+        }
+      }
+      for (final row in existingTasks) {
+        final existingId = row['id'];
+        if (existingId is String && !incomingTaskIds.contains(existingId)) {
+          await executor.runCustom(
+            'DELETE FROM tasks WHERE id = ?',
+            <Object?>[existingId],
+          );
+        }
+      }
 
       for (var ordinal = 0; ordinal < tasks.length; ordinal++) {
         final task = tasks[ordinal];
@@ -927,7 +948,29 @@ class TaskStore {
             follow_up_enabled, follow_up_date, category, center_id, project_id, category_id,
             notebook_kind, reminder_date, priority, archived, trashed, completed,
             completed_at, recurrence_json, legacy_payload_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            storage_ordinal = excluded.storage_ordinal,
+            title = excluded.title,
+            description = excluded.description,
+            created_at = excluded.created_at,
+            updated_at = excluded.updated_at,
+            due_date = excluded.due_date,
+            follow_up_enabled = excluded.follow_up_enabled,
+            follow_up_date = excluded.follow_up_date,
+            category = excluded.category,
+            center_id = excluded.center_id,
+            project_id = excluded.project_id,
+            category_id = excluded.category_id,
+            notebook_kind = excluded.notebook_kind,
+            reminder_date = excluded.reminder_date,
+            priority = excluded.priority,
+            archived = excluded.archived,
+            trashed = excluded.trashed,
+            completed = excluded.completed,
+            completed_at = excluded.completed_at,
+            recurrence_json = excluded.recurrence_json,
+            legacy_payload_json = excluded.legacy_payload_json''',
           <Object?>[
             task.id,
             ordinal,
