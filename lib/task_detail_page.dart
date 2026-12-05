@@ -194,7 +194,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (edit == null) return;
     final updated = await edit(_task);
     if (!mounted || updated == null) return;
-    setState(() => _task = updated);
+    setState(() {
+      _task = updated;
+      _selectedOccurrence = _resolveSelectedOccurrence(_selectedOccurrence);
+    });
   }
 
   Future<void> _openReport() async {
