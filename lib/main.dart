@@ -2419,7 +2419,7 @@ class _HomePageState extends State<HomePage> {
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
           await ProjectStore().replaceAll(previousProjects!);
-          await taskStorerestoreCategoryRecords(
+          await taskStore.restoreCategoryRecords(
           previousCategoryRecords!,
           importedIds: candidate.categoryRecords?.map((category) => category.id) ?? const <String>[],
           importedNames: <String>[
