@@ -8,8 +8,10 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/task_recurrence_repository.dart';
+import 'package:arvin/services/task_storage_lock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/task_detail_page.dart';
+import 'support/flutter_async_cleanup.dart';
 
 void main() {
   testWidgets('task detail displays checklist and toggles an item', (tester) async {
@@ -51,6 +53,21 @@ void main() {
   testWidgets(
     'recurring Task detail persists independent checklist state for each selected occurrence',
     (tester) async {
+      // Native SQLite work must run outside FakeAsync, then hand control back
+      // to the widget test before the next UI assertion or interaction.
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      Future<T> storage<T>(Future<T> operation, String label) =>
+          waitForRealAsync(
+            tester,
+            operation,
+            timeout: const Duration(seconds: 20),
+            operation: label,
+          );
+
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final directory = await Directory.systemTemp.createTemp(
         'arvin-checklist-occurrence-ui-',
@@ -63,7 +80,7 @@ void main() {
       final second = DateTime(2026, 12, 6, 6);
 
       try {
-        await store.save([
+        await storage(store.save([
         Task(
           id: 'school-checklist-occurrences',
           title: 'آماده‌سازی مدرسه',
@@ -76,19 +93,22 @@ void main() {
           checklist: const ['[ ] کیف', '[ ] خوراکی'],
           checklistEnabled: true,
         ),
-      ]);
+      ]), 'Seed recurring checklist Task');
 
       Future<Task?> saveOccurrence(
         Task current,
         DateTime occurrence,
         List<String> checklist,
       ) async {
-        await repository.setChecklistForOccurrence(
-          current.id,
-          occurrence,
-          checklist,
+        await storage(
+          repository.setChecklistForOccurrence(
+            current.id,
+            occurrence,
+            checklist,
+          ),
+          'Save checklist for ${occurrence.toIso8601String()}',
         );
-        return (await store.load()).single;
+        return (await storage(store.load(), 'Reload recurring Task')).single;
       }
 
       Widget detail(Task current) => MaterialApp(
@@ -99,7 +119,7 @@ void main() {
             ),
           );
 
-      var current = (await store.load()).single;
+      var current = (await storage(store.load(), 'Load recurring Task')).single;
       await tester.pumpWidget(detail(current));
 
       final item = find.byKey(const ValueKey('task-detail-checklist-item-0'));
@@ -117,7 +137,7 @@ void main() {
       await tester.tap(item);
       await tester.pumpAndSettle();
 
-      current = (await store.load()).single;
+      current = (await storage(store.load(), 'Verify first occurrence')).single;
       expect(
         current.checklistOccurrences[first.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
@@ -132,7 +152,7 @@ void main() {
       await tester.tap(item);
       await tester.pumpAndSettle();
 
-      current = (await store.load()).single;
+      current = (await storage(store.load(), 'Verify second occurrence')).single;
       expect(
         current.checklistOccurrences[second.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
@@ -157,7 +177,7 @@ void main() {
         database = NativeDatabase(databaseFile);
         store = TaskStore(executor: database);
         repository = TaskRecurrenceRepository(store: store);
-        current = (await store.load()).single;
+        current = (await storage(store.load(), 'Reload Task after app restart')).single;
         await tester.pumpWidget(detail(current));
         await tester.pumpAndSettle();
         expect(tester.widget<CheckboxListTile>(item).value, isTrue);
