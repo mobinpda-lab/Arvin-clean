@@ -42,10 +42,7 @@ class _FileBackedBackupService extends ArvinBackupService {
       payload,
       passphrase: encryptionPassphrase,
     );
-    // This fake is used by a WidgetTest. Keep the filesystem boundary
-    // synchronous so dart:io does not depend on FakeAsync event-loop pumping;
-    // the bytes still round-trip through a real temporary file.
-    file.writeAsBytesSync(bytes, flush: true);
+    await file.writeAsBytes(bytes, flush: true);
   }
 
   @override
@@ -82,7 +79,10 @@ class _DirectoryBackupService extends ArvinBackupService {
       payload,
       passphrase: encryptionPassphrase,
     );
-    await File('${directory.path}/$fileName').writeAsBytes(bytes, flush: true);
+    // This fake is used by a WidgetTest. Keep the filesystem boundary
+    // synchronous so dart:io does not depend on FakeAsync event-loop pumping;
+    // the bytes still round-trip through a real temporary file.
+    File('${directory.path}/$fileName').writeAsBytesSync(bytes, flush: true);
   }
 
   @override
