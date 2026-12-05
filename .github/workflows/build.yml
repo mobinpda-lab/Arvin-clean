@@ -101,17 +101,15 @@ jobs:
           set -euo pipefail
           mkdir -p "$(dirname "$ARVIN_TRACE_OUTPUT")"
           # These harnesses require the pinned historical V19 checkout and dedicated SQLite fixtures.
-          mapfile -t test_files < <(
-            find test -type f -name '*_test.dart' \\
-              ! -name 'command49_v19_safety_test.dart' \\
-              ! -name 'command50_occurrence_forensic_test.dart' | sort
-          )
+          mapfile -t test_files < <(find test -type f -name '*_test.dart' ! -name 'command49_v19_safety_test.dart' ! -name 'command50_occurrence_forensic_test.dart' | sort)
           test "${#test_files[@]}" -gt 0
-          for excluded in command49_v19_safety_test.dart command50_occurrence_forensic_test.dart; do
-            if printf '%s\\n' "${test_files[@]}" | grep -Eq "(^|/)${excluded}$"; then
-              echo "HISTORICAL_HARNESS_LEAK=FAIL file=${excluded}" >&2
-              exit 1
-            fi
+          for test_file in "${test_files[@]}"; do
+            case "$test_file" in
+              */command49_v19_safety_test.dart|*/command50_occurrence_forensic_test.dart)
+                echo "HISTORICAL_HARNESS_LEAK=FAIL file=$test_file" >&2
+                exit 1
+                ;;
+            esac
           done
           echo "GENERAL_TEST_FILE_COUNT=${#test_files[@]}"
           echo "HISTORICAL_HARNESS_EXCLUSION=PASS"
