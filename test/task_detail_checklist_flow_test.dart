@@ -14,6 +14,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/task_detail_page.dart';
 import 'support/flutter_async_cleanup.dart';
 
+Future<void> _pumpStableFrames(
+  WidgetTester tester, {
+  int frames = 10,
+}) async {
+  for (var index = 0; index < frames; index++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   testWidgets('task detail displays checklist and toggles an item', (tester) async {
     var task = Task(
@@ -45,7 +54,7 @@ void main() {
 
     final item = find.byKey(const ValueKey('task-detail-checklist-item-0'));
     await tester.tap(item);
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(task.checklist, contains('[x] کیف'));
     expect(tester.widget<Text>(progress).data, isNotEmpty);
@@ -70,8 +79,9 @@ void main() {
           );
 
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      final directory = await Directory.systemTemp.createTemp(
-        'arvin-checklist-occurrence-ui-',
+      final directory = await storage(
+        Directory.systemTemp.createTemp('arvin-checklist-occurrence-ui-'),
+        'Create isolated Checklist SQLite directory',
       );
       final databaseFile = File('${directory.path}/arvin.sqlite');
       var database = NativeDatabase(databaseFile);
@@ -155,16 +165,16 @@ void main() {
         'Complete first occurrence checklist save',
       ))!;
       pendingOccurrenceSave = null;
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(
         current.checklistOccurrences[first.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
       );
 
       await tester.tap(selector);
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(secondOption);
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       expect(tester.widget<CheckboxListTile>(item).value, isFalse);
       pendingOccurrenceSave = Completer<Task?>();
@@ -174,7 +184,7 @@ void main() {
         'Complete second occurrence checklist save',
       ))!;
       pendingOccurrenceSave = null;
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(
         current.checklistOccurrences[second.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
@@ -185,15 +195,15 @@ void main() {
       );
 
       await tester.tap(selector);
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(firstOption);
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(tester.widget<CheckboxListTile>(item).value, isTrue);
 
         // Simulate closing the app: dispose the screen and close the actual SQLite file.
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpAndSettle();
-        await database.close();
+        await _pumpStableFrames(tester);
+        await storage(database.close(), 'Close Checklist SQLite database');
 
         // Reopen the same file with a new TaskStore/Repository instance.
         database = NativeDatabase(databaseFile);
@@ -201,17 +211,17 @@ void main() {
         repository = TaskRecurrenceRepository(store: store);
         current = (await storage(store.load(), 'Reload Task after app restart')).single;
         await tester.pumpWidget(detail(current));
-        await tester.pumpAndSettle();
+        await _pumpStableFrames(tester);
         expect(tester.widget<CheckboxListTile>(item).value, isTrue);
 
         await tester.tap(selector);
-        await tester.pumpAndSettle();
+        await _pumpStableFrames(tester);
         await tester.tap(secondOption);
-        await tester.pumpAndSettle();
+        await _pumpStableFrames(tester);
         expect(tester.widget<CheckboxListTile>(item).value, isTrue);
       } finally {
         await database.close();
-        await directory.delete(recursive: true);
+        await storage(directory.delete(recursive: true), 'Delete Checklist SQLite directory');
       }
     },
   );
