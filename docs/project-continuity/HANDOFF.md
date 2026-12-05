@@ -437,3 +437,61 @@ Do not re-create the plan in another issue or duplicate its requirements. Poll a
 5. Keep official signing, M2M consumer parity, Reminder OS lifecycle, physical-device UX, historical PR/commit reconciliation and owner release approval as separate gates.
 
 **Product acceptance NOT ACCEPTED; Release NO-GO.** No Main write, merge, release, deployment, production DB operation, force-push, history rewrite, test weakening, timeout inflation or destructive cleanup.
+
+
+---
+
+## SUPERSEDING LIVE HANDOFF — 2026-12-05 — ARVIN-EGM-ULTIMATE-DELIVERY-001
+
+### Canonical refs and authority
+- Canonical PR: #3495; branch: recovery-02/main-based-integration; base: main.
+- Protected Main remains 45e4202b03a434459e4c021a04efa7e8396359db; no Main write has occurred.
+- Code HEAD immediately before this handoff entry: dd606bfad599ca0127adccad4f35ce22e4f347e7.
+- Mobin explicitly authorized all actions needed to complete the product, including merge/release if and when acceptance gates permit. This supersedes older approval-restriction wording. It does not convert failed or pending checks into acceptance.
+- PR remains OPEN / DRAFT / UNMERGED. Product acceptance NOT ACCEPTED; merge/release remain blocked until exact-head gates pass.
+
+### Exact-SHA evidence — predecessor 4b841a4d07e4ae09a90ccd89f7cc68e212ca304f
+Build run 47562909519:
+- Async Runner regression: SUCCESS (7 focused tests).
+- Trace JSONL evidence: SUCCESS.
+- Debug APK and Release APK: SUCCESS.
+- Dart/Flutter static Analyze step: SUCCESS; the Analyze job itself FAILED because the independent Backup/Restore test file's second, separate BackupPage WidgetTest timed out after 10 minutes.
+- The ordinary non-WidgetTest independent SQLite A→file backup→SQLite B test passed (+1). Its three former undefined storage() calls are corrected by using the test-owned NativeDatabase/Store lifecycle; Database A/B are closed in cleanup.
+- Test shards 0 and 1 failed only on obsolete assertions expecting Reports in the primary navigation. Shard 2 had six remaining UI/fixture failures; shard 3 had one Settings scroll failure; shard 4 was CANCELLED when a newer commit superseded the run; shard 5 SUCCESS. Do not treat the cancelled shard as a timeout or PASS.
+- No result from this SHA transfers to a later HEAD.
+
+### Trace acceptance — exact SHA 4b841a4...
+- Trace Test, JSONL Structural Validation, and Trace Extraction/Aggregate each passed independently.
+- Final Artifact exists and was downloaded/inspected: 2,328 JSONL records, 1,164 unique operations, zero unterminated operations.
+- Artifact SHA-256: a84419a9891246f12eb418cab075120389dab771086a3d723f1ecb973dd25f8c.
+- The former line-758 failure was a validator semantics defect: parent_operation_id is causal Zone context, not a strict lexical lifetime. The validator now requires a previously STARTed parent and matching correlation ID, while still requiring every operation's own valid START/terminal pair. New positive P03 coverage verifies an asynchronous child may start after its parent END. Unknown parents, mismatched correlation, duplicate starts, invalid terminals and open operations remain rejected.
+- Extracted suite counts: Center 590, Home 1,098, Backup 620, Encrypted Backup 18. The two additional records in the final 2,328-record artifact are from the independent Trace Test stream.
+- Metadata is VALID and bound to the exact candidate SHA.
+
+### Targeted corrections committed after that evidence
+- Primary navigation now exposes Next Action instead of Reports; Reports remains available through More.
+- Person Directory page title matches its menu entry.
+- CI dispatcher retains the API-side exact head_sha=sha filter and removes the redundant client-side comparison against PR merge refs.
+- Home Category→Tag test now applies the Category sheet before opening Tag selection; OR/AND assertions remain unchanged.
+- Notebook tests now scope date/category finders to the editor and assert the canonical Task.projectId relationship.
+- Report Center filter test scrolls the lazy sheet to the correct section/header and keeps it expanded while selecting the waiting-response filter.
+- Calendar fixture now uses the canonical SQLite fixture reset and persists the external link fixture; injected SQL failure uses BEFORE UPDATE, matching TaskStore's ON CONFLICT DO UPDATE write path.
+- Category Management test explicitly flushes the page's queued storage load; Home Settings test targets the Settings scrollable; BackupPage confirmation test ensures the actual confirmation action is visible.
+- BackupPage's second WidgetTest now uses bounded frame pumps instead of global pumpAndSettle. No timeout was increased and no assertion was removed.
+- Old primary-navigation assertions were updated to the approved Next Action contract.
+
+### Current code checkpoint and validation gap
+- Current code HEAD before this handoff commit: dd606bfad599ca0127adccad4f35ce22e4f347e7.
+- The fixes above are present in that HEAD, but no Build result has yet been associated with dd606bf...; the 4b841 results are predecessor-only.
+- This handoff commit is intended to create a fresh PR synchronization checkpoint. Re-fetch the live PR HEAD and associate every new workflow result with that exact SHA. If Build does not trigger, use an existing authorized recovery path; do not report PASS from an older SHA.
+- Local Flutter SDK is unavailable in this execution environment; GitHub Actions is the required runtime validator.
+
+### Next execution order
+1. Verify the new exact PR HEAD and run/obtain Build: Flutter Analyze, independent Backup/Restore test file, all six shards, Debug/Release APK, and Trace.
+2. Confirm the ordinary independent SQLite test and the BackupPage WidgetTest separately; do not conflate them.
+3. Observe shard 4 on the new exact SHA without extending the 15-minute cap. Keep FakeAsync, Zone, Future lifecycle and TaskStorageLock evidence separate; the focused Async Runner regression already passed on predecessor SHA 4b841 but must be repeated on the new head.
+4. Re-check Calendar, Category Management, Home Restore, Report Center and Settings from fresh logs. Preserve all product assertions unless source behavior proves a contract error.
+5. Continue Issue #2254 only for incomplete Backup/Restore, historical occurrence preservation, repeated restore and rollback. Do not recreate occurrence independence/history coverage already present and previously passing.
+6. Re-run Device Smoke, Calendar Provider Acceptance, Follow-up File Persistence and Governance on the same frozen final candidate SHA. Update this Handoff with exact run IDs/results before acceptance review.
+
+**No merge/release yet.** Explicit owner authorization is recorded, but product acceptance is still NOT ACCEPTED and release remains NO-GO until the complete exact-SHA evidence and remaining data/device gates pass. No timeout inflation, test weakening, duplicate stores, destructive cleanup, force-push or history rewrite.
