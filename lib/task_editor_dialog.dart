@@ -5,6 +5,7 @@ import 'arvin_colors.dart';
 import 'follow_up_entry_page.dart';
 
 import 'models/goal_project.dart';
+import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
@@ -20,6 +21,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
     this.initialTitle,
     this.initialDescription,
     this.projects = const [],
+    this.centers = const <domain.Center>[],
     this.selectedProjectId,
     this.onProjectChanged,
     this.onCreateProject,
@@ -38,6 +40,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
   /// The editor owns no Project persistence; callers persist the selected id
   /// through canonical ProjectPlan.itemIds after a successful Task save.
   final List<ProjectPlan> projects;
+  final List<domain.Center> centers;
   final String? selectedProjectId;
   final ValueChanged<String?>? onProjectChanged;
   final Future<String?> Function(String title)? onCreateProject;
@@ -80,6 +83,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   late List<String> _knownCategories;
   late List<String> _knownTags;
   late List<ProjectPlan> _projects;
+  late List<domain.Center> _centers;
+  late String? _selectedCenterId;
   late String? _category;
   late String? _selectedProjectId;
   late RecurrenceRule? _recurrence;
@@ -138,8 +143,10 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _knownCategories = List<String>.of(widget.knownCategories);
     _knownTags = List<String>.of(widget.knownTags);
     _projects = List<ProjectPlan>.of(widget.projects);
+    _centers = List<domain.Center>.of(widget.centers);
+    _selectedCenterId = task?.centerId;
     _category = task?.category;
-    _selectedProjectId = widget.selectedProjectId;
+    _selectedProjectId = widget.selectedProjectId ?? task?.projectId;
     _recurrence = task?.recurrence;
     _repeatEnabled = task?.recurrence?.active ?? false;
     _recurrenceStartDate = task?.recurrence?.startDate;
@@ -317,7 +324,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
           Row(
             children: [
               const Expanded(
-                child: Text('یادآورهای مستقل', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: Text('یادآورهای مستقل', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
               FilledButton.tonalIcon(
                 key: const ValueKey('task-editor-add-reminder'),
@@ -407,9 +414,10 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
                         final allDay = value ?? false;
                         _updateTaskReminder(index, reminder.copyWith(
                           isAllDay: allDay,
-                          date: allDay
-                              ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day)
-                              : reminder.date,
+                          // Keep the hidden clock components while the reminder is
+                          // All-Day. The UI suppresses clock display in that state;
+                          // toggling back to Timed restores the exact hour and minute.
+                          date: reminder.date,
                         ));
                       },
                       title: const Text('تمام‌روز (بدون ساعت)'),
@@ -502,10 +510,10 @@ Future<void> _pickDueDate() async {
   void _toggleDueAllDay(bool value) {
     if (_dueDateTime == null) return;
     setState(() {
+      // Keep the exact timestamp in SQL/backup while All-Day is active.
+      // The allDay flag controls presentation and scheduling; retaining the
+      // hidden clock makes Timed ↔ All-Day reversible across save/reopen.
       _dueAllDay = value;
-      if (value) {
-        _dueDateTime = DateTime(_dueDateTime!.year, _dueDateTime!.month, _dueDateTime!.day);
-      }
       _syncAutomaticReminder();
     });
   }
@@ -526,7 +534,7 @@ Future<void> _pickDueDate() async {
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'نام', border: OutlineInputBorder())),
             const SizedBox(height: 12),
@@ -611,6 +619,15 @@ Future<void> _pickDueDate() async {
     });
   }
 
+  String get _selectedCenterLabel {
+    final selectedId = _selectedCenterId;
+    if (selectedId == null) return 'مرکز';
+    for (final center in _centers) {
+      if (center.id == selectedId) return center.name;
+    }
+    return 'مرکز نامشخص';
+  }
+
   bool get _hasChanges {
     final existing = widget.task;
     final title = _titleController.text;
@@ -625,6 +642,7 @@ Future<void> _pickDueDate() async {
           _checklist.isNotEmpty ||
           _checklistEnabled ||
           _category != null ||
+          _selectedCenterId != null ||
           _selectedProjectId != widget.selectedProjectId ||
           _dueDateTime != null ||
           _dueAllDay ||
@@ -643,6 +661,7 @@ Future<void> _pickDueDate() async {
         !listEquals(_checklist, existing.checklist) ||
         _checklistEnabled != existing.checklistEnabled ||
         _category != existing.category ||
+        _selectedCenterId != existing.centerId ||
         _selectedProjectId != widget.selectedProjectId ||
         _dueDateTime != existing.dueDate ||
         _dueAllDay != existing.allDay ||
@@ -752,7 +771,7 @@ Future<void> _pickDueDate() async {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: ArvinColors.projectSoft, borderRadius: BorderRadius.circular(20), border: Border.all(color: ArvinColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Row(children: [Icon(Icons.checklist_rounded, color: _brand), SizedBox(width: 8), Text('چک‌لیست', style: TextStyle(color: _brand, fontWeight: FontWeight.w800, fontSize: 16))]),
+        const Row(children: [Icon(Icons.checklist_rounded, color: _brand), SizedBox(width: 8), Text('چک‌لیست', style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 16))]),
         const SizedBox(height: 4),
         const Text('مواردی که باید برای این کار یکی‌یکی انجام شوند.'),
         const SizedBox(height: 10),
@@ -905,6 +924,12 @@ Future<void> _pickDueDate() async {
         allDay: _dueDateTime != null && _dueAllDay,
         tags: List<String>.of(_tags),
         category: _category,
+        // Preserve canonical optional hierarchy links during unrelated edits.
+        // Explicit-null versus absent presence is retained in extensionData.
+        centerId: _selectedCenterId,
+        projectId: _selectedProjectId,
+        categoryId: existing?.categoryId,
+        extensionData: existing?.extensionData ?? const <String, dynamic>{},
         checklist: List<String>.of(_checklist),
         checklistEnabled: _checklistEnabled,
         reminderDate: existing != null &&
@@ -1051,7 +1076,7 @@ Future<void> _pickDueDate() async {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
               if (value != null)
                 TextButton.icon(
                   key: ValueKey('$keyPrefix-clear'),
@@ -1122,7 +1147,7 @@ Future<void> _pickDueDate() async {
                       ),
                       const Expanded(
                         child: Center(
-                          child: Text('ویرایش کار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          child: Text('ویرایش کار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         ),
                       ),
                       FilledButton.icon(
@@ -1198,18 +1223,27 @@ Future<void> _pickDueDate() async {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ArvinRollBox<String>(
+                          key: const ValueKey('task-editor-project'),
                           label: 'پروژه',
                           valueLabel: _selectedProjectId == null ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).isEmpty ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).first,
                           icon: Icons.folder_outlined,
                           color: ArvinColors.project,
                           emptyLabel: 'بدون پروژه',
-                          items: _projects.where((project) => !project.isArchived || project.id == _selectedProjectId).map((project) => ArvinRollItem<String>(
+                          items: _projects.where((project) =>
+                            (!project.isArchived || project.id == _selectedProjectId) &&
+                            (_selectedCenterId == null ||
+                                project.centerIds.contains(_selectedCenterId) ||
+                                project.id == _selectedProjectId)
+                          ).map((project) => ArvinRollItem<String>(
                             value: project.id,
                             label: project.isArchived ? '${project.title} (بایگانی‌شده)' : project.title,
                             icon: Icons.folder_outlined,
                             color: project.isArchived ? ArvinColors.neutral : ArvinColors.project,
                           )).toList(),
-                          onSelected: (value) => setState(() => _selectedProjectId = value),
+                          onSelected: (value) {
+                            setState(() => _selectedProjectId = value);
+                            widget.onProjectChanged?.call(value);
+                          },
                           onCreate: () async {
                             final title = await _promptNewName('پروژه جدید');
                             if (title == null || widget.onCreateProject == null) return null;
@@ -1255,6 +1289,43 @@ Future<void> _pickDueDate() async {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  ArvinRollBox<String>(
+                    key: const ValueKey('task-editor-center'),
+                    label: 'مرکز',
+                    valueLabel: _selectedCenterLabel,
+                    icon: Icons.business_outlined,
+                    color: ArvinColors.primary,
+                    emptyLabel: 'بدون مرکز',
+                    items: _centers
+                        .where((center) => !center.isArchived || center.id == _selectedCenterId)
+                        .map((center) => ArvinRollItem<String>(
+                              value: center.id,
+                              label: center.isArchived
+                                  ? '${center.name} (بایگانی‌شده)'
+                                  : center.name,
+                              icon: Icons.business_outlined,
+                              color: center.isArchived
+                                  ? ArvinColors.neutral
+                                  : ArvinColors.primary,
+                            ))
+                        .toList(growable: false),
+                    onSelected: (value) {
+                      final selectedProject = _projects.where(
+                        (project) => project.id == _selectedProjectId,
+                      );
+                      final invalidatesProject = value != null &&
+                          selectedProject.isNotEmpty &&
+                          !selectedProject.single.centerIds.contains(value);
+                      setState(() {
+                        _selectedCenterId = value;
+                        if (invalidatesProject) _selectedProjectId = null;
+                      });
+                      if (invalidatesProject) {
+                        widget.onProjectChanged?.call(null);
+                      }
+                    },
+                  ),
                   if (_tags.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(
@@ -1276,7 +1347,7 @@ Future<void> _pickDueDate() async {
                     childrenPadding: const EdgeInsets.only(bottom: 8),
                     title: const Text(
                       'جزئیات بیشتر',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: const Text(
                       'تاریخ انجام، یادآوری، تکرار، اولویت و وضعیت',
@@ -1525,7 +1596,7 @@ Future<void> _pickDueDate() async {
                             Expanded(
                               child: Text(
                                 'پیگیری‌ها',
-                                style: TextStyle(color: _brand, fontWeight: FontWeight.w800, fontSize: 16),
+                                style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 16),
                               ),
                             ),
                             Text('${_followUps.length}', style: const TextStyle(color: _brand, fontWeight: FontWeight.w700)),

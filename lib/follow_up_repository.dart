@@ -21,9 +21,26 @@ class FollowUpRepository {
     return const [];
   }
 
-  Future<void> add(String taskId, FollowUp followUp) async {
+  Future<void> add(String taskId, FollowUp followUp) =>
+      _add(taskId, followUp);
+
+  /// Adds a FollowUp only after validating the current Task inside the same
+  /// canonical mutation, preventing stale reminder actions from racing edits.
+  Future<void> addValidated(
+    String taskId,
+    FollowUp followUp, {
+    required void Function(Task task) validate,
+  }) =>
+      _add(taskId, followUp, validate: validate);
+
+  Future<void> _add(
+    String taskId,
+    FollowUp followUp, {
+    void Function(Task task)? validate,
+  }) async {
     await _store.mutate<void>((tasks) {
       final task = _requiredTask(tasks, taskId);
+      validate?.call(task);
       task.followUps = [..._decodeFollowUps(task), followUp];
       task.updatedAt = DateTime.now();
     });
@@ -69,6 +86,9 @@ class FollowUpRepository {
         completed: completed,
         waitingForResponse: current.waitingForResponse,
         personIds: current.personIds,
+        // Unknown fields may belong to a newer app version or an integration.
+        // Preserve them when changing lifecycle state to avoid destructive edits.
+        extensionData: current.extensionData,
       );
       final updated = List<FollowUp>.of(existing)..[index] = updatedFollowUp;
       task.followUps = updated;

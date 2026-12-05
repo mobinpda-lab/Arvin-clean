@@ -74,6 +74,18 @@ void main() {
     expect(reloaded.completed, original.completed);
   });
 
+  test('duplicate Person names share Arabic and whitespace normalization', () async {
+    final store = TaskStore();
+    await store.savePeopleDirectory([
+      PersonReference(id: 'person-canonical', displayName: 'علی رضایی'),
+    ]);
+    final service = TaskPeopleService(store: store);
+
+    expect(await service.hasDuplicateDisplayName('  علي   رضایی  '), isTrue);
+    expect(await service.hasDuplicateDisplayName('علی\tرضایی'), isTrue);
+    expect(await service.hasDuplicateDisplayName('فرد دیگری'), isFalse);
+  });
+
   test('duplicate Person id is rejected without overwriting Task', () async {
     final store = TaskStore();
     final original = richTask(

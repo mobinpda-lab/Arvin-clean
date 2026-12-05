@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'widgets/expandable_text.dart';
 import 'arvin_colors.dart';
 import 'calendar_page.dart';
 
+import 'models/center.dart' as domain;
 import 'models/goal_project.dart';
 import 'models/person_reference.dart';
 import 'models/recurrence.dart';
@@ -31,12 +33,14 @@ class ReportCenterPage extends StatefulWidget {
     super.key,
     required this.tasks,
     this.projects = const [],
+    this.centers = const <domain.Center>[],
     this.people = const [],
     this.now,
   });
 
   final List<Task> tasks;
   final List<ProjectPlan> projects;
+  final List<domain.Center> centers;
   final List<PersonReference> people;
   final DateTime? now;
 
@@ -157,6 +161,7 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
       builder: (_) => _ReportFilterSheet(
         initial: _filter,
         projects: widget.projects,
+        centers: widget.centers,
         tasks: widget.tasks,
         people: _peopleDirectory,
         now: _now,
@@ -327,11 +332,14 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                                   ),
                                 ),
                                 title: Text(row.task.title.trim().isEmpty ? 'بدون عنوان' : row.task.title),
-                                subtitle: Text([
-                                  if (row.followUp.note.trim().isNotEmpty) row.followUp.note.trim(),
-                                  if (row.followUp.result?.trim().isNotEmpty == true) 'نتیجه: ${row.followUp.result!.trim()}',
-                                  'افراد: ${row.people.map((person) => person.displayName).join('، ')}',
-                                ].join(' • ')),
+                                subtitle: ArvinExpandableText(
+                                  text: [
+                                    if (row.followUp.note.trim().isNotEmpty) row.followUp.note.trim(),
+                                    if (row.followUp.result?.trim().isNotEmpty == true) 'نتیجه: ${row.followUp.result!.trim()}',
+                                    'افراد: ${row.people.map((person) => person.displayName).join('، ')}',
+                                  ].join(' • '),
+                                  maxLines: 3,
+                                ),
                               ),
                             );
                           },
@@ -460,6 +468,12 @@ class _ActiveFilterChips extends StatelessWidget {
             InputChip(
               label: Text(_timeLabel(filter.timePreset)),
               onDeleted: () => onChanged(filter.copyWith(timePreset: ReportTimePreset.all)),
+            ),
+          if (filter.centerIds.isNotEmpty)
+            InputChip(
+              key: const ValueKey('report-active-centers'),
+              label: Text('مرکز: ${filter.centerIds.length}'),
+              onDeleted: () => onChanged(filter.copyWith(centerIds: <String>{})),
             ),
           if (filter.projectId != null || filter.projectIds.isNotEmpty)
             InputChip(
@@ -595,6 +609,7 @@ class _ReportFilterSheet extends StatefulWidget {
   const _ReportFilterSheet({
     required this.initial,
     required this.projects,
+    required this.centers,
     required this.tasks,
     required this.people,
     required this.now,
@@ -602,6 +617,7 @@ class _ReportFilterSheet extends StatefulWidget {
 
   final TaskReportFilter initial;
   final List<ProjectPlan> projects;
+  final List<domain.Center> centers;
   final List<Task> tasks;
   final List<PersonReference> people;
   final DateTime now;
@@ -617,6 +633,7 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
   TimeOfDay? _fromTime;
   TimeOfDay? _toTime;
   Set<String> _projectIds = <String>{};
+  Set<String> _centerIds = <String>{};
   Set<String> _categories = <String>{};
   Set<String> _tags = <String>{};
   Set<String> _personIds = <String>{};
@@ -644,6 +661,7 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
     _fromTime = f.fromTime == null ? null : _toTimeOfDay(f.fromTime!);
     _toTime = f.toTime == null ? null : _toTimeOfDay(f.toTime!);
     _projectIds = <String>{...f.projectIds, if (f.projectId != null) f.projectId!};
+    _centerIds = <String>{...f.centerIds};
     _categories = <String>{...f.categories, if (f.category != null) f.category!};
     _tags = <String>{...f.tags, if (f.tag != null) f.tag!};
     _personIds = <String>{...f.personIds};
@@ -742,6 +760,7 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
             ? null
             : Duration(hours: _toTime!.hour, minutes: _toTime!.minute),
         projectIds: Set<String>.of(_projectIds),
+        centerIds: Set<String>.of(_centerIds),
         categories: Set<String>.of(_categories),
         tags: Set<String>.of(_tags),
         personIds: Set<String>.of(_personIds),
@@ -888,6 +907,27 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
                     ],
                   ),
                 ],
+              ),
+            ),
+            _Section(
+              title: 'مرکز',
+              icon: Icons.business_outlined,
+              accentColor: ArvinColors.primary,
+              selectedCount: _centerIds.length,
+              child: _MultiSelectChips(
+                allLabel: 'همه مراکز',
+                accentColor: ArvinColors.primary,
+                options: <MapEntry<String, String>>[
+                  for (final center in widget.centers)
+                    MapEntry(
+                      center.id,
+                      center.isArchived ? '${center.name} (بایگانی‌شده)' : center.name,
+                    ),
+                  const MapEntry(reportNoCenterFilterOption, 'بدون مرکز'),
+                ],
+                selected: _centerIds,
+                onChanged: (value) => setState(() => _centerIds = value),
+                keyPrefix: 'report-filter-center',
               ),
             ),
             _Section(
@@ -1213,6 +1253,7 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
                           _fromTime = null;
                           _toTime = null;
                           _projectIds = <String>{};
+                          _centerIds = <String>{};
                           _categories = <String>{};
                           _tags = <String>{};
                           _personIds = <String>{};

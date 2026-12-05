@@ -238,6 +238,7 @@ void main() {
             'dateTime': '2026-09-21T10:00:00.000Z',
             'note': 'پیگیری اول',
             'result': 'منتظر پاسخ',
+            'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
             'completed': false,
           },
           {
@@ -275,8 +276,16 @@ void main() {
 
     final loaded = await TaskStore(executor: database).load();
     expect(loaded.map((task) => task.id), ['roundtrip-1', 'roundtrip-2']);
+    final expectedFirst = Task.fromJson(source[0]).toJson();
+    final generatedCategoryId = loaded.first.categoryId;
+    expect(generatedCategoryId, isNotNull);
+    expect(generatedCategoryId, isNotEmpty);
+    // Legacy category text is normalized into the canonical category graph
+    // during migration. Preserve and assert that generated stable identity
+    // instead of treating its presence as an unexpected serialization change.
+    expectedFirst['categoryId'] = generatedCategoryId;
     expect(loaded.map((task) => task.toJson()), [
-      Task.fromJson(source[0]).toJson(),
+      expectedFirst,
       Task.fromJson(source[1]).toJson(),
     ]);
     expect(loaded.first.followUps.map((item) => item.id), [
@@ -287,6 +296,9 @@ void main() {
       'پیگیری اول',
       'پیگیری دوم',
     ]);
+    expect(loaded.first.followUps.first.extensionData, {
+      'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
+    });
   });
 
   test('preserves complete Follow-up history across closing and reopening SQLite', () async {

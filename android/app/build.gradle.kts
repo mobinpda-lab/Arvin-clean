@@ -4,6 +4,23 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release builds are unsigned unless the official CI signing contract is present.
+// A debug certificate is never an acceptable fallback for a release APK.
+val releaseKeystoreFile = System.getenv("ARVIN_ANDROID_KEYSTORE_FILE")
+val releaseStorePassword = System.getenv("ARVIN_ANDROID_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ARVIN_ANDROID_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ARVIN_ANDROID_KEY_PASSWORD")
+val releaseSigningInputs = listOf(
+    releaseKeystoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+)
+val releaseSigningConfigured = releaseSigningInputs.all { !it.isNullOrBlank() }
+if (releaseSigningInputs.any { !it.isNullOrBlank() } && !releaseSigningConfigured) {
+    throw GradleException("Incomplete official Android release-signing configuration; refusing a partial signing setup.")
+}
+
 android {
     namespace = "com.example.arvin"
     compileSdk = flutter.compileSdkVersion
@@ -30,11 +47,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+        getByName("release") {
+            // No credentials means an explicitly unsigned internal artifact.
+            signingConfig = if (releaseSigningConfigured) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
 }

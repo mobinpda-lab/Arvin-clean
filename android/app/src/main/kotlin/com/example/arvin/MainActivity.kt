@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.app.ActivityCompat
@@ -17,6 +20,8 @@ import java.util.TimeZone
 class MainActivity : FlutterActivity() {
     private var widgetChannel: MethodChannel? = null
     private var systemCalendarChannel: MethodChannel? = null
+    private var reminderAlarmAudioChannel: MethodChannel? = null
+    private var reminderAlarmPlayer: MediaPlayer? = null
     private var pendingWidgetTaskId: String? = null
     private var pendingCalendarPermissionResult: MethodChannel.Result? = null
     private var pendingCalendarWritePermissionResult: MethodChannel.Result? = null
@@ -24,6 +29,17 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        reminderAlarmAudioChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            REMINDER_ALARM_AUDIO_CHANNEL,
+        )
+        reminderAlarmAudioChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                METHOD_START_REMINDER_ALARM -> startReminderAlarmAudio(result)
+                METHOD_STOP_REMINDER_ALARM -> stopReminderAlarmAudio(result)
+                else -> result.notImplemented()
+            }
+        }
         pendingWidgetTaskId = intent?.getStringExtra(EXTRA_TASK_ID)
         widgetChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -536,6 +552,63 @@ class MainActivity : FlutterActivity() {
         return events
     }
 
+
+    private fun startReminderAlarmAudio(result: MethodChannel.Result) {
+        if (reminderAlarmPlayer?.isPlaying == true) {
+            result.success(true)
+            return
+        }
+        stopReminderAlarmAudioInternal()
+        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        if (alarmUri == null) {
+            result.error("alarm_tone_unavailable", "No Android alarm tone is configured", null)
+            return
+        }
+        val player = MediaPlayer()
+        try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            player.setDataSource(this, alarmUri)
+            player.isLooping = true
+            player.prepare()
+            player.start()
+            reminderAlarmPlayer = player
+            result.success(true)
+        } catch (error: Exception) {
+            player.release()
+            result.error("alarm_audio_start_failed", "Android could not start reminder alarm audio", error.message)
+        }
+    }
+
+    private fun stopReminderAlarmAudioInternal() {
+        val player = reminderAlarmPlayer ?: return
+        reminderAlarmPlayer = null
+        try {
+            if (player.isPlaying) player.stop()
+        } catch (_: IllegalStateException) {
+            // The player may already have stopped after an audio-system failure.
+        } finally {
+            player.release()
+        }
+    }
+
+    private fun stopReminderAlarmAudio(result: MethodChannel.Result) {
+        stopReminderAlarmAudioInternal()
+        result.success(true)
+    }
+
+    override fun onDestroy() {
+        stopReminderAlarmAudioInternal()
+        reminderAlarmAudioChannel?.setMethodCallHandler(null)
+        reminderAlarmAudioChannel = null
+        super.onDestroy()
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -578,6 +651,10 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        const val REMINDER_ALARM_AUDIO_CHANNEL = "arvin/reminder_alarm_audio"
+        const val METHOD_START_REMINDER_ALARM = "start"
+        const val METHOD_STOP_REMINDER_ALARM = "stop"
+
         const val CHANNEL_NAME = "arvin/widget_task"
         const val EXTRA_TASK_ID = "arvin_task_id"
         const val METHOD_CONSUME_TASK_ID = "consumeWidgetTaskId"

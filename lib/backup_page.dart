@@ -5,12 +5,16 @@ import 'backup_manager.dart';
 import 'services/app_settings_service.dart';
 import 'services/daily_content_preferences_service.dart';
 import 'models/person_reference.dart';
+import 'models/center.dart' as arvin_center;
 import 'models/task.dart';
 import 'models/goal_project.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/calendar_sync_plan_service.dart';
 import 'services/project_store.dart';
+import 'services/project_category_store.dart';
+import 'services/center_store.dart';
 import 'services/task_store.dart';
+import 'services/arvin_async_trace.dart';
 
 /// UI for portable Backup/Restore. The page receives the current task data
 /// through callbacks so it does not duplicate TaskRepository logic.
@@ -20,16 +24,35 @@ class BackupPage extends StatefulWidget {
     required this.loadTasks,
     required this.replaceTasks,
     this.manager,
+    this.taskStore,
+    this.projectStore,
+    this.centerStore,
+    this.projectCategoryStore,
+    this.calendarLinkStore,
     this.restoreStageHook,
+    this.onBackupComplete,
+    this.onRestoreComplete,
+    this.onDirectoryLoadComplete,
   });
 
   final Future<List<Map<String, dynamic>>> Function() loadTasks;
   final Future<void> Function(List<Map<String, dynamic>> tasks) replaceTasks;
   final ArvinBackupManager? manager;
+  final TaskStore? taskStore;
+  final ProjectStore? projectStore;
+  final CenterStore? centerStore;
+  final ProjectCategoryStore? projectCategoryStore;
+  final ExternalCalendarLinkStore? calendarLinkStore;
 
   /// Test-only seam for injecting failures at real restore mutation boundaries.
   /// Production callers leave this unset.
   final Future<void> Function(String stage)? restoreStageHook;
+  /// Test synchronization seam for completion of the canonical backup flow.
+  final VoidCallback? onBackupComplete;
+  /// Test synchronization seam for completion of the canonical restore flow.
+  final VoidCallback? onRestoreComplete;
+  /// Signals that the saved backup directory preference has finished loading.
+  final VoidCallback? onDirectoryLoadComplete;
 
   @override
   State<BackupPage> createState() => _BackupPageState();
@@ -37,8 +60,17 @@ class BackupPage extends StatefulWidget {
 
 class _BackupPageState extends State<BackupPage> {
   late final ArvinBackupManager manager;
+  late final TaskStore _taskStore = widget.taskStore ?? TaskStore();
+  late final ProjectStore _projectStore = widget.projectStore ?? ProjectStore();
+  late final CenterStore _centerStore = widget.centerStore ?? CenterStore();
+  late final ProjectCategoryStore _projectCategoryStore =
+      widget.projectCategoryStore ?? ProjectCategoryStore();
+  late final ExternalCalendarLinkStore _calendarLinkStore =
+      widget.calendarLinkStore ?? ExternalCalendarLinkStore();
   final AppSettingsService settingsService = AppSettingsService();
   String? directory;
+  bool directoryLoading = true;
+  String? directoryLoadError;
   bool busy = false;
   bool encryptBackup = false;
 
@@ -50,9 +82,23 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _loadDirectory() async {
-    final value = await manager.getDirectory();
-    if (!mounted) return;
-    setState(() => directory = value);
+    try {
+      final value = await manager.getDirectory();
+      if (!mounted) return;
+      setState(() {
+        directory = value;
+        directoryLoading = false;
+        directoryLoadError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        directoryLoading = false;
+        directoryLoadError = 'بارگذاری پوشه پشتیبان انجام نشد';
+      });
+    } finally {
+      if (mounted) widget.onDirectoryLoadComplete?.call();
+    }
   }
 
   Future<void> _chooseDirectory() async {
@@ -132,16 +178,18 @@ class _BackupPageState extends State<BackupPage> {
               ),
               FilledButton(
                 key: const Key('backup_passphrase_confirm'),
-                onPressed: () {
-                  if (passphrase.trim().isEmpty) {
-                    setDialogState(() => errorText = 'رمز نمی‌تواند خالی باشد');
-                    return;
-                  }
-                  if (passphrase != confirmation) {
-                    setDialogState(() => errorText = 'دو رمز یکسان نیستند');
-                    return;
-                  }
-                  Navigator.of(dialogContext).pop(passphrase);
+                onPressed: () async {
+                  await arvinTraceOperation<void>('backup.password_validation', () async {
+                    if (passphrase.trim().isEmpty) {
+                      setDialogState(() => errorText = 'رمز نمی‌تواند خالی باشد');
+                      return;
+                    }
+                    if (passphrase != confirmation) {
+                      setDialogState(() => errorText = 'دو رمز یکسان نیستند');
+                      return;
+                    }
+                    Navigator.of(dialogContext).pop(passphrase);
+                  });
                 },
                 child: const Text('ادامه'),
               ),
@@ -232,7 +280,9 @@ class _BackupPageState extends State<BackupPage> {
     };
   }
 
-  Future<void> _backup() async {
+  Future<void> _backup() => arvinTraceOperation<void>('backup.page', _backupTraced);
+
+  Future<void> _backupTraced() async {
     if (directory == null || directory!.isEmpty) {
       _message('ابتدا پوشه پشتیبان را انتخاب کنید');
       return;
@@ -240,26 +290,54 @@ class _BackupPageState extends State<BackupPage> {
 
     String? passphrase;
     if (encryptBackup) {
-      passphrase = await _requestNewPassphrase();
-      if (passphrase == null || !mounted) return;
+      passphrase = await arvinTraceOperation<String?>('backup.password_request', _requestNewPassphrase);
+      final confirmed = await arvinTraceOperation<bool>('backup.confirmation',
+          () async => passphrase != null && passphrase.isNotEmpty && mounted);
+      if (!confirmed) return;
     }
 
-    setState(() => busy = true);
+    await arvinTraceOperation<void>('backup.busy_start', () async { if (mounted) setState(() => busy = true); });
     try {
-      final tasks = await widget.loadTasks();
-      final fileName = await manager.backupTasks(
-        tasks,
-        settings: await _portableBackupSettings(),
-        calendarLinks: (await ExternalCalendarLinkStore().load())
-            .map((link) => link.toJson())
-            .toList(growable: false),
-        projects: manager.projectCodec.encodeList(await ProjectStore().load()),
-        categories: await TaskStore().loadCategories(),
-        tags: await TaskStore().loadTags(),
-        peopleDirectory: (await TaskStore().loadPeopleDirectory())
-            .map((person) => person.toJson())
-            .toList(growable: false),
-        encryptionPassphrase: passphrase,
+      final tasks = await arvinTraceFutureFactory('backup.load_tasks', widget.loadTasks);
+      final settings = await arvinTraceFutureFactory('backup.load_settings', _portableBackupSettings);
+      final calendarLinks = await arvinTraceFutureFactory('backup.load_calendar_links', () => _calendarLinkStore.load());
+      final projects = await arvinTraceFutureFactory('backup.load_projects', () => _projectStore.load());
+      final categories = await arvinTraceFutureFactory('backup.load_categories', () => _taskStore.loadCategories());
+      final categoryRecords = await arvinTraceFutureFactory(
+        'backup.load_category_records',
+        () => _taskStore.loadCategoryOptions(includeArchived: true),
+      );
+      final projectCategoryLinks = await arvinTraceFutureFactory(
+        'backup.load_project_category_links',
+        () => _projectCategoryStore.loadAllLinks(),
+      );
+      final tags = await arvinTraceFutureFactory('backup.load_tags', () => _taskStore.loadTags());
+      final people = await arvinTraceFutureFactory('backup.load_people', () => _taskStore.loadPeopleDirectory());
+      final centers = await arvinTraceFutureFactory('backup.load_centers', () => _centerStore.load());
+      final centerProjectLinks = await arvinTraceFutureFactory('backup.load_center_project_links', () => _centerStore.loadAllProjectLinks());
+      final fileName = await arvinTraceFutureFactory(
+        'backup.manager_write',
+        () => manager.backupTasks(
+          tasks,
+          settings: settings,
+          calendarLinks: calendarLinks.map((link) => link.toJson()).toList(growable: false),
+          projects: manager.projectCodec.encodeList(projects),
+          categories: categories,
+          categoryRecords: categoryRecords
+              .map((category) => <String, dynamic>{
+                    'id': category.id,
+                    'name': category.name,
+                    'legacyName': category.legacyName ?? category.name,
+                    'isArchived': category.isArchived,
+                  })
+              .toList(growable: false),
+          projectCategoryLinks: projectCategoryLinks.map((link)=>link.toJson()).toList(growable:false),
+          centers: centers.map((c)=><String,dynamic>{'id':c.id,'name':c.name,'isArchived':c.isArchived,'createdAt':c.createdAt.toUtc().toIso8601String(),'updatedAt':c.updatedAt.toUtc().toIso8601String()}).toList(growable:false),
+          centerProjectLinks: centerProjectLinks,
+          tags: tags,
+          peopleDirectory: people.map((person) => person.toJson()).toList(growable: false),
+          encryptionPassphrase: passphrase,
+        ),
       );
       if (!mounted) return;
       _message(
@@ -277,8 +355,14 @@ class _BackupPageState extends State<BackupPage> {
               : 'پشتیبان‌گیری انجام نشد',
         );
       }
+      rethrow;
     } finally {
-      if (mounted) setState(() => busy = false);
+      try {
+        await arvinTraceOperation<void>('backup.busy_reset', () async { if (mounted) setState(() => busy = false); });
+      } catch (_) {
+        if (mounted) setState(() => busy = false);
+      }
+      await arvinTraceOperation<void>('backup.completion_callback', () async { widget.onBackupComplete?.call(); });
     }
   }
 
@@ -286,14 +370,36 @@ class _BackupPageState extends State<BackupPage> {
     int taskCount, {
     required bool hasSettings,
     required bool hasCalendarLinks,
+    required bool isPlaintext,
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: const Text('تأیید بازیابی'),
-        content: Text(
-          'از $taskCount مورد موجود در پشتیبان، ابتدا اطلاعات فعلی با فایل بر اساس شناسه‌های اصلی مقایسه می‌شود. موارد هم‌شناسه به‌روز می‌شوند، موارد موجود در پشتیبان اضافه می‌شوند و مواردی که فقط روی این دستگاه هستند حفظ می‌شوند؛ عنوان یا تاریخ مبنای تطبیق نیست.${hasSettings ? ' فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.' : ' چون این فایل تنظیمات ندارد، تنظیمات فعلی حفظ می‌شوند.'}${hasCalendarLinks ? ' پیوندهای تقویم ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند.' : ' پیوندهای فعلیِ تقویم حفظ می‌شوند.'} پیش از تغییر، از اطلاعات فعلی پشتیبان اضطراری ساخته می‌شود.',
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'از $taskCount مورد موجود در پشتیبان، ابتدا اطلاعات فعلی با فایل بر اساس شناسه‌های اصلی مقایسه می‌شود. موارد هم‌شناسه به‌روز می‌شوند، موارد موجود در پشتیبان اضافه می‌شوند و مواردی که فقط روی این دستگاه هستند حفظ می‌شوند؛ عنوان یا تاریخ مبنای تطبیق نیست.${hasSettings ? ' فقط تنظیمات موجود در فایل پشتیبان به‌روز می‌شوند.' : ' چون این فایل تنظیمات ندارد، تنظیمات فعلی حفظ می‌شوند.'}${hasCalendarLinks ? ' پیوندهای تقویم ادغام می‌شوند؛ پیوندهای این دستگاه اولویت دارند.' : ' پیوندهای فعلیِ تقویم حفظ می‌شوند.'} پیش از تغییر، از اطلاعات فعلی پشتیبان اضطراری ساخته می‌شود.',
+            ),
+            if (isPlaintext) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('restore_plaintext_warning'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(dialogContext).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'هشدار امنیتی: این فایل پشتیبان Plaintext (متنِ بدون رمزگذاری) است. محتوای آن بدون رمز قابل خواندن است. فقط در صورت اعتماد به فایل و پذیرش این خطر، بازیابی را ادامه دهید.',
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
@@ -318,6 +424,10 @@ class _BackupPageState extends State<BackupPage> {
     List<ProjectPlan>? previousProjects;
     List<ExternalCalendarEventLink>? previousCalendarLinks;
     List<String>? previousCategories;
+    List<TaskCategoryOption>? previousCategoryRecords;
+    List<ProjectCategoryLink>? previousProjectCategoryLinks;
+    List<arvin_center.Center>? previousCenters;
+    List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
@@ -352,6 +462,7 @@ class _BackupPageState extends State<BackupPage> {
         candidate.tasks.length,
         hasSettings: candidate.settings != null,
         hasCalendarLinks: candidate.calendarLinks != null,
+        isPlaintext: passphrase == null,
       );
       if (!confirmed || !mounted) return;
 
@@ -360,11 +471,16 @@ class _BackupPageState extends State<BackupPage> {
           .map((value) => Map<String, dynamic>.from(value))
           .toList(growable: false);
       previousTasks = tasksBeforeRestore;
-      previousProjects = await ProjectStore().load();
-      previousCalendarLinks = await ExternalCalendarLinkStore().load();
-      previousCategories = await TaskStore().loadCategories();
-      previousTags = await TaskStore().loadTags();
-      previousPeople = await TaskStore().loadPeopleDirectory();
+      previousProjects = await _projectStore.load();
+      previousCalendarLinks = await _calendarLinkStore.load();
+      previousCategories = await _taskStore.loadCategories();
+      previousCategoryRecords =
+          await _taskStore.loadCategoryOptions(includeArchived: true);
+      previousProjectCategoryLinks = await _projectCategoryStore.loadAllLinks();
+      previousCenters = await _centerStore.load();
+      previousCenterProjectLinks = await _centerStore.loadAllProjectLinks();
+      previousTags = await _taskStore.loadTags();
+      previousPeople = await _taskStore.loadPeopleDirectory();
       previousSettings = await _portableBackupSettings();
       final currentTasks = tasksBeforeRestore
           .map((value) => Task.fromJson(value))
@@ -372,9 +488,13 @@ class _BackupPageState extends State<BackupPage> {
       final emergencyBackup = await manager.backupCanonicalTasks(
         currentTasks,
         settings: previousSettings,
-        projects: await ProjectStore().load(),
+        projects: await _projectStore.load(),
         calendarLinks: previousCalendarLinks,
         categories: previousCategories,
+        categoryRecords: previousCategoryRecords,
+        projectCategoryLinks: previousProjectCategoryLinks,
+        centers: previousCenters,
+        centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
       );
@@ -403,6 +523,7 @@ class _BackupPageState extends State<BackupPage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : previousProjects;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters,backup:candidate.centers!) : previousCenters;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
@@ -413,16 +534,40 @@ class _BackupPageState extends State<BackupPage> {
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          if (candidate.hasCenters) {
+            await _centerStore.upsert(reconciledCenters);
+          }
+          // Restore graph endpoints and edges before Tasks: TaskStore validates
+          // Center↔Project↔Category paths and SQL enforces their foreign keys.
+          await _taskStore.mergeCategoryRecords(
+            candidate.categoryRecords ?? const <TaskCategoryOption>[],
+          );
+          if (candidate.hasProjects) {
+            await _projectStore.upsert(
+              reconciledProjects.map(
+                (project) => project.copyWith(itemIdsSpecified: false),
+              ),
+            );
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await _projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
+          }
+          if (candidate.centerProjectLinks != null) {
+            await _centerStore.mergeProjectLinks(candidate.centerProjectLinks!);
+          }
+          await widget.restoreStageHook?.call('projects');
           await widget.replaceTasks(
             reconciledTasks.map((task) => task.toJson()).toList(growable: false),
           );
           await widget.restoreStageHook?.call('tasks');
+          // Project membership references Task rows, so restore it only after
+          // canonical Tasks exist. This also removes obsolete membership edges.
           if (candidate.hasProjects) {
-            await ProjectStore().save(reconciledProjects);
+            await _projectStore.replaceAll(reconciledProjects);
           }
-          await widget.restoreStageHook?.call('projects');
-          await ExternalCalendarLinkStore().restoreForTasks(
-            restoredTaskIds: candidate.tasks.map((task) => task.id),
+          await widget.restoreStageHook?.call('project-membership');
+          await _calendarLinkStore.restoreForTasks(
+            restoredTaskIds: reconciledTasks.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],
             currentLinks: previousCalendarLinks!,
           );
@@ -449,20 +594,39 @@ class _BackupPageState extends State<BackupPage> {
           }
           await widget.restoreStageHook?.call('settings');
           // TaskStore commits both catalogs together; they are applied last.
-          await TaskStore().mergeCatalogs(
-            categories: candidate.categories ?? const <String>[],
+          await _taskStore.mergeCatalogs(
+            categories: candidate.categoryRecords == null
+                ? candidate.categories ?? const <String>[]
+                : const <String>[],
             tags: candidate.tags ?? const <String>[],
           );
           await widget.restoreStageHook?.call('catalogs');
           if (candidate.hasPeople) {
-            await TaskStore().savePeopleDirectory(reconciledPeople);
+            await _taskStore.savePeopleDirectory(reconciledPeople);
           }
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
+          // Remove all Project↔Task edges before deleting imported Task rows.
+          // Otherwise project_items can retain FKs to Tasks absent from the
+          // pre-restore snapshot and make the rollback itself fail.
+          final currentProjects = await _projectStore.load();
+          await _projectStore.upsert(
+            currentProjects.map(
+              (project) => project.copyWith(
+                itemIds: const <String>[],
+                itemIdsSpecified: true,
+              ),
+            ),
+          );
           await widget.replaceTasks(previousTasks!);
-          await ProjectStore().save(previousProjects!);
-          await ExternalCalendarLinkStore().save(previousCalendarLinks!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await _centerStore.restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
+          // Remove imported edges before deleting any imported Project
+          // endpoints; ProjectStore correctly blocks deletion while referenced.
+          await _projectCategoryStore.replaceAllLinks(previousProjectCategoryLinks!);
+          await _projectStore.replaceAll(previousProjects!);
+          await _taskStore.restoreCategoryRecords(previousCategoryRecords!);
+          await _calendarLinkStore.save(previousCalendarLinks!);
           await settingsService.restorePortableJson(previousSettings!);
           final oldSchedule = previousSettings!['backupSchedule'];
           if (oldSchedule is Map) {
@@ -479,16 +643,16 @@ class _BackupPageState extends State<BackupPage> {
           for (final category in (candidate.categories ?? const <String>[])
               .map((value) => value.trim()).toSet()) {
             if (!previousCategories!.contains(category)) {
-              await TaskStore().deleteCategoryCatalog(category);
+              await _taskStore.deleteCategoryCatalog(category);
             }
           }
           for (final tag in (candidate.tags ?? const <String>[])
               .map((value) => value.trim()).toSet()) {
             if (!previousTags!.contains(tag)) {
-              await TaskStore().deleteTagCatalog(tag);
+              await _taskStore.deleteTagCatalog(tag);
             }
           }
-          await TaskStore().savePeopleDirectory(previousPeople!);
+          await _taskStore.savePeopleDirectory(previousPeople!);
         },
       );
       if (mounted) {
@@ -513,7 +677,10 @@ class _BackupPageState extends State<BackupPage> {
         }
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        widget.onRestoreComplete?.call();
+      }
     }
   }
 
@@ -539,10 +706,13 @@ class _BackupPageState extends State<BackupPage> {
               leading: const Icon(Icons.folder_outlined),
               title: const Text('پوشه پشتیبان'),
               subtitle: Text(
-                directory == null ? 'انتخاب نشده است' : 'پوشه انتخاب شده است',
+                directoryLoading
+                    ? 'در حال بارگذاری پوشه...'
+                    : directoryLoadError ??
+                        (directory == null ? 'انتخاب نشده است' : 'پوشه انتخاب شده است'),
               ),
               trailing: const Icon(Icons.chevron_left),
-              onTap: busy ? null : _chooseDirectory,
+              onTap: busy || directoryLoading ? null : _chooseDirectory,
             ),
           ),
           const SizedBox(height: 12),
@@ -560,6 +730,27 @@ class _BackupPageState extends State<BackupPage> {
               ),
             ),
           ),
+          if (!encryptBackup) ...[
+            const SizedBox(height: 8),
+            Card(
+              key: const Key('plaintext_backup_warning'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Icon(Icons.warning_amber_rounded),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'هشدار امنیتی: فایل پشتیبان در این حالت به‌صورت Plaintext (متنِ بدون رمزگذاری) ذخیره می‌شود و هر فردی که به فایل دسترسی داشته باشد ممکن است محتوای آن را بخواند. برای محافظت از فایل، رمزگذاری را فعال کنید.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (encryptBackup) ...[
             const SizedBox(height: 8),
             Card(
@@ -583,7 +774,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('create_backup_button'),
-            onPressed: busy ? null : _backup,
+            onPressed: busy || directoryLoading ? null : _backup,
             icon: Icon(encryptBackup ? Icons.lock : Icons.backup_outlined),
             label: Text(
               encryptBackup ? 'ایجاد پشتیبان رمزگذاری‌شده' : 'ایجاد پشتیبان',

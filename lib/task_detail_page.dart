@@ -12,12 +12,14 @@ import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
+import 'widgets/expandable_text.dart';
 
 class TaskDetailPage extends StatefulWidget {
   const TaskDetailPage({
     super.key,
     required this.task,
     this.projectTitle,
+    this.centerTitleForId,
     this.onEdit,
     this.onAddFollowUp,
     this.onEditFollowUp,
@@ -28,6 +30,7 @@ class TaskDetailPage extends StatefulWidget {
 
   final Task task;
   final String? projectTitle;
+  final String? Function(String? centerId)? centerTitleForId;
   final Future<Task?> Function(Task task)? onEdit;
   final Future<Task> Function(Task task, FollowUp followUp)? onAddFollowUp;
   final Future<FollowUp> Function(Task task, FollowUp followUp)? onEditFollowUp;
@@ -50,6 +53,35 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   static const _waitingService = WaitingForResponseService();
 
   late Task _task;
+
+  String? get _resolvedCenterTitle {
+    final resolver = widget.centerTitleForId;
+    return resolver == null ? null : resolver(_task.centerId);
+  }
+
+  /// The detail screen presents the canonical TaskReminder collection.
+  /// A pre-migration singular date remains visible only until its legacy
+  /// record has been migrated; migrated records are never shown twice.
+  List<TaskReminder> get _detailReminders {
+    final reminders = List<TaskReminder>.of(_task.taskReminders);
+    final hasLegacyRecord = reminders.any((item) => item.isLegacyTaskReminder);
+    final legacyDate = _task.reminderDate;
+    if (_task.legacyTaskReminderMigrationVersion < 1 &&
+        legacyDate != null &&
+        !hasLegacyRecord) {
+      reminders.insert(
+        0,
+        TaskReminder(
+          id: 'legacy-task-reminder',
+          title: 'یادآور',
+          date: legacyDate,
+          sequence: 0,
+          isLegacyTaskReminder: true,
+        ),
+      );
+    }
+    return reminders;
+  }
 
   @override
   void initState() {
@@ -165,7 +197,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 4)],
-          Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800)),
+          Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -189,7 +221,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       children: [
         Icon(icon, size: 19, color: _brand),
         const SizedBox(width: 7),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -208,7 +240,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 child: Text(
                   _task.title,
                   key: const ValueKey('task-detail-title'),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.25),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25),
                 ),
               ),
               _badge(_statusLabel(), statusColor, icon: _task.completed ? Icons.check_circle_outline : Icons.track_changes_outlined),
@@ -216,10 +248,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ),
           if (_task.description.trim().isNotEmpty) ...[
             const SizedBox(height: 9),
-            Text(_task.description.trim(), key: const ValueKey('task-detail-description'), style: const TextStyle(color: Color(0xFF55566B), height: 1.55)),
+            ArvinExpandableText(
+              text: _task.description.trim(),
+              textKey: const ValueKey('task-detail-description'),
+              maxLines: 3,
+              style: const TextStyle(color: Color(0xFF55566B), height: 1.55),
+            ),
           ],
           const SizedBox(height: 12),
-          if (_task.category?.trim().isNotEmpty == true || _task.tags.isNotEmpty || widget.projectTitle?.trim().isNotEmpty == true) ...[
+          if (_task.category?.trim().isNotEmpty == true ||
+              _task.tags.isNotEmpty ||
+              widget.projectTitle?.trim().isNotEmpty == true ||
+              _resolvedCenterTitle?.trim().isNotEmpty == true) ...[
             TaxonomyIconRow(
               project: widget.projectTitle,
               category: _task.category,
@@ -234,6 +274,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             children: [
               if (_task.category?.trim().isNotEmpty == true)
                 _badge(_task.category!.trim(), ArvinColors.category, icon: Icons.folder_outlined),
+              if (_resolvedCenterTitle?.trim().isNotEmpty == true)
+                _badge(
+                  _resolvedCenterTitle!.trim(),
+                  ArvinColors.primary,
+                  icon: Icons.business_outlined,
+                ),
               if (_task.priority != TaskPriority.none)
                 _badge(
                   switch (_task.priority) {
@@ -261,7 +307,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
-              if (_task.reminderDate != null)
+              if (_detailReminders.isNotEmpty)
                 const Icon(Icons.notifications_none_outlined, size: 18, color: _muted),
             ],
           ),
@@ -310,7 +356,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               Text(
                 '$completed/${items.length}',
                 key: const ValueKey('task-detail-checklist-progress'),
-                style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -348,7 +394,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           else ...[
             Text(
               latest.note.trim().isEmpty ? 'پیگیری' : latest.note.trim(),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 5),
             Text(_dateTime(latest.dateTime), style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -429,7 +475,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               children: [
                 Text(
                   followUp.note.trim().isEmpty ? 'پیگیری' : followUp.note.trim(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 3),
                 Text(_dateTime(followUp.dateTime), style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
@@ -555,17 +601,38 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               const SizedBox(height: 10),
               _timeline(history),
             ],
-            if (_task.reminderDate != null) ...[
+            if (_detailReminders.isNotEmpty) ...[
               const SizedBox(height: 10),
               _card(
-                key: const ValueKey('task-detail-reminder-date'),
-                child: Row(
+                key: const ValueKey('task-detail-reminders'),
+                child: Column(
                   children: [
-                    const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
-                    const SizedBox(width: 9),
-                    const Text('یادآور', style: TextStyle(color: _muted, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Text(_dateTime(_task.reminderDate!), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    for (var index = 0; index < _detailReminders.length; index++) ...[
+                      if (index > 0)
+                        const Divider(height: 18, color: ArvinColors.border),
+                      Row(
+                        key: ValueKey('task-detail-reminder-${_detailReminders[index].id}'),
+                        children: [
+                          const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              _detailReminders[index].title.trim().isEmpty
+                                  ? 'یادآور'
+                                  : _detailReminders[index].title.trim(),
+                              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _detailReminders[index].isAllDay
+                                ? _date(_detailReminders[index].date)
+                                : _dateTime(_detailReminders[index].date),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
