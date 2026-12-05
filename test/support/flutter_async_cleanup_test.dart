@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'flutter_async_cleanup.dart';
 
@@ -151,6 +154,30 @@ void main() {
       );
 
       expect(completed.isCompleted, isTrue);
+    },
+  );
+
+
+  testWidgets(
+    'CenterStore bootstrap completes across Task and Project storage handoffs',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+      SharedPreferences.setMockInitialValues({});
+
+      final database = NativeDatabase.memory();
+      addTearDown(database.close);
+
+      final centers = await waitForRealAsync(
+        tester,
+        CenterStore(executor: database).load(),
+        timeout: const Duration(seconds: 20),
+        operation: 'CenterStore multi-store bootstrap regression',
+      );
+
+      expect(centers, isEmpty);
     },
   );
 

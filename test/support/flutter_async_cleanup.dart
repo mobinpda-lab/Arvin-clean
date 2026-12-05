@@ -85,7 +85,7 @@ Future<T> waitForRealAsync<T>(
       pumpInFlight = true;
       late final Future<void> pump;
       try {
-        pump = callerZone.run(() => tester.pump());
+        pump = Zone.root.run(() => tester.binding.pump());
       } catch (error, stackTrace) {
         _fakeAsyncPumpInProgress = false;
         pumpInFlight = false;
