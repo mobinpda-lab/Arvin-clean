@@ -10,7 +10,7 @@ import re
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +92,8 @@ def _read_trace(trace_path: Path) -> list[dict[str, Any]]:
 def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
     opened: dict[str, dict[str, Any]] = {}
     started: dict[str, dict[str, Any]] = {}
+    start_lines: dict[str, int] = {}
+    start_times: dict[str, datetime] = {}
     seen: set[str] = set()
     for number, record in enumerate(records, 1):
         missing = [field for field in TRACE_REQUIRED if field not in record]
@@ -104,9 +106,13 @@ def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
         if not isinstance(timestamp, str) or not timestamp:
             raise ValueError(f"invalid timestamp at line {number}")
         try:
-            datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
         except ValueError as exc:
             raise ValueError(f"invalid timestamp at line {number}") from exc
+        if parsed_timestamp.tzinfo is None:
+            parsed_timestamp = parsed_timestamp.replace(tzinfo=timezone.utc)
+        else:
+            parsed_timestamp = parsed_timestamp.astimezone(timezone.utc)
         operation_id = record["operation_id"]
         correlation_id = record["correlation_id"]
         operation_name = record["operation_name"]
@@ -130,17 +136,14 @@ def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
             if operation_id in seen:
                 raise ValueError(f"duplicate operation or START: {operation_id}")
             parent_id = record["parent_operation_id"]
-            if parent_id is not None:
-                # parent_operation_id records causal Zone context, not a strict
-                # lexical lifetime. An async child may be dispatched after its
-                # parent has emitted END, while still belonging to that parent.
-                parent_record = started.get(parent_id)
-                if not isinstance(parent_id, str) or not parent_id or parent_record is None:
-                    raise ValueError(f"invalid parent operation at line {number}")
-                if parent_record["correlation_id"] != correlation_id:
-                    raise ValueError(f"invalid correlation ID at line {number}")
+            if parent_id is not None and (
+                not isinstance(parent_id, str) or not parent_id or parent_id == operation_id
+            ):
+                raise ValueError(f"invalid parent operation at line {number}")
             seen.add(operation_id)
             started[operation_id] = record
+            start_lines[operation_id] = number
+            start_times[operation_id] = parsed_timestamp
             opened[operation_id] = record
         else:
             if operation_id not in opened:
@@ -155,6 +158,31 @@ def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
             del opened[operation_id]
     if opened:
         raise ValueError("invalid lifecycle: operation missing END or ERROR")
+
+    # JSONL write completion can reorder independent async dispatches. Validate
+    # parentage against the complete operation set, using timestamps for causal
+    # order rather than requiring the parent's START line to appear first.
+    for operation_id, record in started.items():
+        parent_id = record["parent_operation_id"]
+        if parent_id is None:
+            continue
+        if parent_id not in started:
+            raise ValueError(f"invalid parent operation at line {start_lines[operation_id]}")
+        parent_record = started[parent_id]
+        if parent_record["correlation_id"] != record["correlation_id"]:
+            raise ValueError(f"invalid correlation ID at line {start_lines[operation_id]}")
+        if start_times[parent_id] > start_times[operation_id]:
+            raise ValueError(f"invalid parent causality at line {start_lines[operation_id]}")
+
+    # Reject cycles even when timestamps are equal; a parent graph must be a DAG.
+    for operation_id in started:
+        ancestors = {operation_id}
+        parent_id = started[operation_id]["parent_operation_id"]
+        while parent_id is not None:
+            if parent_id in ancestors:
+                raise ValueError(f"invalid parent cycle at line {start_lines[operation_id]}")
+            ancestors.add(parent_id)
+            parent_id = started[parent_id]["parent_operation_id"]
 
 
 def validate(trace_path: Path, metadata_path: Path, expected: dict[str, Any]) -> dict[str, Any]:
@@ -210,9 +238,10 @@ class MetadataContractTests(unittest.TestCase):
 
     @staticmethod
     def _event(event: str, op: str = "op-1", parent: str | None = None,
-               correlation: str = "corr-1") -> dict[str, Any]:
+               correlation: str = "corr-1",
+               timestamp: str = "2026-11-24T08:00:00Z") -> dict[str, Any]:
         return {
-            "timestamp": "2026-11-24T08:00:00Z", "event": event,
+            "timestamp": timestamp, "event": event,
             "event_type": event, "operation_id": op,
             "parent_operation_id": parent, "correlation_id": correlation,
             "operation_name": "fixture.operation", "elapsed_ms": 0,
@@ -254,10 +283,24 @@ class MetadataContractTests(unittest.TestCase):
         # scheduling parent closes, but still must reference a known parent
         # and preserve its correlation ID.
         records = [
-            self._event("START", "parent"),
-            self._event("END", "parent"),
-            self._event("START", "child", "parent"),
-            self._event("END", "child", "parent"),
+            self._event("START", "parent", timestamp="2026-11-24T08:00:00Z"),
+            self._event("END", "parent", timestamp="2026-11-24T08:00:01Z"),
+            self._event("START", "child", "parent", timestamp="2026-11-24T08:00:02Z"),
+            self._event("END", "child", "parent", timestamp="2026-11-24T08:00:03Z"),
+        ]
+        self._write_records(records)
+        write_metadata(self.trace, self.meta, self.expected)
+        validate(self.trace, self.meta, self.expected)
+
+
+    def test_P04_valid_child_start_record_before_parent_start(self) -> None:
+        # Async write completion may place the child START line first even
+        # though the parent's actual timestamp proves it started earlier.
+        records = [
+            self._event("START", "child", "parent", timestamp="2026-11-24T08:00:01Z"),
+            self._event("START", "parent", timestamp="2026-11-24T08:00:00Z"),
+            self._event("END", "child", "parent", timestamp="2026-11-24T08:00:02Z"),
+            self._event("END", "parent", timestamp="2026-11-24T08:00:03Z"),
         ]
         self._write_records(records)
         write_metadata(self.trace, self.meta, self.expected)
@@ -352,6 +395,27 @@ class MetadataContractTests(unittest.TestCase):
         ])
         write_metadata(self.trace, self.meta, self.expected)
         self._reject("invalid correlation ID")
+
+    def test_N17_reject_parent_started_after_child(self) -> None:
+        self._write_records([
+            self._event("START", "child", "parent", timestamp="2026-11-24T08:00:00Z"),
+            self._event("START", "parent", timestamp="2026-11-24T08:00:01Z"),
+            self._event("END", "child", "parent", timestamp="2026-11-24T08:00:02Z"),
+            self._event("END", "parent", timestamp="2026-11-24T08:00:03Z"),
+        ])
+        write_metadata(self.trace, self.meta, self.expected)
+        self._reject("invalid parent causality")
+
+    def test_N18_reject_parent_cycle(self) -> None:
+        self._write_records([
+            self._event("START", "parent-a", "parent-b"),
+            self._event("START", "parent-b", "parent-a"),
+            self._event("END", "parent-a", "parent-b"),
+            self._event("END", "parent-b", "parent-a"),
+        ])
+        write_metadata(self.trace, self.meta, self.expected)
+        self._reject("invalid parent cycle")
+
 
 
 def main() -> int:

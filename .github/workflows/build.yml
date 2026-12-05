@@ -468,7 +468,7 @@ jobs:
             exit 1
           fi
           test -s "$trace_dir/metadata.json"
-      - name: Independently validate mission 202-R metadata and all 18 regression scenarios
+      - name: Independently validate mission 202-R metadata, lifecycle and parent causality
         if: ${{ always() }}
         run: |
           set -euo pipefail
