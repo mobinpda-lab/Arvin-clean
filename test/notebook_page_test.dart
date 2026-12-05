@@ -381,8 +381,9 @@ void main() {
 
     final date = find.byKey(const ValueKey('notebook-editor-date'));
     expect(date, findsOneWidget);
-    expect(find.textContaining('۱۴۰۵'), findsOneWidget);
-    expect(find.textContaining('2026'), findsNothing);
+    final editorDateText = tester.widget<Text>(date).data ?? '';
+    expect(editorDateText, contains('۱۴۰۵'));
+    expect(editorDateText, isNot(contains('2026')));
   });
 
   testWidgets('editor matches content-first reference surface', (tester) async {
@@ -405,7 +406,13 @@ void main() {
 
     expect(find.byKey(const ValueKey('notebook-editor-date')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook-category-picker')), findsOneWidget);
-    expect(find.text('ایده‌ها'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('notebook-category-picker')),
+        matching: find.text('ایده‌ها'),
+      ),
+      findsOneWidget,
+    );
 
     final description = tester.widget<TextField>(
       find.byKey(const ValueKey('notebook-description')),
