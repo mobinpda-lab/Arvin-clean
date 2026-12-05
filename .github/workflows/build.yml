@@ -102,10 +102,19 @@ jobs:
           mkdir -p "$(dirname "$ARVIN_TRACE_OUTPUT")"
           # These harnesses require the pinned historical V19 checkout and dedicated SQLite fixtures.
           mapfile -t test_files < <(
-            find test -type f -name '*_test.dart' ! -path 'test/command49_v19_safety_test.dart' ! -path 'test/command50_occurrence_forensic_test.dart' | sort
+            find test -type f -name '*_test.dart' \\
+              ! -name 'command49_v19_safety_test.dart' \\
+              ! -name 'command50_occurrence_forensic_test.dart' | sort
           )
           test "${#test_files[@]}" -gt 0
+          for excluded in command49_v19_safety_test.dart command50_occurrence_forensic_test.dart; do
+            if printf '%s\\n' "${test_files[@]}" | grep -Eq "(^|/)${excluded}$"; then
+              echo "HISTORICAL_HARNESS_LEAK=FAIL file=${excluded}" >&2
+              exit 1
+            fi
+          done
           echo "GENERAL_TEST_FILE_COUNT=${#test_files[@]}"
+          echo "HISTORICAL_HARNESS_EXCLUSION=PASS"
           bash scripts/run_flutter_test_with_retry.sh flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}"
       - name: Record shard trace status
         if: ${{ always() && startsWith(matrix.lane, 'test-') }}
