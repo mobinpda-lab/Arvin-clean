@@ -9,11 +9,9 @@ bool _fakeAsyncPumpInProgress = false;
 
 /// Awaits an operation completed through Flutter's real-async Runner.
 ///
-/// The watchdog and scheduler live in Zone.root. No async/await continuation
-/// in FakeAsync is used to drive this loop: that continuation itself requires
-/// a pump, so awaiting a root Timer here can recreate the exact deadlock this
-/// helper is meant to prevent. Pumps are started only when no Runner is queued
-/// or active, and their completion is observed from Zone.root.
+/// Runner-idle waits use one shared WidgetTester.runAsync boundary. Widget
+/// continuations use one shared, explicitly awaited pump. Root-zone timers
+/// only start storage callbacks; they never start guarded WidgetTester pumps.
 Future<void>? _sharedWidgetPump;
 Future<void>? _sharedRunnerIdleWait;
 Stopwatch? _sharedRunnerWaitClock;
@@ -195,16 +193,13 @@ Future<T> waitForRealAsync<T>(
 /// Runs storage-only callbacks outside the Flutter FakeAsync zone.
 ///
 /// The callback must not call WidgetTester APIs. It performs native/IO work
-/// (SQLite, preferences and file operations) in Zone.root, so it does not
-/// acquire TestAsyncUtils' runAsync guard while a frame pump is in progress.
-/// One real root-zone event-loop turn lets the initiating pumpWidget/tap yield;
-/// a queued storage callback can then finish even when a later serialized
-/// operation was enqueued by a FakeAsync continuation.
+/// (SQLite, preferences and file operations) in Zone.root. The coordinator
+/// waits for this Runner to become idle through a shared WidgetTester.runAsync
+/// boundary before it starts a pump to resume queued widget continuations.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester _tester,
   Future<void> Function() work,
 ) {
-  final callerZone = Zone.current;
   final completion = Completer<void>();
   _pendingFlutterAsyncRunners++;
   debugPrintSynchronously(
