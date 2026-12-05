@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -158,10 +159,10 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   final completion = Completer<void>();
   var countedAsActiveRunner = false;
   _pendingFlutterAsyncRunners++;
-  print('ARVIN_ASYNC_RUNNER_DIAG=queued pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
+  debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=queued pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
 
   void finishSuccess() {
-    print('ARVIN_ASYNC_RUNNER_DIAG=finish_success pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
+    debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=finish_success pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
     if (countedAsActiveRunner) {
       _activeFlutterAsyncRunners--;
       countedAsActiveRunner = false;
@@ -170,7 +171,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   }
 
   void finishError(Object error, StackTrace stackTrace) {
-    print('ARVIN_ASYNC_RUNNER_DIAG=finish_error type=${error.runtimeType} pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
+    debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=finish_error type=${error.runtimeType} pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
     if (countedAsActiveRunner) {
       _activeFlutterAsyncRunners--;
       countedAsActiveRunner = false;
@@ -184,7 +185,7 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   void startAfterPumpRelease() {
     if (!startLogged) {
       startLogged = true;
-      print('ARVIN_ASYNC_RUNNER_DIAG=start_after_pump_release pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners pump=$_fakeAsyncPumpInProgress');
+      debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=start_after_pump_release pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners pump=$_fakeAsyncPumpInProgress');
     }
     if (_fakeAsyncPumpInProgress) {
       Zone.root.createTimer(
@@ -209,11 +210,11 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
           countedAsActiveRunner = true;
 
           final runFuture = tester.runAsync<void>(() async {
-            print('ARVIN_ASYNC_RUNNER_DIAG=run_async_callback_enter');
+            debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=run_async_callback_enter');
             await work();
-            print('ARVIN_ASYNC_RUNNER_DIAG=work_callback_complete');
+            debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=work_callback_complete');
           });
-          print('ARVIN_ASYNC_RUNNER_DIAG=run_async_future_returned');
+          debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=run_async_future_returned');
           Zone.root.run(() {
             runFuture.then<void>(
               (_) {
