@@ -12,6 +12,7 @@ import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/iran_clock.dart';
+import '../support/canonical_sqlite_fixture.dart';
 import '../support/flutter_async_cleanup.dart';
 
 class _RecordingTraceWriter implements ArvinJsonlTraceWriter {
@@ -267,16 +268,19 @@ void main() {
   testWidgets('Home applies five filters with Center OR and cross-dimension AND',
       (tester) async {
     _installStorageRunner(tester);
-    await _pumpFuture(tester, () => CenterStore().create(id: 'center-a', name: 'مرکز الف'));
-    await _pumpFuture(tester, () => CenterStore().create(id: 'center-b', name: 'مرکز ب'));
-    await _pumpFuture(tester, () => CenterStore().create(id: 'center-c', name: 'مرکز ج'));
     final today = IranClock.now();
     final isoToday = DateTime(today.year, today.month, today.day, 10).toIso8601String();
     final isoTomorrow = DateTime(today.year, today.month, today.day + 1, 10).toIso8601String();
-    SharedPreferences.setMockInitialValues({
-      'arvin.tasks':
-          '[{"id":"match","title":"کار منطبق","centerId":"center-a","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoToday"},{"id":"tomorrow","title":"کار فردا","centerId":"center-a","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoTomorrow"},{"id":"other","title":"کار نامرتبط","centerId":"center-b","category":"اداری","tags":["نوزاد"],"completed":false,"dueDate":"$isoToday"},{"id":"outside","title":"کار خارج","centerId":"center-c","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoToday"}]',
-    });
+    await _pumpFuture(
+      tester,
+      () => setCanonicalSqliteFixture({
+        'arvin.tasks':
+            '[{"id":"match","title":"کار منطبق","centerId":"center-a","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoToday"},{"id":"tomorrow","title":"کار فردا","centerId":"center-a","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoTomorrow"},{"id":"other","title":"کار نامرتبط","centerId":"center-b","category":"اداری","tags":["نوزاد"],"completed":false,"dueDate":"$isoToday"},{"id":"outside","title":"کار خارج","centerId":"center-c","category":"اتاق","tags":["نوزاد","تعویض"],"completed":false,"dueDate":"$isoToday"}]',
+      }),
+    );
+    await _pumpFuture(tester, () => CenterStore().create(id: 'center-a', name: 'مرکز الف'));
+    await _pumpFuture(tester, () => CenterStore().create(id: 'center-b', name: 'مرکز ب'));
+    await _pumpFuture(tester, () => CenterStore().create(id: 'center-c', name: 'مرکز ج'));
 
     await _pumpArvinApp(tester);
 
