@@ -676,6 +676,13 @@ void main() {
         ),
         'Link source Project and Category',
       );
+      const occurrenceKey = '2026-11-20T08:00:00.000Z';
+      const sourceOccurrenceState = <String, dynamic>{
+        'status': 'completed',
+        'completionDate': null,
+        'result': 'تاریخچه باید در مسیر واقعی پشتیبان حفظ شود',
+      };
+      const sourceChecklistOccurrence = <String>['مرحله حفظ اطلاعات انجام شد'];
       final sourceTask = Task.fromJson(<String, dynamic>{
         'id': 'restore-task-a',
         'title': 'کار موجود در پشتیبان',
@@ -684,6 +691,12 @@ void main() {
         'category': 'دسته پشتیبان',
         'tags': <String>['برچسب پشتیبان'],
         'checklist': <String>['مرحله حفظ اطلاعات'],
+        'occurrenceHistory': <String, dynamic>{
+          occurrenceKey: sourceOccurrenceState,
+        },
+        'checklistOccurrences': <String, dynamic>{
+          occurrenceKey: sourceChecklistOccurrence,
+        },
         'people': <Map<String, dynamic>>[
           <String, dynamic>{'id': 'restore-person-a', 'displayName': 'شخص پشتیبان'},
         ],
@@ -857,6 +870,25 @@ void main() {
       expect(restored.followUps.single.id, 'restore-follow-up-a');
       expect(restored.followUps.single.personIds, ['restore-person-a']);
       expect(restored.tags, ['برچسب پشتیبان']);
+      expect(restored.occurrenceHistory[occurrenceKey], sourceOccurrenceState);
+      expect(restored.checklistOccurrences[occurrenceKey], sourceChecklistOccurrence);
+      final restoredOccurrenceRows = await databaseB.runSelect(
+        'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
+        <Object?>[sourceTask.id, occurrenceKey],
+      );
+      expect(restoredOccurrenceRows, hasLength(1));
+      expect(
+        jsonDecode(restoredOccurrenceRows.single['state_json'] as String),
+        sourceOccurrenceState,
+      );
+      final restoredChecklistRows = await databaseB.runSelect(
+        '''SELECT item_ordinal, value FROM task_occurrence_checklist_items
+           WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal''',
+        <Object?>[sourceTask.id, occurrenceKey],
+      );
+      expect(restoredChecklistRows.map((row) => row['value']).toList(),
+          sourceChecklistOccurrence);
+      expect(restoredChecklistRows.map((row) => row['item_ordinal']).toList(), [0]);
       expect(
         await storage(taskB.loadTags(), 'Verify restored Tag catalog'),
         containsAll(['برچسب پشتیبان', 'برچسب مستقل بدون کار']),
@@ -918,6 +950,20 @@ void main() {
         const <Object?>['restore-follow-up-a'],
       );
       expect(repeatedFollowUps, hasLength(1));
+      expect(
+        await databaseB.runSelect(
+          'SELECT task_id FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
+          <Object?>[sourceTask.id, occurrenceKey],
+        ),
+        hasLength(1),
+      );
+      expect(
+        await databaseB.runSelect(
+          'SELECT item_ordinal FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ?',
+          <Object?>[sourceTask.id, occurrenceKey],
+        ),
+        hasLength(1),
+      );
       final repeatedProjects = await storage(projectB.load(), 'Verify repeated Project restore');
       expect(repeatedProjects.map((project) => project.id).toList()..sort(),
           ['restore-local-project', 'restore-project-a']);
@@ -963,6 +1009,16 @@ void main() {
       final changedTask = Task.fromJson(<String, dynamic>{
         ...sourceTask.toJson(),
         'title': 'نسخه‌ای که باید Rollback شود',
+        'occurrenceHistory': <String, dynamic>{
+          occurrenceKey: <String, dynamic>{
+            'status': 'rollback-probe',
+            'completionDate': null,
+            'result': 'این تغییر نباید در مقصد بماند',
+          },
+        },
+        'checklistOccurrences': <String, dynamic>{
+          occurrenceKey: <String>['نسخه‌ای که باید Rollback شود'],
+        },
       });
       await storage(taskA.save([changedTask]), 'Update source Task');
       await storage(
@@ -1027,6 +1083,22 @@ void main() {
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
       final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
       expect(rolledBackTask.title, sourceTask.title);
+      expect(rolledBackTask.occurrenceHistory[occurrenceKey], sourceOccurrenceState);
+      expect(rolledBackTask.checklistOccurrences[occurrenceKey], sourceChecklistOccurrence);
+      expect(
+        jsonDecode((await databaseB.runSelect(
+          'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
+          <Object?>[sourceTask.id, occurrenceKey],
+        )).single['state_json'] as String),
+        sourceOccurrenceState,
+      );
+      expect(
+        (await databaseB.runSelect(
+          'SELECT value FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal',
+          <Object?>[sourceTask.id, occurrenceKey],
+        )).map((row) => row['value']).toList(),
+        sourceChecklistOccurrence,
+      );
       expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
       final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
       expect(
