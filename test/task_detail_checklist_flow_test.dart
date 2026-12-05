@@ -220,8 +220,11 @@ void main() {
         await _pumpStableFrames(tester);
         expect(tester.widget<CheckboxListTile>(item).value, isTrue);
       } finally {
-        await database.close();
-        await storage(directory.delete(recursive: true), 'Delete Checklist SQLite directory');
+        await storage(database.close(), 'Close reopened Checklist SQLite database');
+        await storage(
+          directory.delete(recursive: true),
+          'Delete Checklist SQLite directory',
+        );
       }
     },
   );
