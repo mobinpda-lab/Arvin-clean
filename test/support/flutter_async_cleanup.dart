@@ -85,7 +85,7 @@ Future<T> waitForRealAsync<T>(
       pumpInFlight = true;
       late final Future<void> pump;
       try {
-        pump = Zone.root.run(() => tester.binding.pump());
+        pump = callerZone.run(() => tester.pump());
       } catch (error, stackTrace) {
         _fakeAsyncPumpInProgress = false;
         pumpInFlight = false;
@@ -146,101 +146,61 @@ Future<T> waitForRealAsync<T>(
   return completion.future;
 }
 
-/// Runs storage callbacks through Flutter's supported real-async boundary.
+/// Runs storage-only callbacks outside the Flutter FakeAsync zone.
 ///
-/// The runner is invoked in the captured test Zone, but its completion handler
-/// is registered in Zone.root. The active count is released before the lock's
-/// Future continuation is pumped in the original FakeAsync Zone.
+/// The callback must not call WidgetTester APIs. It performs native/IO work
+/// (SQLite, preferences and file operations) in Zone.root, so it does not
+/// acquire TestAsyncUtils' runAsync guard while a frame pump is in progress.
+/// One real root-zone event-loop turn lets the initiating pumpWidget/tap yield;
+/// a queued storage callback can then finish even when a later serialized
+/// operation was enqueued by a FakeAsync continuation.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
 ) {
   final callerZone = Zone.current;
+  assert(tester.binding is TestWidgetsFlutterBinding);
   final completion = Completer<void>();
-  var countedAsActiveRunner = false;
   _pendingFlutterAsyncRunners++;
-  debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=queued pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
+  debugPrintSynchronously(
+    'ARVIN_ASYNC_RUNNER_DIAG=queued pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners',
+  );
 
-  void finishSuccess() {
-    debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=finish_success pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
-    if (countedAsActiveRunner) {
-      _activeFlutterAsyncRunners--;
-      countedAsActiveRunner = false;
-    }
-    if (!completion.isCompleted) completion.complete();
-  }
+  Zone.root.createTimer(Duration.zero, () {
+    _pendingFlutterAsyncRunners--;
+    _activeFlutterAsyncRunners++;
+    debugPrintSynchronously(
+      'ARVIN_ASYNC_RUNNER_DIAG=root_zone_work_enter pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners pump=$_fakeAsyncPumpInProgress',
+    );
 
-  void finishError(Object error, StackTrace stackTrace) {
-    debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=finish_error type=${error.runtimeType} pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners');
-    if (countedAsActiveRunner) {
-      _activeFlutterAsyncRunners--;
-      countedAsActiveRunner = false;
-    }
-    if (!completion.isCompleted) {
-      completion.completeError(error, stackTrace);
-    }
-  }
-
-  var startLogged = false;
-  void startAfterPumpRelease() {
-    if (!startLogged) {
-      startLogged = true;
-      debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=start_after_pump_release pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners pump=$_fakeAsyncPumpInProgress');
-    }
-    if (_fakeAsyncPumpInProgress) {
-      Zone.root.createTimer(
-        const Duration(milliseconds: 1),
-        startAfterPumpRelease,
-      );
-      return;
-    }
-
-    // Give pumpWidget/tap and its caller continuation one real event-loop
-    // turn to unwind before attempting to acquire runAsync ownership.
-    Zone.root.createTimer(Duration.zero, () {
-      if (_fakeAsyncPumpInProgress) {
-        startAfterPumpRelease();
-        return;
-      }
-
-      _pendingFlutterAsyncRunners--;
+    unawaited(Zone.root.run(() async {
+      Object? failure;
+      StackTrace? failureStack;
       try {
-        callerZone.run(() {
-          _activeFlutterAsyncRunners++;
-          countedAsActiveRunner = true;
-
-          final runFuture = tester.runAsync<void>(() async {
-            debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=run_async_callback_enter');
-            await work();
-            debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=work_callback_complete');
-          });
-          debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=run_async_future_returned');
-          Zone.root.run(() {
-            runFuture.then<void>(
-              (_) {
-                try {
-                  final exception = callerZone.run(tester.takeException);
-                  if (exception != null) {
-                    finishError(exception, StackTrace.current);
-                  } else {
-                    finishSuccess();
-                  }
-                } catch (error, stackTrace) {
-                  finishError(error, stackTrace);
-                }
-              },
-              onError: (Object error, StackTrace stackTrace) {
-                finishError(error, stackTrace);
-              },
-            );
-          });
-        });
+        await work();
+        debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=work_callback_complete');
+        final exception = callerZone.run(tester.takeException);
+        if (exception != null) {
+          failure = exception;
+          failureStack = StackTrace.current;
+        }
       } catch (error, stackTrace) {
-        finishError(error, stackTrace);
+        failure = error;
+        failureStack = stackTrace;
+      } finally {
+        _activeFlutterAsyncRunners--;
+        debugPrintSynchronously(
+          'ARVIN_ASYNC_RUNNER_DIAG=root_zone_work_exit pending=$_pendingFlutterAsyncRunners active=$_activeFlutterAsyncRunners',
+        );
       }
-    });
-  }
 
-  startAfterPumpRelease();
+      if (failure != null) {
+        completion.completeError(failure, failureStack!);
+      } else {
+        completion.complete();
+      }
+    }));
+  });
+
   return completion.future;
 }

@@ -181,6 +181,29 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'serialized storage work runs in Zone.root without a WidgetTester async guard',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final workZone = await waitForRealAsync(
+        tester,
+        TaskStorageLock.synchronized<Zone>(
+          () async => Zone.current,
+          operationName: 'root-zone-runner-regression',
+        ),
+        timeout: const Duration(seconds: 20),
+        operation: 'root-zone storage runner regression',
+      );
+
+      expect(workZone, same(Zone.root));
+    },
+  );
+
 }
 
 
