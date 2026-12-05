@@ -4,6 +4,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RUNNER="$SCRIPT_DIR/trace-workflow-aggregate.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+WORKFLOW="$SCRIPT_DIR/../workflows/build.yml"
+trace_final_step="$(sed -n '/- name: Preserve the trace test exit code/,+12p' "$WORKFLOW")"
+[[ "$trace_final_step" == *"trace-exit-code.txt"* ]] || { echo "FAIL: final Trace gate must read the independent trace exit code" >&2; exit 1; }
+[[ "$trace_final_step" != *"test-exit-code.txt"* ]] || { echo "FAIL: aggregate exit code must not masquerade as Trace test exit" >&2; exit 1; }
 FAKE_BIN="$TMP/fake-bin"
 mkdir -p "$FAKE_BIN"
 cat > "$FAKE_BIN/flutter" <<'FAKE'
@@ -56,6 +60,7 @@ TRACE
   grep -Fqx "ENCRYPTED_BACKUP_TEST_EXIT_CODE=$encrypted_rc" "$case_dir/github_env"
   grep -Fqx "REGRESSION_AGGREGATE_EXIT_CODE=$expected_exit" "$case_dir/github_env"
   assert_eq "$(cat "$case_dir/evidence/test-exit-code.txt")" "$expected_exit" "$case_name aggregate artifact"
+  assert_eq "$(cat "$case_dir/evidence/trace-exit-code.txt")" "$trace_rc" "$case_name independent Trace artifact"
   assert_eq "$(cat "$case_dir/evidence/trace-extraction-exit-code.txt")" "0" "$case_name trace extraction"
   grep -Fq '"operation_name":"center.operation"' "$trace_jsonl"
   grep -Fq '"operation_name":"home.operation"' "$trace_jsonl"
@@ -75,3 +80,4 @@ run_case TWA-05 1 0 0 0 10 0
 echo TWA-05=PASS
 run_case TWA-06 1 0 11 0 12 13
 echo TWA-06=PASS
+echo TWA-07=PASS
