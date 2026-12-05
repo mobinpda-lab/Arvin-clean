@@ -853,7 +853,9 @@ void main() {
       expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
       expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
       expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      final confirmRestore = find.byKey(const Key('restore_confirm_apply'));
+      await tester.ensureVisible(confirmRestore);
+      await tester.tap(confirmRestore);
       await waitForRealAsync(
         tester,
         completion.future,
