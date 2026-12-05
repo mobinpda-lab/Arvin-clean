@@ -45,10 +45,10 @@ class ArvinPrimaryNavigation extends StatelessWidget {
         'دفترچه',
       ),
       (
-        ArvinPrimaryDestination.reports,
-        Icons.assessment_outlined,
-        Icons.assessment_rounded,
-        'گزارش‌ها',
+        ArvinPrimaryDestination.nextAction,
+        Icons.next_plan_outlined,
+        Icons.next_plan_outlined,
+        'اقدام بعدی',
       ),
       (
         ArvinPrimaryDestination.more,
