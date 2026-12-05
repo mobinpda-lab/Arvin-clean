@@ -74,13 +74,13 @@ void main() {
   test('global light and dark themes apply the approved Vazirmatn role weights', () async {
     final source = await File('lib/main.dart').readAsString();
     final roleContracts = <RegExp>[
-      RegExp(r'bodyLarge: (?:light|dark)BaseTextTheme\\.bodyLarge\\?\\.copyWith\\(fontSize: 18, fontWeight: FontWeight\\.w400\\)'),
-      RegExp(r'bodyMedium: (?:light|dark)BaseTextTheme\\.bodyMedium\\?\\.copyWith\\(fontSize: 16, fontWeight: FontWeight\\.w400\\)'),
-      RegExp(r'bodySmall: (?:light|dark)BaseTextTheme\\.bodySmall\\?\\.copyWith\\(fontSize: 14, fontWeight: FontWeight\\.w300\\)'),
-      RegExp(r'labelLarge: (?:light|dark)BaseTextTheme\\.labelLarge\\?\\.copyWith\\(fontSize: 14, fontWeight: FontWeight\\.w500\\)'),
-      RegExp(r'titleLarge: (?:light|dark)BaseTextTheme\\.titleLarge\\?\\.copyWith\\(fontSize: 22, fontWeight: FontWeight\\.w700\\)'),
-      RegExp(r'titleMedium: (?:light|dark)BaseTextTheme\\.titleMedium\\?\\.copyWith\\(fontSize: 18, fontWeight: FontWeight\\.w700\\)'),
-      RegExp(r'titleSmall: (?:light|dark)BaseTextTheme\\.titleSmall\\?\\.copyWith\\(fontSize: 16, fontWeight: FontWeight\\.w700\\)'),
+      RegExp(r'bodyLarge: (?:light|dark)BaseTextTheme\.bodyLarge\?\.copyWith\(fontSize: 18, fontWeight: FontWeight\.w400\)'),
+      RegExp(r'bodyMedium: (?:light|dark)BaseTextTheme\.bodyMedium\?\.copyWith\(fontSize: 16, fontWeight: FontWeight\.w400\)'),
+      RegExp(r'bodySmall: (?:light|dark)BaseTextTheme\.bodySmall\?\.copyWith\(fontSize: 14, fontWeight: FontWeight\.w300\)'),
+      RegExp(r'labelLarge: (?:light|dark)BaseTextTheme\.labelLarge\?\.copyWith\(fontSize: 14, fontWeight: FontWeight\.w500\)'),
+      RegExp(r'titleLarge: (?:light|dark)BaseTextTheme\.titleLarge\?\.copyWith\(fontSize: 22, fontWeight: FontWeight\.w700\)'),
+      RegExp(r'titleMedium: (?:light|dark)BaseTextTheme\.titleMedium\?\.copyWith\(fontSize: 18, fontWeight: FontWeight\.w700\)'),
+      RegExp(r'titleSmall: (?:light|dark)BaseTextTheme\.titleSmall\?\.copyWith\(fontSize: 16, fontWeight: FontWeight\.w700\)'),
     ];
 
     for (final contract in roleContracts) {
@@ -91,7 +91,7 @@ void main() {
       );
     }
     expect(
-      RegExp(r'fontFamily: AppFonts\\.vazirmatnFamily').allMatches(source),
+      RegExp(r'fontFamily: AppFonts\.vazirmatnFamily').allMatches(source),
       hasLength(4),
       reason: 'Both theme bases and both Material themes must use Vazirmatn.',
     );
