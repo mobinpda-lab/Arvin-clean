@@ -184,7 +184,7 @@ class _PersonDirectoryPageState extends State<PersonDirectoryPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('اشخاص')),
+        appBar: AppBar(title: const Text('دفترچه اشخاص')),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _saving ? null : () => _edit(),
           icon: const Icon(Icons.person_add_alt_1),
