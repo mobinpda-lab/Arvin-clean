@@ -68,11 +68,14 @@ void main() {
       final store = TaskStore(executor: database);
       await store.save(<Task>[linked, explicitNull, omitted]);
 
-      // The historical project_items relation remains a separate preserved edge.
-      await database.runInsert(
-        'INSERT INTO project_items (project_id, task_id, ordinal) VALUES (?, ?, ?)',
-        <Object?>['project-rev10-1', linked.id, 0],
+      // TaskStore's canonical Project assignment writer creates the
+      // compatibility project_items edge on the initial save. A second
+      // snapshot save must preserve that exact edge without reinserting it.
+      final initialLegacyEdges = await database.runSelect(
+        'SELECT project_id, task_id, ordinal FROM project_items WHERE task_id = ?',
+        <Object?>[linked.id],
       );
+      expect(initialLegacyEdges, hasLength(1));
       // Legacy direct assignments remain readable/editable even if their
       // historical graph edge is absent; only new or changed assignments
       // must satisfy the current relationship graph.

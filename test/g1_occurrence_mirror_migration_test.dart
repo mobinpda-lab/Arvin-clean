@@ -19,6 +19,7 @@ void main() {
     };
 
     try {
+      await database.ensureOpen();
       await database.runCustom('PRAGMA foreign_keys = ON');
       await database.runCustom('''
         CREATE TABLE tasks (

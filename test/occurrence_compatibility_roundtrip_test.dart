@@ -5,9 +5,11 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues(<String, Object>{});
 
   test('Occurrence JSON preserves explicit nulls and unknown fields across save, retry and reopen', () async {
     final directory = await Directory.systemTemp.createTemp('arvin-occurrence-compat-');

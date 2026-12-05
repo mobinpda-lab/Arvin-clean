@@ -683,6 +683,7 @@ void main() {
     var database = NativeDatabase(databaseFile);
 
     final occurrence = DateTime.utc(2026, 10, 3, 6);
+    String? canonicalCategoryId;
     final followUp = FollowUp(
       id: 'durability-follow-up',
       dateTime: DateTime.utc(2026, 10, 2, 8),
@@ -758,7 +759,23 @@ void main() {
         expect(loaded.category, 'دسته دوام', reason: 'cycle $cycle');
         expect(loaded.centerId, isNull, reason: 'cycle $cycle');
         expect(loaded.projectId, isNull, reason: 'cycle $cycle');
-        expect(loaded.categoryId, isNull, reason: 'cycle $cycle');
+        final categoryRows = await database.runSelect(
+          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
+          <Object?>['دسته دوام'],
+        );
+        expect(categoryRows, hasLength(1), reason: 'cycle $cycle');
+        final persistedCategoryId = categoryRows.single['id'] as String;
+        canonicalCategoryId ??= persistedCategoryId;
+        expect(
+          persistedCategoryId,
+          canonicalCategoryId,
+          reason: 'canonical Category identity must remain stable in cycle $cycle',
+        );
+        expect(
+          loaded.categoryId,
+          canonicalCategoryId,
+          reason: 'Task Category relation must survive cycle $cycle',
+        );
         expect(loaded.checklistOccurrences[occurrence.toIso8601String()],
             const ['[x] مورد اول', '[ ] مورد دوم'], reason: 'cycle $cycle');
         expect(loaded.occurrenceHistory[occurrence.toIso8601String()]?['status'],

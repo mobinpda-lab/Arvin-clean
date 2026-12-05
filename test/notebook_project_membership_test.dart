@@ -63,7 +63,7 @@ void main() {
     final storedNote = (await TaskStore(executor: database).load()).single;
     expect(storedNote.id, 'note-project');
     expect(storedNote.title, 'یادداشت پروژه');
-    expect(storedNote.toJson().containsKey('projectId'), isFalse);
+    expect(storedNote.projectId, isNull);
 
     await expectLater(
       repository.updateProject(id: 'missing-note', projectId: 'project-a'),
@@ -99,7 +99,7 @@ void main() {
 
     final taskStoreRecord = (await TaskStore(executor: database).load()).single;
     expect(taskStoreRecord.id, 'ui-project-note');
-    expect(taskStoreRecord.toJson().containsKey('projectId'), isFalse);
+    expect(taskStoreRecord.projectId, isNull);
   });
 
   test('archived Project membership remains canonical without editor selector',

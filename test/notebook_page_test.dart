@@ -180,7 +180,7 @@ void main() {
     final description = tester.widget<TextField>(
       find.byKey(const ValueKey('notebook-description')),
     );
-    expect(description.controller!.text, '[ ] نان\\n[ ] شیر\\n[ ] میوه');
+    expect(description.controller!.text, '[ ] نان\n[ ] شیر\n[ ] میوه');
     expect(description.focusNode!.hasFocus, isTrue);
 
     await tester.enterText(
@@ -193,6 +193,15 @@ void main() {
     expect(updated?.id, note.id);
     expect(updated?.checklist, ['[x] نان', '[ ] شیرینی']);
     expect(updated?.notebookKind, NotebookItemKind.checklist);
+  });
+
+  test('Notebook creates distinct canonical Task IDs when the clock repeats', () async {
+    final repository = repositoryAt(DateTime.utc(2026, 11, 29, 12));
+    final first = await repository.createNote(title: 'یادداشت اول');
+    final second = await repository.createNote(title: 'یادداشت دوم');
+
+    expect(first.id, isNot(second.id));
+    expect(await repository.loadNotes(), hasLength(2));
   });
 
   testWidgets('travel checklist template uses canonical checklist storage', (tester) async {
