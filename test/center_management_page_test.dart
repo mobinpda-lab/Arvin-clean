@@ -62,10 +62,17 @@ void main() {
   Future<void> pumpCenterFrames(WidgetTester tester) async {
     // Center pages keep framework tickers (including text cursor/ink effects)
     // alive. pumpAndSettle waits for every ticker and can therefore hang even
-    // after the async page/storage work has completed. Advance a bounded window
-    // long enough for route/dialog transitions without requiring global idle.
+    // after the async page/storage work has completed. Advance a bounded window,
+    // while cooperatively waiting for the real SQLite Runner and pumping its
+    // FakeAsync continuation before checking the resulting UI.
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 50));
+      await waitForRealAsync<void>(
+        tester,
+        Future<void>.value(),
+        timeout: const Duration(seconds: 5),
+        operation: 'Center UI storage continuation',
+      );
     }
   }
 
@@ -176,16 +183,16 @@ void main() {
     await pumpPage(tester);
     debugPrintSynchronously('CENTER_CASE_STAGE=page_loaded');
 
-    expect(find.text('مرکز الف'), findsOneWidget);
-    expect(find.text('مرکز ب'), findsOneWidget);
+    expect(find.byKey(const ValueKey('center-row-center-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('center-row-center-b')), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('center-search')), 'مرکز ب');
     debugPrintSynchronously('CENTER_CASE_STAGE=search_entered');
     // A focused TextField keeps its cursor ticker alive; pump one frame rather
     // than waiting for an impossible global settle while it remains focused.
     await tester.pump();
-    expect(find.text('مرکز ب'), findsOneWidget);
-    expect(find.text('مرکز الف'), findsNothing);
+    expect(find.byKey(const ValueKey('center-row-center-b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('center-row-center-a')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('center-search')));
     await tester.enterText(find.byKey(const ValueKey('center-search')), '');
