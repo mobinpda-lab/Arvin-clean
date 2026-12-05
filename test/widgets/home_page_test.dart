@@ -305,6 +305,11 @@ void main() {
     await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
     await _pumpStableFrames(tester);
+    await tester.scrollUntilVisible(
+      find.text('کار نامرتبط'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('کار نامرتبط'), findsOneWidget);
     expect(find.text('کار خارج'), findsNothing);
 
