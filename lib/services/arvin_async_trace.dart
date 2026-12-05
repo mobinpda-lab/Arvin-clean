@@ -177,15 +177,22 @@ class ArvinAsyncTrace {
       if (Platform.environment['FLUTTER_TEST'] == 'true') {
         debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=QUEUED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
       }
-      final next = _writeTail.then((_) {
-        if (Platform.environment['FLUTTER_TEST'] == 'true') {
-          debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=DISPATCH event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
-        }
-        return writer.writeLine(line);
+      // The diagnostic sink is independent of the product Zone. In Flutter
+      // widget tests, storage work may run inside a real-async callback while
+      // the caller remains attached to FakeAsync. Scheduling the writer queue
+      // in that caller Zone can leave the Future.value continuation unpumped
+      // and stall schema initialization before the storage action starts.
+      await Zone.root.run(() async {
+        final next = _writeTail.then((_) {
+          if (Platform.environment['FLUTTER_TEST'] == 'true') {
+            debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=DISPATCH event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
+          }
+          return writer.writeLine(line);
+        });
+        _writeTail =
+            next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+        await next;
       });
-      _writeTail =
-          next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-      await next;
       if (Platform.environment['FLUTTER_TEST'] == 'true') {
         debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=COMPLETED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
       }
