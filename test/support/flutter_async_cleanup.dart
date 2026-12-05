@@ -20,6 +20,7 @@ Future<T> waitForRealAsync<T>(
   required Duration timeout,
   required String operation,
 }) {
+  assert(tester.binding is TestWidgetsFlutterBinding);
   final callerZone = Zone.current;
   final completion = Completer<T>.sync();
   var operationCompleted = false;
@@ -31,6 +32,50 @@ Future<T> waitForRealAsync<T>(
   var finished = false;
   late final Timer watchdog;
 
+  // Completing a Future awaited by a testWidgets body schedules its
+  // continuation in the caller's FakeAsync Zone. That continuation cannot run
+  // until the binding pumps again. Do this only after every real-async Runner
+  // has released ownership; pumping while a Runner is active causes the
+  // TestAsyncUtils guarded-function conflict seen in the CI shards.
+  void scheduleCallerContinuationPump() {
+    Zone.root.createTimer(Duration.zero, () {
+      if (_activeFlutterAsyncRunners != 0 ||
+          _pendingFlutterAsyncRunners != 0 ||
+          _fakeAsyncPumpInProgress ||
+          pumpInFlight) {
+        Zone.root.createTimer(
+          const Duration(milliseconds: 1),
+          scheduleCallerContinuationPump,
+        );
+        return;
+      }
+
+      _fakeAsyncPumpInProgress = true;
+      late final Future<void> pump;
+      try {
+        pump = callerZone.run(() => tester.pump());
+      } catch (error, stackTrace) {
+        _fakeAsyncPumpInProgress = false;
+        callerZone.handleUncaughtError(error, stackTrace);
+        return;
+      }
+
+      // Observe the pump outside FakeAsync so its release cannot itself wait
+      // for another frame. Preserve pump errors in the owning test Zone.
+      Zone.root.run(() {
+        pump.then<void>(
+          (_) {
+            _fakeAsyncPumpInProgress = false;
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _fakeAsyncPumpInProgress = false;
+            callerZone.handleUncaughtError(error, stackTrace);
+          },
+        );
+      });
+    });
+  }
+
   void completeError(Object error, StackTrace stackTrace) {
     if (finished) return;
     finished = true;
@@ -40,6 +85,7 @@ Future<T> waitForRealAsync<T>(
         completion.completeError(error, stackTrace);
       }
     });
+    scheduleCallerContinuationPump();
   }
 
   void completeSuccess() {
@@ -49,6 +95,7 @@ Future<T> waitForRealAsync<T>(
     callerZone.run(() {
       if (!completion.isCompleted) completion.complete(result);
     });
+    scheduleCallerContinuationPump();
   }
 
   late void Function() tick;
