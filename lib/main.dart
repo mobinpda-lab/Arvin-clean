@@ -2419,7 +2419,17 @@ class _HomePageState extends State<HomePage> {
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
           await ProjectStore().replaceAll(previousProjects!);
-          await taskStore.restoreCategoryRecords(previousCategoryRecords!);
+          await taskStorerestoreCategoryRecords(
+          previousCategoryRecords!,
+          importedIds: candidate.categoryRecords?.map((category) => category.id) ?? const <String>[],
+          importedNames: <String>[
+            ...(candidate.categories ?? const <String>[]),
+            ...?candidate.categoryRecords?.expand((category) => <String>[
+                  category.name,
+                  if (category.legacyName != null) category.legacyName!,
+                ]),
+          ],
+        );
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
           final oldSchedule = previousSettings!['backupSchedule'];
