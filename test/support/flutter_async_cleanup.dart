@@ -24,6 +24,11 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   final current = _sharedWidgetPump;
   if (current != null) return current;
 
+  final runnerWait = _sharedRunnerIdleWait;
+  if (runnerWait != null) {
+    return runnerWait.then<void>((_) => _pumpSharedWidgetBinding(tester));
+  }
+
   _fakeAsyncPumpInProgress = true;
   late final Future<void> pump;
   try {
@@ -48,6 +53,13 @@ Future<void> _waitForSharedRunnerIdle(
   WidgetTester tester, {
   required Duration remaining,
 }) {
+  final currentPump = _sharedWidgetPump;
+  if (currentPump != null) {
+    return currentPump.then<void>(
+      (_) => _waitForSharedRunnerIdle(tester, remaining: remaining),
+    );
+  }
+
   final current = _sharedRunnerIdleWait;
   if (current != null) {
     final clock = _sharedRunnerWaitClock!;
@@ -126,6 +138,7 @@ Future<T> waitForRealAsync<T>(
   Object? operationError;
   StackTrace? operationStackTrace;
   final stopwatch = Stopwatch()..start();
+  var yieldedRootTurn = false;
 
   Zone.root.run(() {
     future.then<void>(
@@ -171,8 +184,16 @@ Future<T> waitForRealAsync<T>(
     if (_activeFlutterAsyncRunners != 0 ||
         _pendingFlutterAsyncRunners != 0) {
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      yieldedRootTurn = true;
+    } else if (!yieldedRootTurn) {
+      // A TaskStorageLock entry may already be queued while its next Runner
+      // is deferred to a Zone.root Timer. Give that real event loop one turn
+      // before pumping FakeAsync continuations.
+      await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      yieldedRootTurn = true;
     } else {
       await _pumpSharedWidgetBinding(tester);
+      yieldedRootTurn = false;
     }
   }
 }
