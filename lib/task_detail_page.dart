@@ -71,22 +71,28 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       case RecurrenceFrequency.minutes:
         before = Duration(minutes: rule.interval * 5);
         after = Duration(minutes: rule.interval * 10);
+        break;
       case RecurrenceFrequency.hours:
         before = Duration(hours: rule.interval * 5);
         after = Duration(hours: rule.interval * 10);
+        break;
       case RecurrenceFrequency.weekly:
         before = const Duration(days: 28);
         after = const Duration(days: 56);
+        break;
       case RecurrenceFrequency.monthly:
         before = const Duration(days: 180);
         after = const Duration(days: 365);
+        break;
       case RecurrenceFrequency.yearly:
         before = const Duration(days: 730);
         after = const Duration(days: 1095);
+        break;
       case RecurrenceFrequency.daily:
       case RecurrenceFrequency.oncePerDay:
         before = const Duration(days: 7);
         after = const Duration(days: 14);
+        break;
     }
     return rule.occurrencesBetween(
       anchor: anchor,
