@@ -618,7 +618,10 @@ void main() {
     final service = _DirectoryBackupService(directory);
     final manager = ArvinBackupManager(service: service);
     try {
-      await manager.setDirectory(directory.path);
+      await storage(
+        manager.setDirectory(directory.path),
+        'Set independent BackupPage directory',
+      );
       final center = domain.Center(
         id: 'restore-center-a',
         name: 'مرکز نسخه پشتیبان',
@@ -765,10 +768,14 @@ void main() {
 
       var failAfterPeopleDirectory = false;
       var completion = Completer<void>();
+      final directoryLoaded = Completer<void>();
       await tester.pumpWidget(
         MaterialApp(
           home: BackupPage(
             manager: manager,
+            onDirectoryLoadComplete: () {
+              if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+            },
             taskStore: taskB,
             projectStore: projectB,
             centerStore: centerB,
@@ -791,6 +798,12 @@ void main() {
             },
           ),
         ),
+      );
+      await waitForRealAsync(
+        tester,
+        directoryLoaded.future,
+        timeout: const Duration(seconds: 30),
+        operation: 'Load BackupPage directory preference',
       );
       await tester.pumpAndSettle();
 
