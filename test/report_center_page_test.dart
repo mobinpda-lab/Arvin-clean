@@ -11,10 +11,6 @@ Future<void> _scrollToNearestScrollable(
   Finder target,
   int delta,
 ) async {
-  final ancestors = find.ancestor(
-    of: target,
-    matching: find.byType(Scrollable),
-  );
   // Always scroll the ListView owned by the Report Center Bottom Sheet.
   // Nested page/dialog scrollables must not receive these gestures.
   final sheetList = find.byKey(const ValueKey('report-filter-sheet-list'));
