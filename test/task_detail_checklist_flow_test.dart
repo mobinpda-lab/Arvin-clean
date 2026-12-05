@@ -161,7 +161,7 @@ void main() {
       pendingOccurrenceSave = Completer<Task?>();
       await tester.tap(item);
       current = (await storage(
-        pendingOccurrenceSave!.future,
+        pendingOccurrenceSave.future,
         'Complete first occurrence checklist save',
       ))!;
       pendingOccurrenceSave = null;
@@ -180,7 +180,7 @@ void main() {
       pendingOccurrenceSave = Completer<Task?>();
       await tester.tap(item);
       current = (await storage(
-        pendingOccurrenceSave!.future,
+        pendingOccurrenceSave.future,
         'Complete second occurrence checklist save',
       ))!;
       pendingOccurrenceSave = null;
