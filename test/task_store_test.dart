@@ -730,6 +730,26 @@ void main() {
         final reopenedStore = TaskStore(executor: database);
         final loaded = (await reopenedStore.load()).single;
 
+        final mirroredOccurrences = await database.runSelect(
+          'SELECT occurrence_key FROM task_occurrences WHERE task_id = ?',
+          <Object?>[loaded.id],
+        );
+        expect(
+          mirroredOccurrences.map((row) => row['occurrence_key']).toList(),
+          <String>[occurrence.toIso8601String()],
+          reason: 'normalized occurrence mirror must be replaced exactly in cycle $cycle',
+        );
+        final mirroredChecklistItems = await database.runSelect(
+          '''SELECT value FROM task_occurrence_checklist_items
+             WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal''',
+          <Object?>[loaded.id, occurrence.toIso8601String()],
+        );
+        expect(
+          mirroredChecklistItems.map((row) => row['value']).toList(),
+          <String>['[x] مورد اول', '[ ] مورد دوم'],
+          reason: 'normalized checklist occurrence must remain exact in cycle $cycle',
+        );
+
         expect(loaded.description, 'پس از چرخه $cycle',
             reason: 'write survived cycle $cycle');
         expect(loaded.id, 'durability-task', reason: 'cycle $cycle');

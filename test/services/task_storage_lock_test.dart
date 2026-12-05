@@ -445,6 +445,7 @@ void main() {
       String? storageOperationId;
       String? storageParentOperationId;
       String? storageCorrelationId;
+      Object? storageQueryValue;
 
       final operation = arvinAsyncTrace.run<void>(
         operationName: 'task.storage_lock.test_parent',
@@ -465,7 +466,7 @@ void main() {
               'SELECT 1 AS value',
               const [],
             );
-            expect(rows.single['value'], 1);
+            storageQueryValue = rows.single['value'];
           });
         },
       );
@@ -489,6 +490,7 @@ void main() {
         );
         await tester.pump();
 
+        expect(storageQueryValue, 1);
         expect(storageZone, isNot(same(callerZone)));
         expect(parentOperationId, isNotNull);
         expect(parentCorrelationId, isNotNull);
