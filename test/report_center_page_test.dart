@@ -15,13 +15,14 @@ Future<void> _scrollToNearestScrollable(
     of: target,
     matching: find.byType(Scrollable),
   );
-  final scrollables = find.byType(Scrollable);
-  // Some modal-filter sections are not mounted until their parent ListView
-  // has laid out. Prefer the actual ancestor; fall back to the modal's last
-  // Scrollable only when the target has no mounted ancestor yet.
-  final scrollable = ancestors.evaluate().isNotEmpty
-      ? ancestors.first
-      : scrollables.last;
+  // Always scroll the ListView owned by the Report Center Bottom Sheet.
+  // Nested page/dialog scrollables must not receive these gestures.
+  final sheetList = find.byKey(const ValueKey('report-filter-sheet-list'));
+  final sheetScrollable = find.descendant(
+    of: sheetList,
+    matching: find.byType(Scrollable),
+  );
+  final scrollable = sheetScrollable.first;
   await tester.scrollUntilVisible(
     target,
     delta.toDouble(),
@@ -51,7 +52,7 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('report-filter-header'))).height, 64);
 
     final applyBeforeScroll = tester.getRect(find.byKey(const ValueKey('report-filter-apply')));
-    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await tester.drag(find.descendant(of: find.byKey(const ValueKey('report-filter-sheet-list')), matching: find.byType(Scrollable)).first, const Offset(0, -700));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('report-filter-apply')), findsOneWidget);
