@@ -76,18 +76,28 @@ Future<void> _waitForSharedRunnerIdle(
   _sharedRunnerWaitDeadline = remaining;
 
   final runAsync = tester.runAsync<bool>(() async {
-    while (_activeFlutterAsyncRunners != 0 ||
-        _pendingFlutterAsyncRunners != 0) {
-      final deadline = _sharedRunnerWaitDeadline!;
-      if (clock.elapsed >= deadline) {
-        throw TimeoutException(
-          'Storage Runner did not become idle within $deadline',
-          deadline,
-        );
+    while (true) {
+      while (_activeFlutterAsyncRunners != 0 ||
+          _pendingFlutterAsyncRunners != 0) {
+        final deadline = _sharedRunnerWaitDeadline!;
+        if (clock.elapsed >= deadline) {
+          throw TimeoutException(
+            'Storage Runner did not become idle within $deadline',
+            deadline,
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 1));
       }
+
+      // TaskStorageLock deliberately schedules the next queued entry on a
+      // later root-zone event-loop turn after a completion listener returns.
+      // Yield once before declaring the queue idle, then re-check counters.
       await Future<void>.delayed(const Duration(milliseconds: 1));
+      if (_activeFlutterAsyncRunners == 0 &&
+          _pendingFlutterAsyncRunners == 0) {
+        return true;
+      }
     }
-    return true;
   });
 
   final wait = runAsync.then<void>((completed) {
