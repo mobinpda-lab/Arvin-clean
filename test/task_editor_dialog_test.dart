@@ -805,4 +805,45 @@ void main() {
   });
 
 
+  testWidgets('editing Task preserves recurring occurrence checklist and history',
+      (tester) async {
+    Task? result;
+    final first = DateTime(2026, 10, 3, 6);
+    final second = DateTime(2026, 10, 4, 6);
+    final task = Task(
+      id: 'editor-occurrence-preservation',
+      title: 'آماده‌سازی مدرسه',
+      checklist: const ['[ ] کیف', '[ ] خوراکی'],
+      checklistOccurrences: {
+        first.toIso8601String(): const ['[x] کیف', '[ ] خوراکی'],
+      },
+      occurrenceHistory: {
+        first.toIso8601String(): {
+          'scheduledDate': first.toIso8601String(),
+          'status': 'completed',
+          'completionDate': DateTime(2026, 10, 3, 6, 5).toIso8601String(),
+        },
+        second.toIso8601String(): {
+          'scheduledDate': second.toIso8601String(),
+          'status': 'pending',
+        },
+      },
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    await tester.enterText(
+      find.byKey(const ValueKey('task-editor-title')),
+      'آماده‌سازی مدرسه - ویرایش',
+    );
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.id, task.id);
+    expect(result!.title, 'آماده‌سازی مدرسه - ویرایش');
+    expect(result!.checklistOccurrences, task.checklistOccurrences);
+    expect(result!.occurrenceHistory, task.occurrenceHistory);
+  });
+
+
 }
