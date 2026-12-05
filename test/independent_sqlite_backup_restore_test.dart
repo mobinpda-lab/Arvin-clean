@@ -571,9 +571,12 @@ void main() {
       );
       expect(failedCandidateRows, isEmpty);
     } finally {
-      await databaseA.close();
-      await databaseB.close();
-      await directory.delete(recursive: true);
+      await storage(databaseA.close(), 'Close BackupPage database A');
+      await storage(databaseB.close(), 'Close BackupPage database B');
+      await storage(
+        directory.delete(recursive: true),
+        'Delete isolated BackupPage SQLite directory',
+      );
     }
   });
   testWidgets('BackupPage restores through the production pipeline and rolls back all touched stores',
@@ -586,8 +589,17 @@ void main() {
       ArvinBackupManager.directoryKey: 'unused',
     });
 
-    final directory = await Directory.systemTemp.createTemp(
-      'arvin-backup-page-independent-restore-',
+    Future<T> storage<T>(Future<T> future, String operation) =>
+        waitForRealAsync(
+          tester,
+          future,
+          timeout: const Duration(seconds: 30),
+          operation: operation,
+        );
+
+    final directory = await storage(
+      Directory.systemTemp.createTemp('arvin-backup-page-independent-restore-'),
+      'Create isolated BackupPage SQLite directory',
     );
     final fileA = File('${directory.path}/database-a.sqlite');
     final fileB = File('${directory.path}/database-b.sqlite');
@@ -606,14 +618,6 @@ void main() {
     final calendarLinksB = ExternalCalendarLinkStore(
       preferencesKey: 'arvin.test.independent.restore.calendar',
     );
-
-    Future<T> storage<T>(Future<T> future, String operation) =>
-        waitForRealAsync(
-          tester,
-          future,
-          timeout: const Duration(seconds: 30),
-          operation: operation,
-        );
 
     final service = _DirectoryBackupService(directory);
     final manager = ArvinBackupManager(service: service);
