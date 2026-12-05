@@ -111,6 +111,24 @@ class ArvinOpenTraceOperation {
   final DateTime startedAt;
 }
 
+class _TraceWriterOutcome {
+  const _TraceWriterOutcome.success()
+      : error = null,
+        stackTrace = null;
+
+  const _TraceWriterOutcome.failure(this.error, this.stackTrace);
+
+  final Object? error;
+  final StackTrace? stackTrace;
+
+  void rethrowIfFailed() {
+    final failure = error;
+    if (failure != null) {
+      Error.throwWithStackTrace(failure, stackTrace!);
+    }
+  }
+}
+
 /// Structured asynchronous tracing. Configure an independent writer in tests
 /// or diagnostics tooling; the default instance remains developer.log-only
 /// until a writer is explicitly attached.
@@ -182,7 +200,7 @@ class ArvinAsyncTrace {
       // the caller remains attached to FakeAsync. Scheduling the writer queue
       // in that caller Zone can leave the Future.value continuation unpumped
       // and stall schema initialization before the storage action starts.
-      await Zone.root.run(() async {
+      final writeOutcome = await Zone.root.run<_TraceWriterOutcome>(() async {
         final next = _writeTail.then((_) {
           if (Platform.environment['FLUTTER_TEST'] == 'true') {
             debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=DISPATCH event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
@@ -191,8 +209,17 @@ class ArvinAsyncTrace {
         });
         _writeTail =
             next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-        await next;
+        try {
+          await next;
+          return const _TraceWriterOutcome.success();
+        } catch (error, stackTrace) {
+          // Convert the failure to data inside Zone.root. Throwing it here
+          // would bypass the caller's test Zone and become an unhandled
+          // isolate error instead of being observed by run()/traceFuture().
+          return _TraceWriterOutcome.failure(error, stackTrace);
+        }
       });
+      writeOutcome.rethrowIfFailed();
       if (Platform.environment['FLUTTER_TEST'] == 'true') {
         debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=COMPLETED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
       }
