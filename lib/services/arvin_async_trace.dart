@@ -186,7 +186,7 @@ class ArvinAsyncTrace {
       _writeTail =
           next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
       await next;
-      if (Platform.environment['FLUTTER_TEST'] == 'true' && writer != null) {
+      if (Platform.environment['FLUTTER_TEST'] == 'true') {
         debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=COMPLETED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
       }
     }
