@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:arvin/backup_manager.dart';
 import 'package:arvin/backup_schedule.dart';
 import 'package:arvin/backup_service.dart';
@@ -64,33 +66,44 @@ void main() {
       TaskStorageLock.setWorkRunnerForTesting(
         (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
       );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      Future<T> storage<T>(Future<T> operation, String label) =>
+          waitForRealAsync(
+            tester,
+            operation,
+            timeout: const Duration(seconds: 30),
+            operation: label,
+          );
+
       final taskStore = TaskStore();
-      await taskStore.save([
+      await storage(taskStore.save([
         Task.fromJson(<String, dynamic>{
           'id': 'local-task',
           'title': 'کار محلی',
         }),
-      ]);
-      await ProjectStore().save([
+      ]), 'Seed local Task');
+      await storage(ProjectStore().save([
         ProjectPlan(
           id: 'local-project',
           title: 'پروژه محلی',
           itemIds: const <String>[],
         ),
-      ]);
+      ]), 'Seed local Project');
       final localLink = ExternalCalendarEventLink(
         reminderId: 'task-due:local-task',
         calendarId: 'local-calendar',
         eventId: 'local-event',
         lastSyncedFingerprint: 'local-fingerprint',
       );
-      await ExternalCalendarLinkStore().save([localLink]);
-      await taskStore.createCategory('دسته محلی');
-      await taskStore.createTag('برچسب محلی');
+      await storage(ExternalCalendarLinkStore().save([localLink]), 'Seed local Calendar link');
+      await storage(taskStore.createCategory('دسته محلی'), 'Seed local Category');
+      await storage(taskStore.createTag('برچسب محلی'), 'Seed local Tag');
 
       final settingsService = AppSettingsService();
-      final settingsBefore = await settingsService.load();
-      final scheduleBefore = await BackupSchedule.load();
+      final settingsBefore = await storage(settingsService.load(), 'Read initial settings');
+      final scheduleBefore = await storage(BackupSchedule.load(), 'Read initial backup schedule');
+      final restoreFailureReached = Completer<void>();
       final backupService = _HomeRestoreBackupService(<String, dynamic>{
         'type': ArvinBackupService.backupType,
         'formatVersion': ArvinBackupService.backupFormatVersion,
@@ -138,7 +151,12 @@ void main() {
           home: HomePage(
             backupManager: manager,
             restoreStageHook: (stage) async {
-              if (stage == 'catalogs') throw StateError('injected after catalogs');
+              if (stage == 'catalogs') {
+                if (!restoreFailureReached.isCompleted) {
+                  restoreFailureReached.complete();
+                }
+                throw StateError('injected after catalogs');
+              }
             },
           ),
         ),
@@ -154,24 +172,31 @@ void main() {
 
       expect(find.text('بازیابی اطلاعات'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
+      await waitForRealAsync(
+        tester,
+        restoreFailureReached.future,
+        timeout: const Duration(seconds: 30),
+        operation: 'Reach injected late restore failure',
+      );
+      await storage(taskStore.load(), 'Wait for rollback to finish');
       await tester.pumpAndSettle();
 
       expect(backupService.readCount, 1);
       expect(backupService.writeCount, 1);
-      expect((await taskStore.load()).map((task) => task.id), ['local-task']);
-      expect(await taskStore.loadCategories(), contains('دسته محلی'));
-      expect(await taskStore.loadCategories(), isNot(contains('دسته بازیابی‌شده')));
-      expect(await taskStore.loadTags(), contains('برچسب محلی'));
-      expect(await taskStore.loadTags(), isNot(contains('برچسب بازیابی‌شده')));
+      expect((await storage(taskStore.load(), 'Verify Task rollback')).map((task) => task.id), ['local-task']);
+      expect(await storage(taskStore.loadCategories(), 'Verify local Category'), contains('دسته محلی'));
+      expect(await storage(taskStore.loadCategories(), 'Verify removed restored Category'), isNot(contains('دسته بازیابی‌شده')));
+      expect(await storage(taskStore.loadTags(), 'Verify local Tag'), contains('برچسب محلی'));
+      expect(await storage(taskStore.loadTags(), 'Verify removed restored Tag'), isNot(contains('برچسب بازیابی‌شده')));
       expect(
-        (await ProjectStore().load()).map((project) => project.id),
+        (await storage(ProjectStore().load(), 'Verify Project rollback')).map((project) => project.id),
         ['local-project'],
       );
-      final restoredLinks = await ExternalCalendarLinkStore().load();
+      final restoredLinks = await storage(ExternalCalendarLinkStore().load(), 'Verify Calendar link rollback');
       expect(restoredLinks, hasLength(1));
       expect(restoredLinks.single.toJson(), localLink.toJson());
-      expect((await settingsService.load()).fontSize, settingsBefore.fontSize);
-      final scheduleAfter = await BackupSchedule.load();
+      expect((await storage(settingsService.load(), 'Verify settings rollback')).fontSize, settingsBefore.fontSize);
+      final scheduleAfter = await storage(BackupSchedule.load(), 'Verify backup schedule rollback');
       expect(scheduleAfter.enabled, scheduleBefore.enabled);
       expect(scheduleAfter.hour, scheduleBefore.hour);
       expect(scheduleAfter.minute, scheduleBefore.minute);
