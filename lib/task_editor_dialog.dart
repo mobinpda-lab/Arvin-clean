@@ -932,6 +932,9 @@ Future<void> _pickDueDate() async {
         extensionData: existing?.extensionData ?? const <String, dynamic>{},
         checklist: List<String>.of(_checklist),
         checklistEnabled: _checklistEnabled,
+        // Editing a Task must not erase execution state for prior recurrence occurrences.
+        checklistOccurrences: existing?.checklistOccurrences ?? const {},
+        occurrenceHistory: existing?.occurrenceHistory ?? const {},
         reminderDate: existing != null &&
                 existing.legacyTaskReminderMigrationVersion >= 1
             ? migratedLegacyReminderDate
