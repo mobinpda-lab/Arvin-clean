@@ -216,6 +216,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
                               title: Text(category.name),
                               subtitle: Text(category.isArchived ? 'بایگانی‌شده' : 'دسته فعال'),
                               trailing: PopupMenuButton<String>(
+                                key: ValueKey('category-actions-${category.id}'),
                                 tooltip: 'عملیات دسته',
                                 onSelected: (value) {
                                   if (value == 'edit') _rename(category);
