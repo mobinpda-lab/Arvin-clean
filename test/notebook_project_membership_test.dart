@@ -99,7 +99,7 @@ void main() {
 
     final taskStoreRecord = (await TaskStore(executor: database).load()).single;
     expect(taskStoreRecord.id, 'ui-project-note');
-    expect(taskStoreRecord.projectId, isNull);
+    expect(taskStoreRecord.projectId, 'active-project');
   });
 
   test('archived Project membership remains canonical without editor selector',
