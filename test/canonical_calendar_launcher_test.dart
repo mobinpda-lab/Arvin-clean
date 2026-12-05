@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/widgets/arvin_primary_navigation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../support/canonical_sqlite_fixture.dart';
 
 import 'support/flutter_async_cleanup.dart';
 
@@ -180,13 +180,16 @@ Future<List<Task>> _seedConflictTasks(WidgetTester tester, {
   bool linked = true,
 }) async {
   final tasks = _conflictTasks();
-  SharedPreferences.setMockInitialValues({
-    'arvin.tasks': jsonEncode(tasks.map((task) => task.toJson()).toList()),
+  final initialPreferences = <String, Object>{
+    if (persist) 'arvin.tasks': jsonEncode(tasks.map((task) => task.toJson()).toList()),
     'arvin.calendar.externalLinks': jsonEncode(
       linked ? _conflictLinks() : const <Map<String, Object>>[],
     ),
-  });
-  if (persist) await _pumpStorage(tester, () => TaskStore().save(tasks));
+  };
+  await _pumpStorage(
+    tester,
+    () => setCanonicalSqliteFixture(initialPreferences),
+  );
   await _mockCalendarProvider(events: _providerConflictEvents());
   return tasks;
 }
@@ -339,7 +342,6 @@ void main() {
 
   testWidgets('confirmed reschedule changes only one independent Reminder and requests sync', (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final when = _conflictWhen();
     final tasks = await _seedConflictTasks(tester);
     var syncCalls = 0;
@@ -387,12 +389,11 @@ void main() {
 
   testWidgets('failed independent Reminder write is surfaced without requesting sync', (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     // Persist canonical Tasks first; the failure must occur at the real SQL
     // write boundary, not because the UI is holding an unpersisted fixture.
     final tasks = await _seedConflictTasks(tester);
     await _pumpStorage(tester, () => TaskStore.sharedTestExecutor.runCustom(
-      "CREATE TRIGGER fail_reminder_task_write BEFORE DELETE ON tasks "
+      "CREATE TRIGGER fail_reminder_task_write BEFORE UPDATE ON tasks "
       "BEGIN SELECT RAISE(ABORT, 'injected reminder persistence failure'); END",
     ));
     await _mockCalendarProvider(events: _providerConflictEvents());

@@ -180,7 +180,9 @@ void main() {
       await _pumpStableFrames(tester);
 
       expect(find.text('تأیید بازیابی'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
+      final confirmRestore = find.widgetWithText(FilledButton, 'بازیابی');
+      await tester.ensureVisible(confirmRestore);
+      await tester.tap(confirmRestore);
       await waitForRealAsync(
         tester,
         restoreFailureReached.future,

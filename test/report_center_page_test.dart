@@ -156,14 +156,34 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-section-نوع')));
-    await tester.tap(find.byKey(const ValueKey('report-filter-section-نوع')));
+    final typeSection = find.byKey(const ValueKey('report-filter-section-نوع'));
+    await tester.scrollUntilVisible(
+      typeSection,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(typeSection);
+    await tester.tap(
+      find.descendant(of: typeSection, matching: find.text('نوع')),
+    );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('منتظر پاسخ'));
-    await tester.tap(find.text('منتظر پاسخ'));
+    final waitingChip = find.text('منتظر پاسخ');
+    await tester.scrollUntilVisible(
+      waitingChip,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(waitingChip);
+    await tester.tap(waitingChip);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-apply')));
-    await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
+    final applyFilters = find.byKey(const ValueKey('report-filter-apply'));
+    await tester.scrollUntilVisible(
+      applyFilters,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(applyFilters);
+    await tester.tap(applyFilters);
     await tester.pumpAndSettle();
 
     expect(find.text('نتیجه: 2 پیگیری'), findsOneWidget);

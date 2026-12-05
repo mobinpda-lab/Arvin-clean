@@ -64,6 +64,9 @@ void main() {
           ]));
 
       await tester.pumpWidget(MaterialApp(home: CategoryManagementPage(store: store)));
+      // Flush the page's initState load through the same serial storage runner
+      // before asserting its first rendered category.
+      await pumpStorage(() => store.loadCategoryOptions(includeArchived: true));
       await _pumpStableFrames(tester);
       expect(find.text('دسته اولیه'), findsOneWidget);
 
