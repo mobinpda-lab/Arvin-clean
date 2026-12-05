@@ -96,7 +96,8 @@ jobs:
         env:
           SHARD_INDEX: ${{ fromJSON(matrix.lane == 'test-0' && '0' || matrix.lane == 'test-1' && '1' || matrix.lane == 'test-2' && '2' || matrix.lane == 'test-3' && '3' || matrix.lane == 'test-4' && '4' || '5') }}
           ARVIN_MISSION_ID: 178-R
-          ARVIN_TRACE_OUTPUT: ${{ github.workspace }}/arvin-trace/${{ matrix.lane }}.jsonl
+          ARVIN_TRACE_CONSOLE_JSONL: '1'
+          TRACE_ARTIFACT_OUTPUT: ${{ github.workspace }}/arvin-trace/${{ matrix.lane }}.jsonl
         run: |
           set -euo pipefail
           mkdir -p "$(dirname "$ARVIN_TRACE_OUTPUT")"
@@ -113,19 +114,61 @@ jobs:
           done
           echo "GENERAL_TEST_FILE_COUNT=${#test_files[@]}"
           echo "HISTORICAL_HARNESS_EXCLUSION=PASS"
-          bash scripts/run_flutter_test_with_retry.sh flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}"
+          test_log="$RUNNER_TEMP/test-${SHARD_INDEX}.flutter-test.log"
+          set +e
+          bash scripts/run_flutter_test_with_retry.sh flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
+          test_exit_code="${PIPESTATUS[0]}"
+          set -e
+          python3 - "$test_log" "$TRACE_ARTIFACT_OUTPUT" <<'PY'
+import json
+import os
+import pathlib
+import sys
+
+log_path = pathlib.Path(sys.argv[1])
+output_path = pathlib.Path(sys.argv[2])
+marker = "[ARVIN_TRACE_JSONL] "
+expected_mission = os.environ.get("ARVIN_MISSION_ID")
+records = []
+for line_number, line in enumerate(log_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    marker_index = line.find(marker)
+    if marker_index < 0:
+        continue
+    raw = line[marker_index + len(marker):].strip()
+    try:
+        record = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL malformed record at {log_path}:{line_number}") from exc
+    if not isinstance(record, dict) or record.get("event") not in {"START", "END", "ERROR"}:
+        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL invalid event at {log_path}:{line_number}")
+    if record.get("event_type", record.get("event")) != record.get("event"):
+        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL event_type mismatch at {log_path}:{line_number}")
+    if expected_mission and record.get("mission_id") != expected_mission:
+        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL mission mismatch at {log_path}:{line_number}")
+    if record.get("exception_message") not in (None, ""):
+        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL exception text is not permitted at {log_path}:{line_number}")
+    records.append(raw)
+
+if records:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8") as output:
+        for raw in records:
+            output.write(raw + "\\n")
+print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
+PY
+          exit "$test_exit_code"
       - name: Record shard trace status
         if: ${{ always() && startsWith(matrix.lane, 'test-') }}
         env:
           TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha != '' && inputs.target_sha || github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           TRACE_LANE: ${{ matrix.lane }}
           TEST_OUTCOME: ${{ steps.test.outcome }}
-          ARVIN_TRACE_OUTPUT: ${{ github.workspace }}/arvin-trace/${{ matrix.lane }}.jsonl
+          TRACE_ARTIFACT_OUTPUT: ${{ github.workspace }}/arvin-trace/${{ matrix.lane }}.jsonl
         run: |
           set -euo pipefail
-          trace_dir="$(dirname "$ARVIN_TRACE_OUTPUT")"
+          trace_dir="$(dirname "$TRACE_ARTIFACT_OUTPUT")"
           mkdir -p "$trace_dir"
-          if [[ -s "$ARVIN_TRACE_OUTPUT" ]]; then
+          if [[ -s "$TRACE_ARTIFACT_OUTPUT" ]]; then
             trace_status=PRESENT
           else
             trace_status=MISSING
