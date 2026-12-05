@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -95,20 +96,33 @@ void main() {
         ),
       ]), 'Seed recurring checklist Task');
 
+      Completer<Task?>? pendingOccurrenceSave;
+
       Future<Task?> saveOccurrence(
         Task current,
         DateTime occurrence,
         List<String> checklist,
-      ) async {
-        await storage(
-          repository.setChecklistForOccurrence(
+      ) {
+        final completion = pendingOccurrenceSave;
+        if (completion == null) {
+          throw StateError('Occurrence checklist save was not initiated by the test');
+        }
+        return () async {
+          await repository.setChecklistForOccurrence(
             current.id,
             occurrence,
             checklist,
-          ),
-          'Save checklist for ${occurrence.toIso8601String()}',
-        );
-        return (await storage(store.load(), 'Reload recurring Task')).single;
+          );
+          return (await store.load()).single;
+        }().then((updated) {
+          if (!completion.isCompleted) completion.complete(updated);
+          return updated;
+        }, onError: (Object error, StackTrace stackTrace) {
+          if (!completion.isCompleted) {
+            completion.completeError(error, stackTrace);
+          }
+          Error.throwWithStackTrace(error, stackTrace);
+        });
       }
 
       Widget detail(Task current) => MaterialApp(
@@ -134,10 +148,14 @@ void main() {
       ));
 
       expect(selector, findsOneWidget);
+      pendingOccurrenceSave = Completer<Task?>();
       await tester.tap(item);
+      current = (await storage(
+        pendingOccurrenceSave!.future,
+        'Complete first occurrence checklist save',
+      ))!;
+      pendingOccurrenceSave = null;
       await tester.pumpAndSettle();
-
-      current = (await storage(store.load(), 'Verify first occurrence')).single;
       expect(
         current.checklistOccurrences[first.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
@@ -149,10 +167,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.widget<CheckboxListTile>(item).value, isFalse);
+      pendingOccurrenceSave = Completer<Task?>();
       await tester.tap(item);
+      current = (await storage(
+        pendingOccurrenceSave!.future,
+        'Complete second occurrence checklist save',
+      ))!;
+      pendingOccurrenceSave = null;
       await tester.pumpAndSettle();
-
-      current = (await storage(store.load(), 'Verify second occurrence')).single;
       expect(
         current.checklistOccurrences[second.toIso8601String()],
         const ['[x] کیف', '[ ] خوراکی'],
