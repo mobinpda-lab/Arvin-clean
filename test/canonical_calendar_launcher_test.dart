@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/widgets/arvin_primary_navigation.dart';
-import '../support/canonical_sqlite_fixture.dart';
+import 'support/canonical_sqlite_fixture.dart';
 
 import 'support/flutter_async_cleanup.dart';
 
