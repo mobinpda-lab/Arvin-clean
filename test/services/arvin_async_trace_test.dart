@@ -364,6 +364,9 @@ void main() {
       );
       expect(result, 19);
       expect(calls, 1);
+      expect(writer.events.map((event) => event['event']), ['START', 'END']);
+      expect(trace.missingEndOperationIds, isEmpty);
+      await trace.close();
     });
   });
 }
