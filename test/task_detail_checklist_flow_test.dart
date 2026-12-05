@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,14 +52,18 @@ void main() {
     'recurring Task detail persists independent checklist state for each selected occurrence',
     (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      await TaskStore.resetTestDatabase();
-      addTearDown(TaskStore.resetTestDatabase);
-
-      final store = TaskStore();
-      final repository = TaskRecurrenceRepository(store: store);
+      final directory = await Directory.systemTemp.createTemp(
+        'arvin-checklist-occurrence-ui-',
+      );
+      final databaseFile = File('${directory.path}/arvin.sqlite');
+      var database = NativeDatabase(databaseFile);
+      var store = TaskStore(executor: database);
+      var repository = TaskRecurrenceRepository(store: store);
       final first = DateTime(2026, 12, 5, 6);
       final second = DateTime(2026, 12, 6, 6);
-      await store.save([
+
+      try {
+        await store.save([
         Task(
           id: 'school-checklist-occurrences',
           title: 'آماده‌سازی مدرسه',
@@ -141,19 +148,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(item).value, isTrue);
 
-      // Simulate closing and reopening the Task detail screen from persisted data.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      current = (await store.load()).single;
-      await tester.pumpWidget(detail(current));
-      await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+        // Simulate closing the app: dispose the screen and close the actual SQLite file.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await database.close();
 
-      await tester.tap(selector);
-      await tester.pumpAndSettle();
-      await tester.tap(secondOption);
-      await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+        // Reopen the same file with a new TaskStore/Repository instance.
+        database = NativeDatabase(databaseFile);
+        store = TaskStore(executor: database);
+        repository = TaskRecurrenceRepository(store: store);
+        current = (await store.load()).single;
+        await tester.pumpWidget(detail(current));
+        await tester.pumpAndSettle();
+        expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        await tester.tap(secondOption);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
     },
   );
 
