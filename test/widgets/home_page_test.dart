@@ -355,8 +355,12 @@ void main() {
 
     final dismissible = tester.widget<Dismissible>(find.byType(Dismissible));
     expect(dismissible.direction, DismissDirection.horizontal);
-    final result =
-        await dismissible.confirmDismiss!(DismissDirection.endToStart);
+    final result = await waitForRealAsync(
+      tester,
+      dismissible.confirmDismiss!(DismissDirection.endToStart),
+      timeout: const Duration(seconds: 20),
+      operation: 'Move active Task to trash',
+    );
     await tester.pumpAndSettle();
 
     expect(result, isTrue);
@@ -574,10 +578,13 @@ void main() {
     final moveCard = tester.widget<Dismissible>(
       find.byKey(const ValueKey('move')),
     );
-    expect(
-      await moveCard.confirmDismiss!(DismissDirection.endToStart),
-      isFalse,
+    final moveResult = await waitForRealAsync(
+      tester,
+      moveCard.confirmDismiss!(DismissDirection.endToStart),
+      timeout: const Duration(seconds: 20),
+      operation: 'Move Task to Today without dismissing its card',
     );
+    expect(moveResult, isFalse);
     final tasksAfterMove = await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('انتقال امروز'), findsOneWidget);
 
