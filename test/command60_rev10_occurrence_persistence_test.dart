@@ -59,7 +59,7 @@ void main() {
           ),
         ],
         nextReminderSequence: 2,
-        people: const <PersonReference>[
+        people: <PersonReference>[
           PersonReference(id: 'rev10-person-01', displayName: 'شخص پایدار'),
         ],
         followUps: <FollowUp>[
