@@ -251,13 +251,23 @@ class ArvinAsyncTrace {
     required Future<T> Function() operation,
     String? parentOperationId,
     String? correlationId,
-  }) async {
-    if (_closed) throw StateError('Trace is closed');
-    final inheritedParent = Zone.current[_zoneOperationIdKey] as String?;
+  }) {
+    if (_closed) {
+      return Future<T>.error(StateError('Trace is closed'));
+    }
+
+    // The writer pipeline runs on the real root event loop. Deliver its final
+    // result through a synchronous completer in the original caller Zone so
+    // an awaiter in Flutter FakeAsync is not left waiting for a frame pump
+    // after the terminal END/ERROR record has already been persisted.
+    final callerZone = Zone.current;
+    final completion = Completer<T>.sync();
+    final inheritedParent = callerZone[_zoneOperationIdKey] as String?;
     final operationId = _newId('op');
     final parentId = parentOperationId ?? inheritedParent;
     final resolvedCorrelationId = correlationId ??
-        (Zone.current['arvin.trace.correlation'] as String?) ?? _newId('corr');
+        (callerZone['arvin.trace.correlation'] as String?) ??
+        _newId('corr');
     final startedAt = DateTime.now().toUtc();
     final stopwatch = Stopwatch()..start();
     final common = <String, Object?>{
@@ -272,93 +282,136 @@ class ArvinAsyncTrace {
       'source_location': _sourceLocation(),
     };
 
-    // A failed START prevents product execution. Callers that own an already
-    // started Future use traceFuture's compatibility handling below.
-    await _emit({
-      ...common, 'event_type': 'START', 'event': 'START', 'elapsed_ms': 0,
-      'result': 'running', 'status': 'RUNNING', 'exception_type': null,
-      'exception_message': null, 'error_type': null,
-    });
-    _open[operationId] = ArvinOpenTraceOperation(
-      operationId: operationId, operationName: operationName, startedAt: startedAt,
-    );
-
-    late final T result;
-    try {
-      result = await runZoned<Future<T>>(
-        operation,
-        zoneValues: {
-          _zoneOperationIdKey: operationId,
-          _zoneParentOperationIdKey: parentId,
-          'arvin.trace.correlation': resolvedCorrelationId,
-        },
-      );
-    } catch (productError, productStackTrace) {
-      stopwatch.stop();
-      try {
-        await _emit({
-          ...common,
-          'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
-          'timestamp': DateTime.now().toUtc().toIso8601String(),
-          'event_type': 'ERROR', 'event': 'ERROR',
-          'elapsed_ms': stopwatch.elapsedMilliseconds,
-          'result': 'error', 'status': 'ERROR',
-          'exception_type': productError.runtimeType.toString(),
-          'exception_message': null,
-          'error_type': productError.runtimeType.toString(),
-        });
-        _open.remove(operationId);
-      } catch (writerError, writerStackTrace) {
-        Error.throwWithStackTrace(
-          ArvinTraceDualFailure(
-            productError: productError,
-            productStackTrace: productStackTrace,
-            writerError: writerError,
-            writerStackTrace: writerStackTrace,
-          ),
-          productStackTrace,
-        );
-      }
-      Error.throwWithStackTrace(productError, productStackTrace);
-    }
-
-    stopwatch.stop();
-    try {
-      await _emit({
-        ...common,
-        'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
-        'timestamp': DateTime.now().toUtc().toIso8601String(),
-        'event_type': 'END', 'event': 'END',
-        'elapsed_ms': stopwatch.elapsedMilliseconds,
-        'result': 'success', 'status': 'SUCCESS',
-        'exception_type': null, 'exception_message': null, 'error_type': null,
+    void completeSuccess(T value) {
+      callerZone.run(() {
+        if (!completion.isCompleted) completion.complete(value);
       });
-      _open.remove(operationId);
-    } catch (writerError, writerStackTrace) {
-      // A failed END is never rewritten as success. Attempt an ERROR record
-      // so the trace explains the terminal persistence failure; if that also
-      // fails, retain the secondary writer failure and leave the operation open.
+    }
+
+    void completeError(Object error, StackTrace stackTrace) {
+      callerZone.run(() {
+        if (!completion.isCompleted) {
+          completion.completeError(error, stackTrace);
+        }
+      });
+    }
+
+    // All trace awaits and queue continuations stay in Zone.root. Only the
+    // product callback is entered through the captured caller Zone, with the
+    // existing trace context layered on top of it.
+    unawaited(Zone.root.run(() async {
       try {
         await _emit({
           ...common,
-          'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
-          'timestamp': DateTime.now().toUtc().toIso8601String(),
-          'event_type': 'ERROR', 'event': 'ERROR',
-          'elapsed_ms': stopwatch.elapsedMilliseconds,
-          'result': 'error', 'status': 'ERROR',
-          'exception_type': writerError.runtimeType.toString(),
+          'event_type': 'START',
+          'event': 'START',
+          'elapsed_ms': 0,
+          'result': 'running',
+          'status': 'RUNNING',
+          'exception_type': null,
           'exception_message': null,
-          'error_type': writerError.runtimeType.toString(),
+          'error_type': null,
         });
-        _open.remove(operationId);
-      } catch (secondaryWriterError) {
-        _compatibilityWriterFailures.add(secondaryWriterError);
-      }
-      Error.throwWithStackTrace(writerError, writerStackTrace);
-    }
-    return result;
-  }
+        _open[operationId] = ArvinOpenTraceOperation(
+          operationId: operationId,
+          operationName: operationName,
+          startedAt: startedAt,
+        );
 
+        late final T result;
+        try {
+          final operationFuture = callerZone.run(
+            () => runZoned<Future<T>>(
+              operation,
+              zoneValues: {
+                _zoneOperationIdKey: operationId,
+                _zoneParentOperationIdKey: parentId,
+                'arvin.trace.correlation': resolvedCorrelationId,
+              },
+            ),
+          );
+          result = await operationFuture;
+        } catch (productError, productStackTrace) {
+          stopwatch.stop();
+          try {
+            await _emit({
+              ...common,
+              'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
+              'timestamp': DateTime.now().toUtc().toIso8601String(),
+              'event_type': 'ERROR',
+              'event': 'ERROR',
+              'elapsed_ms': stopwatch.elapsedMilliseconds,
+              'result': 'error',
+              'status': 'ERROR',
+              'exception_type': productError.runtimeType.toString(),
+              'exception_message': null,
+              'error_type': productError.runtimeType.toString(),
+            });
+            _open.remove(operationId);
+          } catch (writerError, writerStackTrace) {
+            completeError(
+              ArvinTraceDualFailure(
+                productError: productError,
+                productStackTrace: productStackTrace,
+                writerError: writerError,
+                writerStackTrace: writerStackTrace,
+              ),
+              productStackTrace,
+            );
+            return;
+          }
+          completeError(productError, productStackTrace);
+          return;
+        }
+
+        stopwatch.stop();
+        try {
+          await _emit({
+            ...common,
+            'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+            'event_type': 'END',
+            'event': 'END',
+            'elapsed_ms': stopwatch.elapsedMilliseconds,
+            'result': 'success',
+            'status': 'SUCCESS',
+            'exception_type': null,
+            'exception_message': null,
+            'error_type': null,
+          });
+          _open.remove(operationId);
+          completeSuccess(result);
+        } catch (writerError, writerStackTrace) {
+          // A failed END is never rewritten as success. Attempt an ERROR
+          // record; if that also fails, retain the secondary failure and
+          // leave the operation open so missing terminal evidence is visible.
+          try {
+            await _emit({
+              ...common,
+              'timestamp_utc': DateTime.now().toUtc().toIso8601String(),
+              'timestamp': DateTime.now().toUtc().toIso8601String(),
+              'event_type': 'ERROR',
+              'event': 'ERROR',
+              'elapsed_ms': stopwatch.elapsedMilliseconds,
+              'result': 'error',
+              'status': 'ERROR',
+              'exception_type': writerError.runtimeType.toString(),
+              'exception_message': null,
+              'error_type': writerError.runtimeType.toString(),
+            });
+            _open.remove(operationId);
+          } catch (secondaryWriterError) {
+            _compatibilityWriterFailures.add(secondaryWriterError);
+          }
+          completeError(writerError, writerStackTrace);
+        }
+      } catch (error, stackTrace) {
+        completeError(error, stackTrace);
+      }
+    }));
+
+    return completion.future;
+  }
   /// Compatibility adapter for existing Future-based call sites.
   ///
   /// The Future argument has already started before it reaches this wrapper.
