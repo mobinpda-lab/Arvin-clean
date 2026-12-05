@@ -512,7 +512,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFuture(tester, () => TaskStore().load());
 
     final cards = find.byType(Dismissible);
     expect(cards, findsNWidgets(2));
@@ -568,9 +568,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-
-    await tester.pumpAndSettle();
+    await _pumpFuture(tester, () => TaskStore().load());
     expect(find.byKey(const ValueKey('move')), findsOneWidget);
     expect(find.byKey(const ValueKey('none')), findsOneWidget);
     final moveCard = tester.widget<Dismissible>(
