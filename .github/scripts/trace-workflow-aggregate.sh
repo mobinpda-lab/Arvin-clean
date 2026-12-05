@@ -50,11 +50,12 @@ for line_number, line in enumerate(log_path.read_text(encoding="utf-8", errors="
         raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL exception text is not permitted at {log_path}:{line_number}")
     records.append(raw)
 
-if records:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("a", encoding="utf-8") as output:
-        for raw in records:
-            output.write(raw + "\n")
+if not records:
+    raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL no JSONL records found in {log_path.name}")
+output_path.parent.mkdir(parents=True, exist_ok=True)
+with output_path.open("a", encoding="utf-8") as output:
+    for raw in records:
+        output.write(raw + "\n")
 print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
 PY
 }
