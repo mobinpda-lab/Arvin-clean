@@ -89,8 +89,8 @@ class _RecordingCalendarProjection extends FollowUpCalendarProjection {
 const _calendarChannel = MethodChannel('arvin/system_calendar');
 
 DateTime _conflictWhen() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day + 1, 9);
+  final now = IranClock.now();
+  return DateTime(now.year, now.month, now.day, 9);
 }
 
 DateTime _conflictDayStart() {
