@@ -73,31 +73,43 @@ class _BackupPageState extends State<BackupPage> {
   String? directoryLoadError;
   bool busy = false;
   bool encryptBackup = false;
+  bool _diagnosticFirstBuildLogged = false;
+
+  void _backupPageDiag(String stage) {
+    debugPrint('ARVIN_BACKUP_PAGE_DIAG=$stage');
+  }
 
   @override
   void initState() {
     super.initState();
+    _backupPageDiag('page_initialization_start');
     manager = widget.manager ?? ArvinBackupManager();
+    _backupPageDiag('page_initialization_manager_ready');
     _loadDirectory();
   }
 
   Future<void> _loadDirectory() async {
+    _backupPageDiag('directory_load_start');
     try {
       final value = await manager.getDirectory();
+      _backupPageDiag('directory_load_future_completed');
       if (!mounted) return;
       setState(() {
         directory = value;
         directoryLoading = false;
         directoryLoadError = null;
       });
+      _backupPageDiag('directory_state_notified');
     } catch (_) {
       if (!mounted) return;
       setState(() {
         directoryLoading = false;
         directoryLoadError = 'بارگذاری پوشه پشتیبان انجام نشد';
       });
+      _backupPageDiag('directory_load_error_state_notified');
     } finally {
       if (mounted) widget.onDirectoryLoadComplete?.call();
+      _backupPageDiag('directory_load_completion_callback');
     }
   }
 
@@ -280,9 +292,13 @@ class _BackupPageState extends State<BackupPage> {
     };
   }
 
-  Future<void> _backup() => arvinTraceOperation<void>('backup.page', _backupTraced);
+  Future<void> _backup() {
+    _backupPageDiag('user_backup_action');
+    return arvinTraceOperation<void>('backup.page', _backupTraced);
+  }
 
   Future<void> _backupTraced() async {
+    _backupPageDiag('backup_flow_start');
     if (directory == null || directory!.isEmpty) {
       _message('ابتدا پوشه پشتیبان را انتخاب کنید');
       return;
@@ -298,6 +314,7 @@ class _BackupPageState extends State<BackupPage> {
 
     await arvinTraceOperation<void>('backup.busy_start', () async { if (mounted) setState(() => busy = true); });
     try {
+      _backupPageDiag('backup_database_reads_start');
       final tasks = await arvinTraceFutureFactory('backup.load_tasks', widget.loadTasks);
       final settings = await arvinTraceFutureFactory('backup.load_settings', _portableBackupSettings);
       final calendarLinks = await arvinTraceFutureFactory('backup.load_calendar_links', () => _calendarLinkStore.load());
@@ -315,6 +332,8 @@ class _BackupPageState extends State<BackupPage> {
       final people = await arvinTraceFutureFactory('backup.load_people', () => _taskStore.loadPeopleDirectory());
       final centers = await arvinTraceFutureFactory('backup.load_centers', () => _centerStore.load());
       final centerProjectLinks = await arvinTraceFutureFactory('backup.load_center_project_links', () => _centerStore.loadAllProjectLinks());
+      _backupPageDiag('backup_database_reads_completed');
+      _backupPageDiag('backup_service_invocation_start');
       final fileName = await arvinTraceFutureFactory(
         'backup.manager_write',
         () => manager.backupTasks(
@@ -339,7 +358,9 @@ class _BackupPageState extends State<BackupPage> {
           encryptionPassphrase: passphrase,
         ),
       );
+      _backupPageDiag('backup_service_future_completed');
       if (!mounted) return;
+      _backupPageDiag('backup_result_rendering');
       _message(
         fileName == null
             ? 'ابتدا پوشه پشتیبان را انتخاب کنید'
@@ -363,6 +384,7 @@ class _BackupPageState extends State<BackupPage> {
         if (mounted) setState(() => busy = false);
       }
       await arvinTraceOperation<void>('backup.completion_callback', () async { widget.onBackupComplete?.call(); });
+      _backupPageDiag('backup_flow_completion_callback');
     }
   }
 
@@ -419,7 +441,9 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _restore({String? passphrase}) async {
+    _backupPageDiag('user_restore_action');
     setState(() => busy = true);
+    _backupPageDiag('restore_busy_state_notified');
     List<Map<String, dynamic>>? previousTasks;
     List<ProjectPlan>? previousProjects;
     List<ExternalCalendarEventLink>? previousCalendarLinks;
@@ -432,9 +456,11 @@ class _BackupPageState extends State<BackupPage> {
     List<PersonReference>? previousPeople;
     Map<String, dynamic>? previousSettings;
     try {
+      _backupPageDiag('restore_service_invocation_start');
       final candidate = await manager.restoreCanonicalBackup(
         passphrase: passphrase,
       );
+      _backupPageDiag('restore_service_future_completed candidate=${candidate != null}');
       if (candidate == null) return;
       if (candidate.settings != null) {
         settingsService.decodePortableJson(candidate.settings!);
@@ -457,15 +483,19 @@ class _BackupPageState extends State<BackupPage> {
           );
         }
       }
+      _backupPageDiag('restore_payload_validation_completed');
       if (!mounted) return;
+      _backupPageDiag('restore_confirmation_dialog_start');
       final confirmed = await _confirmRestore(
         candidate.tasks.length,
         hasSettings: candidate.settings != null,
         hasCalendarLinks: candidate.calendarLinks != null,
         isPlaintext: passphrase == null,
       );
+      _backupPageDiag('restore_confirmation_future_completed accepted=$confirmed');
       if (!confirmed || !mounted) return;
 
+      _backupPageDiag('restore_snapshot_start');
       // Snapshot every store this restore flow can mutate before the first write.
       final tasksBeforeRestore = (await widget.loadTasks())
           .map((value) => Map<String, dynamic>.from(value))
@@ -482,9 +512,11 @@ class _BackupPageState extends State<BackupPage> {
       previousTags = await _taskStore.loadTags();
       previousPeople = await _taskStore.loadPeopleDirectory();
       previousSettings = await _portableBackupSettings();
+      _backupPageDiag('restore_snapshot_completed');
       final currentTasks = tasksBeforeRestore
           .map((value) => Task.fromJson(value))
           .toList(growable: false);
+      _backupPageDiag('restore_emergency_backup_start');
       final emergencyBackup = await manager.backupCanonicalTasks(
         currentTasks,
         settings: previousSettings,
@@ -498,6 +530,7 @@ class _BackupPageState extends State<BackupPage> {
         tags: previousTags,
         people: previousPeople,
       );
+      _backupPageDiag('restore_emergency_backup_future_completed success=${emergencyBackup != null}');
       if (emergencyBackup == null) {
         if (mounted) {
           _message(
@@ -531,9 +564,11 @@ class _BackupPageState extends State<BackupPage> {
             )
           : previousPeople;
 
+      _backupPageDiag('restore_transaction_start');
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
+          _backupPageDiag('restore_apply_start');
           if (candidate.hasCenters) {
             await _centerStore.upsert(reconciledCenters);
           }
@@ -605,8 +640,10 @@ class _BackupPageState extends State<BackupPage> {
             await _taskStore.savePeopleDirectory(reconciledPeople);
           }
           await widget.restoreStageHook?.call('people-directory');
+          _backupPageDiag('restore_apply_completed');
         },
         rollback: () async {
+          _backupPageDiag('restore_rollback_start');
           // Remove all Project↔Task edges before deleting imported Task rows.
           // Otherwise project_items can retain FKs to Tasks absent from the
           // pre-restore snapshot and make the rollback itself fail.
@@ -653,15 +690,20 @@ class _BackupPageState extends State<BackupPage> {
             }
           }
           await _taskStore.savePeopleDirectory(previousPeople!);
+          _backupPageDiag('restore_rollback_completed');
         },
       );
+      _backupPageDiag('restore_transaction_future_completed');
       if (mounted) {
+        _backupPageDiag('restore_success_result_rendering');
         _message(
           'بازیابی انجام شد: اطلاعات هم‌شناسه به‌روز شد، موارد پشتیبان اضافه شد و اطلاعات فقط-محلی حفظ شد${candidate.settings == null ? '؛ تنظیمات فعلی حفظ شدند' : '؛ تنظیمات موجود در پشتیبان اعمال شدند'}${candidate.calendarLinks == null ? '؛ پیوندهای فعلی تقویم حفظ شدند' : '؛ پیوندهای تقویم ادغام شدند'}${candidate.hasPeople ? '؛ فهرست افراد بازیابی شد' : '؛ فهرست افراد فعلی حفظ شد'}',
         );
       }
     } catch (error) {
+      _backupPageDiag('restore_error_caught type=${error.runtimeType}');
       if (mounted) {
+        _backupPageDiag('restore_failure_result_rendering');
         if (error is RestoreExecutionFailure) {
           _message(
             error.rolledBack
@@ -677,9 +719,12 @@ class _BackupPageState extends State<BackupPage> {
         }
       }
     } finally {
+      _backupPageDiag('restore_finally_start');
       if (mounted) {
         setState(() => busy = false);
+        _backupPageDiag('restore_busy_reset_state_notified');
         widget.onRestoreComplete?.call();
+        _backupPageDiag('restore_completion_callback_invoked');
       }
     }
   }
@@ -696,6 +741,10 @@ class _BackupPageState extends State<BackupPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_diagnosticFirstBuildLogged) {
+      _diagnosticFirstBuildLogged = true;
+      _backupPageDiag('first_widget_build busy=$busy directoryLoading=$directoryLoading');
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('پشتیبان‌گیری و بازیابی')),
       body: ListView(
