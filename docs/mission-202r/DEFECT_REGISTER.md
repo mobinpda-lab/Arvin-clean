@@ -93,3 +93,16 @@ Build run 45441699404 / Trace job 138614289192 failed at TWA-01 because Bash par
 | R202-CALENDAR-01 | Primary bottom navigation bypassed `_openPrimaryCalendar()` and passed stale Home `_searchSource` into Calendar. Device Smoke confirmed `CALENDAR_DIAG_B inputContainsSmokeTask=false` despite a successful direct SQL reload before app launch. | Route primary Calendar selection through existing `_openPrimaryCalendar()`, which awaits canonical `_load()` and wires the refresh/edit/delete callbacks. | Existing `integration_test/calendar_card_interaction_test.dart` card-key and interaction assertions retained unchanged. | FIXED IN SOURCE; EXACT-SHA VERIFICATION PENDING |
 
 **No Calendar acceptance until Device Smoke passes the original card key, tap, long-press, persistence, and Persian time-picker assertions.**
+
+
+## 2026-12-06 — EGM targeted stabilization (candidate SHA 9595cfdbef9668efdbce00fea41b3e698bde7142)
+
+| Existing ID / owner | New candidate change | Test / evidence state | Acceptance |
+|---|---|---|---|
+| DB-RESTORE-001 / Issue #3619 | TaskStore restores prior Category fields and removes only payload-owned Category IDs in one SQLite transaction; Home and BackupPage supply operation-scoped imported IDs/names after dependent edges are restored. | Home rollback regression existed and failed on diagnostic SHA 23049b1; candidate rerun pending. Add FK, reopen and complete rollback coverage before closure. | NOT ACCEPTED |
+| R202-BACKUP-01 / Issue #3671 | Diagnostic trace isolated first incomplete BackupPage Future at the confirmation Dialog. WidgetTest now ensures the existing confirmation action is visible before tapping. Temporary instrumentation removed after log capture. | Diagnostic run 47572627312 / job 145838947163 timed out at 10:00 after confirmation dialog start. Candidate exact-SHA test pending. | NOT ACCEPTED |
+| CATEGORY-MENU-01 | Category row PopupMenuButton receives stable key derived from Category ID; regression test uses that exact key after load completion. | Candidate exact-SHA Category test pending. | NOT ACCEPTED |
+| REPORT-CENTER-SHEET-01 | One shared defect record for Report Center Bottom Sheet scroll targeting: stable sheet ListView key and test gestures scoped to its descendant Scrollable. | Candidate exact-SHA Report Center tests pending; do not close until both targeted tests pass with assertions intact. | NOT ACCEPTED |
+| BUILD-01 / BUILD-02 | No runner, shard selection, timeout, assertion, or cancellation policy change. | Candidate six-shard exact-SHA evidence pending. | NOT ACCEPTED |
+
+**Preservation:** Existing defect and issue IDs remain unchanged. The two Report Center test cases are tracked under the single shared ID REPORT-CENTER-SHEET-01. No test assertion was removed or weakened. No Main write, merge, release, deployment, or production-data operation was performed.
