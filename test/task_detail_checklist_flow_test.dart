@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/recurrence.dart';
+import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/task_recurrence_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/task_detail_page.dart';
 
 void main() {
@@ -40,6 +44,118 @@ void main() {
     expect(task.checklist, contains('[x] کیف'));
     expect(tester.widget<Text>(progress).data, isNotEmpty);
   });
+
+  testWidgets(
+    'recurring Task detail persists independent checklist state for each selected occurrence',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await TaskStore.resetTestDatabase();
+      addTearDown(TaskStore.resetTestDatabase);
+
+      final store = TaskStore();
+      final repository = TaskRecurrenceRepository(store: store);
+      final first = DateTime(2026, 12, 5, 6);
+      final second = DateTime(2026, 12, 6, 6);
+      await store.save([
+        Task(
+          id: 'school-checklist-occurrences',
+          title: 'آماده‌سازی مدرسه',
+          dueDate: first,
+          reminderDate: first,
+          recurrence: RecurrenceRule(
+            frequency: RecurrenceFrequency.daily,
+            startDate: first,
+          ),
+          checklist: const ['[ ] کیف', '[ ] خوراکی'],
+          checklistEnabled: true,
+        ),
+      ]);
+
+      Future<Task?> saveOccurrence(
+        Task current,
+        DateTime occurrence,
+        List<String> checklist,
+      ) async {
+        await repository.setChecklistForOccurrence(
+          current.id,
+          occurrence,
+          checklist,
+        );
+        return (await store.load()).single;
+      }
+
+      Widget detail(Task current) => MaterialApp(
+            home: TaskDetailPage(
+              task: current,
+              now: first,
+              onOccurrenceChecklistChanged: saveOccurrence,
+            ),
+          );
+
+      var current = (await store.load()).single;
+      await tester.pumpWidget(detail(current));
+
+      final item = find.byKey(const ValueKey('task-detail-checklist-item-0'));
+      final selector = find.byKey(
+        const ValueKey('task-detail-occurrence-selector'),
+      );
+      final firstOption = find.byKey(ValueKey(
+        'task-detail-occurrence-option-${first.toIso8601String()}',
+      ));
+      final secondOption = find.byKey(ValueKey(
+        'task-detail-occurrence-option-${second.toIso8601String()}',
+      ));
+
+      expect(selector, findsOneWidget);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+
+      current = (await store.load()).single;
+      expect(
+        current.checklistOccurrences[first.toIso8601String()],
+        const ['[x] کیف', '[ ] خوراکی'],
+      );
+
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(secondOption);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<CheckboxListTile>(item).value, isFalse);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+
+      current = (await store.load()).single;
+      expect(
+        current.checklistOccurrences[second.toIso8601String()],
+        const ['[x] کیف', '[ ] خوراکی'],
+      );
+      expect(
+        current.checklistOccurrences[first.toIso8601String()],
+        const ['[x] کیف', '[ ] خوراکی'],
+      );
+
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(firstOption);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+
+      // Simulate closing and reopening the Task detail screen from persisted data.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      current = (await store.load()).single;
+      await tester.pumpWidget(detail(current));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(secondOption);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(item).value, isTrue);
+    },
+  );
 
   testWidgets('task detail hides disabled checklist while retaining its rows', (tester) async {
     final task = Task(
