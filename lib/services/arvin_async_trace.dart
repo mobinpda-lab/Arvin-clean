@@ -247,8 +247,16 @@ class ArvinAsyncTrace {
     final message = _consoleJsonl
         ? '[ARVIN_TRACE_JSONL] $line'
         : '[ARVIN_TRACE] ${event['event_type'] ?? event['event']} ${event['operation_name']}';
-    if (_consoleJsonl && _consoleJsonlSink != null) {
-      _consoleJsonlSink!(message);
+    if (_consoleJsonl) {
+      // Flutter test logs are the transport consumed by the CI JSONL
+      // extractor. When no custom sink is injected, write the marker directly
+      // to the captured test output instead of developer.log's separate stream.
+      final sink = _consoleJsonlSink;
+      if (sink != null) {
+        sink(message);
+      } else {
+        debugPrintSynchronously(message);
+      }
     } else {
       developer.log(
         message,
