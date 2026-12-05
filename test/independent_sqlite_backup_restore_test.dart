@@ -571,12 +571,11 @@ void main() {
       );
       expect(failedCandidateRows, isEmpty);
     } finally {
-      await storage(databaseA.close(), 'Close BackupPage database A');
-      await storage(databaseB.close(), 'Close BackupPage database B');
-      await storage(
-        directory.delete(recursive: true),
-        'Delete isolated BackupPage SQLite directory',
-      );
+      // This is a plain Flutter test, not a WidgetTest: close each executor
+      // directly before deleting the directory that owns its SQLite file.
+      await databaseA.close();
+      await databaseB.close();
+      await directory.delete(recursive: true);
     }
   });
   testWidgets('BackupPage restores through the production pipeline and rolls back all touched stores',
