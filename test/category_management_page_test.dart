@@ -8,6 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/flutter_async_cleanup.dart';
 
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -58,27 +64,27 @@ void main() {
           ]));
 
       await tester.pumpWidget(MaterialApp(home: CategoryManagementPage(store: store)));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(find.text('دسته اولیه'), findsOneWidget);
 
       await tester.tap(find.byTooltip('عملیات دسته'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.text('ویرایش'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.enterText(find.byType(TextField).last, 'دسته ویرایش‌شده');
       await tester.tap(find.widgetWithText(FilledButton, 'ذخیره'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final renamedTask = (await pumpStorage(store.load)).single;
       expect(renamedTask.categoryId, category.id);
       expect(renamedTask.category, 'دسته ویرایش‌شده');
 
       await tester.tap(find.byTooltip('عملیات دسته'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.text('بایگانی'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'بایگانی'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final archived = (await pumpStorage(
         () => store.loadCategoryOptions(includeArchived: true),
@@ -88,14 +94,14 @@ void main() {
       expect((await pumpStorage(store.load)).single.categoryId, category.id);
 
       await tester.tap(find.byKey(const ValueKey('category-archived-filter')));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(find.text('دسته ویرایش‌شده'), findsOneWidget);
       await tester.tap(find.byTooltip('عملیات دسته'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.text('بازیابی'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final restored = (await pumpStorage(store.loadCategoryOptions)).single;
       expect(restored.id, category.id);
