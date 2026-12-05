@@ -6,6 +6,7 @@ import 'android_follow_up_reminder_scheduler.dart';
 import 'follow_up_entry_page.dart';
 import 'follow_up_repository.dart';
 import 'models/task.dart';
+import 'models/recurrence.dart';
 import 'services/follow_up_elapsed_formatter.dart';
 import 'services/follow_up_write_coordinator.dart';
 import 'services/persian_date_formatter.dart';
@@ -25,6 +26,8 @@ class TaskDetailPage extends StatefulWidget {
     this.onEditFollowUp,
     this.onComplete,
     this.onChecklistChanged,
+    this.onOccurrenceChecklistChanged,
+    this.initialOccurrence,
     this.now,
   });
 
@@ -36,6 +39,8 @@ class TaskDetailPage extends StatefulWidget {
   final Future<FollowUp> Function(Task task, FollowUp followUp)? onEditFollowUp;
   final Future<Task?> Function(Task task)? onComplete;
   final Future<Task?> Function(Task task, List<String> checklist)? onChecklistChanged;
+  final Future<Task?> Function(Task task, DateTime occurrence, List<String> checklist)? onOccurrenceChecklistChanged;
+  final DateTime? initialOccurrence;
   final DateTime? now;
 
   @override
@@ -53,6 +58,62 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   static const _waitingService = WaitingForResponseService();
 
   late Task _task;
+  DateTime? _selectedOccurrence;
+
+  List<DateTime> _availableChecklistOccurrences([DateTime? reference]) {
+    final rule = _task.recurrence;
+    if (rule == null || !rule.active) return const <DateTime>[];
+    final now = reference ?? widget.now ?? DateTime.now();
+    final anchor = rule.startDate ?? _task.dueDate ?? _task.reminderDate ?? now;
+    late final Duration before;
+    late final Duration after;
+    switch (rule.frequency) {
+      case RecurrenceFrequency.minutes:
+        before = Duration(minutes: rule.interval * 5);
+        after = Duration(minutes: rule.interval * 10);
+      case RecurrenceFrequency.hours:
+        before = Duration(hours: rule.interval * 5);
+        after = Duration(hours: rule.interval * 10);
+      case RecurrenceFrequency.weekly:
+        before = const Duration(days: 28);
+        after = const Duration(days: 56);
+      case RecurrenceFrequency.monthly:
+        before = const Duration(days: 180);
+        after = const Duration(days: 365);
+      case RecurrenceFrequency.yearly:
+        before = const Duration(days: 730);
+        after = const Duration(days: 1095);
+      case RecurrenceFrequency.daily:
+      case RecurrenceFrequency.oncePerDay:
+        before = const Duration(days: 7);
+        after = const Duration(days: 14);
+    }
+    return rule.occurrencesBetween(
+      anchor: anchor,
+      from: now.subtract(before),
+      to: now.add(after),
+    ).take(25).toList(growable: false);
+  }
+
+  DateTime? _resolveSelectedOccurrence(DateTime? preferred, [DateTime? reference]) {
+    final now = reference ?? widget.now ?? DateTime.now();
+    final occurrences = _availableChecklistOccurrences(now);
+    if (occurrences.isEmpty) return null;
+    if (preferred != null) {
+      for (final occurrence in occurrences) {
+        if (occurrence.isAtSameMomentAs(preferred)) return occurrence;
+      }
+    }
+    for (final occurrence in occurrences) {
+      if (occurrence.year == now.year && occurrence.month == now.month && occurrence.day == now.day) {
+        return occurrence;
+      }
+    }
+    for (final occurrence in occurrences) {
+      if (!occurrence.isBefore(now)) return occurrence;
+    }
+    return occurrences.last;
+  }
 
   String? get _resolvedCenterTitle {
     final resolver = widget.centerTitleForId;
@@ -87,6 +148,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   void initState() {
     super.initState();
     _task = widget.task;
+    _selectedOccurrence = _resolveSelectedOccurrence(widget.initialOccurrence);
   }
 
   String _date(DateTime value) => _formatter.format(value, usePersianDate: true);
@@ -316,24 +378,51 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
-  List<String> _normalizedChecklist() => _task.checklist.map((item) {
-        final value = item.trim();
-        if (value.startsWith('[x] ')) return value;
-        if (value.startsWith('[ ] ')) return value;
-        if (value.startsWith('[x]')) return '[x] ${value.substring(3).trim()}';
-        if (value.startsWith('[ ]')) return '[ ] ${value.substring(3).trim()}';
-        return '[ ] $value';
-      }).toList();
+  static String _uncheckedChecklistItem(String item) {
+    final value = item.trim();
+    final label = value.startsWith('[x]') || value.startsWith('[ ]')
+        ? value.substring(3).trim()
+        : value;
+    return '[ ] $label';
+  }
+
+  List<String> _normalizedChecklist() {
+    final occurrence = _selectedOccurrence;
+    final stored = occurrence == null
+        ? null
+        : _task.checklistOccurrences[occurrence.toIso8601String()];
+    final source = stored ??
+        (occurrence == null
+            ? _task.checklist
+            : _task.checklist.map(_uncheckedChecklistItem).toList());
+    return source.map((item) {
+      final value = item.trim();
+      if (value.startsWith('[x] ')) return value;
+      if (value.startsWith('[ ] ')) return value;
+      if (value.startsWith('[x]')) return '[x] ${value.substring(3).trim()}';
+      if (value.startsWith('[ ]')) return '[ ] ${value.substring(3).trim()}';
+      return '[ ] $value';
+    }).toList();
+  }
 
   Future<void> _toggleChecklistItem(int index) async {
-    final handler = widget.onChecklistChanged;
-    if (handler == null) return;
+    final occurrence = _selectedOccurrence;
     final next = _normalizedChecklist();
     final current = next[index];
     next[index] = current.startsWith('[x] ')
         ? '[ ] ${current.substring(4)}'
         : '[x] ${current.substring(4)}';
-    final updated = await handler(_task, next);
+    final Task? updated;
+    if (occurrence != null) {
+      final handler = widget.onOccurrenceChecklistChanged;
+      if (handler == null) return;
+      updated = await handler(_task, occurrence, next);
+    } else {
+      if (_task.recurrence?.active == true) return;
+      final handler = widget.onChecklistChanged;
+      if (handler == null) return;
+      updated = await handler(_task, next);
+    }
     if (!mounted || updated == null) return;
     setState(() => _task = updated);
   }
@@ -342,8 +431,14 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (!_task.checklistEnabled || _task.checklist.isEmpty) {
       return const SizedBox.shrink();
     }
+    final occurrences = _availableChecklistOccurrences();
+    final recurring = _task.recurrence?.active == true;
+    final occurrence = _selectedOccurrence;
     final items = _normalizedChecklist();
     final completed = items.where((item) => item.startsWith('[x] ')).length;
+    final canEdit = recurring
+        ? occurrence != null && widget.onOccurrenceChecklistChanged != null
+        : widget.onChecklistChanged != null;
     return _card(
       key: const ValueKey('task-detail-checklist'),
       child: Column(
@@ -360,19 +455,49 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               ),
             ],
           ),
+          if (recurring && occurrences.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Text('نوبت اجرا', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButton<DateTime>(
+                    key: const ValueKey('task-detail-occurrence-selector'),
+                    isExpanded: true,
+                    value: occurrence,
+                    items: occurrences.map((date) => DropdownMenuItem<DateTime>(
+                      key: ValueKey('task-detail-occurrence-option-${date.toIso8601String()}'),
+                      value: date,
+                      child: Text(_dateTime(date)),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedOccurrence = value);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (recurring && occurrences.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('برای این کار نوبت فعالی در برنامه وجود ندارد.'),
+            ),
           const SizedBox(height: 8),
           for (var index = 0; index < items.length; index++)
             Material(
               color: Colors.transparent,
               child: CheckboxListTile(
-              key: ValueKey('task-detail-checklist-item-$index'),
-              value: items[index].startsWith('[x] '),
-              onChanged: widget.onChecklistChanged == null
-                  ? null
-                  : (_) => _toggleChecklistItem(index),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
+                key: ValueKey('task-detail-checklist-item-$index'),
+                value: items[index].startsWith('[x] '),
+                onChanged: !canEdit
+                    ? null
+                    : (_) => _toggleChecklistItem(index),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
                 title: Text(items[index].substring(4)),
               ),
             ),
