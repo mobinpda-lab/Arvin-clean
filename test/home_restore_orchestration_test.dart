@@ -45,6 +45,15 @@ class _HomeRestoreBackupService extends ArvinBackupService {
   }
 }
 
+Future<void> _pumpStableFrames(
+  WidgetTester tester, {
+  int frames = 10,
+}) async {
+  for (var index = 0; index < frames; index++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{
@@ -161,14 +170,14 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       await tester.tap(find.byKey(const ValueKey('primary-nav-more')));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.text('پشتیبان‌گیری'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.text('Restore از فایل'));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       expect(find.text('بازیابی اطلاعات'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'بازیابی'));
@@ -179,7 +188,7 @@ void main() {
         operation: 'Reach injected late restore failure',
       );
       await storage(taskStore.load(), 'Wait for rollback to finish');
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       expect(backupService.readCount, 1);
       expect(backupService.writeCount, 1);
