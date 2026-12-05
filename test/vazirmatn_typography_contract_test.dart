@@ -1,15 +1,83 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const Map<int, String> _approvedVazirmatnFonts = <int, String>{
+  300: 'assets/fonts/ui/vazirmatn/Vazirmatn-Light.ttf',
+  400: 'assets/fonts/ui/vazirmatn/Vazirmatn-Regular.ttf',
+  500: 'assets/fonts/ui/vazirmatn/Vazirmatn-Medium.ttf',
+  600: 'assets/fonts/ui/vazirmatn/Vazirmatn-SemiBold.ttf',
+  700: 'assets/fonts/ui/vazirmatn/Vazirmatn-Bold.ttf',
+};
+
+int _readOpenTypeWeight(ByteData font) {
+  if (font.lengthInBytes < 12) {
+    throw const FormatException('Truncated OpenType font header');
+  }
+  final tableCount = font.getUint16(4, Endian.big);
+  for (var index = 0; index < tableCount; index++) {
+    final recordOffset = 12 + index * 16;
+    if (recordOffset + 16 > font.lengthInBytes) {
+      throw const FormatException('Truncated OpenType table directory');
+    }
+    final tagBytes = font.buffer.asUint8List(
+      font.offsetInBytes + recordOffset,
+      4,
+    );
+    if (String.fromCharCodes(tagBytes) != 'OS/2') continue;
+    final tableOffset = font.getUint32(recordOffset + 8, Endian.big);
+    if (tableOffset + 6 > font.lengthInBytes) {
+      throw const FormatException('Truncated OpenType OS/2 table');
+    }
+    return font.getUint16(tableOffset + 4, Endian.big);
+  }
+  throw const FormatException('OpenType font has no OS/2 table');
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('packaged Vazirmatn manifest contains the five real approved weights', () async {
+    final manifestJson = await rootBundle.loadString('FontManifest.json');
+    final manifest = (jsonDecode(manifestJson) as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    final family = manifest.singleWhere(
+      (entry) => entry['family'] == 'Vazirmatn',
+    );
+    final fontEntries = (family['fonts'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+
+    expect(fontEntries, hasLength(_approvedVazirmatnFonts.length));
+    expect(
+      fontEntries.map((entry) => entry['weight']).toSet(),
+      _approvedVazirmatnFonts.keys.toSet(),
+    );
+
+    for (final expected in _approvedVazirmatnFonts.entries) {
+      final entry = fontEntries.singleWhere(
+        (font) => font['weight'] == expected.key,
+      );
+      expect(entry['asset'], expected.value);
+      final packagedFont = await rootBundle.load(expected.value);
+      expect(packagedFont.lengthInBytes, greaterThan(0));
+      expect(
+        _readOpenTypeWeight(packagedFont),
+        expected.key,
+        reason: 'The binary at ${expected.value} must be the real weight ${expected.key}.',
+      );
+    }
+  });
+
   test('application source uses only approved Vazirmatn weight values', () async {
     final violations = <String>[];
     await for (final entity in Directory('lib').list(recursive: true, followLinks: false)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final lines = await entity.readAsLines();
       for (var index = 0; index < lines.length; index++) {
-        if (RegExp(r'FontWeight\.w(?:800|900)').hasMatch(lines[index])) {
+        if (RegExp(r'FontWeight\.w(?:100|200|800|900)').hasMatch(lines[index])) {
           violations.add('${entity.path}:${index + 1}: ${lines[index].trim()}');
         }
       }
@@ -17,7 +85,7 @@ void main() {
     expect(
       violations,
       isEmpty,
-      reason: 'Only Vazirmatn weights 300, 400, 500, 600 and 700 are approved.',
+      reason: 'The current Arvin UI roles use Vazirmatn weights 300, 400, 500, 600 and 700.',
     );
   });
 
