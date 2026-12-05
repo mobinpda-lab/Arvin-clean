@@ -107,11 +107,7 @@ void main() {
     expect(find.text('نمایش تاریخ فارسی'), findsOneWidget);
     expect(find.text('کارها و حرکت کارت‌ها'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('پشتیبان‌گیری و بازیابی'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.ensureVisible(find.text('پشتیبان‌گیری و بازیابی'));
     await _pumpStableFrames(tester);
     expect(find.text('پشتیبان‌گیری و بازیابی'), findsOneWidget);
   });
