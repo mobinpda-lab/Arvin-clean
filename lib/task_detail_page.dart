@@ -432,8 +432,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       if (handler == null) return;
       updated = await handler(_task, next);
     }
-    if (!mounted || updated == null) return;
-    setState(() => _task = updated);
+    final updatedTask = updated;
+    if (!mounted || updatedTask == null) return;
+    setState(() => _task = updatedTask);
   }
 
   Widget _checklistCard() {
