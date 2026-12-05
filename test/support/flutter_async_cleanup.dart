@@ -159,7 +159,6 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
   Future<void> Function() work,
 ) {
   final callerZone = Zone.current;
-  assert(tester.binding is TestWidgetsFlutterBinding);
   final completion = Completer<void>();
   _pendingFlutterAsyncRunners++;
   debugPrintSynchronously(

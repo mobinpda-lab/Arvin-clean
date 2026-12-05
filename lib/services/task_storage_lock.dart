@@ -38,11 +38,11 @@ class TaskStorageLock {
       Queue<_TaskStorageLockEntry>();
   static bool _running = false;
   static TaskStorageWorkRunner _workRunner = _runInCallerZone;
-  // Widget tests execute storage callbacks through a real-async runner while
-  // their caller remains in FakeAsync. Delivering the lock's terminal callback
-  // through that FakeAsync microtask queue requires a frame pump, which cannot
-  // run while the native runner owns the test binding. Test-only synchronous
-  // delivery preserves the caller Zone without changing production semantics.
+  // Widget tests execute storage callbacks outside FakeAsync. In test mode,
+  // the complete lock-entry state machine runs in Zone.root so its await
+  // continuations are not captured by a frozen FakeAsync microtask queue.
+  // The synchronous test Completer still delivers to listeners in their
+  // registration Zones. Production retains caller-Zone execution.
   static bool _synchronousCompletionForTesting = false;
   static ArvinAsyncTrace _trace = arvinAsyncTrace;
 
@@ -286,7 +286,9 @@ class TaskStorageLock {
       debugPrintSynchronously('ARVIN_STORAGE_LOCK_DIAG=entry_started queued=${_queue.length}');
     }
     final entry = _queue.removeFirst();
-    final work = entry.zone.run(entry.run);
+    final work = entry.synchronousCompletionForTesting
+        ? Zone.root.run(entry.run)
+        : entry.zone.run(entry.run);
 
     void scheduleNextEntry() {
       if (entry.synchronousCompletionForTesting) {
@@ -337,10 +339,9 @@ class TaskStorageLock {
     }
 
     if (entry.synchronousCompletionForTesting) {
-      // The callback itself must not be queued in the caller's FakeAsync Zone:
-      // that queue is intentionally frozen while a real-async runner is active.
+      // The complete entry state machine already runs in Zone.root for tests.
       // The synchronous test Completer then delivers to listeners in their
-      // original Zones without requiring a guarded WidgetTester.pump().
+      // original registration Zones without a guarded WidgetTester.pump().
       Zone.root.run(() {
         work.then<void>(
           (_) => completeEntry(),

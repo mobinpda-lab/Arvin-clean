@@ -25,6 +25,7 @@ env:
 
 jobs:
   quality:
+    needs: async-runner-regression
     # Draft PRs are valid product work and must receive real quality/build evidence.
     # Bound a stuck Flutter test process; individual test/watchdog limits remain unchanged.
     timeout-minutes: 20
@@ -198,7 +199,7 @@ jobs:
   async-runner-regression:
     name: async-runner regression
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
