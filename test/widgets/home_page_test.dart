@@ -321,6 +321,8 @@ void main() {
     await _pumpStableFrames(tester);
     await tester.tap(find.text('اتاق').last);
     await _pumpStableFrames(tester);
+    await tester.tap(find.text('اعمال فیلتر'));
+    await _pumpStableFrames(tester);
 
     await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
     await _pumpStableFrames(tester);
