@@ -624,7 +624,7 @@ class _BackupPageState extends State<BackupPage> {
           // endpoints; ProjectStore correctly blocks deletion while referenced.
           await _projectCategoryStore.replaceAllLinks(previousProjectCategoryLinks!);
           await _projectStore.replaceAll(previousProjects!);
-          await _taskStorerestoreCategoryRecords(
+          await _taskStore.restoreCategoryRecords(
             previousCategoryRecords!,
             importedIds: candidate.categoryRecords?.map((category) => category.id) ?? const <String>[],
             importedNames: <String>[
