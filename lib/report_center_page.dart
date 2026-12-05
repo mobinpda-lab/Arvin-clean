@@ -837,6 +837,7 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
             const Divider(height: 1),
             Expanded(
               child: ListView(
+                key: const ValueKey('report-filter-sheet-list'),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 children: [
             _Section(
