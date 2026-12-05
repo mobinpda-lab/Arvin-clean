@@ -120,41 +120,41 @@ jobs:
           test_exit_code="${PIPESTATUS[0]}"
           set -e
           python3 - "$test_log" "$TRACE_ARTIFACT_OUTPUT" <<'PY'
-import json
-import os
-import pathlib
-import sys
-
-log_path = pathlib.Path(sys.argv[1])
-output_path = pathlib.Path(sys.argv[2])
-marker = "[ARVIN_TRACE_JSONL] "
-expected_mission = os.environ.get("ARVIN_MISSION_ID")
-records = []
-for line_number, line in enumerate(log_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-    marker_index = line.find(marker)
-    if marker_index < 0:
-        continue
-    raw = line[marker_index + len(marker):].strip()
-    try:
-        record = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL malformed record at {log_path}:{line_number}") from exc
-    if not isinstance(record, dict) or record.get("event") not in {"START", "END", "ERROR"}:
-        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL invalid event at {log_path}:{line_number}")
-    if record.get("event_type", record.get("event")) != record.get("event"):
-        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL event_type mismatch at {log_path}:{line_number}")
-    if expected_mission and record.get("mission_id") != expected_mission:
-        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL mission mismatch at {log_path}:{line_number}")
-    if record.get("exception_message") not in (None, ""):
-        raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL exception text is not permitted at {log_path}:{line_number}")
-    records.append(raw)
-
-if records:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as output:
-        for raw in records:
-            output.write(raw + "\n")
-print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
+          import json
+          import os
+          import pathlib
+          import sys
+          
+          log_path = pathlib.Path(sys.argv[1])
+          output_path = pathlib.Path(sys.argv[2])
+          marker = "[ARVIN_TRACE_JSONL] "
+          expected_mission = os.environ.get("ARVIN_MISSION_ID")
+          records = []
+          for line_number, line in enumerate(log_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+              marker_index = line.find(marker)
+              if marker_index < 0:
+                  continue
+              raw = line[marker_index + len(marker):].strip()
+              try:
+                  record = json.loads(raw)
+              except json.JSONDecodeError as exc:
+                  raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL malformed record at {log_path}:{line_number}") from exc
+              if not isinstance(record, dict) or record.get("event") not in {"START", "END", "ERROR"}:
+                  raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL invalid event at {log_path}:{line_number}")
+              if record.get("event_type", record.get("event")) != record.get("event"):
+                  raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL event_type mismatch at {log_path}:{line_number}")
+              if expected_mission and record.get("mission_id") != expected_mission:
+                  raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL mission mismatch at {log_path}:{line_number}")
+              if record.get("exception_message") not in (None, ""):
+                  raise SystemExit(f"TRACE_JSONL_EXTRACT=FAIL exception text is not permitted at {log_path}:{line_number}")
+              records.append(raw)
+          
+          if records:
+              output_path.parent.mkdir(parents=True, exist_ok=True)
+              with output_path.open("w", encoding="utf-8") as output:
+                  for raw in records:
+                      output.write(raw + "\n")
+          print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
 PY
           exit "$test_exit_code"
       - name: Record shard trace status
