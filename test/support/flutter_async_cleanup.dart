@@ -130,8 +130,6 @@ Future<T> waitForRealAsync<T>(
   required Duration timeout,
   required String operation,
 }) async {
-  assert(tester.binding is TestWidgetsFlutterBinding);
-
   var operationCompleted = false;
   var operationFailed = false;
   late T result;
@@ -204,7 +202,7 @@ Future<T> waitForRealAsync<T>(
 /// waits for this Runner to become idle through a shared WidgetTester.runAsync
 /// boundary before it starts a pump to resume queued widget continuations.
 Future<void> runFlutterAsyncWithCleanupHandshake(
-  WidgetTester _tester,
+  WidgetTester tester,
   Future<void> Function() work,
 ) {
   final completion = Completer<void>();
