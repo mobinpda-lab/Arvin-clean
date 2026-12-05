@@ -200,7 +200,7 @@ class ArvinAsyncTrace {
       // the caller remains attached to FakeAsync. Scheduling the writer queue
       // in that caller Zone can leave the Future.value continuation unpumped
       // and stall schema initialization before the storage action starts.
-      final writeOutcome = await Zone.root.run<_TraceWriterOutcome>(() async {
+      final writeOutcome = await Zone.root.run(() async {
         final next = _writeTail.then((_) {
           if (Platform.environment['FLUTTER_TEST'] == 'true') {
             debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=DISPATCH event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
