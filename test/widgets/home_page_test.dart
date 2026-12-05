@@ -292,8 +292,16 @@ void main() {
     await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-filter-card-center')));
     await _pumpStableFrames(tester);
-    await tester.tap(find.text('مرکز الف').last);
-    await tester.tap(find.text('مرکز ب').last);
+    final centerAOption = find.byKey(
+      const ValueKey('home-center-filter-option-center-a'),
+    );
+    final centerBOption = find.byKey(
+      const ValueKey('home-center-filter-option-center-b'),
+    );
+    await tester.ensureVisible(centerAOption);
+    await tester.tap(centerAOption);
+    await tester.ensureVisible(centerBOption);
+    await tester.tap(centerBOption);
     await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
     await _pumpStableFrames(tester);
