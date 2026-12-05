@@ -15,11 +15,13 @@ bool _fakeAsyncPumpInProgress = false;
 /// helper is meant to prevent. Pumps are started only when no Runner is queued
 /// or active, and their completion is observed from Zone.root.
 Future<void>? _sharedWidgetPump;
+Future<void>? _sharedRunnerIdleWait;
+Stopwatch? _sharedRunnerWaitClock;
+Duration? _sharedRunnerWaitDeadline;
 
-/// Starts at most one awaited WidgetTester pump for all concurrent real-async
-/// waiters. The pump is created in the owning test Zone and every waiter awaits
-/// the same Future, so TestAsyncUtils sees a completed guarded call rather
-/// than a detached pump started by a root-zone timer.
+/// Starts at most one awaited WidgetTester pump for all concurrent waiters.
+/// Pumps are created in the owning test Zone and every waiter awaits the same
+/// Future, so TestAsyncUtils never sees a detached guarded pump.
 Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   final current = _sharedWidgetPump;
   if (current != null) return current;
@@ -34,8 +36,6 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   }
   _sharedWidgetPump = pump;
 
-  // Clear shared pump state outside FakeAsync. The pump itself remains
-  // awaited by the caller(s) that requested it.
   Zone.root.run(() {
     pump.then<void>(
       (_) {
@@ -55,11 +55,79 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   return pump;
 }
 
+/// Waits for the process-local Runner queue to become idle in one shared
+/// WidgetTester.runAsync call. Concurrent waiters join the same guarded Future
+/// instead of trying to enter runAsync twice.
+Future<void> _waitForSharedRunnerIdle(
+  WidgetTester tester, {
+  required Duration remaining,
+}) {
+  final current = _sharedRunnerIdleWait;
+  if (current != null) {
+    final clock = _sharedRunnerWaitClock!;
+    final candidateDeadline = clock.elapsed + remaining;
+    final deadline = _sharedRunnerWaitDeadline!;
+    if (candidateDeadline < deadline) {
+      _sharedRunnerWaitDeadline = candidateDeadline;
+    }
+    return current;
+  }
+
+  final clock = Stopwatch()..start();
+  _sharedRunnerWaitClock = clock;
+  _sharedRunnerWaitDeadline = remaining;
+
+  final runAsync = tester.runAsync<bool>(() async {
+    while (_activeFlutterAsyncRunners != 0 ||
+        _pendingFlutterAsyncRunners != 0) {
+      final deadline = _sharedRunnerWaitDeadline!;
+      if (clock.elapsed >= deadline) {
+        throw TimeoutException(
+          'Storage Runner did not become idle within $deadline',
+          deadline,
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    return true;
+  });
+
+  final wait = runAsync.then<void>((completed) {
+    if (completed != true) {
+      final exception = tester.takeException();
+      if (exception != null) {
+        Error.throwWithStackTrace(exception, StackTrace.current);
+      }
+      throw StateError('WidgetTester.runAsync did not complete the Runner wait');
+    }
+  });
+  _sharedRunnerIdleWait = wait;
+
+  Zone.root.run(() {
+    wait.then<void>(
+      (_) {
+        if (identical(_sharedRunnerIdleWait, wait)) {
+          _sharedRunnerIdleWait = null;
+          _sharedRunnerWaitClock = null;
+          _sharedRunnerWaitDeadline = null;
+        }
+      },
+      onError: (Object _, StackTrace __) {
+        if (identical(_sharedRunnerIdleWait, wait)) {
+          _sharedRunnerIdleWait = null;
+          _sharedRunnerWaitClock = null;
+          _sharedRunnerWaitDeadline = null;
+        }
+      },
+    );
+  });
+  return wait;
+}
+
 /// Awaits a real-async operation while cooperatively pumping FakeAsync.
-///
-/// Multiple waiters share one awaited WidgetTester pump. Storage work runs in
-/// Zone.root and never calls guarded WidgetTester APIs. The runner waits for a
-/// current pump to finish before reading the test binding's pending exception.
+/// Runner execution and WidgetTester pumping are deliberately separate:
+/// runAsync waits for active storage work; an awaited pump then resumes any
+/// widget continuation that enqueues the next serialized storage operation.
 Future<T> waitForRealAsync<T>(
   WidgetTester tester,
   Future<T> future, {
@@ -75,8 +143,6 @@ Future<T> waitForRealAsync<T>(
   StackTrace? operationStackTrace;
   final stopwatch = Stopwatch()..start();
 
-  // Observe completion in Zone.root so a synchronous lock completer cannot
-  // make progress depend on a FakeAsync microtask that has not been pumped.
   Zone.root.run(() {
     future.then<void>(
       (value) {
@@ -97,6 +163,10 @@ Future<T> waitForRealAsync<T>(
         _activeFlutterAsyncRunners == 0 &&
         _pendingFlutterAsyncRunners == 0 &&
         !_fakeAsyncPumpInProgress) {
+      final exception = tester.takeException();
+      if (exception != null) {
+        Error.throwWithStackTrace(exception, StackTrace.current);
+      }
       if (operationFailed) {
         Error.throwWithStackTrace(
           operationError ?? StateError('$operation failed without an error'),
@@ -106,17 +176,20 @@ Future<T> waitForRealAsync<T>(
       return result;
     }
 
-    if (stopwatch.elapsed >= timeout) {
+    final remaining = timeout - stopwatch.elapsed;
+    if (remaining <= Duration.zero) {
       throw TimeoutException(
         '$operation did not complete within $timeout',
         timeout,
       );
     }
 
-    // Awaited inside this async helper; never start a guarded pump from a
-    // detached Zone.root callback. Pumping is safe while storage is active
-    // because the storage callback itself is isolated in Zone.root.
-    await _pumpSharedWidgetBinding(tester);
+    if (_activeFlutterAsyncRunners != 0 ||
+        _pendingFlutterAsyncRunners != 0) {
+      await _waitForSharedRunnerIdle(tester, remaining: remaining);
+    } else {
+      await _pumpSharedWidgetBinding(tester);
+    }
   }
 }
 /// Runs storage-only callbacks outside the Flutter FakeAsync zone.
@@ -128,7 +201,7 @@ Future<T> waitForRealAsync<T>(
 /// a queued storage callback can then finish even when a later serialized
 /// operation was enqueued by a FakeAsync continuation.
 Future<void> runFlutterAsyncWithCleanupHandshake(
-  WidgetTester tester,
+  WidgetTester _tester,
   Future<void> Function() work,
 ) {
   final callerZone = Zone.current;
@@ -151,17 +224,6 @@ Future<void> runFlutterAsyncWithCleanupHandshake(
       try {
         await work();
         debugPrintSynchronously('ARVIN_ASYNC_RUNNER_DIAG=work_callback_complete');
-        // Do not race WidgetTester.takeException against a pump. The pump is
-        // owned and awaited by waitForRealAsync; this root-zone delay yields
-        // until its cleanup handshake releases the binding.
-        while (_fakeAsyncPumpInProgress) {
-          await Future<void>.delayed(const Duration(milliseconds: 1));
-        }
-        final exception = callerZone.run(tester.takeException);
-        if (exception != null) {
-          failure = exception;
-          failureStack = StackTrace.current;
-        }
       } catch (error, stackTrace) {
         failure = error;
         failureStack = stackTrace;
