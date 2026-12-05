@@ -632,6 +632,44 @@ void main() {
         updatedAt: DateTime.utc(2026, 11, 21),
       );
       await storage(centerA.upsert([center]), 'Create source Center');
+      await storage(taskA.createCategory('دسته پشتیبان'), 'Create source Category');
+      await storage(taskA.createTag('برچسب پشتیبان'), 'Create source Tag');
+      await storage(
+        taskA.createTag('برچسب مستقل بدون کار'),
+        'Create unused source Tag catalog entry',
+      );
+      final sourceCategoryRecords = await storage(
+        taskA.loadCategoryOptions(includeArchived: true),
+        'Load source Category records',
+      );
+      final sourceCategory = sourceCategoryRecords.singleWhere(
+        (category) => category.name == 'دسته پشتیبان',
+      );
+      final sourceProject = ProjectPlan(
+        id: 'restore-project-a',
+        title: 'پروژه نسخه پشتیبان',
+        itemIds: const <String>['restore-task-a'],
+      );
+      // Establish the Center → Project → Category path before saving the
+      // Center+Category Task. Add project_items only after the Task endpoint
+      // exists, because SQLite enforces that foreign key immediately.
+      await storage(
+        projectA.upsert([sourceProject.copyWith(itemIdsSpecified: false)]),
+        'Save source Project endpoint',
+      );
+      await storage(
+        centerA.linkProject(center.id, sourceProject.id),
+        'Link source Center and Project',
+      );
+      final sourceProjectCategoryLinks =
+          ProjectCategoryStore(executor: databaseA);
+      await storage(
+        sourceProjectCategoryLinks.linkCategory(
+          sourceProject.id,
+          sourceCategory.id,
+        ),
+        'Link source Project and Category',
+      );
       final sourceTask = Task.fromJson(<String, dynamic>{
         'id': 'restore-task-a',
         'title': 'کار موجود در پشتیبان',
@@ -656,6 +694,7 @@ void main() {
         ],
       });
       await storage(taskA.save([sourceTask]), 'Save source Task');
+      await storage(projectA.replaceAll([sourceProject]), 'Link source Task to Project');
       await storage(taskA.savePeopleDirectory(sourceTask.people), 'Save source People');
       await storage(
         calendarLinksA.registerImportedEvent(
@@ -665,35 +704,6 @@ void main() {
           taskId: sourceTask.id,
         ),
         'Create source Calendar link',
-      );
-      await storage(taskA.createCategory('دسته پشتیبان'), 'Create source Category');
-      await storage(taskA.createTag('برچسب پشتیبان'), 'Create source Tag');
-      await storage(
-        taskA.createTag('برچسب مستقل بدون کار'),
-        'Create unused source Tag catalog entry',
-      );
-      final sourceProject = ProjectPlan(
-        id: 'restore-project-a',
-        title: 'پروژه نسخه پشتیبان',
-        itemIds: [sourceTask.id],
-      );
-      await storage(projectA.upsert([sourceProject]), 'Save source Project');
-      await storage(centerA.linkProject(center.id, sourceProject.id), 'Link source Center and Project');
-      final sourceCategoryRecords = await storage(
-        taskA.loadCategoryOptions(includeArchived: true),
-        'Load source Category records',
-      );
-      final sourceCategory = sourceCategoryRecords.singleWhere(
-        (category) => category.name == 'دسته پشتیبان',
-      );
-      final sourceProjectCategoryLinks =
-          ProjectCategoryStore(executor: databaseA);
-      await storage(
-        sourceProjectCategoryLinks.linkCategory(
-          sourceProject.id,
-          sourceCategory.id,
-        ),
-        'Link source Project and Category',
       );
 
       service.nextWriteName = 'source.json';
