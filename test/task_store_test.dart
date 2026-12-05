@@ -673,4 +673,88 @@ void main() {
     }
   });
 
+  test('five SQLite close reopen cycles preserve Task identity, relations, metadata and NULLs',
+      () async {
+    final directory =
+        await Directory.systemTemp.createTemp('arvin-five-sqlite-cycles-');
+    final databaseFile = File('${directory.path}/durability.sqlite');
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(TaskStore.key, '[]');
+    var database = NativeDatabase(databaseFile);
+
+    final occurrence = DateTime.utc(2026, 10, 3, 6);
+    final followUp = FollowUp(
+      id: 'durability-follow-up',
+      dateTime: DateTime.utc(2026, 10, 2, 8),
+      note: 'رابطه باید حفظ شود',
+      result: null,
+    );
+    final original = Task(
+      id: 'durability-task',
+      title: 'چرخه دوام SQLite',
+      description: 'چرخه صفر',
+      tags: const ['durability-tag'],
+      category: 'دسته دوام',
+      centerId: null,
+      projectId: null,
+      categoryId: null,
+      checklist: const ['[ ] مورد اول', '[ ] مورد دوم'],
+      checklistOccurrences: {
+        occurrence.toIso8601String(): const ['[x] مورد اول', '[ ] مورد دوم'],
+      },
+      occurrenceHistory: {
+        occurrence.toIso8601String(): {
+          'scheduledDate': occurrence.toIso8601String(),
+          'status': 'completed',
+          'completionDate': DateTime.utc(2026, 10, 3, 6, 5).toIso8601String(),
+        },
+      },
+      followUps: [followUp],
+      extensionData: const {
+        'durabilityMetadata': {'source': 'five-cycle-test', 'version': 1},
+        'nullableMetadata': null,
+      },
+    );
+
+    try {
+      await TaskStore(executor: database).save([original]);
+
+      for (var cycle = 1; cycle <= 5; cycle++) {
+        await database.close();
+        database = NativeDatabase(databaseFile);
+        final store = TaskStore(executor: database);
+        final loaded = (await store.load()).single;
+
+        expect(loaded.id, 'durability-task', reason: 'cycle $cycle');
+        expect(loaded.title, 'چرخه دوام SQLite', reason: 'cycle $cycle');
+        expect(loaded.tags, const ['durability-tag'], reason: 'cycle $cycle');
+        expect(loaded.category, 'دسته دوام', reason: 'cycle $cycle');
+        expect(loaded.centerId, isNull, reason: 'cycle $cycle');
+        expect(loaded.projectId, isNull, reason: 'cycle $cycle');
+        expect(loaded.categoryId, isNull, reason: 'cycle $cycle');
+        expect(loaded.checklistOccurrences[occurrence.toIso8601String()],
+            const ['[x] مورد اول', '[ ] مورد دوم'], reason: 'cycle $cycle');
+        expect(loaded.occurrenceHistory[occurrence.toIso8601String()]?['status'],
+            'completed', reason: 'cycle $cycle');
+        expect(loaded.followUps.single.id, 'durability-follow-up',
+            reason: 'cycle $cycle');
+        expect(loaded.followUps.single.result, isNull, reason: 'cycle $cycle');
+        expect(loaded.extensionData['durabilityMetadata'],
+            const {'source': 'five-cycle-test', 'version': 1},
+            reason: 'cycle $cycle');
+        expect(loaded.extensionData.containsKey('nullableMetadata'), isTrue,
+            reason: 'cycle $cycle');
+        expect(loaded.extensionData['nullableMetadata'], isNull,
+            reason: 'cycle $cycle');
+
+        loaded.description = 'پس از چرخه $cycle';
+        await store.save([loaded]);
+      }
+    } finally {
+      await database.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
+
 }
