@@ -27,29 +27,17 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   _fakeAsyncPumpInProgress = true;
   late final Future<void> pump;
   try {
-    pump = tester.pump();
+    pump = tester.pump().whenComplete(() {
+      if (identical(_sharedWidgetPump, pump)) {
+        _sharedWidgetPump = null;
+        _fakeAsyncPumpInProgress = false;
+      }
+    });
   } catch (_) {
     _fakeAsyncPumpInProgress = false;
     rethrow;
   }
   _sharedWidgetPump = pump;
-
-  Zone.root.run(() {
-    pump.then<void>(
-      (_) {
-        if (identical(_sharedWidgetPump, pump)) {
-          _sharedWidgetPump = null;
-          _fakeAsyncPumpInProgress = false;
-        }
-      },
-      onError: (Object _, StackTrace __) {
-        if (identical(_sharedWidgetPump, pump)) {
-          _sharedWidgetPump = null;
-          _fakeAsyncPumpInProgress = false;
-        }
-      },
-    );
-  });
   return pump;
 }
 
@@ -100,7 +88,8 @@ Future<void> _waitForSharedRunnerIdle(
     }
   });
 
-  final wait = runAsync.then<void>((completed) {
+  late final Future<void> wait;
+  wait = runAsync.then<void>((completed) {
     if (completed != true) {
       final exception = tester.takeException();
       if (exception != null) {
@@ -108,27 +97,14 @@ Future<void> _waitForSharedRunnerIdle(
       }
       throw StateError('WidgetTester.runAsync did not complete the Runner wait');
     }
+  }).whenComplete(() {
+    if (identical(_sharedRunnerIdleWait, wait)) {
+      _sharedRunnerIdleWait = null;
+      _sharedRunnerWaitClock = null;
+      _sharedRunnerWaitDeadline = null;
+    }
   });
   _sharedRunnerIdleWait = wait;
-
-  Zone.root.run(() {
-    wait.then<void>(
-      (_) {
-        if (identical(_sharedRunnerIdleWait, wait)) {
-          _sharedRunnerIdleWait = null;
-          _sharedRunnerWaitClock = null;
-          _sharedRunnerWaitDeadline = null;
-        }
-      },
-      onError: (Object _, StackTrace __) {
-        if (identical(_sharedRunnerIdleWait, wait)) {
-          _sharedRunnerIdleWait = null;
-          _sharedRunnerWaitClock = null;
-          _sharedRunnerWaitDeadline = null;
-        }
-      },
-    );
-  });
   return wait;
 }
 
