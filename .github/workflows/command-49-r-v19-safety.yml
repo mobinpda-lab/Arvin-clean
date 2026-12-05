@@ -79,6 +79,32 @@ jobs:
           path.write_text(source.replace(old, new))
           PY
           echo "DIAGNOSTIC_ONLY=parity mismatch now reports exact expected/actual payloads"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('lib/services/g1_drift_schema.dart')
+          source = path.read_text()
+          old = '      final task = Task.fromLegacyJson(payload);'
+          new = """      final task = Task.fromLegacyJson(payload);
+          if (task.id == 'command49-occurrence-task') {
+            print('COMMAND49_PAYLOAD_BEFORE_TASK_DECODE=' + jsonEncode(payload['occurrenceHistory']));
+            print('COMMAND49_TASK_AFTER_DECODE=' + jsonEncode(task.occurrenceHistory));
+            final encodedTask = task.toJson();
+            print('COMMAND49_TASK_AFTER_ENCODE=' + jsonEncode(encodedTask['occurrenceHistory']));
+          }"""
+          if source.count(old) != 1:
+              raise SystemExit('Expected unique Task legacy decode site was not found; refusing instrumentation.')
+          source = source.replace(old, new)
+          old = '      await executor.runUpdate(\n        \'UPDATE tasks SET legacy_payload_json = ? WHERE id = ?\','
+          new = """      if (task.id == 'command49-occurrence-task') {
+        print('COMMAND49_PAYLOAD_AFTER_ENVELOPE_MERGE=' + jsonEncode(migratedEnvelope['occurrenceHistory']));
+      }
+      await executor.runUpdate(
+        'UPDATE tasks SET legacy_payload_json = ? WHERE id = ?',"""
+          if source.count(old) != 1:
+              raise SystemExit('Expected unique Task envelope update site was not found; refusing instrumentation.')
+          path.write_text(source.replace(old, new))
+          PY
+          echo "DIAGNOSTIC_ONLY=legacy envelope traced before decode, after model serialization, and after merge"
       - name: Install SQLite and Flutter runtime
         shell: bash
         run: |
