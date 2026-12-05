@@ -96,10 +96,10 @@ jobs:
           source = source.replace(old, new)
           old = '      await executor.runUpdate(\n        \'UPDATE tasks SET legacy_payload_json = ? WHERE id = ?\','
           new = """      if (task.id == 'command49-occurrence-task') {
-        print('COMMAND49_PAYLOAD_AFTER_ENVELOPE_MERGE=' + jsonEncode(migratedEnvelope['occurrenceHistory']));
-      }
-      await executor.runUpdate(
-        'UPDATE tasks SET legacy_payload_json = ? WHERE id = ?',"""
+            print('COMMAND49_PAYLOAD_AFTER_ENVELOPE_MERGE=' + jsonEncode(migratedEnvelope['occurrenceHistory']));
+          }
+          await executor.runUpdate(
+            'UPDATE tasks SET legacy_payload_json = ? WHERE id = ?',"""
           if source.count(old) != 1:
               raise SystemExit('Expected unique Task envelope update site was not found; refusing instrumentation.')
           path.write_text(source.replace(old, new))
