@@ -42,7 +42,10 @@ class _FileBackedBackupService extends ArvinBackupService {
       payload,
       passphrase: encryptionPassphrase,
     );
-    await file.writeAsBytes(bytes, flush: true);
+    // This fake is used by a WidgetTest. Keep the filesystem boundary
+    // synchronous so dart:io does not depend on FakeAsync event-loop pumping;
+    // the bytes still round-trip through a real temporary file.
+    file.writeAsBytesSync(bytes, flush: true);
   }
 
   @override
@@ -85,9 +88,9 @@ class _DirectoryBackupService extends ArvinBackupService {
   @override
   Future<Map<String, dynamic>?> readBackup({String? passphrase}) async {
     final file = File('${directory.path}/$sourceFileName');
-    if (!await file.exists()) return null;
+    if (!file.existsSync()) return null;
     return decodeBackupBytes(
-      Uint8List.fromList(await file.readAsBytes()),
+      Uint8List.fromList(file.readAsBytesSync()),
       passphrase: passphrase,
     );
   }
@@ -577,11 +580,17 @@ void main() {
       );
       expect(failedCandidateRows, isEmpty);
     } finally {
-      // This is a plain Flutter test, not a WidgetTest: close each executor
-      // directly before deleting the directory that owns its SQLite file.
-      await databaseA.close();
-      await databaseB.close();
-      await directory.delete(recursive: true);
+      // This is a plain Flutter test, not a WidgetTest. Always attempt both
+      // executor closes and directory cleanup, even if an earlier close fails.
+      try {
+        await databaseA.close();
+      } finally {
+        try {
+          await databaseB.close();
+        } finally {
+          await directory.delete(recursive: true);
+        }
+      }
     }
   });
   testWidgets('BackupPage restores through the production pipeline and rolls back all touched stores',
