@@ -53,3 +53,16 @@ Category cardinality per Task; exact canonical Task relation; existing membershi
 - **Related commit:** `16944fb7dc7f8d5da682a259a4b6d46de9d85156`.
 - **Acceptance evidence:** Build run `44990357417` was IN PROGRESS at observation; Governance run `44990357385` SUCCESS does not prove the SQLite test. Acceptance remains NOT ACCEPTED until exact-SHA test/CI succeeds.
 - **Guardrail:** no schema version change, data migration, Main write, merge, release or deployment authorized.
+
+
+## 2026-12-06 — ARVIN-EGM-ULTIMATE-DELIVERY-001 / targeted rollback and UI stabilization
+
+- Diagnostic baseline SHA: `23049b1941c3a17e61c68539e646a5135a906617`; verified as the live PR #3495 head before diagnosis. PR #3495 remains OPEN / DRAFT / UNMERGED; Main remains read-only.
+- The independent SQLite BackupPage test on the diagnostic SHA reached `restore_confirmation_dialog_start` and never reached `restore_confirmation_future_completed`. Source review found the WidgetTest tapped the confirmation action without first ensuring it was visible in the scrollable AlertDialog. The test now explicitly reveals the existing action before tapping; no product confirmation behavior or timeout was changed. Exact-SHA confirmation is pending.
+- Home Restore regression on the diagnostic SHA failed because the imported Category remained active after rollback. `TaskStore.restoreCategoryRecords` now performs one SQLite transaction, deletes only Category IDs derived from the failed restore payload and absent from the pre-restore snapshot, restores prior identity fields without rewriting timestamps, and lets FK violations abort rather than cascade. Home and BackupPage pass the payload-owned IDs/names to this compensation step after restoring Task and Project↔Category relations.
+- Temporary BackupPage lifecycle instrumentation was removed after preserving the diagnostic CI log and trace artifact. TaskStorageLock, Async Runner, ten-minute test timeout, and assertions were not changed.
+- Category Management now gives each row's PopupMenuButton a stable Category-ID key; its regression test targets that exact control after the category row is loaded.
+- Report Center filter ListView now has a stable key; both test scrolling paths are scoped to the Scrollable inside that Bottom Sheet rather than whichever Scrollable happens to be last in the widget tree.
+- Candidate code/test SHA: `9595cfdbef9668efdbce00fea41b3e698bde7142`. Build, six shards, Device Smoke, Backup/Restore, Trace, COMMAND 20-E and Follow-up evidence are pending on this exact SHA at the time of this entry. No PASS or product acceptance is inferred from source changes.
+- Existing owners retained: DB-RESTORE-001 / Issue #3619, R202-BACKUP-01 / Issue #3671, Report Center / Issue #2385, BUILD-01, BUILD-02 and the existing governance/release gates. No duplicate Issue was opened.
+- Decision: candidate implementation only; PRODUCT ACCEPTANCE remains NOT ACCEPTED; MERGE remains BLOCKED; RELEASE remains NO-GO.
