@@ -263,30 +263,59 @@ class TaskStore {
     });
   }
 
-  /// Restores the previous Category identity snapshot after a failed
-  /// multi-stage restore. Categories introduced by the failed import are
-  /// archived rather than physically deleted.
+  /// Restores the Category state after a failed multi-stage backup restore.
+  ///
+  /// Only IDs explicitly present in the failed restore payload are eligible
+  /// for removal. This avoids sweeping unrelated Category rows. Callers must
+  /// first restore Task and Project↔Category relations so SQLite foreign keys
+  /// can reject any deletion that would affect data outside this operation.
   Future<void> restoreCategoryRecords(
-    Iterable<TaskCategoryOption> previous,
-  ) async {
+    Iterable<TaskCategoryOption> previous, {
+    Iterable<String> importedIds = const <String>[],
+    Iterable<String> importedNames = const <String>[],
+  }) async {
     final values = List<TaskCategoryOption>.of(previous);
-    await mergeCategoryRecords(values);
     final retainedIds = values.map((category) => category.id).toSet();
+    final names = importedNames.map((value) => value.trim()).where((value) => value.isNotEmpty).toSet();
+    final ownedIds = <String>{
+      ...importedIds.map((value) => value.trim()).where((value) => value.isNotEmpty),
+      ...names.map(_categoryId),
+    }..removeAll(retainedIds);
+    if (retainedIds.length != values.length ||
+        values.any((category) => category.id.trim().isEmpty || category.name.trim().isEmpty)) {
+      throw ArgumentError('Previous Category snapshot contains invalid identities.');
+    }
+
     await TaskStorageLock.synchronized<void>(() async {
       final executor = _database;
       await _ensureReady();
       await executor.runCustom('BEGIN');
       try {
-        final rows = await executor.runSelect('SELECT id FROM categories', const []);
-        final now = DateTime.now().toUtc().toIso8601String();
-        for (final row in rows) {
-          final id = row['id'] as String;
-          if (!retainedIds.contains(id)) {
-            await executor.runUpdate(
-              'UPDATE categories SET is_archived = 1, updated_at = ? WHERE id = ?',
-              <Object?>[now, id],
-            );
-          }
+        // Remove only Category rows owned by this restore payload. A foreign
+        // key violation aborts the transaction instead of cascading into
+        // unrelated Task or Project data.
+        for (final id in ownedIds) {
+          await executor.runDelete(
+            'DELETE FROM categories WHERE id = ?',
+            <Object?>[id],
+          );
+        }
+        // Restore prior identity fields without changing timestamps on
+        // pre-existing rows; the failed import must not rewrite their history.
+        for (final category in values) {
+          await executor.runUpdate(
+            '''UPDATE categories
+               SET name = ?, legacy_name = ?, is_archived = ?
+               WHERE id = ?''',
+            <Object?>[
+              category.name.trim(),
+              (category.legacyName?.trim().isNotEmpty == true
+                  ? category.legacyName!.trim()
+                  : category.name.trim()),
+              category.isArchived ? 1 : 0,
+              category.id,
+            ],
+          );
         }
         await executor.runCustom('COMMIT');
       } catch (_) {
