@@ -70,7 +70,7 @@ void main() {
       await _pumpStableFrames(tester);
       expect(find.text('دسته اولیه'), findsOneWidget);
 
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byKey(ValueKey('category-actions-${category.id}')));
       await _pumpStableFrames(tester);
       await tester.tap(find.text('ویرایش'));
       await _pumpStableFrames(tester);
@@ -82,7 +82,7 @@ void main() {
       expect(renamedTask.categoryId, category.id);
       expect(renamedTask.category, 'دسته ویرایش‌شده');
 
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byKey(ValueKey('category-actions-${category.id}')));
       await _pumpStableFrames(tester);
       await tester.tap(find.text('بایگانی'));
       await _pumpStableFrames(tester);
@@ -99,7 +99,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('category-archived-filter')));
       await _pumpStableFrames(tester);
       expect(find.text('دسته ویرایش‌شده'), findsOneWidget);
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byKey(ValueKey('category-actions-${category.id}')));
       await _pumpStableFrames(tester);
       await tester.tap(find.text('بازیابی'));
       await _pumpStableFrames(tester);
