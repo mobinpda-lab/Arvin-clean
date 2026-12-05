@@ -47,6 +47,51 @@ void main() {
   );
 
   testWidgets(
+    'TaskStorageLock trace writer starts from the root Zone during native I/O',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final writer = _RecordingTraceWriter();
+      TaskStorageLock.setTraceForTesting(ArvinAsyncTrace(writer: writer));
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetTraceForTesting);
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final database = NativeDatabase.memory();
+      try {
+        final rows = await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized(
+            () async {
+              await database.ensureOpen(G1DriftSchema());
+              return database.runSelect('SELECT 1 AS value', const []);
+            },
+            operationName: 'task_storage_lock.trace_writer_zone',
+          ),
+          timeout: const Duration(seconds: 20),
+          operation: 'Trace writer and native storage must complete without a frame pump',
+        );
+        expect(rows.single['value'], 1);
+        final events = writer.lines
+            .map((line) => (jsonDecode(line) as Map<String, dynamic>)['event'])
+            .toList(growable: false);
+        expect(events, ['START', 'END']);
+      } finally {
+        await waitForRealAsync(
+          tester,
+          TaskStorageLock.synchronized<void>(
+            () => database.close(),
+            operationName: 'task_storage_lock.trace_writer_zone_close',
+          ),
+          timeout: const Duration(seconds: 20),
+          operation: 'Trace writer regression database must close cleanly',
+        );
+      }
+    },
+  );
+
+  testWidgets(
     'TaskStorageLock starts consecutive real-async operations without a frame pump',
     (tester) async {
       TaskStorageLock.setWorkRunnerForTesting(
@@ -497,6 +542,21 @@ void main() {
       }
     },
   );
+}
+
+class _RecordingTraceWriter implements ArvinJsonlTraceWriter {
+  final List<String> lines = <String>[];
+
+  @override
+  Future<void> writeLine(String line) async {
+    lines.add(line);
+  }
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _FailingTraceWriter implements ArvinJsonlTraceWriter {

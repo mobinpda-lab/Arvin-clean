@@ -20,7 +20,10 @@ class ArvinFileJsonlTraceWriter implements ArvinJsonlTraceWriter {
 
   final File file;
   IOSink? _sink;
-  Future<void> _tail = Future<void>.value();
+  // Construct the queue's initial completion in Zone.root. Creating this
+  // Future in a Flutter FakeAsync Zone can strand its first continuation
+  // while a real-async storage Runner is active.
+  Future<void> _tail = Zone.root.run(() => Future<void>.value());
   bool _closed = false;
 
   Future<void> _enqueue(Future<void> Function() action) {
@@ -140,7 +143,11 @@ class ArvinAsyncTrace {
   static int _idCounter = 0;
 
   ArvinJsonlTraceWriter? _writer;
-  Future<void> _writeTail = Future<void>.value();
+  // The trace queue may be first used from a WidgetTester's FakeAsync Zone.
+  // Its initial Future must therefore complete on the real root event loop,
+  // otherwise the first writer dispatch can remain queued until a frame pump
+  // that cannot run while native storage owns runAsync.
+  Future<void> _writeTail = Zone.root.run(() => Future<void>.value());
   final Map<String, ArvinOpenTraceOperation> _open = {};
   final List<Object> _compatibilityWriterFailures = [];
   bool _closed = false;
