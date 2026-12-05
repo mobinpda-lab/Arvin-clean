@@ -237,8 +237,9 @@ void main() {
 
   testWidgets('Snooze action updates the same Reminder through the picker flow',
       (tester) async {
-    final scheduledAt = DateTime(2026, 11, 30, 9);
-    final nextDate = DateTime(2026, 12, 1);
+    final now = DateTime.now();
+    final scheduledAt = now.add(const Duration(days: 1));
+    final nextDate = DateTime(now.year, now.month, now.day + 2);
     final store = TaskStore();
     await store.save([
       Task(
@@ -283,7 +284,10 @@ void main() {
     expect(snoozed.taskReminders, hasLength(1));
     expect(snoozed.taskReminders.single.id, 'snooze-reminder-1');
     expect(snoozed.taskReminders.single.sequence, 7);
-    expect(snoozed.taskReminders.single.date, DateTime(2026, 12, 1, 10, 30));
+    expect(
+      snoozed.taskReminders.single.date,
+      DateTime(nextDate.year, nextDate.month, nextDate.day, 10, 30),
+    );
     expect(snoozed.completed, isFalse);
   });
 

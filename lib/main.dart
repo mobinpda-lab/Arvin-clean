@@ -1051,6 +1051,7 @@ class _HomePageState extends State<HomePage> {
                           children: [
                             for (final center in filteredCenters)
                               CheckboxListTile(
+                                key: ValueKey('home-center-filter-option-${center.id}'),
                                 value: selected.contains(center.id),
                                 activeColor: ArvinColors.primary,
                                 title: Text(center.name),

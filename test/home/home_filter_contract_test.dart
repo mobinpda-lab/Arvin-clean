@@ -265,10 +265,16 @@ void main() {
     expect(search, findsOneWidget);
     await tester.enterText(search, 'مرکز ب');
     await _pumpStableFrames(tester);
-    expect(find.text('مرکز ب'), findsOneWidget);
-    expect(find.text('مرکز الف'), findsNothing);
+    final centerBOption = find.byKey(
+      const ValueKey('home-center-filter-option-center-search-b'),
+    );
+    expect(centerBOption, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-center-filter-option-center-search-a')),
+      findsNothing,
+    );
 
-    await tester.tap(find.text('مرکز ب'));
+    await tester.tap(centerBOption);
     await _pumpStableFrames(tester);
     await tester.tap(find.text('اعمال فیلتر'));
     await _pumpStableFrames(tester);

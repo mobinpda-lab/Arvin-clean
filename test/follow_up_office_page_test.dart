@@ -58,6 +58,12 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ دریافت شد');
     await tapVisible(tester, 'ذخیره پیگیری');
     await _pumpStableFrames(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(FollowUpEntryPage), findsNothing);
+    expect(
+      find.byKey(const ValueKey('follow-up-entry-note')),
+      findsNothing,
+    );
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);

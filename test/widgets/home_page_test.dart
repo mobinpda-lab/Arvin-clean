@@ -528,7 +528,7 @@ void main() {
       await rightCard.confirmDismiss!(DismissDirection.endToStart),
       isTrue,
     );
-    await tester.pumpAndSettle();
+    await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('بایگانی راست'), findsNothing);
 
     final remaining = tester.widget<Dismissible>(
@@ -538,10 +538,8 @@ void main() {
       await remaining.confirmDismiss!(DismissDirection.startToEnd),
       isTrue,
     );
-    await tester.pumpAndSettle();
+    final stored = await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('سطل چپ'), findsNothing);
-
-    final stored = await TaskStore().load();
     expect(stored.singleWhere((task) => task.id == 'right-task').archived, isTrue);
     expect(stored.singleWhere((task) => task.id == 'left-task').trashed, isTrue);
     expect(leftCard, isA<Dismissible>());
@@ -582,10 +580,10 @@ void main() {
       await moveCard.confirmDismiss!(DismissDirection.endToStart),
       isFalse,
     );
-    await tester.pumpAndSettle();
+    final tasksAfterMove = await _pumpFuture(tester, () => TaskStore().load());
     expect(find.text('انتقال امروز'), findsOneWidget);
 
-    final moved = (await TaskStore().load()).singleWhere((task) => task.id == 'move');
+    final moved = tasksAfterMove.singleWhere((task) => task.id == 'move');
     final today = IranClock.now();
     expect(moved.dueDate?.year, today.year);
     expect(moved.dueDate?.month, today.month);
@@ -598,7 +596,7 @@ void main() {
       await noneCard.confirmDismiss!(DismissDirection.startToEnd),
       isFalse,
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('بدون عمل'), findsOneWidget);
   });
 
