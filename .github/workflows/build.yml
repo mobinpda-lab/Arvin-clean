@@ -183,6 +183,52 @@ jobs:
           set -euo pipefail
           flutter pub get --enforce-lockfile
           git diff --exit-code -- pubspec.lock
+      # Flutter 3.47.0 resolves NDK 28.2.13676358. A partial sdkmanager
+      # download can leave a corrupt package tree; remove it and retry before
+      # Gradle so an infrastructure download failure is not misreported as an
+      # application compilation failure.
+      - name: Verify and provision exact Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [[ -z "$sdkmanager_path" || ! -x "$sdkmanager_path" ]]; then
+            echo "ANDROID_NDK_INSTALL=FAILURE sdkmanager_not_found sdk_root=$sdk_root" >&2
+            exit 1
+          fi
+
+          ndk_version="28.2.13676358"
+          ndk_dir="$sdk_root/ndk/$ndk_version"
+          ndk_revision_file="$ndk_dir/source.properties"
+          ndk_ready=false
+          if [[ -s "$ndk_revision_file" ]] && grep -Fxq "Pkg.Revision = $ndk_version" "$ndk_revision_file"; then
+            ndk_ready=true
+            echo "ANDROID_NDK_ALREADY_PRESENT=$ndk_version"
+          else
+            for attempt in 1 2 3; do
+              echo "ANDROID_NDK_INSTALL_ATTEMPT=$attempt/3 version=$ndk_version"
+              rm -rf "$ndk_dir" "$sdk_root/.temp"
+              install_log="$RUNNER_TEMP/arvin-ndk-install-attempt-$attempt.log"
+              if "$sdkmanager_path" --install "ndk;$ndk_version" --sdk_root="$sdk_root" 2>&1 | tee "$install_log"; then
+                if [[ -s "$ndk_revision_file" ]] && grep -Fxq "Pkg.Revision = $ndk_version" "$ndk_revision_file"; then
+                  ndk_ready=true
+                  break
+                fi
+                echo "ANDROID_NDK_INSTALL_ATTEMPT=$attempt INCOMPLETE revision_file_missing_or_mismatched" >&2
+              else
+                echo "ANDROID_NDK_INSTALL_ATTEMPT=$attempt FAILED sdkmanager_exit" >&2
+              fi
+              rm -rf "$ndk_dir" "$sdk_root/.temp"
+              sleep "$((attempt * 5))"
+            done
+          fi
+          if [[ "$ndk_ready" != true ]]; then
+            echo "ANDROID_NDK_INSTALL=FAILURE version=$ndk_version" >&2
+            exit 1
+          fi
+          echo "ANDROID_NDK_INSTALL=PASS version=$ndk_version"
+
       - name: Build APK
         run: flutter build apk --${{ matrix.variant }} -t lib/main.dart
       - name: Font packaging audit
