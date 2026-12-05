@@ -156,27 +156,13 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-section-نوع')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-section-نوع')));
     await tester.tap(find.byKey(const ValueKey('report-filter-section-نوع')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('منتظر پاسخ'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.byKey(const ValueKey('report-filter-section-نوع')));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('منتظر پاسخ'));
     await tester.tap(find.text('منتظر پاسخ'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-apply')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-apply')));
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
