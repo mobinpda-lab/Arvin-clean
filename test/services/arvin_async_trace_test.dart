@@ -77,6 +77,40 @@ void main() {
       expect(writer.closed, isTrue);
     });
 
+    test(
+      'console JSONL remains observable when an independent writer is injected',
+      () async {
+        final writer = _MemoryTraceWriter();
+        final consoleLines = <String>[];
+        final trace = ArvinAsyncTrace(
+          writer: writer,
+          consoleJsonl: true,
+          consoleJsonlSink: consoleLines.add,
+        );
+
+        await trace.run<void>(
+          operationName: 'test.injected_writer_console_jsonl',
+          operation: () async {},
+        );
+
+        expect(writer.events.map((event) => event['event']), ['START', 'END']);
+        expect(consoleLines, hasLength(2));
+        final consoleEvents = consoleLines
+            .map(
+              (line) => jsonDecode(
+                line.substring('[ARVIN_TRACE_JSONL] '.length),
+              ) as Map<String, dynamic>,
+            )
+            .toList(growable: false);
+        expect(consoleEvents.map((event) => event['event']), ['START', 'END']);
+        expect(
+          consoleEvents.map((event) => event['operation_name']),
+          everyElement('test.injected_writer_console_jsonl'),
+        );
+        await trace.close();
+      },
+    );
+
     test('exception emits ERROR and rethrows the original exception', () async {
       final writer = _MemoryTraceWriter();
       final trace = ArvinAsyncTrace(writer: writer);
