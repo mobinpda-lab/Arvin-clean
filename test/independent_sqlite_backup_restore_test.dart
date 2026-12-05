@@ -94,6 +94,12 @@ class _DirectoryBackupService extends ArvinBackupService {
 }
 
 
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -818,10 +824,10 @@ void main() {
         timeout: const Duration(seconds: 30),
         operation: 'Load BackupPage directory preference',
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
       expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
       expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
@@ -832,7 +838,7 @@ void main() {
         timeout: const Duration(seconds: 45),
         operation: 'Production BackupPage restore to independent Database B',
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
       expect(restoredTasks.map((task) => task.id),
@@ -894,7 +900,7 @@ void main() {
       // merges must not duplicate any destination rows.
       completion = Completer<void>();
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await waitForRealAsync(
         tester,
@@ -902,7 +908,7 @@ void main() {
         timeout: const Duration(seconds: 45),
         operation: 'Repeat production restore of the same source backup',
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final repeatedTasks = await storage(taskB.load(), 'Verify repeated Task restore');
       expect(repeatedTasks.map((task) => task.id).toList()..sort(),
@@ -1008,7 +1014,7 @@ void main() {
       completion = Completer<void>();
 
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
       await waitForRealAsync(
         tester,
@@ -1016,7 +1022,7 @@ void main() {
         timeout: const Duration(seconds: 45),
         operation: 'Production restore rollback after injected Project-membership-stage failure',
       );
-      await tester.pumpAndSettle();
+      await _pumpStableFrames(tester);
 
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
       final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
