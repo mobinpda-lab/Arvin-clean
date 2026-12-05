@@ -11,10 +11,22 @@ Future<void> _scrollToNearestScrollable(
   Finder target,
   int delta,
 ) async {
-  final scrollable = find
-      .ancestor(of: target, matching: find.byType(Scrollable))
-      .first;
-  await tester.scrollUntilVisible(target, delta.toDouble(), scrollable: scrollable);
+  final ancestors = find.ancestor(
+    of: target,
+    matching: find.byType(Scrollable),
+  );
+  final scrollables = find.byType(Scrollable);
+  // Some modal-filter sections are not mounted until their parent ListView
+  // has laid out. Prefer the actual ancestor; fall back to the modal's last
+  // Scrollable only when the target has no mounted ancestor yet.
+  final scrollable = ancestors.evaluate().isNotEmpty
+      ? ancestors.first
+      : scrollables.last;
+  await tester.scrollUntilVisible(
+    target,
+    delta.toDouble(),
+    scrollable: scrollable,
+  );
 }
 
 void main() {
@@ -158,9 +170,7 @@ void main() {
     final typeSection = find.byKey(const ValueKey('report-filter-section-نوع'));
     await _scrollToNearestScrollable(tester, typeSection, 200);
     await tester.ensureVisible(typeSection);
-    await tester.tap(
-      find.descendant(of: typeSection, matching: find.text('نوع')),
-    );
+    await tester.tap(typeSection);
     await tester.pumpAndSettle();
     final waitingChip = find.text('منتظر پاسخ');
     await _scrollToNearestScrollable(tester, waitingChip, 200);
