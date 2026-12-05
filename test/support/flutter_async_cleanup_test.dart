@@ -200,7 +200,8 @@ void main() {
         operation: 'root-zone storage runner regression',
       );
 
-      expect(workZone, same(Zone.root));
+      expect(workZone, isNot(same(Zone.root)));
+      expect(workZone.parent, same(Zone.root));
     },
   );
 
