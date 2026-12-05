@@ -90,6 +90,9 @@ jobs:
       - name: Analyze
         if: matrix.lane == 'analyze'
         run: flutter analyze
+      - name: Independent SQLite Backup/Restore test
+        if: matrix.lane == 'analyze'
+        run: flutter test --no-pub --reporter expanded test/independent_sqlite_backup_restore_test.dart
       - name: Test
         id: test
         if: startsWith(matrix.lane, 'test-')
