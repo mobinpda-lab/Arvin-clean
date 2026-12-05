@@ -19,180 +19,42 @@ Future<T> waitForRealAsync<T>(
   Future<T> future, {
   required Duration timeout,
   required String operation,
-}) {
+}) async {
   assert(tester.binding is TestWidgetsFlutterBinding);
-  final callerZone = Zone.current;
-  final completion = Completer<T>.sync();
-  var operationCompleted = false;
-  var operationFailed = false;
-  late T result;
-  Object? operationError;
-  StackTrace? operationStackTrace;
-  var pumpInFlight = false;
-  var finished = false;
-  late final Timer watchdog;
 
-  // Completing a Future awaited by a testWidgets body schedules its
-  // continuation in the caller's FakeAsync Zone. That continuation cannot run
-  // until the binding pumps again. Do this only after every real-async Runner
-  // has released ownership; pumping while a Runner is active causes the
-  // TestAsyncUtils guarded-function conflict seen in the CI shards.
-  void scheduleCallerContinuationPump() {
-    Zone.root.createTimer(Duration.zero, () {
-      if (_activeFlutterAsyncRunners != 0 ||
-          _pendingFlutterAsyncRunners != 0 ||
-          _fakeAsyncPumpInProgress ||
-          pumpInFlight) {
-        Zone.root.createTimer(
-          const Duration(milliseconds: 1),
-          scheduleCallerContinuationPump,
-        );
-        return;
-      }
-
-      _fakeAsyncPumpInProgress = true;
-      late final Future<void> pump;
-      try {
-        pump = callerZone.run(() => tester.pump());
-      } catch (error, stackTrace) {
-        _fakeAsyncPumpInProgress = false;
-        callerZone.handleUncaughtError(error, stackTrace);
-        return;
-      }
-
-      // Observe the pump outside FakeAsync so its release cannot itself wait
-      // for another frame. Preserve pump errors in the owning test Zone.
-      Zone.root.run(() {
-        pump.then<void>(
-          (_) {
-            _fakeAsyncPumpInProgress = false;
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            _fakeAsyncPumpInProgress = false;
-            callerZone.handleUncaughtError(error, stackTrace);
-          },
-        );
-      });
-    });
-  }
-
-  void completeError(Object error, StackTrace stackTrace) {
-    if (finished) return;
-    finished = true;
-    watchdog.cancel();
-    callerZone.run(() {
-      if (!completion.isCompleted) {
-        completion.completeError(error, stackTrace);
-      }
-    });
-    scheduleCallerContinuationPump();
-  }
-
-  void completeSuccess() {
-    if (finished) return;
-    finished = true;
-    watchdog.cancel();
-    callerZone.run(() {
-      if (!completion.isCompleted) completion.complete(result);
-    });
-    scheduleCallerContinuationPump();
-  }
-
-  late void Function() tick;
-
-  void scheduleTick([Duration delay = Duration.zero]) {
-    if (finished) return;
-    Zone.root.createTimer(delay, tick);
-  }
-
-  tick = () {
-    if (finished) return;
-
-    if (operationCompleted &&
-        _activeFlutterAsyncRunners == 0 &&
-        _pendingFlutterAsyncRunners == 0 &&
-        !_fakeAsyncPumpInProgress &&
-        !pumpInFlight) {
-      if (operationFailed) {
-        completeError(
-          operationError ?? StateError('$operation failed without an error'),
-          operationStackTrace ?? StackTrace.current,
-        );
-      } else {
-        completeSuccess();
-      }
-      return;
-    }
-
-    if (_activeFlutterAsyncRunners == 0 &&
-        _pendingFlutterAsyncRunners == 0 &&
-        !_fakeAsyncPumpInProgress &&
-        !pumpInFlight) {
-      _fakeAsyncPumpInProgress = true;
-      pumpInFlight = true;
-      late final Future<void> pump;
-      try {
-        pump = callerZone.run(() => tester.pump());
-      } catch (error, stackTrace) {
-        _fakeAsyncPumpInProgress = false;
-        pumpInFlight = false;
-        completeError(error, stackTrace);
-        return;
-      }
-
-      // Register in Zone.root so a completed pump can schedule the next
-      // decision without waiting for a FakeAsync continuation.
-      Zone.root.run(() {
-        pump.then<void>(
-          (_) {
-            _fakeAsyncPumpInProgress = false;
-            pumpInFlight = false;
-            scheduleTick();
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            _fakeAsyncPumpInProgress = false;
-            pumpInFlight = false;
-            completeError(error, stackTrace);
-          },
-        );
-      });
-      return;
-    }
-
-    scheduleTick(const Duration(milliseconds: 1));
-  };
-
-  watchdog = Zone.root.createTimer(timeout, () {
-    completeError(
-      TimeoutException('$operation did not complete within $timeout', timeout),
-      StackTrace.current,
+  // The Future must be awaited inside WidgetTester.runAsync. Starting
+  // WidgetTester.pump from a Zone.root timer leaves TestAsyncUtils' guard
+  // unawaited and can race the binding's own pump. runAsync owns the real
+  // asynchronous wait; the test body resumes through Flutter's supported
+  // FakeAsync boundary after the callback has settled.
+  final result = await tester.runAsync<_RealAsyncResult<T>>(() async {
+    final value = await future.timeout(
+      timeout,
+      onTimeout: () => throw TimeoutException(
+        '$operation did not complete within $timeout',
+        timeout,
+      ),
     );
+    return _RealAsyncResult<T>(value);
   });
 
-  // Attach operation listeners in Zone.root. The Future may be completed by
-  // a synchronous lock completer in FakeAsync; its observer must not depend
-  // on another FakeAsync microtask pump to notice that completion.
-  Zone.root.run(() {
-    future.then<void>(
-      (value) {
-        result = value;
-        operationCompleted = true;
-        scheduleTick();
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        operationError = error;
-        operationStackTrace = stackTrace;
-        operationFailed = true;
-        operationCompleted = true;
-        scheduleTick();
-      },
+  if (result == null) {
+    final exception = tester.takeException();
+    if (exception != null) {
+      Error.throwWithStackTrace(exception, StackTrace.current);
+    }
+    throw StateError(
+      '$operation did not return from WidgetTester.runAsync',
     );
-  });
-
-  scheduleTick();
-  return completion.future;
+  }
+  return result.value;
 }
 
+class _RealAsyncResult<T> {
+  const _RealAsyncResult(this.value);
+
+  final T value;
+}
 /// Runs storage-only callbacks outside the Flutter FakeAsync zone.
 ///
 /// The callback must not call WidgetTester APIs. It performs native/IO work
