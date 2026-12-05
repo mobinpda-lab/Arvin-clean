@@ -91,6 +91,7 @@ def _read_trace(trace_path: Path) -> list[dict[str, Any]]:
 
 def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
     opened: dict[str, dict[str, Any]] = {}
+    started: dict[str, dict[str, Any]] = {}
     seen: set[str] = set()
     for number, record in enumerate(records, 1):
         missing = [field for field in TRACE_REQUIRED if field not in record]
@@ -130,11 +131,16 @@ def _validate_trace_schema(records: list[dict[str, Any]]) -> None:
                 raise ValueError(f"duplicate operation or START: {operation_id}")
             parent_id = record["parent_operation_id"]
             if parent_id is not None:
-                if not isinstance(parent_id, str) or not parent_id or parent_id not in opened:
+                # parent_operation_id records causal Zone context, not a strict
+                # lexical lifetime. An async child may be dispatched after its
+                # parent has emitted END, while still belonging to that parent.
+                parent_record = started.get(parent_id)
+                if not isinstance(parent_id, str) or not parent_id or parent_record is None:
                     raise ValueError(f"invalid parent operation at line {number}")
-                if opened[parent_id]["correlation_id"] != correlation_id:
+                if parent_record["correlation_id"] != correlation_id:
                     raise ValueError(f"invalid correlation ID at line {number}")
             seen.add(operation_id)
+            started[operation_id] = record
             opened[operation_id] = record
         else:
             if operation_id not in opened:
@@ -238,6 +244,20 @@ class MetadataContractTests(unittest.TestCase):
             self._event("START", "child", "parent"),
             self._event("END", "child", "parent"),
             self._event("END", "parent"),
+        ]
+        self._write_records(records)
+        write_metadata(self.trace, self.meta, self.expected)
+        validate(self.trace, self.meta, self.expected)
+
+    def test_P03_valid_async_child_after_parent_end(self) -> None:
+        # Zone parentage is causal: an async child can start after the
+        # scheduling parent closes, but still must reference a known parent
+        # and preserve its correlation ID.
+        records = [
+            self._event("START", "parent"),
+            self._event("END", "parent"),
+            self._event("START", "child", "parent"),
+            self._event("END", "child", "parent"),
         ]
         self._write_records(records)
         write_metadata(self.trace, self.meta, self.expected)
