@@ -55,6 +55,7 @@ import 'services/task_edit_apply_service.dart';
 import 'services/task_bulk_mutation_service.dart';
 import 'services/task_bulk_selection_service.dart';
 import 'services/task_store.dart';
+import 'services/task_recurrence_repository.dart';
 import 'services/startup_permission_service.dart';
 import 'services/wave2_product_fast_track.dart';
 import 'services/widget_task_bridge.dart';
@@ -1686,6 +1687,20 @@ class _HomePageState extends State<HomePage> {
     return refreshed.firstWhere((item) => item.id == task.id);
   }
 
+  Future<Task?> _occurrenceChecklistChangedFromDetail(
+    Task task,
+    DateTime occurrence,
+    List<String> checklist,
+  ) async {
+    final repository = TaskRecurrenceRepository(store: taskStore);
+    await repository.setChecklistForOccurrence(task.id, occurrence, checklist);
+    final refreshed = await taskStore.load();
+    final updated = refreshed.firstWhere((item) => item.id == task.id);
+    if (!mounted) return updated;
+    setState(() => tasks = List<Task>.of(refreshed));
+    return updated;
+  }
+
   Future<Task?> _completeFromDetail(Task task) async {
     // The detail action is a true toggle: a second tap returns the task to
     // the active/undone state. Done remains independent from archive/trash.
@@ -1794,6 +1809,7 @@ class _HomePageState extends State<HomePage> {
           onAddFollowUp: _addFollowUpFromDetail,
           onComplete: _completeFromDetail,
           onChecklistChanged: _checklistChangedFromDetail,
+          onOccurrenceChecklistChanged: _occurrenceChecklistChangedFromDetail,
         ),
       ),
     );
