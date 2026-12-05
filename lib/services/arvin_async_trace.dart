@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// A minimal append-only sink for privacy-safe JSONL trace events.
 ///
 /// Implementations must preserve the order in which [writeLine] is awaited.
@@ -172,10 +174,21 @@ class ArvinAsyncTrace {
     final line = jsonEncode(event);
     final writer = _writer;
     if (writer != null) {
-      final next = _writeTail.then((_) => writer.writeLine(line));
+      if (Platform.environment['FLUTTER_TEST'] == 'true') {
+        debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=QUEUED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
+      }
+      final next = _writeTail.then((_) {
+        if (Platform.environment['FLUTTER_TEST'] == 'true') {
+          debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=DISPATCH event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
+        }
+        return writer.writeLine(line);
+      });
       _writeTail =
           next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
       await next;
+      if (Platform.environment['FLUTTER_TEST'] == 'true' && writer != null) {
+        debugPrintSynchronously('ARVIN_TRACE_WRITE_STAGE=COMPLETED event=${event['event_type'] ?? event['event']} name=${event['operation_name']}');
+      }
     }
     // Log only after the independent sink accepted the event. A failed END
     // write must not leave a misleading developer.log success record.
