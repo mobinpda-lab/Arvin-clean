@@ -913,6 +913,11 @@ class TaskStore {
       await executor.runCustom('DELETE FROM checklist_items');
       await executor.runCustom('DELETE FROM follow_up_people');
       await executor.runCustom('DELETE FROM follow_ups');
+      // Occurrence tables are the normalized mirror of the canonical Task JSON snapshot.
+      // Replace both levels inside this transaction so repeated saves update state,
+      // remove obsolete occurrences, and never collide with the unique occurrence key.
+      await executor.runCustom('DELETE FROM task_occurrence_checklist_items');
+      await executor.runCustom('DELETE FROM task_occurrences');
       // TaskStore owns task rows and their child relations, while ProjectStore
       // owns project_items. Preserve existing Task rows in place so ordinary
       // edits never transiently orphan ProjectStore's foreign keys.
