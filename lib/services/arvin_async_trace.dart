@@ -135,14 +135,25 @@ class _TraceWriterOutcome {
 /// Structured asynchronous tracing. Configure an independent writer in tests
 /// or diagnostics tooling; the default instance remains developer.log-only
 /// until a writer is explicitly attached.
+typedef ArvinTraceConsoleJsonlSink = void Function(String message);
+
 class ArvinAsyncTrace {
-  ArvinAsyncTrace({ArvinJsonlTraceWriter? writer}) : _writer = writer;
+  ArvinAsyncTrace({
+    ArvinJsonlTraceWriter? writer,
+    bool? consoleJsonl,
+    ArvinTraceConsoleJsonlSink? consoleJsonlSink,
+  }) : _writer = writer,
+       _consoleJsonl =
+           consoleJsonl ?? Platform.environment['ARVIN_TRACE_CONSOLE_JSONL'] == '1',
+       _consoleJsonlSink = consoleJsonlSink;
 
   static final Object _zoneOperationIdKey = Object();
   static final Object _zoneParentOperationIdKey = Object();
   static int _idCounter = 0;
 
   ArvinJsonlTraceWriter? _writer;
+  final bool _consoleJsonl;
+  final ArvinTraceConsoleJsonlSink? _consoleJsonlSink;
   // The trace queue may be first used from a WidgetTester's FakeAsync Zone.
   // Its initial Future must therefore complete on the real root event loop,
   // otherwise the first writer dispatch can remain queued until a frame pump
@@ -233,15 +244,18 @@ class ArvinAsyncTrace {
     }
     // Log only after the independent sink accepted the event. A failed END
     // write must not leave a misleading developer.log success record.
-    final consoleJsonl =
-        writer == null && Platform.environment['ARVIN_TRACE_CONSOLE_JSONL'] == '1';
-    developer.log(
-      consoleJsonl
-          ? '[ARVIN_TRACE_JSONL] $line'
-          : '[ARVIN_TRACE] ${event['event_type'] ?? event['event']} ${event['operation_name']}',
-      name: 'arvin.async_trace',
-      level: event['event'] == 'ERROR' ? 1000 : 800,
-    );
+    final message = _consoleJsonl
+        ? '[ARVIN_TRACE_JSONL] $line'
+        : '[ARVIN_TRACE] ${event['event_type'] ?? event['event']} ${event['operation_name']}';
+    if (_consoleJsonl && _consoleJsonlSink != null) {
+      _consoleJsonlSink!(message);
+    } else {
+      developer.log(
+        message,
+        name: 'arvin.async_trace',
+        level: event['event'] == 'ERROR' ? 1000 : 800,
+      );
+    }
   }
 
   /// Runs [operation] inside an async context. Nested calls automatically
