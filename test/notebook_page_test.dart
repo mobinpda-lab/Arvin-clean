@@ -185,7 +185,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const ValueKey('notebook-description')),
-      '[x] نان\\n[ ] شیرینی',
+      '[x] نان\n[ ] شیرینی',
     );
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -252,7 +252,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const ValueKey('notebook-description')),
-      'گرفتن دارو\\nخرید نان',
+      'گرفتن دارو\nخرید نان',
     );
     await tester.pump(const Duration(milliseconds: 500));
     note = (await repository.loadNotes()).firstWhere((item) => item.id == note.id);

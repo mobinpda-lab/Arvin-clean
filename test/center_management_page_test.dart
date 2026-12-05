@@ -200,13 +200,18 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('center-row-center-a')).last);
-    debugPrintSynchronously('CENTER_CASE_STAGE=center_row_tapped');
-    await pumpCenterFrames(tester);
-    await tester.tap(find.byTooltip('عملیات مرکز').first);
+    final centerARow = find.byKey(const ValueKey('center-row-center-a'));
+    final centerActions = find.descendant(
+      of: centerARow,
+      matching: find.byTooltip('عملیات مرکز'),
+    );
+    expect(centerActions, findsOneWidget);
+    await tester.ensureVisible(centerActions);
+    await tester.tap(centerActions);
     debugPrintSynchronously('CENTER_CASE_STAGE=actions_opened');
     await pumpCenterFrames(tester);
-    await tester.tap(find.text('ویرایش').last);
+    expect(find.text('ویرایش'), findsOneWidget);
+    await tester.tap(find.text('ویرایش'));
     debugPrintSynchronously('CENTER_CASE_STAGE=edit_opened');
     // The edit dialog autofocuses its TextField; do not wait for the cursor
     // ticker to settle while the field is focused.
