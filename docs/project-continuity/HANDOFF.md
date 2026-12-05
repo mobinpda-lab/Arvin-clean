@@ -495,3 +495,13 @@ Build run 47562909519:
 6. Re-run Device Smoke, Calendar Provider Acceptance, Follow-up File Persistence and Governance on the same frozen final candidate SHA. Update this Handoff with exact run IDs/results before acceptance review.
 
 **No merge/release yet.** Explicit owner authorization is recorded, but product acceptance is still NOT ACCEPTED and release remains NO-GO until the complete exact-SHA evidence and remaining data/device gates pass. No timeout inflation, test weakening, duplicate stores, destructive cleanup, force-push or history rewrite.
+
+
+## Follow-on checkpoint — Issue #2254 Backup/Restore evidence — 2026-12-05
+- PR #3495 code HEAD before this handoff update: eeda1f33f8431a659fa51fb84f56958f1f377996.
+- Issue #2254 was updated with Mobin's explicit execution authorization and the anti-repeat boundary. Existing occurrence independence/history implementation remains untouched.
+- The existing production BackupPage WidgetTest was extended in place: source Task now carries occurrenceHistory and checklistOccurrences; the test checks restored model state and SQL mirror rows, repeated-restore row counts, and rollback of both history structures after an injected late restore failure.
+- The seven unbounded pumpAndSettle calls in this file's WidgetTest were replaced with bounded 10-frame pumps. No timeout was increased; completion handshakes remain explicit.
+- The ordinary non-WidgetTest independent SQLite A→file→B test had passed on predecessor SHA 4b841a4. The production BackupPage WidgetTest had timed out there after TaskStorageLock diagnostics showed the queue drained; this exact-head test now targets the persistent animation wait.
+- Exact-SHA validation for eeda1f33 is pending. No predecessor PASS is assigned to this new test extension.
+- Issue #2254 remains OPEN. Its remaining acceptance is production BackupPage restore of occurrence history, repeated restore idempotence, and rollback preservation. Do not rebuild occurrence independence or checklist UI.
