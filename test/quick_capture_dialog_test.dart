@@ -567,6 +567,7 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار زمان‌دار',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('امروز'));
@@ -617,11 +618,13 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار با یادآوری دستی',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('امروز'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('۱۵ دقیقه قبل'));

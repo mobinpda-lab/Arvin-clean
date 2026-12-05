@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:arvin/calendar_page.dart';
@@ -227,8 +228,8 @@ void main() {
     expect(find.text('خانه'), findsOneWidget);
     expect(find.text('تقویم'), findsOneWidget);
     expect(find.text('دفترچه'), findsOneWidget);
+    // Next Action is an approved More destination, not a primary nav item.
     expect(find.text('اقدام بعدی'), findsOneWidget);
-    expect(find.text('اقدام بعدی'), findsNothing);
     expect(find.text('بیشتر'), findsOneWidget);
     expect(find.text('خط زمانی'), findsNothing);
     expect(find.text('تداخل‌ها'), findsNothing);
@@ -345,11 +346,15 @@ void main() {
     final when = _conflictWhen();
     final tasks = await _seedConflictTasks(tester);
     var syncCalls = 0;
+    final syncCompleted = Completer<void>();
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
         onRefreshTasks: () => TaskStore().load(),
-        onRetryCalendarSync: () async { syncCalls++; },
+        onRetryCalendarSync: () async {
+          syncCalls++;
+          if (!syncCompleted.isCompleted) syncCompleted.complete();
+        },
       ),
     ));
     await tester.pump();
@@ -374,6 +379,12 @@ void main() {
     await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
     await _pumpRouteTransition(tester);
+    await waitForRealAsync(
+      tester,
+      syncCompleted.future,
+      timeout: const Duration(seconds: 30),
+      operation: 'Wait for independent Reminder calendar sync request',
+    );
 
     saved = await _pumpStorage(tester, () => TaskStore().load());
     final taskA = saved.firstWhere((task) => task.id == 'conflict-a');
@@ -414,9 +425,10 @@ void main() {
     await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
     await _pumpRouteTransition(tester);
+    final persisted = await _pumpStorage(tester, () => TaskStore().load());
+    await _pumpRouteTransition(tester);
     expect(find.text('تغییر یادآور یا همگام‌سازی انجام نشد؛ وضعیت تقویم را بررسی کنید.'), findsOneWidget);
     expect(syncCalls, 0);
-    final persisted = await _pumpStorage(tester, () => TaskStore().load());
     expect(persisted.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, _conflictWhen());
   });
 

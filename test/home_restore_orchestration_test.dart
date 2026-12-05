@@ -18,9 +18,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/flutter_async_cleanup.dart';
 
 class _HomeRestoreBackupService extends ArvinBackupService {
-  _HomeRestoreBackupService(this.document);
+  _HomeRestoreBackupService(this.document, {this.onWriteComplete});
 
   final Map<String, dynamic> document;
+  final Completer<void>? onWriteComplete;
   int writeCount = 0;
   int readCount = 0;
 
@@ -36,6 +37,9 @@ class _HomeRestoreBackupService extends ArvinBackupService {
     String? encryptionPassphrase,
   }) async {
     writeCount += 1;
+    if (onWriteComplete != null && !onWriteComplete!.isCompleted) {
+      onWriteComplete!.complete();
+    }
   }
 
   @override
@@ -113,6 +117,7 @@ void main() {
       final settingsBefore = await storage(settingsService.load(), 'Read initial settings');
       final scheduleBefore = await storage(BackupSchedule.load(), 'Read initial backup schedule');
       final restoreFailureReached = Completer<void>();
+      final emergencyBackupWritten = Completer<void>();
       final backupService = _HomeRestoreBackupService(<String, dynamic>{
         'type': ArvinBackupService.backupType,
         'formatVersion': ArvinBackupService.backupFormatVersion,
@@ -152,7 +157,7 @@ void main() {
         },
         'categories': <String>['دسته بازیابی‌شده'],
         'tags': <String>['برچسب بازیابی‌شده'],
-      });
+      }, onWriteComplete: emergencyBackupWritten);
       final manager = ArvinBackupManager(service: backupService);
 
       await tester.pumpWidget(
@@ -176,10 +181,18 @@ void main() {
       await _pumpStableFrames(tester);
       await tester.tap(find.text('پشتیبان‌گیری'));
       await _pumpStableFrames(tester);
-      await tester.tap(find.byKey(const ValueKey('restore_plain_backup_button')));
+      // Home's More → Backup menu uses its own Restore-from-file action;
+      // it does not navigate to the standalone BackupPage widget.
+      await tester.tap(find.text('Restore از فایل'));
+      await waitForRealAsync(
+        tester,
+        emergencyBackupWritten.future,
+        timeout: const Duration(seconds: 30),
+        operation: 'Wait for Home restore emergency backup before confirmation',
+      );
       await _pumpStableFrames(tester);
 
-      expect(find.text('تأیید بازیابی'), findsOneWidget);
+      expect(find.text('بازیابی اطلاعات'), findsOneWidget);
       final confirmRestore = find.widgetWithText(FilledButton, 'بازیابی');
       await tester.ensureVisible(confirmRestore);
       await tester.tap(confirmRestore);

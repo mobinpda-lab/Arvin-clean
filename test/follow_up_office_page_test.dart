@@ -338,6 +338,9 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ نهایی');
     await tapVisible(tester, 'ذخیره تغییرات');
     await _pumpStableFrames(tester);
+    // Let the pushed editor route finish its bounded reverse transition; the
+    // editable field and the saved list row briefly share the same text.
+    await tester.pump(const Duration(milliseconds: 1000));
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -348,7 +351,14 @@ void main() {
     expect(saved['id'], 'f1');
     expect(saved['note'], 'تماس ویرایش‌شده');
     expect(saved['result'], 'پاسخ نهایی');
-    expect(find.text('تماس ویرایش‌شده'), findsOneWidget);
+    expect(find.byType(FollowUpEntryPage), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(FollowUpOfficePage),
+        matching: find.text('تماس ویرایش‌شده'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('پیگیری «قرارداد مشتری» ویرایش شد'), findsOneWidget);
   });
 
