@@ -521,7 +521,7 @@ jobs:
           set -euo pipefail
           trace_dir="$(dirname "$ARVIN_TRACE_OUTPUT")"
           trace_exit_code="$(cat "$trace_dir/trace-exit-code.txt")"
-          aggregate_exit_code="$(cat "$trace_dir/REGRESSION_AGGREGATE_EXIT_CODE.txt")"
+          aggregate_exit_code="$(cat "$trace_dir/REGRESSION_AGGREGATE_EXIT_CODE.txt" 2>/dev/null || echo MISSING)"
           echo "PRESERVED_TRACE_TEST_EXIT_CODE=$trace_exit_code"
           echo "PRESERVED_REGRESSION_AGGREGATE_EXIT_CODE=$aggregate_exit_code"
           if [[ "$(cat "$trace_dir/trace-evidence-status.txt" 2>/dev/null || echo MISSING)" != PRESENT ]]; then
