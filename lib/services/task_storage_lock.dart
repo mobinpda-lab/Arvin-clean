@@ -53,6 +53,7 @@ class TaskStorageLock {
   static void setWorkRunnerForTesting(TaskStorageWorkRunner runner) {
     _workRunner = runner;
     _synchronousCompletionForTesting = true;
+    print('ARVIN_STORAGE_LOCK_DIAG=runner_installed');
   }
 
   static void resetWorkRunnerForTesting() {
@@ -274,9 +275,15 @@ class TaskStorageLock {
   }
 
   static void _drain() {
+    if (_synchronousCompletionForTesting) {
+      print('ARVIN_STORAGE_LOCK_DIAG=drain running=$_running queued=${_queue.length}');
+    }
     if (_running || _queue.isEmpty) return;
 
     _running = true;
+    if (_synchronousCompletionForTesting) {
+      print('ARVIN_STORAGE_LOCK_DIAG=entry_started queued=${_queue.length}');
+    }
     final entry = _queue.removeFirst();
     final work = entry.zone.run(entry.run);
 
@@ -300,6 +307,9 @@ class TaskStorageLock {
         entry.complete();
       } finally {
         _running = false;
+        if (_synchronousCompletionForTesting) {
+          print('ARVIN_STORAGE_LOCK_DIAG=entry_completed queued=${_queue.length}');
+        }
         // Defer the next Runner until this completion callback has unwound.
         // Flutter's runAsync boundary must not be re-entered from the
         // previous Runner's completion stack.
@@ -315,6 +325,9 @@ class TaskStorageLock {
         entry.complete();
       } finally {
         _running = false;
+        if (_synchronousCompletionForTesting) {
+          print('ARVIN_STORAGE_LOCK_DIAG=entry_failed queued=${_queue.length}');
+        }
         // Defer the next Runner until this completion callback has unwound.
         // Flutter's runAsync boundary must not be re-entered from the
         // previous Runner's completion stack.
