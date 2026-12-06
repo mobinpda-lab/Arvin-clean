@@ -856,7 +856,10 @@ void main() {
       await _pumpStableFrames(tester);
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=restore_frames_pumped');
       final plaintextWarning = find.byKey(const Key('restore_plaintext_warning'));
-      final plaintextLabel = find.textContaining('Plaintext (متنِ بدون رمزگذاری)');
+      final plaintextLabel = find.descendant(
+        of: plaintextWarning,
+        matching: find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      );
       final confirmRestore = find.byKey(const Key('restore_confirm_apply'));
       final warningCount = plaintextWarning.evaluate().length;
       final plaintextLabelCount = plaintextLabel.evaluate().length;
@@ -870,10 +873,10 @@ void main() {
         }
         fail('Restore confirmation dialog did not render expected elements: warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
       }
-      // Check the production action at its rendered position before tapping.
-      // Do not call ensureVisible here: it can await a scroll animation that
-      // never advances in this real-async WidgetTest harness. If the action is
-      // outside the viewport, fail with its geometry instead of hanging.
+      // Reveal the real production action through the dialog's scrollable
+      // content before hit-testing. This preserves the user's actual scroll path.
+      await tester.ensureVisible(confirmRestore);
+      await tester.pump();
       final confirmRect = tester.getRect(confirmRestore);
       final confirmHitTestableCount = confirmRestore.hitTestable().evaluate().length;
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=$confirmRect');
@@ -906,6 +909,7 @@ void main() {
           'pipeline:candidate-decoded',
           'pipeline:confirmation-start',
           'pipeline:confirmation-returned',
+          'pipeline:confirmation-decision confirmed=true mounted=true',
           'pipeline:snapshot-start',
           'pipeline:snapshot-complete',
           'pipeline:apply-start',
@@ -913,6 +917,10 @@ void main() {
       );
       expect(
         pipelineStages.indexOf('pipeline:confirmation-returned'),
+        lessThan(pipelineStages.indexOf('pipeline:confirmation-decision confirmed=true mounted=true')),
+      );
+      expect(
+        pipelineStages.indexOf('pipeline:confirmation-decision confirmed=true mounted=true'),
         lessThan(pipelineStages.indexOf('pipeline:snapshot-start')),
       );
       expect(
