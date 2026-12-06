@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [../governance/DECISION_LOG.md](../governance/DECISION_LOG.md) است. در هر تعارض، Control Plane جدید اولویت دارد. تاریخچه زیر حفظ شده، اما تصمیمات فعال فقط در Decision Log جدید هستند.
+
+---
+
 # ARVIN-DEC-OWNER-001 — OWNER-LOCKED REV10 BASELINE
 
 | Field | Value |
