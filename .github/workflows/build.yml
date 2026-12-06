@@ -3,8 +3,9 @@ run-name: Arvin Build (${{ github.event_name == 'workflow_dispatch' && inputs.ta
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, recovery-02/main-based-integration]
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
@@ -24,8 +25,64 @@ env:
   FLUTTER_VERSION: '3.47.0'
 
 jobs:
+  canonical-path-guard:
+    name: Canonical development path guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Validate authorized source and exact dispatch target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              if (pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== \`${owner}/${repo}\`) {
+                core.setFailed(\`UNAUTHORIZED_CANONICAL_PATH base=\${pr.base.ref} head=\${pr.head.ref}\`);
+                return;
+              }
+            } else if (context.eventName === 'push') {
+              const allowed = [
+                'refs/heads/main',
+                'refs/heads/master',
+                'refs/heads/recovery-02/main-based-integration'
+              ];
+              if (!allowed.includes(context.ref)) {
+                core.setFailed(\`UNAUTHORIZED_PUSH_REF=\${context.ref}\`);
+                return;
+              }
+            } else if (context.eventName === 'workflow_dispatch') {
+              const targetSha = context.payload.inputs?.target_sha || '';
+              if (!targetSha) {
+                core.setFailed('WORKFLOW_DISPATCH_REQUIRES_CANONICAL_TARGET_SHA');
+                return;
+              }
+              const response = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: 3495
+              });
+              const pr = response.data;
+              if (pr.state !== 'open' ||
+                  pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== \`${owner}/${repo}\` ||
+                  pr.head.sha !== targetSha) {
+                core.setFailed(\`UNAUTHORIZED_DISPATCH_TARGET=\${targetSha}\`);
+                return;
+              }
+            }
+            core.info('CANONICAL_PATH_GUARD=PASS');
+
   quality:
-    needs: async-runner-regression
+    needs: [canonical-path-guard, async-runner-regression]
     # Draft PRs are valid product work and must receive real quality/build evidence.
     # Bound a stuck Flutter test process; individual test/watchdog limits remain unchanged.
     timeout-minutes: 20
@@ -200,6 +257,7 @@ jobs:
 
 
   async-runner-regression:
+    needs: canonical-path-guard
     name: async-runner regression
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -238,6 +296,7 @@ jobs:
 
   # APK builds are independent of Analyze/Test and run in parallel with the quality matrix.
   apk:
+    needs: canonical-path-guard
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -373,6 +432,7 @@ jobs:
   # A dedicated trace lane produces a single, independently downloadable JSONL
   # artifact for this exact source SHA, even when the trace tests fail.
   trace-evidence:
+    needs: canonical-path-guard
     name: trace JSONL evidence
     runs-on: ubuntu-latest
     timeout-minutes: 20

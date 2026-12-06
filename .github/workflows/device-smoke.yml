@@ -2,9 +2,9 @@ name: Arvin Device Smoke
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, recovery-02/main-based-integration]
   pull_request:
-    # Validate PRs targeting integration branches too; product code can live there before main integration.
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -55,6 +55,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: arvin-device-smoke-${{ github.event.pull_request.number || github.ref_name }}
@@ -66,7 +67,64 @@ env:
   TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  canonical-path-guard:
+    name: Canonical development path guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Validate authorized source and exact dispatch target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              if (pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== \`${owner}/${repo}\`) {
+                core.setFailed(\`UNAUTHORIZED_CANONICAL_PATH base=\${pr.base.ref} head=\${pr.head.ref}\`);
+                return;
+              }
+            } else if (context.eventName === 'push') {
+              const allowed = [
+                'refs/heads/main',
+                'refs/heads/master',
+                'refs/heads/recovery-02/main-based-integration'
+              ];
+              if (!allowed.includes(context.ref)) {
+                core.setFailed(\`UNAUTHORIZED_PUSH_REF=\${context.ref}\`);
+                return;
+              }
+            } else if (context.eventName === 'workflow_dispatch') {
+              const targetSha = context.payload.inputs?.target_sha || '';
+              if (!targetSha) {
+                core.setFailed('WORKFLOW_DISPATCH_REQUIRES_CANONICAL_TARGET_SHA');
+                return;
+              }
+              const response = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: 3495
+              });
+              const pr = response.data;
+              if (pr.state !== 'open' ||
+                  pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== \`${owner}/${repo}\` ||
+                  pr.head.sha !== targetSha) {
+                core.setFailed(\`UNAUTHORIZED_DISPATCH_TARGET=\${targetSha}\`);
+                return;
+              }
+            }
+            core.info('CANONICAL_PATH_GUARD=PASS');
+
   prepare-matrix:
+    needs: canonical-path-guard
     name: Prepare selected smoke scenarios
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -135,7 +193,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   device-smoke:
-    needs: prepare-matrix
+    needs: [canonical-path-guard, prepare-matrix]
     # Draft PRs need CI evidence before they are marked ready; this job never promotes or merges.
     name: device-smoke (${{ matrix.scenario }})
     runs-on: ubuntu-latest
