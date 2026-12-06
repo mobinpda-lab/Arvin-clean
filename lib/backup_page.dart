@@ -468,6 +468,9 @@ class _BackupPageState extends State<BackupPage> {
         isPlaintext: passphrase == null,
       );
       await widget.restoreStageHook?.call('pipeline:confirmation-returned');
+      await widget.restoreStageHook?.call(
+        'pipeline:confirmation-decision confirmed=$confirmed mounted=$mounted',
+      );
       if (!confirmed || !mounted) return;
       await widget.restoreStageHook?.call('pipeline:snapshot-start');
       // Snapshot every store this restore flow can mutate before the first write.
