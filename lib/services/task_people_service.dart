@@ -6,9 +6,10 @@ typedef PersonIdFactory = String Function();
 
 /// Task-facing People operations that reuse the existing canonical TaskStore.
 ///
-/// This service deliberately does not own a People repository, database, device
-/// Contacts provider, phone/email payload, or sync path. Person references live
-/// only inside the canonical Task JSON.
+/// Task links are stored in the canonical `task_people` relation with an offline
+/// `person_json` label snapshot; the editable directory is stored in `people`,
+/// and Follow-up links remain in `follow_up_people`. This service owns none of
+/// those stores and never creates a parallel People persistence path.
 class TaskPeopleService {
   TaskPeopleService({
     TaskStore? store,
@@ -33,6 +34,27 @@ class TaskPeopleService {
     if (index < 0) throw StateError('Task not found: $normalizedTaskId');
     return tasks[index];
   }
+
+  /// Detects duplicate display names without treating a name as identity.
+  /// A duplicate may still be added after the UI explicitly confirms that it
+  /// represents a distinct person with a new stable ID.
+  Future<bool> hasDuplicateDisplayName(String displayName) async {
+    final normalized = _normalizeDisplayName(displayName);
+    if (normalized.isEmpty) return false;
+    final tasks = await _store.load();
+    if (tasks.any((task) => task.people.any(
+          (person) => _normalizeDisplayName(person.displayName) == normalized,
+        ))) {
+      return true;
+    }
+    final directory = await _store.loadPeopleDirectory();
+    return directory.any(
+      (person) => _normalizeDisplayName(person.displayName) == normalized,
+    );
+  }
+
+  String _normalizeDisplayName(String value) =>
+      PersonReference.normalizeDisplayName(value);
 
   Future<Task> addLocalPerson({
     required String taskId,

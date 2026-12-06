@@ -4,47 +4,110 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/person_reference.dart';
 import '../models/task.dart';
 import 'g1_drift_schema.dart';
+import 'g1_occurrence_mirror_v1_migration.dart';
 import 'sql_task_migration_writer.dart';
 import 'task_storage_lock.dart';
+import 'project_task_membership_sql_writer.dart';
+import 'arvin_async_trace.dart';
 
 typedef TaskMutation<T> = T Function(List<Task> tasks);
+
+/// A stable Category identity from the canonical REV10 categories table.
+class TaskCategoryOption {
+  const TaskCategoryOption({
+    required this.id,
+    required this.name,
+    required this.isArchived,
+    this.legacyName,
+  });
+
+  final String id;
+  final String name;
+  final bool isArchived;
+  final String? legacyName;
+}
 
 class TaskStore {
   static const key = 'arvin.tasks';
   static DatabaseConnection? _sharedDatabase;
   static QueryExecutor? _testDatabase;
+  static final Expando<Future<void>> _readyByExecutor =
+      Expando<Future<void>>('task-store-ready');
 
   /// Clears only the in-memory SQL executor cache used by Flutter tests.
   /// Production databases are never touched.
   static Future<void> resetTestDatabase() async {
     if (Platform.environment['FLUTTER_TEST'] != 'true') return;
     final executor = _testDatabase;
-    _testDatabase = null;
-    if (executor != null) await executor.close();
+    if (executor == null) return;
+
+    // Queue closure behind all already accepted storage operations. New
+    // TaskStore operations resolve the replacement executor only after this
+    // close entry has completed.
+    await TaskStorageLock.synchronized<void>(() async {
+      if (!identical(_testDatabase, executor)) return;
+      // Keep ownership if close fails; only publish a fresh executor after
+      // the old one has actually completed shutdown.
+      await executor.close();
+      _testDatabase = null;
+      _readyByExecutor[executor] = null;
+    });
   }
 
   final QueryExecutor? _injectedExecutor;
 
   TaskStore({QueryExecutor? executor}) : _injectedExecutor = executor;
 
-  Future<List<Task>> load() =>
-      TaskStorageLock.synchronized<List<Task>>(_loadUnlocked);
+  /// Shared in-memory executor for all canonical stores in Flutter tests.
+  /// Production continues to use the persistent Drift database.
+  static QueryExecutor get sharedTestExecutor {
+    if (Platform.environment['FLUTTER_TEST'] != 'true') {
+      throw StateError('The shared test executor is available only in Flutter tests.');
+    }
+    return _testDatabase ??= NativeDatabase.memory();
+  }
+
+  Future<List<Task>> load() => TaskStorageLock.synchronized<List<Task>>(
+        () => arvinTraceOperation<List<Task>>(
+          'task.store.load_and_lock',
+          _loadUnlocked,
+        ),
+        operationName: 'task_store.load',
+      );
 
   Future<List<String>> loadCategories() async {
-    return TaskStorageLock.synchronized<List<String>>(() async {
+    final categories = await loadCategoryOptions();
+    return List<String>.unmodifiable(
+      categories.where((category) => !category.isArchived).map((category) => category.name),
+    );
+  }
+
+  Future<List<TaskCategoryOption>> loadCategoryOptions({
+    bool includeArchived = false,
+  }) async {
+    return TaskStorageLock.synchronized<List<TaskCategoryOption>>(() async {
       final executor = _database;
       await _ensureReady();
       final rows = await executor.runSelect(
-        'SELECT name FROM taxonomy_categories ORDER BY name',
+        includeArchived
+            ? 'SELECT id, name, legacy_name, is_archived FROM categories ORDER BY name COLLATE NOCASE, id'
+            : 'SELECT id, name, legacy_name, is_archived FROM categories WHERE is_archived = 0 ORDER BY name COLLATE NOCASE, id',
         const [],
       );
-      return rows.map((row) => row['name'] as String).toList(growable: false);
+      return List<TaskCategoryOption>.unmodifiable(rows.map((row) =>
+          TaskCategoryOption(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            isArchived: (row['is_archived'] as num?)?.toInt() == 1,
+            legacyName: row['legacy_name'] as String?,
+          )));
     });
   }
 
@@ -77,15 +140,36 @@ class TaskStore {
       final oldById = <String, Map<String, Object?>>{
         for (final row in oldRows) row['id'] as String: row,
       };
+      final incomingIds = normalized.keys.toSet();
+      final removedIds = oldById.keys.toSet().difference(incomingIds);
       await executor.runCustom('BEGIN');
       try {
-        await executor.runCustom('DELETE FROM people');
         final now = DateTime.now().toIso8601String();
+        for (final personId in removedIds) {
+          await executor.runInsert(
+            'INSERT OR IGNORE INTO person_directory_exclusions (person_id, excluded_at) VALUES (?, ?)',
+            <Object?>[personId, now],
+          );
+        }
+        for (final personId in incomingIds) {
+          await executor.runDelete(
+            'DELETE FROM person_directory_exclusions WHERE person_id = ?',
+            <Object?>[personId],
+          );
+        }
+        await executor.runCustom('DELETE FROM people');
         for (final person in normalized.values) {
           final old = oldById[person.id];
           await executor.runInsert(
             'INSERT INTO people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
             <Object?>[person.id, person.displayName, old?['created_at'] ?? now, now],
+          );
+          // The Task relation is the historical identity snapshot. Keep its
+          // label synchronized with the canonical Person directory so the
+          // idempotent legacy hydrator cannot restore a stale display name.
+          await executor.runUpdate(
+            'UPDATE task_people SET person_json = ? WHERE person_id = ?',
+            <Object?>[jsonEncode(person.toJson()), person.id],
           );
         }
         await executor.runCustom('COMMIT');
@@ -118,16 +202,161 @@ class TaskStore {
     });
   }
 
+  /// Merges stable Category identities from a portable backup. Existing
+  /// local Categories are retained; matching IDs are updated in place.
+  Future<void> mergeCategoryRecords(Iterable<TaskCategoryOption> incoming) async {
+    final values = List<TaskCategoryOption>.of(incoming);
+    final ids = values.map((category) => category.id).toSet();
+    final names = values.map((category) => category.name.trim().toLowerCase()).toSet();
+    final legacyNames = values
+        .map((category) => (category.legacyName ?? category.name).trim().toLowerCase())
+        .toSet();
+    if (ids.length != values.length ||
+        names.length != values.length ||
+        legacyNames.length != values.length ||
+        values.any((category) =>
+            category.id.trim().isEmpty ||
+            category.name.trim().isEmpty ||
+            (category.legacyName?.trim().isEmpty ?? false))) {
+      throw ArgumentError('Backup Category identities must be non-empty and unique.');
+    }
+    await TaskStorageLock.synchronized<void>(() async {
+      final executor = _database;
+      await _ensureReady();
+      await executor.runCustom('BEGIN');
+      try {
+        for (final category in values) {
+          final nameOwner = await executor.runSelect(
+            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE AND id <> ?',
+            <Object?>[category.name.trim(), category.id],
+          );
+          if (nameOwner.isNotEmpty) {
+            throw StateError('Category name conflicts with a different stable identity: ${category.name}');
+          }
+          final now = DateTime.now().toUtc().toIso8601String();
+          await executor.runInsert(
+            '''INSERT INTO categories
+               (id, name, legacy_name, is_archived, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 legacy_name = excluded.legacy_name,
+                 is_archived = excluded.is_archived,
+                 updated_at = excluded.updated_at''',
+            <Object?>[
+              category.id,
+              category.name.trim(),
+              (category.legacyName?.trim().isNotEmpty == true
+                  ? category.legacyName!.trim()
+                  : category.name.trim()),
+              category.isArchived ? 1 : 0,
+              now,
+              now,
+            ],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    });
+  }
+
+  /// Restores the Category state after a failed multi-stage backup restore.
+  ///
+  /// Only IDs explicitly present in the failed restore payload are eligible
+  /// for removal. This avoids sweeping unrelated Category rows. Callers must
+  /// first restore Task and Project↔Category relations so SQLite foreign keys
+  /// can reject any deletion that would affect data outside this operation.
+  Future<void> restoreCategoryRecords(
+    Iterable<TaskCategoryOption> previous, {
+    Iterable<String> importedIds = const <String>[],
+    Iterable<String> importedNames = const <String>[],
+  }) async {
+    final values = List<TaskCategoryOption>.of(previous);
+    final retainedIds = values.map((category) => category.id).toSet();
+    final names = importedNames.map((value) => value.trim()).where((value) => value.isNotEmpty).toSet();
+    final ownedIds = <String>{
+      ...importedIds.map((value) => value.trim()).where((value) => value.isNotEmpty),
+      ...names.map(_categoryId),
+    }..removeAll(retainedIds);
+    if (retainedIds.length != values.length ||
+        values.any((category) => category.id.trim().isEmpty || category.name.trim().isEmpty)) {
+      throw ArgumentError('Previous Category snapshot contains invalid identities.');
+    }
+
+    await TaskStorageLock.synchronized<void>(() async {
+      final executor = _database;
+      await _ensureReady();
+      await executor.runCustom('BEGIN');
+      try {
+        // Remove only Category rows owned by this restore payload. A foreign
+        // key violation aborts the transaction instead of cascading into
+        // unrelated Task or Project data.
+        for (final id in ownedIds) {
+          await executor.runDelete(
+            'DELETE FROM categories WHERE id = ?',
+            <Object?>[id],
+          );
+        }
+        // Restore prior identity fields without changing timestamps on
+        // pre-existing rows; the failed import must not rewrite their history.
+        for (final category in values) {
+          await executor.runUpdate(
+            '''UPDATE categories
+               SET name = ?, legacy_name = ?, is_archived = ?
+               WHERE id = ?''',
+            <Object?>[
+              category.name.trim(),
+              (category.legacyName?.trim().isNotEmpty == true
+                  ? category.legacyName!.trim()
+                  : category.name.trim()),
+              category.isArchived ? 1 : 0,
+              category.id,
+            ],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    });
+  }
+
   Future<String> createCategory(String value) async {
     final name = value.trim();
     if (name.isEmpty) throw ArgumentError.value(value, 'value');
     return TaskStorageLock.synchronized<String>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[name, DateTime.now().toIso8601String()],
+      final existing = await executor.runSelect(
+        'SELECT id, name FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+        <Object?>[name, name],
       );
+      if (existing.length > 1) {
+        throw StateError('Ambiguous canonical Category identity: $name');
+      }
+      if (existing.isEmpty) {
+        final now = DateTime.now().toUtc().toIso8601String();
+        await executor.runInsert(
+          '''INSERT INTO categories
+             (id, name, legacy_name, is_archived, created_at, updated_at)
+             VALUES (?, ?, ?, 0, ?, ?)''',
+          <Object?>[_categoryId(name), name, name, now, now],
+        );
+      } else {
+        final id = existing.single['id'] as String;
+        await executor.runUpdate(
+          'UPDATE categories SET name = ?, is_archived = 0, updated_at = ? WHERE id = ?',
+          <Object?>[name, DateTime.now().toUtc().toIso8601String(), id],
+        );
+        await executor.runUpdate(
+          'UPDATE tasks SET category = ? WHERE category_id = ?',
+          <Object?>[name, id],
+        );
+      }
       return name;
     });
   }
@@ -170,10 +399,24 @@ class TaskStore {
       await executor.runCustom('BEGIN');
       try {
         for (final category in normalizedCategories) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
+          final existing = await executor.runSelect(
+            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+            <Object?>[category, category],
           );
+          if (existing.isEmpty) {
+            final now = DateTime.now().toUtc().toIso8601String();
+            await executor.runInsert(
+              '''INSERT INTO categories
+                 (id, name, legacy_name, is_archived, created_at, updated_at)
+                 VALUES (?, ?, ?, 0, ?, ?)''',
+              <Object?>[_categoryId(category), category, category, now, now],
+            );
+          } else {
+            await executor.runUpdate(
+              'UPDATE categories SET is_archived = 0, updated_at = ? WHERE id = ?',
+              <Object?>[DateTime.now().toUtc().toIso8601String(), existing.single['id']],
+            );
+          }
         }
         for (final tag in normalizedTags) {
           await executor.runInsert(
@@ -200,13 +443,27 @@ class TaskStore {
       await _ensureReady();
       await executor.runCustom('BEGIN');
       try {
-        await executor.runInsert(
-          'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-          <Object?>[target, DateTime.now().toIso8601String()],
-        );
-        await executor.runDelete(
-          'DELETE FROM taxonomy_categories WHERE name = ?',
+        final sourceRows = await executor.runSelect(
+          'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
           <Object?>[source],
+        );
+        if (sourceRows.isEmpty) throw StateError('Unknown Category: $source');
+        final duplicate = await executor.runSelect(
+          '''SELECT id FROM categories
+             WHERE (name = ? COLLATE NOCASE OR legacy_name = ?)
+               AND id <> ?''',
+          <Object?>[target, target, sourceRows.single['id']],
+        );
+        if (duplicate.isNotEmpty) {
+          throw ArgumentError('A Category with this name already exists.');
+        }
+        await executor.runUpdate(
+          'UPDATE categories SET name = ?, updated_at = ? WHERE id = ?',
+          <Object?>[target, DateTime.now().toUtc().toIso8601String(), sourceRows.single['id']],
+        );
+        await executor.runUpdate(
+          'UPDATE tasks SET category = ? WHERE category_id = ?',
+          <Object?>[target, sourceRows.single['id']],
         );
         await executor.runCustom('COMMIT');
       } catch (_) {
@@ -216,15 +473,17 @@ class TaskStore {
     });
   }
 
+  /// Archives a Category instead of deleting it, preserving Task assignments
+  /// and Project↔Category edges for history and future restoration.
   Future<void> deleteCategoryCatalog(String value) async {
     final name = value.trim();
     if (name.isEmpty) return;
     await TaskStorageLock.synchronized<void>(() async {
       final executor = _database;
       await _ensureReady();
-      await executor.runDelete(
-        'DELETE FROM taxonomy_categories WHERE name = ?',
-        <Object?>[name],
+      await executor.runUpdate(
+        'UPDATE categories SET is_archived = 1, updated_at = ? WHERE name = ? COLLATE NOCASE',
+        <Object?>[DateTime.now().toUtc().toIso8601String(), name],
       );
     });
   }
@@ -298,42 +557,146 @@ class TaskStore {
     // executor per test so every TaskStore instance in the test sees the same
     // SQL state, regardless of async callback Zone changes.
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return _testDatabase ??= NativeDatabase.memory();
+      return sharedTestExecutor;
     }
 
     return _sharedDatabase ??= driftDatabase(name: 'arvin');
   }
 
-  Future<void> _ensureReady() async {
+  Future<void> _ensureReady() {
     final executor = _database;
+    final pending = _readyByExecutor[executor];
+    if (pending != null) return pending;
+
+    // Every TaskStore instance that owns the same executor observes one
+    // initialization Future. Failed initialization is evicted so a later
+    // operation can retry instead of inheriting a permanently failed Future.
+    late final Future<void> shared;
+    shared = _initialize(executor).catchError((Object error, StackTrace stackTrace) {
+      if (identical(_readyByExecutor[executor], shared)) {
+        _readyByExecutor[executor] = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+    _readyByExecutor[executor] = shared;
+    return shared;
+  }
+
+  void _logInitializationStage(String stage) {
+    // Test-only diagnostics: identify a stalled migration stage without
+    // exposing task contents or adding production logging.
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      debugPrint('TASK_STORE_INIT_STAGE=$stage');
+    }
+  }
+
+  Future<void> _initialize(QueryExecutor executor) async {
+    _logInitializationStage('START');
     await G1DriftSchema.install(executor);
-    if (await G1DriftSchema.isLegacyMigrationComplete(executor)) {
+    _logInitializationStage('SCHEMA_INSTALLED');
+    // Reconcile legacy rows on every open, including databases that already
+    // carry the v9 completion marker. Older app builds could still write to
+    // taxonomy_categories after that marker had been set.
+    await _seedCategoryCatalog(executor);
+    _logInitializationStage('CATEGORY_CATALOG_RECONCILED');
+    final migrationComplete =
+        await G1DriftSchema.isLegacyMigrationComplete(executor);
+    _logInitializationStage('LEGACY_MARKER_READ:$migrationComplete');
+    if (migrationComplete) {
       await G1DriftSchema.migrateTaskPeople(executor);
+      _logInitializationStage('TASK_PEOPLE_RECONCILED');
+      // G1DriftSchema.install already reconciles the Occurrence mirror for
+      // every newly opened executor. Do not rebuild it a second time here.
       return;
     }
 
     final preferences = await SharedPreferences.getInstance();
+    _logInitializationStage('PREFERENCES_LOADED');
     await const SqlTaskMigrationWriter().migrateFromPreferences(
       executor: executor,
       preferences: preferences,
     );
+    _logInitializationStage('LEGACY_TASKS_IMPORTED');
     await G1DriftSchema.migrateTaskPeople(executor);
+    _logInitializationStage('TASK_PEOPLE_MIGRATED');
     await _verifyLegacySourceBeforeCutover(executor, preferences);
+    _logInitializationStage('LEGACY_SOURCE_VERIFIED');
+    // The SharedPreferences import runs after schema installation, so reconcile
+    // once more to include its newly inserted Task category values.
     await _seedCategoryCatalog(executor);
+    _logInitializationStage('CATEGORY_CATALOG_RECONCILED_AFTER_IMPORT');
     await G1DriftSchema.markLegacyMigrationComplete(executor);
+    _logInitializationStage('LEGACY_MARKER_COMMITTED');
+    await const G1OccurrenceMirrorV1Migration().migrate(
+      executor,
+      forceRebuild: true,
+    );
+    _logInitializationStage('OCCURRENCE_MIRROR_REBUILT');
   }
 
   Future<void> _seedCategoryCatalog(QueryExecutor executor) async {
-    final rows = await executor.runSelect(
-      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ?',
+    final legacyRows = await executor.runSelect(
+      'SELECT name FROM taxonomy_categories WHERE TRIM(name) <> ? ORDER BY name COLLATE NOCASE',
       <Object?>[''],
     );
-    for (final row in rows) {
-      final category = (row['category'] as String).trim();
-      await executor.runInsert(
-        'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-        <Object?>[category, DateTime.now().toIso8601String()],
-      );
+    final taskRows = await executor.runSelect(
+      'SELECT DISTINCT category FROM tasks WHERE category IS NOT NULL AND TRIM(category) <> ? ORDER BY category COLLATE NOCASE',
+      <Object?>[''],
+    );
+    final namesByKey = <String, String>{};
+    for (final row in <Map<String, Object?>>[
+      ...legacyRows,
+      ...taskRows.map((row) => <String, Object?>{'name': row['category']}),
+    ]) {
+      final name = (row['name'] as String).trim();
+      if (name.isNotEmpty) namesByKey.putIfAbsent(name.toLowerCase(), () => name);
+    }
+    final names = namesByKey.values.toList()..sort();
+
+    // This additive reconciliation runs on every open. It covers both
+    // SharedPreferences imports that occur after v9 installation and legacy
+    // app builds that wrote taxonomy_categories after the v9 marker existed.
+    // The historical table is retained as migration evidence; it is no longer
+    // a runtime write target.
+    await executor.runCustom('BEGIN');
+    try {
+      for (final name in names) {
+        final existing = await executor.runSelect(
+          '''SELECT id FROM categories
+             WHERE name = ? COLLATE NOCASE OR legacy_name = ? COLLATE NOCASE''',
+          <Object?>[name, name],
+        );
+        if (existing.length > 1) {
+          throw StateError('Ambiguous canonical Category identity for: $name');
+        }
+
+        final now = DateTime.now().toUtc().toIso8601String();
+        final categoryId = existing.isEmpty
+            ? _categoryId(name)
+            : existing.single['id'] as String;
+        if (existing.isEmpty) {
+          await executor.runInsert(
+            '''INSERT INTO categories
+               (id, name, legacy_name, is_archived, created_at, updated_at)
+               VALUES (?, ?, ?, 0, ?, ?)''',
+            <Object?>[categoryId, name, name, now, now],
+          );
+        }
+
+        // Preserve explicit Task→Category IDs and archived state. Only fill
+        // missing direct links from an unambiguous legacy Category name.
+        await executor.runUpdate(
+          '''UPDATE tasks SET category_id = ?
+             WHERE category_id IS NULL AND category = ? COLLATE NOCASE''',
+          <Object?>[categoryId, name],
+        );
+      }
+      await executor.runCustom('COMMIT');
+    } catch (_) {
+      try {
+        await executor.runCustom('ROLLBACK');
+      } catch (_) {}
+      rethrow;
     }
   }
 
@@ -369,17 +732,32 @@ class TaskStore {
     }
   }
 
+  void _logLoadStage(String stage) {
+    // Test-only diagnostics: locate post-initialization SQL/decode stalls
+    // without logging task identifiers or user content.
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      debugPrint('TASK_STORE_LOAD_STAGE=$stage');
+    }
+  }
+
   Future<List<Task>> _loadUnlocked() async {
+    _logLoadStage('START');
     final executor = _database;
-    await _ensureReady();
+    await arvinTraceFuture('task.store.ensure_ready', _ensureReady());
+    _logLoadStage('ENSURE_READY_COMPLETED');
+    _logLoadStage('TASK_SELECT_STARTED');
     final rows = await executor.runSelect(
       'SELECT * FROM tasks ORDER BY storage_ordinal, id',
       const [],
     );
+    _logLoadStage('TASK_SELECT_COMPLETED:count=${rows.length}');
     final tasks = <Task>[];
-    for (final row in rows) {
-      tasks.add(await _decodeTask(executor, row));
+    for (var index = 0; index < rows.length; index++) {
+      _logLoadStage('TASK_DECODE_STARTED:index=$index');
+      tasks.add(await _decodeTask(executor, rows[index]));
+      _logLoadStage('TASK_DECODE_COMPLETED:index=$index');
     }
+    _logLoadStage('COMPLETED:count=${tasks.length}');
     return tasks;
   }
 
@@ -398,9 +776,21 @@ class TaskStore {
         (row['follow_up_enabled'] as num?)?.toInt() == 1;
     envelope['followUpDate'] = row['follow_up_date'];
     envelope['category'] = row['category'];
-    envelope['notebookKind'] = row['notebook_kind'];
+    final centerId = row['center_id'];
+    if (centerId is String) envelope['centerId'] = centerId;
+    final projectId = row['project_id'];
+    if (projectId is String) envelope['projectId'] = projectId;
+    final categoryId = row['category_id'];
+    if (categoryId is String) envelope['categoryId'] = categoryId;
+    final notebookKind = row['notebook_kind'];
+    if (notebookKind != null) {
+      envelope['notebookKind'] = notebookKind;
+    }
     envelope['reminderDate'] = row['reminder_date'];
-    envelope['priority'] = row['priority'];
+    final priority = row['priority'];
+    if (priority is String && priority != 'none') {
+      envelope['priority'] = priority;
+    }
     envelope['archived'] = (row['archived'] as num?)?.toInt() == 1;
     envelope['trashed'] = (row['trashed'] as num?)?.toInt() == 1;
     envelope['completed'] = (row['completed'] as num?)?.toInt() == 1;
@@ -418,9 +808,9 @@ class TaskStore {
       envelope['recurrence'] = jsonDecode(recurrence);
     } else if (envelope['recurrence'] is Map) {
       envelope['recurrence'] = Map<String, dynamic>.from(envelope['recurrence'] as Map);
-    } else {
-      envelope['recurrence'] = null;
     }
+    // When the dedicated column is NULL, keep the legacy envelope untouched.
+    // It distinguishes an omitted optional field from an explicitly stored NULL.
 
     final followUps = await executor.runSelect(
       'SELECT * FROM follow_ups WHERE task_id = ? ORDER BY ordinal',
@@ -457,8 +847,10 @@ class TaskStore {
       'SELECT person_json FROM task_people WHERE task_id = ? ORDER BY ordinal',
       <Object?>[row['id']],
     );
-    envelope['people'] =
-        people.map((item) => jsonDecode(item['person_json'] as String)).toList();
+    if (people.isNotEmpty) {
+      envelope['people'] =
+          people.map((item) => jsonDecode(item['person_json'] as String)).toList();
+    }
 
     return Task.fromJson(envelope);
   }
@@ -474,6 +866,7 @@ class TaskStore {
 
   Map<String, dynamic> _followUpJson(Map<String, Object?> row) =>
       <String, dynamic>{
+        ..._decodeEnvelope(row['extension_json']),
         'id': row['id'],
         'dateTime': row['date_time'],
         'title': row['title'],
@@ -491,38 +884,91 @@ class TaskStore {
 
     await executor.runCustom('BEGIN');
     try {
-      // Project membership is canonical SQL data owned by ProjectStore, but
-      // project_items references tasks. Preserve those relationship rows while
-      // this legacy-compatible TaskStore rewrite replaces the task rows.
-      final projectItems = await executor.runSelect(
-        'SELECT project_id, task_id, ordinal FROM project_items ORDER BY project_id, ordinal',
-        const [],
-      );
+      // ProjectTaskMembershipSqlWriter is the shared writer for the direct
+      // Task.project_id and its compatibility membership row. Defer FK checks
+      // while changed assignments and true Task deletions are reconciled.
+      await executor.runCustom('PRAGMA defer_foreign_keys = ON');
       // Keep unknown legacy fields when an existing SQL Task is rewritten.
-      // Read them before deleting the task rows; otherwise _canonicalEnvelope
+      // Read them before any Task-row deletion; otherwise _canonicalEnvelope
       // cannot recover the previous envelope after the DELETE.
       final legacyPayloads = <String, Map<String, dynamic>>{};
+      final existingAssignments = <String, Map<String, Object?>>{};
+      final categoryIdsByTaskId = <String, String?>{};
       final existingTasks = await executor.runSelect(
-        'SELECT id, legacy_payload_json FROM tasks',
+        'SELECT id, category, center_id, project_id, category_id, legacy_payload_json FROM tasks',
         const [],
       );
       for (final row in existingTasks) {
+        final id = row['id'];
+        if (id is String) {
+          existingAssignments[id] = <String, Object?>{
+            'category': row['category'],
+            'center_id': row['center_id'],
+            'project_id': row['project_id'],
+            'category_id': row['category_id'],
+          };
+        }
         final raw = row['legacy_payload_json'];
-        if (row['id'] is String && raw is String && raw.trim().isNotEmpty) {
+        if (id is String && raw is String && raw.trim().isNotEmpty) {
           final decoded = jsonDecode(raw);
           if (decoded is Map) {
-            legacyPayloads[row['id'] as String] =
-                Map<String, dynamic>.from(decoded);
+            legacyPayloads[id] = Map<String, dynamic>.from(decoded);
           }
         }
       }
-      await executor.runCustom('DELETE FROM project_items');
+
+      // Validate only new or changed assignments. Existing legacy combinations
+      // are grandfathered so an ordinary edit cannot make older user data
+      // unsavable; every newly selected relationship must follow the canonical
+      // Center↔Project↔Category graph.
+      for (final task in tasks) {
+        final categoryId = await _resolveTaskCategoryId(executor, task);
+        categoryIdsByTaskId[task.id] = categoryId;
+        final previous = existingAssignments[task.id];
+        final categoryChanged = previous == null ||
+            (task.categoryId != null
+                ? task.categoryId != previous['category_id']
+                : task.category != previous['category']);
+        final assignmentChanged = previous == null ||
+            task.centerId != previous['center_id'] ||
+            task.projectId != previous['project_id'] ||
+            categoryChanged;
+        if (assignmentChanged) {
+          await _validateTaskAssignmentEdges(executor, task, categoryId);
+        }
+      }
       await executor.runCustom('DELETE FROM task_tags');
       await executor.runCustom('DELETE FROM task_people');
       await executor.runCustom('DELETE FROM checklist_items');
       await executor.runCustom('DELETE FROM follow_up_people');
       await executor.runCustom('DELETE FROM follow_ups');
-      await executor.runCustom('DELETE FROM tasks');
+      // Occurrence tables are the normalized mirror of the canonical Task JSON snapshot.
+      // Replace both levels inside this transaction so repeated saves update state,
+      // remove obsolete occurrences, and never collide with the unique occurrence key.
+      await executor.runCustom('DELETE FROM task_occurrence_checklist_items');
+      await executor.runCustom('DELETE FROM task_occurrences');
+      // TaskStore owns task rows and their child relations, while ProjectStore
+      // owns project_items. Preserve existing Task rows in place so ordinary
+      // edits never transiently orphan ProjectStore's foreign keys.
+      final incomingTaskIds = <String>{};
+      for (final task in tasks) {
+        if (!incomingTaskIds.add(task.id)) {
+          throw ArgumentError.value(
+            task.id,
+            'tasks',
+            'Duplicate Task IDs are not allowed in a snapshot.',
+          );
+        }
+      }
+      for (final row in existingTasks) {
+        final existingId = row['id'];
+        if (existingId is String && !incomingTaskIds.contains(existingId)) {
+          await executor.runCustom(
+            'DELETE FROM tasks WHERE id = ?',
+            <Object?>[existingId],
+          );
+        }
+      }
 
       for (var ordinal = 0; ordinal < tasks.length; ordinal++) {
         final task = tasks[ordinal];
@@ -533,9 +979,32 @@ class TaskStore {
         await executor.runInsert(
           '''INSERT INTO tasks (
             id, storage_ordinal, title, description, created_at, updated_at, due_date,
-            follow_up_enabled, follow_up_date, category, notebook_kind, reminder_date,
-            priority, archived, trashed, completed, completed_at, recurrence_json, legacy_payload_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            follow_up_enabled, follow_up_date, category, center_id, project_id, category_id,
+            notebook_kind, reminder_date, priority, archived, trashed, completed,
+            completed_at, recurrence_json, legacy_payload_json
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            storage_ordinal = excluded.storage_ordinal,
+            title = excluded.title,
+            description = excluded.description,
+            created_at = excluded.created_at,
+            updated_at = excluded.updated_at,
+            due_date = excluded.due_date,
+            follow_up_enabled = excluded.follow_up_enabled,
+            follow_up_date = excluded.follow_up_date,
+            category = excluded.category,
+            center_id = excluded.center_id,
+            project_id = excluded.project_id,
+            category_id = excluded.category_id,
+            notebook_kind = excluded.notebook_kind,
+            reminder_date = excluded.reminder_date,
+            priority = excluded.priority,
+            archived = excluded.archived,
+            trashed = excluded.trashed,
+            completed = excluded.completed,
+            completed_at = excluded.completed_at,
+            recurrence_json = excluded.recurrence_json,
+            legacy_payload_json = excluded.legacy_payload_json''',
           <Object?>[
             task.id,
             ordinal,
@@ -547,6 +1016,9 @@ class TaskStore {
             task.followUpEnabled ? 1 : 0,
             task.followUpDate?.toIso8601String(),
             task.category,
+            task.centerId,
+            task.projectId,
+            categoryIdsByTaskId[task.id],
             task.notebookKind?.name,
             task.reminderDate?.toIso8601String(),
             task.priority.name,
@@ -560,25 +1032,18 @@ class TaskStore {
         );
         await _writeRelations(executor, task);
       }
-      await G1DriftSchema.migrateTaskPeople(executor);
-      for (final row in projectItems) {
-        await executor.runInsert(
-          '''INSERT INTO project_items (project_id, task_id, ordinal)
-             VALUES (?, ?, ?)''',
-          <Object?>[row['project_id'], row['task_id'], row['ordinal']],
-        );
-      }
-      // Keep categories used by canonical Tasks visible in the independent catalog.
       for (final task in tasks) {
-        final category = task.category?.trim();
-        if (category != null && category.isNotEmpty) {
-          await executor.runInsert(
-            'INSERT OR IGNORE INTO taxonomy_categories (name, created_at) VALUES (?, ?)',
-            <Object?>[category, DateTime.now().toIso8601String()],
+        final previousProjectId =
+            existingAssignments[task.id]?['project_id'] as String?;
+        if (previousProjectId != task.projectId) {
+          await ProjectTaskMembershipSqlWriter.assign(
+            executor: executor,
+            taskId: task.id,
+            projectId: task.projectId,
           );
         }
       }
-
+      await G1DriftSchema.migrateTaskPeople(executor);
       await executor.runCustom('COMMIT');
     } catch (_) {
       try {
@@ -588,17 +1053,63 @@ class TaskStore {
     }
   }
 
+  Future<void> _validateTaskAssignmentEdges(
+    QueryExecutor executor,
+    Task task,
+    String? categoryId,
+  ) async {
+    final centerId = task.centerId?.trim();
+    final projectId = task.projectId?.trim();
+    final hasCenter = centerId != null && centerId.isNotEmpty;
+    final hasProject = projectId != null && projectId.isNotEmpty;
+    final hasCategory = categoryId != null && categoryId.trim().isNotEmpty;
+
+    if (hasCenter && hasProject) {
+      final edges = await executor.runSelect(
+        'SELECT 1 FROM center_projects WHERE center_id = ? AND project_id = ? LIMIT 1',
+        <Object?>[centerId, projectId],
+      );
+      if (edges.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Center $centerId with Project $projectId: the relationship does not exist.',
+        );
+      }
+    }
+
+    if (hasProject && hasCategory) {
+      final edges = await executor.runSelect(
+        'SELECT 1 FROM project_categories WHERE project_id = ? AND category_id = ? LIMIT 1',
+        <Object?>[projectId, categoryId],
+      );
+      if (edges.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Project $projectId with Category $categoryId: the relationship does not exist.',
+        );
+      }
+    }
+
+    if (hasCenter && hasCategory && !hasProject) {
+      final paths = await executor.runSelect(
+        '''SELECT 1
+           FROM center_projects cp
+           INNER JOIN project_categories pc ON pc.project_id = cp.project_id
+           WHERE cp.center_id = ? AND pc.category_id = ?
+           LIMIT 1''',
+        <Object?>[centerId, categoryId],
+      );
+      if (paths.isEmpty) {
+        throw StateError(
+          'Task ${task.id} cannot combine Center $centerId with Category $categoryId without a related Project path.',
+        );
+      }
+    }
+  }
+
   Map<String, dynamic> _canonicalEnvelope(
     Task task, {
     Map<String, dynamic>? previousPayload,
   }) {
-    final knownKeys = <String>{
-      'id', 'title', 'description', 'createdAt', 'updatedAt', 'dueDate',
-      'followUpEnabled', 'followUpDate', 'tags', 'category', 'checklist',
-      'checklistOccurrences', 'occurrenceHistory', 'notebookKind', 'reminderDate', 'priority', 'archived', 'trashed',
-      'completed', 'completedAt', 'followUps', 'recurrence', 'people',
-      'taskReminders',
-    };
+    final knownKeys = Task.jsonFieldNames;
     final preserved = <String, dynamic>{};
     final previous = previousPayload;
     if (previous != null) {
@@ -616,13 +1127,15 @@ class TaskStore {
       final followUp = task.followUps[ordinal];
       await executor.runInsert(
         '''INSERT INTO follow_ups
-           (id, task_id, date_time, title, note, result, reminder_date, next_follow_up, completed, waiting_for_response, ordinal)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+           (id, task_id, date_time, title, note, result, reminder_date, next_follow_up, completed, waiting_for_response, extension_json, ordinal)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         <Object?>[
           followUp.id, task.id, followUp.dateTime.toIso8601String(), followUp.title,
           followUp.note, followUp.result, followUp.reminderDate?.toIso8601String(),
           followUp.nextFollowUp?.toIso8601String(), followUp.completed ? 1 : 0,
-          followUp.waitingForResponse ? 1 : 0, ordinal,
+          followUp.waitingForResponse ? 1 : 0,
+          followUp.extensionData.isEmpty ? null : jsonEncode(followUp.extensionData),
+          ordinal,
         ],
       );
       for (var personOrdinal = 0; personOrdinal < followUp.personIds.length; personOrdinal++) {
@@ -657,7 +1170,68 @@ class TaskStore {
         <Object?>[task.id, tagId, ordinal],
       );
     }
+
+    // Dual-write normalized Occurrence rows while the JSON Task envelope
+    // remains the authoritative compatibility source. The enclosing TaskStore
+    // transaction makes this write atomic with the Task and its other relations.
+    final occurrenceKeys = <String>{
+      ...task.occurrenceHistory.keys,
+      ...task.checklistOccurrences.keys,
+    }.toList()..sort();
+    for (final occurrenceKey in occurrenceKeys) {
+      final state = task.occurrenceHistory[occurrenceKey] ?? const <String, dynamic>{};
+      await executor.runInsert(
+        '''INSERT INTO task_occurrences (task_id, occurrence_key, state_json)
+           VALUES (?, ?, ?)''',
+        <Object?>[task.id, occurrenceKey, jsonEncode(state)],
+      );
+      final checklistValues = task.checklistOccurrences[occurrenceKey] ?? const <String>[];
+      for (var itemOrdinal = 0; itemOrdinal < checklistValues.length; itemOrdinal++) {
+        await executor.runInsert(
+          '''INSERT INTO task_occurrence_checklist_items
+             (task_id, occurrence_key, item_ordinal, value)
+             VALUES (?, ?, ?, ?)''',
+          <Object?>[task.id, occurrenceKey, itemOrdinal, checklistValues[itemOrdinal]],
+        );
+      }
+    }
   }
+
+  Future<String?> _resolveTaskCategoryId(QueryExecutor executor, Task task) async {
+    final explicitId = task.categoryId?.trim();
+    if (explicitId != null && explicitId.isNotEmpty) {
+      final rows = await executor.runSelect(
+        'SELECT id FROM categories WHERE id = ?',
+        <Object?>[explicitId],
+      );
+      if (rows.isEmpty) {
+        throw StateError('Task ${task.id} references an unknown Category: $explicitId');
+      }
+      return explicitId;
+    }
+    final name = task.category?.trim();
+    if (name == null || name.isEmpty) return null;
+    final rows = await executor.runSelect(
+      'SELECT id FROM categories WHERE name = ? COLLATE NOCASE OR legacy_name = ?',
+      <Object?>[name, name],
+    );
+    if (rows.length > 1) {
+      throw StateError('Task ${task.id} has an ambiguous Category identity: $name');
+    }
+    if (rows.isNotEmpty) return rows.single['id'] as String;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final id = _categoryId(name);
+    await executor.runInsert(
+      '''INSERT INTO categories
+         (id, name, legacy_name, is_archived, created_at, updated_at)
+         VALUES (?, ?, ?, 0, ?, ?)''',
+      <Object?>[id, name, name, now, now],
+    );
+    return id;
+  }
+
+  static String _categoryId(String value) =>
+      'category-legacy-${base64UrlEncode(utf8.encode(value)).replaceAll('=', '')}';
 
   static String _tagId(String value) =>
       'legacy-tag-${base64UrlEncode(utf8.encode(value)).replaceAll('=', '')}';

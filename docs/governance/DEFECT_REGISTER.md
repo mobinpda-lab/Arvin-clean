@@ -1,0 +1,70 @@
+# ARVIN — Defect Register
+**تنها دفتر رسمی عیب‌ها و کارهای باقی‌مانده | Snapshot: 2026-12-06**
+
+## P0 — موانع انتشار و ایمنی داده
+| ID | مورد | شواهد/وضعیت | شرط بسته‌شدن |
+|---|---|---|---|
+| P0-01 | Build دقیق SHA | روی SHA قبلی `9413dc2`، APKهای Debug/Release، Guard، Async و Trace موفق شدند؛ اما Analyze lane در تست مستقل BackupPage Timeout ده‌دقیقه‌ای داشت و Shard 2 به‌علت قرارداد تاریخی DOCUMENT_AUTHORITY_INDEX شکست خورد. Shard 4 نیز در همان تست BackupPage Timeout شد. پس از اصلاح تست/سند، Commitهای جدید `8bbc0d9`, `0f376a5`, `40f6d94` ثبت شدند؛ CI تازه روی HEAD جدید باید کامل شود. | Analyze، شش Shard و Debug/Release روی SHA نهایی جدید موفق شوند. PASSهای SHA قبلی منتقل نمی‌شوند. |
+| P0-02 | Device Smoke ناقص | Run [47653505224](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505224) روی `9413dc2`: ۷ سناریو موفق؛ Calendar شکست خورد چون نقطه Tap کارت زیر hit target ناوبری پایین افتاد و Artifact اسکرین‌شات تولید نشد. تست برای اسکرول واقعی محتوا به ناحیه قابل لمس اصلاح شده؛ نتیجه باید روی HEAD جدید تکرار شود. | هر ۸ سناریو و Artifactها روی SHA واحد موفق و بازبینی شوند؛ Tap باید واقعاً به کارت برسد و Dialog ویرایش باز شود. |
+| P0-03 | COMMAND 20-E | Run [47653505367](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505367) روی `9413dc2`: storage-persistence موفق؛ evidence collection کامل شد اما Overall=NO-GO. فایل‌های شواهد موجودند ولی gateهای Build/Smoke/Calendar هنوز سبز نیستند. | همه شواهد روی SHA نهایی جدید کامل و Overall=PASS شود. |
+| P0-04 | SQLite Backup/Restore مستقل A→B | [Issue #3619](https://github.com/mobinpda-lab/Arvin-clean/issues/3619). روی `9413dc2`، تست تولیدی BackupPage به‌درستی به مرحله تأیید Rollback و بررسی تمام Storeها رسید؛ سپس در `File.exists()` خام در WidgetTest و FakeAsync متوقف شد. این یک Hang در تست است، نه شاهد شکست داده/Restore. دو بررسی فایل به `existsSync()` تبدیل شدند؛ CI جدید باید آن را تأیید کند. | فایل مستقل A→B، parity کامل Entity/NULL/metadata/catalog/relation، reopen، Restore تکراری بدون Duplicate، FK/Integrity و Rollback دقیق به وضعیت قبل از خطا. |
+| P0-05 | Backup رمزگذاری‌شده و علت Timeout | [Issue #3671](https://github.com/mobinpda-lab/Arvin-clean/issues/3671). Timeout فعلی تست مستقل BackupPage به `File.exists()` در FakeAsync مربوط است؛ هنوز نباید آن را به Timeout رمزگذاری نسبت داد. رفتار رمز اشتباه/یک Write موفق/Busy recovery جداگانه پذیرش نشده است. | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، بازیابی خطا و آزادشدن Busy state. رمز و داده کاربر در Log ممنوع. |
+| P0-06 | Migration و M2M | Main در اسناد REV10 با Schema v7 ثبت شده؛ PRهای #3384/#3463 زنجیره تاریخی v19/v20 هستند. Migration ترتیبی و Repository integration کامل پذیرفته نشده‌اند. | بررسی Schema واقعی، Migration ترتیبی فایل‌محور، حفظ ID/Legacy/Relation، Rollback/Retry و parity. |
+| P0-07 | گراف روابط در Restore | ممیزی منبع قبلی خطر عدم تطبیق Center↔Project و Project↔Category هنگام Restore را ثبت کرده؛ باید بعد از اصلاحات اخیر دوباره روی کد فعلی بررسی شود. | مالک یکتای Edgeها، ترتیب امن Restore و اثبات parity/rollback. |
+| P0-08 | حذف مسیرهای موازی | GitHub در دو صفحه ۱۴۴ PR باز نشان داد؛ فقط #3495 مجاز است، ۱۴۳ PR دیگر قرنطینه‌اند. | ممیزی Unique Commit؛ بازیابی موارد مفید در #3495؛ بستن PRهای غیررسمی؛ حذف شاخه فقط بعد از حفظ تاریخچه. |
+| P0-09 | پذیرش نهایی و تأیید مالک | [Issue #2102](https://github.com/mobinpda-lab/Arvin-clean/issues/2102) باز است؛ #1901 منبع تاریخی Regression است. | Golden Flow، Device واقعی، Backup/Restore، Calendar و UI پذیرفته شوند؛ سپس تأیید صریح مبین. |
+
+## P1 — تکمیل محصول و UX
+- **P1-01 Home:** پنج فیلتر Time/Center/Project/Category/Tag، OR داخل بُعد و AND بین ابعاد، اولویت کار عقب‌افتاده و شواهد RTL/device.
+- **P1-02 People:** UI کامل مدیریت Person، exclusion/tombstone، لینک Task/Follow-up و Backup/Restore؛ Persistence تنها کافی نیست.
+- **P1-03 Checklist/Recurrence:** چک‌لیست روزانه و تکرارشونده، فعال/غیرفعال، Occurrence، تکمیل و تاریخچه.
+- **P1-04 Calendar:** ویرایش همان رویداد، مجوزها، بازیابی لینک خراب، جلوگیری از رویداد تکراری، Restart و Restore.
+- **P1-05 Typography/RTL:** Vazirmatn و وزن‌های 300/400/500/600/700، اعداد و متن ترکیبی، نمایشگر کوچک/بزرگ و تست دیداری روی دستگاه.
+- **P1-06 Report Center:** فیلترها، تاریخچه Follow-up، خروجی فارسی/Jalali، Scroll و Export.
+- **P1-07 Task Form:** آیکون تقویم و ساعت کنار هم؛ همان Universal Arvin Time Picker؛ آزمون Keyboard/Scroll/Validation.
+
+## P2 — حاکمیت و سخت‌سازی Release
+- Canonical branch در حال حاضر ۱۴ فایل Workflow دارد؛ Main دارای ۲۳ فایل است. ادعای قدیمی «۹ Workflow» در توضیحات PR #3495 قدیمی است.
+- برای یک SHA هم Push و هم PR Build اجرا می‌شوند؛ باید شواهد در یک مسیر واحد تجمیع شوند، بدون حذف محافظت PR.
+- ممیزی کامل Branch inventory و ارتباط Branch→PR تکمیل نشده؛ عدد تاریخی ۱٬۴۳۹ شاخه آمار زنده امروز نیست.
+- SHA-256، Provenance، APK unsigned داخلی در برابر Release امضاشده، نصب/ارتقا/بازیابی و تحویل باید ثبت شوند.
+- Snapshotهای قدیمی باید به این Control Plane ارجاع دهند و مرجع موازی نباشند.
+
+## نمونه‌های مسیرهای غیرمجاز و قرنطینه
+- #3609 تا #3639: زنجیره‌های stacked برای Explicit NULL، Backup/Restore، Home و Unknown Envelope.
+- #3556 تا #3575 و #3564: مسیرهای چندگانه UI/Design/Person/Font و Tracker.
+- #3548: PR مستقل با Base شاخه Canonical.
+- #3470، #3463، #3384، #3366، #3364، #3356: زنجیره‌های Migration/Editor/Font غیرمبتنی بر مسیر Canonical.
+- #3601 و #3052: PRهای مستقیم به Main؛ مجوز ادغام ندارند.
+- #1901: منبع Regression تاریخی؛ مسیر توسعه دوم نیست.
+- PRهای قدیمی Calendar/Reminder/Font/Taxonomy/Release نیز فقط بعد از ممیزی Unique Commit تعیین تکلیف می‌شوند.
+
+[فهرست زنده PRهای باز در GitHub](https://github.com/mobinpda-lab/Arvin-clean/pulls?q=is%3Aopen) مرجع فهرست لحظه‌ای است. شمار ۱۴۴، Snapshot تاریخ 2026-12-06 است، نه تضمین تعداد فعلی.
+
+## قانون بستن
+هیچ PR بسته یا Branch حذف نشود مگر Unique Commit، تست، تصمیم، مستند و Artifact آن بررسی و موارد مفید به `recovery-02/main-based-integration` منتقل شده باشد. بستن PR به معنی مجوز حذف Branch نیست. هیچ توسعه جدیدی روی مسیر قرنطینه انجام نشود.
+
+
+## ممیزی CI جدید — ریشه‌یابی شکست‌های SHA `9413dc23`
+- Build run [47653505350](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505350): Analyze واقعاً `No issues found` گزارش کرد؛ همان Lane بعد از Analyze تست مستقل BackupPage را اجرا کرد و در تست دوم، به علت انتظار Future فایل‌سیستم در FakeAsync، ده دقیقه Timeout شد. APK Debug/Release، Guard، Async و Trace موفق بودند. Shard 4 نیز روی همان تست Timeout شد.
+- Shard 2 run: شکست صرفاً از قرارداد تاریخی تست `test/recovery_authority_contract_test.dart` بود که عبارت `Current owner recovery ledger` و پیوند Issue #845 را در DOCUMENT_AUTHORITY_INDEX انتظار دارد. Index به‌جای حذف سابقه، با برچسب Historical و بدون اعطای Authority فعال اصلاح شد.
+- Device Smoke Calendar run [47653505224](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505224): لاگ نشان داد Tap در مرکز ListTile به‌جای کارت، روی آیکون ناوبری پایین فرود می‌آمد؛ کارت از نظر finder موجود بود اما مرکز آن قابل لمس نبود. تست اکنون قبل از Tap، ListView را واقعاً به سمت بالا اسکرول می‌کند و hitTestable بودن را الزام می‌کند. این اصلاح هنوز اثبات نشده تا CI تازه سبز شود.
+- این سه اصلاح ثبت‌شده در شاخه Canonical هستند. HEAD هنگام ثبت این به‌روزرسانی: `40f6d942f5ab5a84963e5f0cd2c097af543a9462`. هیچ‌کدام از نتایج CI روی SHA قبلی، پذیرش SHA جدید محسوب نمی‌شوند.
+
+
+## ممیزی کامیت‌محور نمونه‌های زنجیره‌ای — Snapshot 2026-12-06
+- **#3548 / UI tokens:** Patch هفت‌فایلی شامل تغییر Primary به فیروزه‌ای `#078B91`، تغییر سطوح/رنگ‌ها و Home با چهار فیلتر (بدون Center) است؛ این با DEC-005/DEC-008/DEC-010 تعارض مستقیم دارد. این PR بر اساس شاخه Canonical قدیمی ساخته شده و به‌عنوان تغییر قابل انتقال رد می‌شود؛ هیچ بخشی از پالت یا Home contract آن وارد شاخه رسمی نشود. اعداد مقایسه Commitها به دلیل تاریخچه‌های بسیار بزرگ/محدودیت API، مبنای تشخیص Unique Commit قرار نگرفتند.
+- **#3633 / Task JSON field contract:** تغییر نام `_knownJsonKeys` به `jsonFieldNames` در شاخه Canonical حاضر است؛ در نتیجه این بخش از تغییر از قبل در مسیر رسمی وجود دارد.
+- **#3634 / second backup file:** تست رسمی فعلی `test/independent_sqlite_backup_restore_test.dart` از `secondBackupFile` مستقل استفاده می‌کند و Restore دوم را از فایل دوم می‌خواند؛ سهم اصلی این PR در تست موجود است. تست فعلی به علت Future خام `File.exists()` در WidgetTest دچار Hang بود که اصلاح شده و منتظر CI جدید است.
+- **#3639 / nested unknown fields:** PR از APIای به نام `preservedUnknownFields` استفاده می‌کند که در مدل Canonical وجود ندارد؛ مدل فعلی از `extensionData` استفاده می‌کند. `TaskReminder.toJson` و `FollowUp.toJson` فیلدهای توسعه را حمل می‌کنند، Follow-up نیز `extension_json` در SQLite دارد، و تست مستقل A→B فیلدهای ناشناخته Reminder/Follow-up را می‌آزماید. اجرای تست اول در SHA `9413dc2` موفق شد؛ تست دوم همان فایل به دلیل Hang فایل‌سیستم متوقف شد. بنابراین PR #3639 به شکل فعلی cherry-pick نمی‌شود؛ اگر تست جدید نشان داد شکاف واقعی وجود دارد، اصلاح باید با API فعلی و آزمون رگرسیون مستقل انجام شود.
+- **#3463 / M2M v19/v20:** Main فعلی `G1DriftSchema.version=7` و فاقد جداول M2M است. شاخه Canonical فعلی `G1DriftSchema.version=9` دارد و مهاجرت `g1_rev10_hierarchy_v9_migration.dart` جداول canonical `center_projects` و `project_categories` را می‌سازد. بنابراین طرح مستقل v19/v20 این PR نباید به‌صورت wholesale وارد شود؛ مسئله واقعی، اثبات مسیر ترتیبی Main v7 تا Canonical v9 و پذیرش داده/رابطه/rollback است. PR #3463 یک تاریخچه diverged بزرگ دارد و تنها در صورت کشف یک رفتار مفقود مشخص، ایده یا تست آن جداگانه بررسی می‌شود.
+- **#3384 / envelope migration:** هنوز بررسی فایل‌به‌فایل و Unique Commit کامل نشده؛ در قرنطینه باقی می‌ماند.
+
+این نمونه‌ممیزی به معنی بسته‌شدن PRها نیست. PRها و شاخه‌ها تا پایان بررسی همه کامیت‌ها حفظ می‌شوند؛ هیچ حذف یا بستن گروهی انجام نشده است.
+
+
+## Branch inventory — live GitHub count 2026-12-06
+- GitHub REST Branches API was paged through all results: **1,486 branch refs** were returned (pages 1–14: 100 each; page 15: 86; page 16 empty).
+- Exactly two refs are the protected product line endpoints: `main` and the sole Canonical Development branch `recovery-02/main-based-integration`. The remaining **1,484 branch refs are non-canonical** and must not be used as active development routes.
+- The 144 open PRs contain 144 distinct head branch names (including #3495). Thus the open-PR inventory does not account for all branch refs; most refs have no open PR head in this snapshot and require classification against closed/merged PRs, unique commits, tags, release artifacts and provenance.
+- This is an inventory count, not authorization to delete. Do not delete 1,484 refs in bulk. Preserve all history and artifacts; audit in batches, identify branch owner/PR/unique commits, recover useful changes into the canonical branch, then close obsolete PRs and delete branches only when safe.

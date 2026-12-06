@@ -6,33 +6,41 @@ import 'android_follow_up_reminder_scheduler.dart';
 import 'follow_up_entry_page.dart';
 import 'follow_up_repository.dart';
 import 'models/task.dart';
+import 'models/recurrence.dart';
 import 'services/follow_up_elapsed_formatter.dart';
 import 'services/follow_up_write_coordinator.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
+import 'widgets/expandable_text.dart';
 
 class TaskDetailPage extends StatefulWidget {
   const TaskDetailPage({
     super.key,
     required this.task,
     this.projectTitle,
+    this.centerTitleForId,
     this.onEdit,
     this.onAddFollowUp,
     this.onEditFollowUp,
     this.onComplete,
     this.onChecklistChanged,
+    this.onOccurrenceChecklistChanged,
+    this.initialOccurrence,
     this.now,
   });
 
   final Task task;
   final String? projectTitle;
+  final String? Function(String? centerId)? centerTitleForId;
   final Future<Task?> Function(Task task)? onEdit;
   final Future<Task> Function(Task task, FollowUp followUp)? onAddFollowUp;
   final Future<FollowUp> Function(Task task, FollowUp followUp)? onEditFollowUp;
   final Future<Task?> Function(Task task)? onComplete;
   final Future<Task?> Function(Task task, List<String> checklist)? onChecklistChanged;
+  final Future<Task?> Function(Task task, DateTime occurrence, List<String> checklist)? onOccurrenceChecklistChanged;
+  final DateTime? initialOccurrence;
   final DateTime? now;
 
   @override
@@ -50,11 +58,103 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   static const _waitingService = WaitingForResponseService();
 
   late Task _task;
+  DateTime? _selectedOccurrence;
+
+  List<DateTime> _availableChecklistOccurrences([DateTime? reference]) {
+    final rule = _task.recurrence;
+    if (rule == null || !rule.active) return const <DateTime>[];
+    final now = reference ?? widget.now ?? DateTime.now();
+    final anchor = rule.startDate ?? _task.dueDate ?? _task.reminderDate ?? now;
+    late final Duration before;
+    late final Duration after;
+    switch (rule.frequency) {
+      case RecurrenceFrequency.minutes:
+        before = Duration(minutes: rule.interval * 5);
+        after = Duration(minutes: rule.interval * 10);
+        break;
+      case RecurrenceFrequency.hours:
+        before = Duration(hours: rule.interval * 5);
+        after = Duration(hours: rule.interval * 10);
+        break;
+      case RecurrenceFrequency.weekly:
+        before = const Duration(days: 28);
+        after = const Duration(days: 56);
+        break;
+      case RecurrenceFrequency.monthly:
+        before = const Duration(days: 180);
+        after = const Duration(days: 365);
+        break;
+      case RecurrenceFrequency.yearly:
+        before = const Duration(days: 730);
+        after = const Duration(days: 1095);
+        break;
+      case RecurrenceFrequency.daily:
+      case RecurrenceFrequency.oncePerDay:
+        before = const Duration(days: 7);
+        after = const Duration(days: 14);
+        break;
+    }
+    return rule.occurrencesBetween(
+      anchor: anchor,
+      from: now.subtract(before),
+      to: now.add(after),
+    ).take(25).toList(growable: false);
+  }
+
+  DateTime? _resolveSelectedOccurrence(DateTime? preferred, [DateTime? reference]) {
+    final now = reference ?? widget.now ?? DateTime.now();
+    final occurrences = _availableChecklistOccurrences(now);
+    if (occurrences.isEmpty) return null;
+    if (preferred != null) {
+      for (final occurrence in occurrences) {
+        if (occurrence.isAtSameMomentAs(preferred)) return occurrence;
+      }
+    }
+    for (final occurrence in occurrences) {
+      if (occurrence.year == now.year && occurrence.month == now.month && occurrence.day == now.day) {
+        return occurrence;
+      }
+    }
+    for (final occurrence in occurrences) {
+      if (!occurrence.isBefore(now)) return occurrence;
+    }
+    return occurrences.last;
+  }
+
+  String? get _resolvedCenterTitle {
+    final resolver = widget.centerTitleForId;
+    return resolver == null ? null : resolver(_task.centerId);
+  }
+
+  /// The detail screen presents the canonical TaskReminder collection.
+  /// A pre-migration singular date remains visible only until its legacy
+  /// record has been migrated; migrated records are never shown twice.
+  List<TaskReminder> get _detailReminders {
+    final reminders = List<TaskReminder>.of(_task.taskReminders);
+    final hasLegacyRecord = reminders.any((item) => item.isLegacyTaskReminder);
+    final legacyDate = _task.reminderDate;
+    if (_task.legacyTaskReminderMigrationVersion < 1 &&
+        legacyDate != null &&
+        !hasLegacyRecord) {
+      reminders.insert(
+        0,
+        TaskReminder(
+          id: 'legacy-task-reminder',
+          title: 'یادآور',
+          date: legacyDate,
+          sequence: 0,
+          isLegacyTaskReminder: true,
+        ),
+      );
+    }
+    return reminders;
+  }
 
   @override
   void initState() {
     super.initState();
     _task = widget.task;
+    _selectedOccurrence = _resolveSelectedOccurrence(widget.initialOccurrence);
   }
 
   String _date(DateTime value) => _formatter.format(value, usePersianDate: true);
@@ -94,7 +194,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (edit == null) return;
     final updated = await edit(_task);
     if (!mounted || updated == null) return;
-    setState(() => _task = updated);
+    setState(() {
+      _task = updated;
+      _selectedOccurrence = _resolveSelectedOccurrence(_selectedOccurrence);
+    });
   }
 
   Future<void> _openReport() async {
@@ -165,7 +268,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 4)],
-          Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800)),
+          Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -189,7 +292,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       children: [
         Icon(icon, size: 19, color: _brand),
         const SizedBox(width: 7),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -208,7 +311,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 child: Text(
                   _task.title,
                   key: const ValueKey('task-detail-title'),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.25),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25),
                 ),
               ),
               _badge(_statusLabel(), statusColor, icon: _task.completed ? Icons.check_circle_outline : Icons.track_changes_outlined),
@@ -216,10 +319,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ),
           if (_task.description.trim().isNotEmpty) ...[
             const SizedBox(height: 9),
-            Text(_task.description.trim(), key: const ValueKey('task-detail-description'), style: const TextStyle(color: Color(0xFF55566B), height: 1.55)),
+            ArvinExpandableText(
+              text: _task.description.trim(),
+              textKey: const ValueKey('task-detail-description'),
+              maxLines: 3,
+              style: const TextStyle(color: Color(0xFF55566B), height: 1.55),
+            ),
           ],
           const SizedBox(height: 12),
-          if (_task.category?.trim().isNotEmpty == true || _task.tags.isNotEmpty || widget.projectTitle?.trim().isNotEmpty == true) ...[
+          if (_task.category?.trim().isNotEmpty == true ||
+              _task.tags.isNotEmpty ||
+              widget.projectTitle?.trim().isNotEmpty == true ||
+              _resolvedCenterTitle?.trim().isNotEmpty == true) ...[
             TaxonomyIconRow(
               project: widget.projectTitle,
               category: _task.category,
@@ -234,6 +345,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             children: [
               if (_task.category?.trim().isNotEmpty == true)
                 _badge(_task.category!.trim(), ArvinColors.category, icon: Icons.folder_outlined),
+              if (_resolvedCenterTitle?.trim().isNotEmpty == true)
+                _badge(
+                  _resolvedCenterTitle!.trim(),
+                  ArvinColors.primary,
+                  icon: Icons.business_outlined,
+                ),
               if (_task.priority != TaskPriority.none)
                 _badge(
                   switch (_task.priority) {
@@ -261,7 +378,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
-              if (_task.reminderDate != null)
+              if (_detailReminders.isNotEmpty)
                 const Icon(Icons.notifications_none_outlined, size: 18, color: _muted),
             ],
           ),
@@ -270,34 +387,68 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
-  List<String> _normalizedChecklist() => _task.checklist.map((item) {
-        final value = item.trim();
-        if (value.startsWith('[x] ')) return value;
-        if (value.startsWith('[ ] ')) return value;
-        if (value.startsWith('[x]')) return '[x] ${value.substring(3).trim()}';
-        if (value.startsWith('[ ]')) return '[ ] ${value.substring(3).trim()}';
-        return '[ ] $value';
-      }).toList();
+  static String _uncheckedChecklistItem(String item) {
+    final value = item.trim();
+    final label = value.startsWith('[x]') || value.startsWith('[ ]')
+        ? value.substring(3).trim()
+        : value;
+    return '[ ] $label';
+  }
+
+  List<String> _normalizedChecklist() {
+    final occurrence = _selectedOccurrence;
+    final stored = occurrence == null
+        ? null
+        : _task.checklistOccurrences[occurrence.toIso8601String()];
+    final source = stored ??
+        (occurrence == null
+            ? _task.checklist
+            : _task.checklist.map(_uncheckedChecklistItem).toList());
+    return source.map((item) {
+      final value = item.trim();
+      if (value.startsWith('[x] ')) return value;
+      if (value.startsWith('[ ] ')) return value;
+      if (value.startsWith('[x]')) return '[x] ${value.substring(3).trim()}';
+      if (value.startsWith('[ ]')) return '[ ] ${value.substring(3).trim()}';
+      return '[ ] $value';
+    }).toList();
+  }
 
   Future<void> _toggleChecklistItem(int index) async {
-    final handler = widget.onChecklistChanged;
-    if (handler == null) return;
+    final occurrence = _selectedOccurrence;
     final next = _normalizedChecklist();
     final current = next[index];
     next[index] = current.startsWith('[x] ')
         ? '[ ] ${current.substring(4)}'
         : '[x] ${current.substring(4)}';
-    final updated = await handler(_task, next);
-    if (!mounted || updated == null) return;
-    setState(() => _task = updated);
+    final Task? updated;
+    if (occurrence != null) {
+      final handler = widget.onOccurrenceChecklistChanged;
+      if (handler == null) return;
+      updated = await handler(_task, occurrence, next);
+    } else {
+      if (_task.recurrence?.active == true) return;
+      final handler = widget.onChecklistChanged;
+      if (handler == null) return;
+      updated = await handler(_task, next);
+    }
+    final updatedTask = updated;
+    if (!mounted || updatedTask == null) return;
+    setState(() => _task = updatedTask);
   }
 
   Widget _checklistCard() {
     if (!_task.checklistEnabled || _task.checklist.isEmpty) {
       return const SizedBox.shrink();
     }
+    final occurrences = _availableChecklistOccurrences();
+    final recurring = _task.recurrence?.active == true;
+    final occurrence = _selectedOccurrence;
     final items = _normalizedChecklist();
     final completed = items.where((item) => item.startsWith('[x] ')).length;
+    final canEdit = recurring
+        ? occurrence != null && widget.onOccurrenceChecklistChanged != null
+        : widget.onChecklistChanged != null;
     return _card(
       key: const ValueKey('task-detail-checklist'),
       child: Column(
@@ -310,23 +461,53 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               Text(
                 '$completed/${items.length}',
                 key: const ValueKey('task-detail-checklist-progress'),
-                style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
+          if (recurring && occurrences.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Text('نوبت اجرا', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButton<DateTime>(
+                    key: const ValueKey('task-detail-occurrence-selector'),
+                    isExpanded: true,
+                    value: occurrence,
+                    items: occurrences.map((date) => DropdownMenuItem<DateTime>(
+                      key: ValueKey('task-detail-occurrence-option-${date.toIso8601String()}'),
+                      value: date,
+                      child: Text(_dateTime(date)),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedOccurrence = value);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (recurring && occurrences.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('برای این کار نوبت فعالی در برنامه وجود ندارد.'),
+            ),
           const SizedBox(height: 8),
           for (var index = 0; index < items.length; index++)
             Material(
               color: Colors.transparent,
               child: CheckboxListTile(
-              key: ValueKey('task-detail-checklist-item-$index'),
-              value: items[index].startsWith('[x] '),
-              onChanged: widget.onChecklistChanged == null
-                  ? null
-                  : (_) => _toggleChecklistItem(index),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
+                key: ValueKey('task-detail-checklist-item-$index'),
+                value: items[index].startsWith('[x] '),
+                onChanged: !canEdit
+                    ? null
+                    : (_) => _toggleChecklistItem(index),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
                 title: Text(items[index].substring(4)),
               ),
             ),
@@ -348,7 +529,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           else ...[
             Text(
               latest.note.trim().isEmpty ? 'پیگیری' : latest.note.trim(),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 5),
             Text(_dateTime(latest.dateTime), style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -429,7 +610,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               children: [
                 Text(
                   followUp.note.trim().isEmpty ? 'پیگیری' : followUp.note.trim(),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 3),
                 Text(_dateTime(followUp.dateTime), style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
@@ -555,17 +736,38 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               const SizedBox(height: 10),
               _timeline(history),
             ],
-            if (_task.reminderDate != null) ...[
+            if (_detailReminders.isNotEmpty) ...[
               const SizedBox(height: 10),
               _card(
-                key: const ValueKey('task-detail-reminder-date'),
-                child: Row(
+                key: const ValueKey('task-detail-reminders'),
+                child: Column(
                   children: [
-                    const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
-                    const SizedBox(width: 9),
-                    const Text('یادآور', style: TextStyle(color: _muted, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Text(_dateTime(_task.reminderDate!), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    for (var index = 0; index < _detailReminders.length; index++) ...[
+                      if (index > 0)
+                        const Divider(height: 18, color: ArvinColors.border),
+                      Row(
+                        key: ValueKey('task-detail-reminder-${_detailReminders[index].id}'),
+                        children: [
+                          const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              _detailReminders[index].title.trim().isEmpty
+                                  ? 'یادآور'
+                                  : _detailReminders[index].title.trim(),
+                              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _detailReminders[index].isAllDay
+                                ? _date(_detailReminders[index].date)
+                                : _dateTime(_detailReminders[index].date),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

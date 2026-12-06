@@ -2,7 +2,11 @@ import 'package:arvin/backup_background_runner.dart';
 import 'package:arvin/backup_service.dart';
 import 'package:arvin/backup_notification_service.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -119,6 +123,8 @@ void main() {
     expect(portableSettings['dailyContentPreferences'], isA<Map>());
     expect(service.writtenPayload?['calendarLinks'], isA<List>());
     expect(service.writtenPayload?['categories'], isA<List>());
+    expect(service.writtenPayload?['categoryRecords'], isA<List>());
+    expect(service.writtenPayload?['projectCategoryLinks'], isA<List>());
     expect(service.writtenPayload?['tags'], isA<List>());
     expect(notifications.successes, ['test-backup.json']);
   });
@@ -168,4 +174,44 @@ void main() {
     expect(notifications.failures, hasLength(1));
     expect(notifications.failures.single, contains('invalid stored tasks'));
   });
+  test('scheduled backup includes the stable Category identity and Project link',
+      () async {
+    final database = NativeDatabase.memory();
+    try {
+      final taskStore = TaskStore(executor: database);
+      final projectStore = ProjectStore(executor: database);
+      final relationStore = ProjectCategoryStore(executor: database);
+      await taskStore.createCategory('دسته زمان‌بندی‌شده');
+      final category = (await taskStore.loadCategoryOptions()).single;
+      await projectStore.save([
+        ProjectPlan(id: 'scheduled-project', title: 'پروژه زمان‌بندی‌شده'),
+      ]);
+      await relationStore.linkCategory('scheduled-project', category.id);
+      await BackupBackgroundRunner.saveConfiguration(
+        directoryUri: 'content://arvin/backups',
+        payload: <String, dynamic>{'tasks': <dynamic>[]},
+      );
+
+      final service = _FakeBackupService();
+      final runner = BackupBackgroundRunner(
+        backupService: service,
+        notificationSink: _FakeNotificationSink(),
+        taskStore: taskStore,
+        projectStore: projectStore,
+        projectCategoryStore: relationStore,
+      );
+      expect(await runner.run(), isTrue);
+      expect(
+        (service.writtenPayload?['categoryRecords'] as List).single['id'],
+        category.id,
+      );
+      expect(
+        (service.writtenPayload?['projectCategoryLinks'] as List).single,
+        {'projectId': 'scheduled-project', 'categoryId': category.id},
+      );
+    } finally {
+      await database.close();
+    }
+  });
+
 }

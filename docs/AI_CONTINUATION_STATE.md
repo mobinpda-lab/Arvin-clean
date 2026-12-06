@@ -51,3 +51,73 @@ Development should stay parallel, coordinated and fast, targeting useful verifie
 
 ## Progress baseline
 The last explicitly established v49 progress baseline was 33%. Recalculate only after real merged work is evaluated against the full Definition of Done; do not increase progress just because commits or PRs exist.
+
+## Live checkpoint — 2026-12-02 (Arvin continuation)
+
+- Repository: `mobinpda-lab/Arvin-clean`
+- Canonical branch: `recovery-02/main-based-integration`
+- PR: #3495 — OPEN / DRAFT / UNMERGED; Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Audited branch HEAD: `288cb4ca8d095c026c7dfcc286f0b125acfacf37` (docs-only registry commit; branch tip and PR head matched during audit).
+- Exact-SHA evidence at this HEAD (2026-12-02):
+  - Build run `46885720786`: Analyze, Debug APK and Release APK PASS; six test shards and trace JSONL evidence were still IN_PROGRESS at last poll; zero-dollar Android diagnostic IN_PROGRESS. Build NOT COMPLETE.
+  - Device Smoke run `46885720789`: Home, Quick Capture, SQL Persistence, SQL Migration, Backup/Restore and People PASS; Calendar and Reminder Window IN_PROGRESS. Device Smoke NOT COMPLETE.
+  - Follow-up File Persistence run `46885720806`: SUCCESS.
+  - COMMAND 20-E run `46885720648`: storage-persistence PASS, but complete-evidence aggregation FAILED with `EVIDENCE_COLLECTION_STATUS=INCOMPLETE` and `COMMAND_20E_OVERALL=NO-GO`. Do not report the aggregate as PASS.
+  - Owner-locked REV10 contract and Android Calendar Provider jobs PASS. These do not replace the pending gates above.
+- Most important product/data blockers:
+  1. Ordered, auditable historical SQLite migration v7→v20 with file-backed fixtures, complete legacy parity, rollback/retry and exact-SHA acceptance is NOT ACCEPTED.
+  2. Canonical entity/relationship persistence parity is incomplete; Project↔Category Store/API/UI is missing; Center relationships are not fully surfaced or backed up; Task Editor currently has a documented Center-ID preservation risk.
+  3. Independent portable Backup/Restore does not yet include the full Center catalog, Center↔Project and Project↔Category edges, and Migration Exceptions with corruption/interruption/destination-preservation acceptance.
+  4. COMMAND 20-E evidence aggregation is NO-GO on this SHA; Calendar and Reminder Window Device Smoke are pending.
+- Entity status from the current entity/relationship matrices: Task is the canonical core; Tags, People, Follow-up and Notebook are IMPLEMENTED at the recorded layer (not equivalent to whole-product acceptance); Center, Project, Category, Reminder, Calendar links, Reports and Migration Exceptions are PARTIAL; Templates / Template Tasks / Template Applications are NOT IMPLEMENTED. Center↔Project has storage and management UI but not full product/backup integration. Project↔Category has schema only, without accepted Store/API/UI/backup round-trip.
+- Two-phone synchronization: NOT IMPLEMENTED / NOT ACCEPTED as an end-to-end product capability. Existing code provides Task-only deterministic revision/merge planning and a provider-neutral remote snapshot + compare-and-swap transport interface/reference in-memory transport. It explicitly has no production network/provider, complete sync orchestrator, device pairing/trust, durable cross-entity change journal/retry queue, conflict-resolution UI, or verified two-physical-phone E2E. Cloud Backup/Dropbox is not live Sync.
+- The archived Local P2P specification recorded an owner suspension on 2026-11-10. The owner's explicit 2026-12-02 instruction to continue all work and investigate completion authorizes reopening the Sync audit/planning lane; it does not retroactively make the archived design active implementation or constitute acceptance. Resume by reconciling current REV10/local-first governance and the existing Task-only foundation; do not create a second model/store or claim Sync until bidirectional device tests pass.
+- Next execution order: finish exact-SHA Build/Device Smoke and diagnose COMMAND 20-E evidence incompleteness; then repair and prove historical migration + entity relationship parity; extend complete Backup/Restore; in parallel, produce an approved current Sync protocol and implementation plan based on the existing foundation, followed by two-device E2E.
+- Release remains NO-GO. No merge, release, deployment or production-user-database operation was performed in this checkpoint.
+
+## Live continuation refresh — 2026-12-02 (exact SHA d822ff0)
+
+This section supersedes the older run IDs and the older branch-head value above. It is an evidence refresh, not a claim that the product is complete.
+
+- Branch `recovery-02/main-based-integration` HEAD and PR #3495 head: `d822ff01c67d7a0dfd0525424e4905839b013502`.
+- Main remains `45e4202b03a434459e4c021a04efa7e8396359db`; PR #3495 remains OPEN / DRAFT / UNMERGED.
+- Exact-SHA checks on d822ff0 at last poll: 23 checks; Governance and Analyze SUCCESS; Follow-up file-backed persistence SUCCESS; remaining Build shards/APKs, trace JSONL, Device Smoke scenarios, storage-persistence and Calendar Provider still running or queued. No overall Build or Device Smoke PASS.
+- Run 46889597902 (Build): Analyze PASS; six test shards, Debug/Release APK builds and JSONL trace validation IN_PROGRESS. No failed job observed at last poll.
+- Run 46889597818 (Device Smoke): scenario preparation PASS; Home and Quick Capture emulator smoke IN_PROGRESS; SQL Migration, Backup/Restore, Reminder Window, People, SQL Persistence and Calendar queued. No Device Smoke PASS.
+- Run 46889597508 (COMMAND 20-E): Flutter Analyze, evidence parser unit tests and ProjectStore file-backed test PASS; real SharedPreferences write/stop/fresh-process-read still IN_PROGRESS. Aggregate acceptance not yet known.
+- Run 46889597928 (Calendar Provider): exact-SHA checkout and setup PASS; real Provider instrumentation/acceptance still IN_PROGRESS.
+- Run 46889597912 (Follow-up File Persistence): SUCCESS.
+- Important distinction: a successful orchestrator/factory run on Main SHA does not validate PR candidate d822ff0 and does not constitute product release.
+- The previous exact-SHA source matrices remain the current entity/relationship audit baseline (source audit SHA ac52f706a6b785a2b194a46bc97866d48c54b5e5); no new entity implementation was changed in this refresh. Entity and relation statuses remain as enumerated above; in particular Project↔Category is schema-only without accepted Store/API/UI/backup, Center↔Project is not portable-backup complete, and Task Editor has a Center-ID preservation risk.
+- Two-phone Sync remains NOT IMPLEMENTED / NOT ACCEPTED end-to-end. Existing Task-only revision/merge planning and provider-neutral CAS transport boundary are not a production multi-device sync service. No two-physical-phone bidirectional E2E evidence exists.
+- Current immediate execution is to let the exact-SHA CI lanes finish, inspect failing/incomplete job logs/artifacts, and only then patch the demonstrated root cause on a feature branch. Do not retry green jobs or mutate Main. Do not merge/release until all exact-SHA product/data gates pass.
+
+
+
+## Live entity and acceptance refresh — 2026-12-02 (latest observed CI)
+
+- Source entity audit remains anchored to `ac52f706a6b785a2b194a46bc97866d48c54b5e5`; no entity implementation commit is evidenced by the latest docs-only checkpoint. This refresh changes acceptance confidence, not source implementation claims.
+- Latest observed candidate workflow jobs (run set associated with parent candidate d822ff0; docs checkpoint c6da411 is docs-only and has no new product validation claimed): Build `46889597902`: Analyze SUCCESS, but 9 jobs CANCELLED (including Debug APK, five test shards and trace validation); therefore Build is NOT PASS. Device Smoke `46889597818`: preparation SUCCESS, 7 scenario jobs CANCELLED; therefore Device Smoke is NOT PASS and no cancelled scenario may be represented as product failure or pass. COMMAND 20-E `46889597508`: one job SUCCESS and `complete-evidence` FAILURE; aggregation/enforcement steps failed, therefore NO-GO. Calendar Provider `46889597928`: only setup/checkout job observed SUCCESS; no provider instrumentation acceptance is evidenced. Follow-up File Persistence `46889597912`: SUCCESS.
+- Entity implementation/acceptance classification remains: Task = canonical core, but whole-entity data/relationship and migration acceptance incomplete; Follow-up, Tags, People and Notebook = implemented at recorded layers, not whole-product complete; Center, Project, Category, Reminder, Calendar links, Reports and Migration Exceptions = partial / not accepted; Templates, Template Tasks and Template Applications = not implemented.
+- Relationship gates: Center↔Project has storage and management UI but is not portable-backup complete; Project↔Category is schema-only without accepted Store/API/UI/backup round-trip; Task Editor Center-ID preservation remains a risk; legacy Project membership and canonical Task Project assignment require lossless reconciliation. No relation is accepted COMPLETE.
+- Migration v7→v20 remains NOT ACCEPTED pending sequential historical fixtures, parity, rollback/retry and exact-candidate evidence. Portable Backup/Restore remains NOT ACCEPTED pending Center catalog and relationship edges, Migration Exceptions, corruption/interruption and destination-preservation acceptance.
+- Two-phone Sync remains NOT IMPLEMENTED / NOT ACCEPTED end-to-end. Existing Task-only revision/merge and provider-neutral CAS boundary are not production Sync; no pairing/trust, durable cross-entity journal/retry, conflict UI or two-physical-phone bidirectional E2E proof.
+- Release remains NO-GO. PR #3495 remains OPEN / DRAFT / UNMERGED; Main remains read-only at `45e4202b03a434459e4c021a04efa7e8396359db`. No merge/release/deployment or production database operation.
+- Next acceptance sequence: recover a non-cancelled exact-candidate Build/Device Smoke run; diagnose COMMAND 20-E evidence collector failure from its logs/artifacts; then close relationship/migration/backup gaps. Do not retry green lanes or mark cancelled jobs as failures.
+
+
+## Permanent UX requirement — UX-MORE-LESS-001 (2026-12-02)
+
+**DO NOT FORGET OR DROP THIS REQUIREMENT:** The Product Owner explicitly requires a consistent «بیشتر ↓ / کمتر ↑» expand/collapse behavior for long text throughout Arvin, including notes, task descriptions and other long explanations. This is a permanent OPEN product requirement, not a one-off request and not optional polish.
+
+- Canonical requirement: docs/project-continuity/REV10-MASTER-REQUIREMENT-LEDGER.md → UX-MORE-LESS-001.
+- Anti-forgetting execution rule: docs/project-continuity/MASTER_EXECUTION_REGISTRY.md → “Permanent continuation lock — UX-MORE-LESS-001”.
+- Reusable widget: lib/widgets/expandable_text.dart → ArvinExpandableText.
+- Initial integrations: Notebook preview, Task Detail description, Calendar item description.
+- Known pending surfaces: FollowUp Office note/result; Task Detail follow-up history/timeline; Report Center follow-up summaries; Calendar Daily Content; plus every other applicable truncation/ellipsis/long-content surface found by a full source audit.
+- Current implementation status: PARTIAL. Focused test source exists; exact-SHA passing evidence is NOT YET VERIFIED. Acceptance: NOT ACCEPTED.
+- Completion criteria: full surface inventory; reuse the one shared widget; short text has no control; long text expands and collapses; preserve original text/newlines; Persian RTL; independent state per card; narrow-screen and 200% text scaling; no overflow; focused widget/surface tests and device interaction; exact-SHA evidence recorded in the ledger.
+- Never close this requirement because the shared widget exists or one screen works. Never create a duplicate widget/requirement. Keep it on every continuation checkpoint until the ledger records evidence-backed acceptance.
+- Protected active CI runs may delay the next source commit; they do not cancel or erase this requirement.
+
+The latest permanent requirement registration is recorded on the canonical branch recovery-02/main-based-integration in commits 627704241654e2d97ae7ce5b79a2d2a472561874 and ed81d8436efc4c40a00b84b68da30bea5e5b9e9d. This is a documentation/continuity safeguard, not proof that all UI integrations are finished.

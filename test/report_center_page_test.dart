@@ -1,9 +1,69 @@
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/report_center_page.dart';
 import 'package:arvin/task_detail_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Future<void> _scrollReportSheetTargetIntoView(
+  WidgetTester tester,
+  Finder target,
+  int delta, {
+  bool fixedFooter = false,
+}) async {
+  final sheetList = find.byKey(const ValueKey('report-filter-sheet-list'));
+  expect(sheetList, findsOneWidget);
+  if (fixedFooter) {
+    // Apply/Clear live in the fixed sheet footer, outside the ListView.
+    expect(
+      target.hitTestable(),
+      findsOneWidget,
+      reason: 'Fixed Report Center sheet controls must remain hit-testable.',
+    );
+    return;
+  }
+  final sheetScrollable = find.descendant(
+    of: sheetList,
+    matching: find.byType(Scrollable),
+  );
+  expect(
+    sheetScrollable,
+    findsOneWidget,
+    reason: 'The Report Center filter ListView must own one unambiguous Scrollable.',
+  );
+  await tester.scrollUntilVisible(
+    target,
+    delta.toDouble(),
+    scrollable: sheetScrollable,
+  );
+  await tester.pumpAndSettle();
+  for (var attempt = 0; attempt < 8; attempt++) {
+    final viewportRect = tester.getRect(sheetList);
+    final targetRect = tester.getRect(target);
+    final topOverflow = viewportRect.top - targetRect.top;
+    final bottomOverflow = targetRect.bottom - viewportRect.bottom;
+    if (topOverflow <= 0 && bottomOverflow <= 0) break;
+    final required = bottomOverflow > 0
+        ? bottomOverflow + 24
+        : topOverflow + 24;
+    final step = required.clamp(24.0, delta.toDouble()).toDouble();
+    final offset = bottomOverflow > 0
+        ? Offset(0, -step)
+        : Offset(0, step);
+    await tester.drag(sheetScrollable, offset);
+    await tester.pumpAndSettle();
+  }
+  final viewportRect = tester.getRect(sheetList);
+  final targetRect = tester.getRect(target);
+  expect(
+    targetRect.top >= viewportRect.top && targetRect.bottom <= viewportRect.bottom,
+    isTrue,
+    reason: 'Report Center filter target must fit inside the sheet viewport before tap. '
+        'target=$targetRect viewport=$viewportRect',
+  );
+  expect(target.hitTestable(), findsOneWidget);
+}
 
 void main() {
   testWidgets('Report Center opens an Arvin bottom-sheet filter panel', (tester) async {
@@ -27,7 +87,12 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('report-filter-header'))).height, 64);
 
     final applyBeforeScroll = tester.getRect(find.byKey(const ValueKey('report-filter-apply')));
-    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    final sheetScrollable = find.descendant(
+      of: find.byKey(const ValueKey('report-filter-sheet-list')),
+      matching: find.byType(Scrollable),
+    );
+    expect(sheetScrollable, findsOneWidget);
+    await tester.drag(sheetScrollable, const Offset(0, -700));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('report-filter-apply')), findsOneWidget);
@@ -78,26 +143,14 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'امروز'));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('report-filter-section-دسته')),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 200);
       await tester.tap(find.byKey(const ValueKey('report-filter-section-دسته')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('report-filter-category-کار')),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-category-کار')), 200);
       await tester.tap(find.byKey(const ValueKey('report-filter-category-کار')));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('report-filter-apply')),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200, fixedFooter: true);
       await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
       await tester.pumpAndSettle();
 
@@ -155,28 +208,17 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-section-نوع')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.byKey(const ValueKey('report-filter-section-نوع')));
+    final typeSection = find.byKey(const ValueKey('report-filter-section-نوع'));
+    await _scrollReportSheetTargetIntoView(tester, typeSection, 200);
+    await tester.tap(typeSection);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('منتظر پاسخ'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.byKey(const ValueKey('report-filter-section-نوع')));
+    final waitingChip = find.text('منتظر پاسخ');
+    await _scrollReportSheetTargetIntoView(tester, waitingChip, 200);
+    await tester.tap(waitingChip);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('منتظر پاسخ'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-apply')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
+    final applyFilters = find.byKey(const ValueKey('report-filter-apply'));
+    await _scrollReportSheetTargetIntoView(tester, applyFilters, 200, fixedFooter: true);
+    await tester.tap(applyFilters);
     await tester.pumpAndSettle();
 
     expect(find.text('نتیجه: 2 پیگیری'), findsOneWidget);
@@ -187,25 +229,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-section-اشخاص')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-اشخاص')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-person-ana')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-person-ana')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-person-ana')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-apply')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200, fixedFooter: true);
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
@@ -244,18 +274,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-section-اشخاص')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-اشخاص')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')), 200);
 
     expect(find.text('شخص حذف‌شده'), findsOneWidget);
     expect(find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')), findsOneWidget);
@@ -299,16 +321,14 @@ void main() {
     final typeSection = find.byKey(
       const ValueKey('report-filter-section-نوع'),
     );
-    await tester.scrollUntilVisible(
-      typeSection,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await _scrollReportSheetTargetIntoView(tester, typeSection, 200);
     await tester.tap(typeSection);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('منتظر پاسخ'));
+    final waitingChip = find.text('منتظر پاسخ');
+    await _scrollReportSheetTargetIntoView(tester, waitingChip, 200);
+    expect(waitingChip.hitTestable(), findsOneWidget);
+    await tester.tap(waitingChip);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-apply')));
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
@@ -318,6 +338,89 @@ void main() {
     expect(find.byType(TaskDetailPage), findsOneWidget);
   });
 
+
+  testWidgets('Report Center filters by selected Centers and unassigned Tasks',
+      (tester) async {
+    final now = DateTime(2026, 11, 30, 10);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReportCenterPage(
+          now: now,
+          centers: [
+            domain.Center(
+              id: 'report-center-a',
+              name: 'مرکز الف',
+              createdAt: DateTime.utc(2026, 1, 1),
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+            domain.Center(
+              id: 'report-center-b',
+              name: 'مرکز ب',
+              createdAt: DateTime.utc(2026, 1, 1),
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+          ],
+          tasks: [
+            Task(
+              id: 'report-task-a',
+              title: 'کار مرکز الف',
+              centerId: 'report-center-a',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-b',
+              title: 'کار مرکز ب',
+              centerId: 'report-center-b',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-none',
+              title: 'کار بدون مرکز',
+              category: 'عملیاتی',
+            ),
+            Task(
+              id: 'report-task-other',
+              title: 'کار خارج از دسته',
+              centerId: 'report-center-a',
+              category: 'شخصی',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('report-center-filters')));
+    await tester.pumpAndSettle();
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-مرکز')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-section-مرکز')));
+    await tester.pumpAndSettle();
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-report-center-a')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-a')));
+    await tester.pumpAndSettle();
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-report-center-b')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-b')));
+    await tester.pumpAndSettle();
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-__report_no_center__')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-center-__report_no_center__')));
+    await tester.pumpAndSettle();
+
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-section-دسته')));
+    await tester.pumpAndSettle();
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-category-عملیاتی')), 160);
+    await tester.tap(find.byKey(const ValueKey('report-filter-category-عملیاتی')));
+    await tester.pumpAndSettle();
+
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 160, fixedFooter: true);
+    await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('کار مرکز الف'), findsOneWidget);
+    expect(find.text('کار مرکز ب'), findsOneWidget);
+    expect(find.text('کار بدون مرکز'), findsOneWidget);
+    expect(find.text('کار خارج از دسته'), findsNothing);
+    expect(find.byKey(const ValueKey('report-active-centers')), findsOneWidget);
+  });
 
 }
 

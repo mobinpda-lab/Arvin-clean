@@ -4,8 +4,16 @@ class ProjectPlan {
     required this.title,
     this.colorValue = 0xFF4A4CAB,
     this.isArchived = false,
-    Iterable<String> itemIds = const [],
-  }) : itemIds = List.unmodifiable(itemIds);
+    Iterable<String>? itemIds,
+    bool? itemIdsSpecified,
+    Iterable<String> centerIds = const <String>[],
+    Iterable<String> categoryIds = const <String>[],
+    Map<String, dynamic> legacyFields = const {},
+  })  : itemIds = List.unmodifiable(itemIds ?? const <String>[]),
+        itemIdsSpecified = itemIdsSpecified ?? itemIds != null,
+        centerIds = List.unmodifiable(centerIds),
+        categoryIds = List.unmodifiable(categoryIds),
+        legacyFields = Map.unmodifiable(Map<String, dynamic>.from(legacyFields));
 
   final String id;
   final String title;
@@ -26,6 +34,22 @@ class ProjectPlan {
   /// truth.
   final List<String> itemIds;
 
+  /// Whether the caller explicitly supplied Project membership. A missing
+  /// membership field means preserve existing SQL edges during partial upsert;
+  /// an explicit empty list means remove this Project's edges.
+  final bool itemIdsSpecified;
+
+  /// Read-only projection of canonical Center↔Project edges loaded from
+  /// center_projects. Relationship writes remain owned by CenterStore.
+  final List<String> centerIds;
+
+  /// Read-only projection of canonical Project↔Category edges loaded from
+  /// project_categories. Relationship writes remain owned by ProjectCategoryStore.
+  final List<String> categoryIds;
+
+  /// Unknown fields from older Project/backup envelopes survive round-trips.
+  final Map<String, dynamic> legacyFields;
+
   bool get hasItems => itemIds.isNotEmpty;
 
   /// Owner contract: a non-empty Project cannot be deleted.
@@ -36,6 +60,10 @@ class ProjectPlan {
     int? colorValue,
     bool? isArchived,
     Iterable<String>? itemIds,
+    bool? itemIdsSpecified,
+    Iterable<String>? centerIds,
+    Iterable<String>? categoryIds,
+    Map<String, dynamic>? legacyFields,
   }) {
     return ProjectPlan(
       id: id,
@@ -43,6 +71,10 @@ class ProjectPlan {
       colorValue: colorValue ?? this.colorValue,
       isArchived: isArchived ?? this.isArchived,
       itemIds: itemIds ?? this.itemIds,
+      itemIdsSpecified: itemIdsSpecified ?? (itemIds != null ? true : this.itemIdsSpecified),
+      centerIds: centerIds ?? this.centerIds,
+      categoryIds: categoryIds ?? this.categoryIds,
+      legacyFields: legacyFields ?? this.legacyFields,
     );
   }
 }
@@ -66,7 +98,7 @@ class ProjectDeleteBlocked implements Exception {
 
   @override
   String toString() =>
-      'ProjectDeleteBlocked: project $projectId still contains canonical items';
+      'ProjectDeleteBlocked: project $projectId still has dependent records or relationships';
 }
 
 /// Pure lifecycle operations for Arvin's first-class Project menu.

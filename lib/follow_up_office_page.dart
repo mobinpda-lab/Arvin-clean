@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/expandable_text.dart';
 
 import 'arvin_colors.dart';
 
@@ -16,10 +17,12 @@ class FollowUpOfficePage extends StatefulWidget {
     super.key,
     this.repository = const FollowUpRepository(),
     this.writeCoordinator,
+    this.onLoadComplete,
   });
 
   final FollowUpRepository repository;
   final FollowUpWriteCoordinator? writeCoordinator;
+  final VoidCallback? onLoadComplete;
 
   @override
   State<FollowUpOfficePage> createState() => _FollowUpOfficePageState();
@@ -77,6 +80,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
       _rows = rows;
       _loading = false;
     });
+    widget.onLoadComplete?.call();
   }
 
   Future<_TaskOption?> _selectTask() async {
@@ -303,7 +307,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
                              ),
                             if (row.note.trim().isNotEmpty) ...[
                               const SizedBox(height: 6),
-                              Text(row.note),
+                              ArvinExpandableText(text: row.note, maxLines: 3),
                             ],
                             if (resultLabel.isNotEmpty && !waiting) ...[
                               const SizedBox(height: 6),
