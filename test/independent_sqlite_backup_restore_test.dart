@@ -1309,7 +1309,12 @@ void main() {
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_b_close');
       await databaseB.close();
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=directory_delete');
-      await directory.delete(recursive: true);
+      await waitForRealAsync(
+        tester,
+        directory.delete(recursive: true),
+        timeout: const Duration(seconds: 30),
+        operation: 'Delete independent BackupPage SQLite temporary directory',
+      );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=cleanup_complete');
     }
   });
