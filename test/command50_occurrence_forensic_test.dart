@@ -72,10 +72,23 @@ Future<Map<String, Object?>> _installAndCapture(File file) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final root = Directory(Platform.environment['ARVIN_COMMAND50_DIR']!);
-  final baseFixture = File(Platform.environment['ARVIN_COMMAND50_BASE_FIXTURE']!);
-  final nullFixture = File(Platform.environment['ARVIN_COMMAND50_NULL_FIXTURE']!);
-  final unknownFixture = File(Platform.environment['ARVIN_COMMAND50_UNKNOWN_FIXTURE']!);
+  final command50Directory = Platform.environment['ARVIN_COMMAND50_DIR'];
+  final baseFixturePath = Platform.environment['ARVIN_COMMAND50_BASE_FIXTURE'];
+  final nullFixturePath = Platform.environment['ARVIN_COMMAND50_NULL_FIXTURE'];
+  final unknownFixturePath = Platform.environment['ARVIN_COMMAND50_UNKNOWN_FIXTURE'];
+  if ([command50Directory, baseFixturePath, nullFixturePath, unknownFixturePath]
+      .any((value) => value == null || value.isEmpty)) {
+    test(
+      'COMMAND 50-R requires its dedicated historical fixture workflow',
+      () {},
+      skip: 'The V7 Occurrence forensic matrix runs in its dedicated workflow.',
+    );
+    return;
+  }
+  final root = Directory(command50Directory!);
+  final baseFixture = File(baseFixturePath!);
+  final nullFixture = File(nullFixturePath!);
+  final unknownFixture = File(unknownFixturePath!);
 
   test('COMMAND 50-R: historical V19 Occurrence forensic matrix', () async {
     expect(G1DriftSchema.version, 19);

@@ -197,13 +197,16 @@ void main() {
         cardTile,
         320,
         scrollable: calendarScrollable,
+        alignment: 0.5,
       );
-      // The selected-day list shares the screen with the fixed primary
-      // navigation. A partially visible first card can still have its center
-      // underneath the navigation hit target; move the list content fully
-      // into the tappable viewport before exercising the real card tap.
-      await tester.drag(calendarScrollable, const Offset(0, -96));
       await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(cardTile, findsOneWidget);
+      debugPrint(
+        'CALENDAR_WIDGET_GEOMETRY: card=${tester.getRect(card)} '
+        'tile=${tester.getRect(cardTile)} list=${tester.getRect(calendarList)} '
+        'scrollable=${tester.getRect(calendarScrollable)}',
+      );
       expect(cardTile.hitTestable(), findsOneWidget);
       debugPrint(
         'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '

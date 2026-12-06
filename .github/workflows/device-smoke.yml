@@ -2,7 +2,7 @@ name: Arvin Device Smoke
 
 on:
   push:
-    branches: [main, master, recovery-02/main-based-integration]
+    branches: [main, recovery-02/main-based-integration]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -83,7 +83,8 @@ jobs:
             const expectedRepo = owner + '/' + repo;
             if (context.eventName === 'pull_request') {
               const pr = context.payload.pull_request;
-              if (pr.base.ref !== 'main' ||
+              if (pr.number !== 3495 ||
+                  pr.base.ref !== 'main' ||
                   pr.head.ref !== 'recovery-02/main-based-integration' ||
                   !pr.head.repo ||
                   pr.head.repo.full_name !== expectedRepo) {
@@ -93,7 +94,6 @@ jobs:
             } else if (context.eventName === 'push') {
               const allowed = [
                 'refs/heads/main',
-                'refs/heads/master',
                 'refs/heads/recovery-02/main-based-integration'
               ];
               if (!allowed.includes(context.ref)) {

@@ -69,8 +69,19 @@ Future<void> assertHealthy(QueryExecutor executor) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final root = Directory(Platform.environment['ARVIN_COMMAND49_DIR']!);
-  final sourcePath = Platform.environment['ARVIN_V7_AUGMENTED_FIXTURE']!;
+  final command49Directory = Platform.environment['ARVIN_COMMAND49_DIR'];
+  final augmentedFixture = Platform.environment['ARVIN_V7_AUGMENTED_FIXTURE'];
+  if (command49Directory == null || command49Directory.isEmpty ||
+      augmentedFixture == null || augmentedFixture.isEmpty) {
+    test(
+      'COMMAND 49-R requires its dedicated historical fixture workflow',
+      () {},
+      skip: 'The V7-to-V19 physical migration harness runs in its dedicated workflow.',
+    );
+    return;
+  }
+  final root = Directory(command49Directory);
+  final sourcePath = augmentedFixture;
 
   test('COMMAND 49-R: retry, rollback, restore, occurrence and TaskStore readback', () async {
     expect(G1DriftSchema.version, 19);
