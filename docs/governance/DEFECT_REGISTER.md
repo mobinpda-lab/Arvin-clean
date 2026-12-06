@@ -61,3 +61,10 @@
 - **#3384 / envelope migration:** هنوز بررسی فایل‌به‌فایل و Unique Commit کامل نشده؛ در قرنطینه باقی می‌ماند.
 
 این نمونه‌ممیزی به معنی بسته‌شدن PRها نیست. PRها و شاخه‌ها تا پایان بررسی همه کامیت‌ها حفظ می‌شوند؛ هیچ حذف یا بستن گروهی انجام نشده است.
+
+
+## Branch inventory — live GitHub count 2026-12-06
+- GitHub REST Branches API was paged through all results: **1,486 branch refs** were returned (pages 1–14: 100 each; page 15: 86; page 16 empty).
+- Exactly two refs are the protected product line endpoints: `main` and the sole Canonical Development branch `recovery-02/main-based-integration`. The remaining **1,484 branch refs are non-canonical** and must not be used as active development routes.
+- The 144 open PRs contain 144 distinct head branch names (including #3495). Thus the open-PR inventory does not account for all branch refs; most refs have no open PR head in this snapshot and require classification against closed/merged PRs, unique commits, tags, release artifacts and provenance.
+- This is an inventory count, not authorization to delete. Do not delete 1,484 refs in bulk. Preserve all history and artifacts; audit in batches, identify branch owner/PR/unique commits, recover useful changes into the canonical branch, then close obsolete PRs and delete branches only when safe.
