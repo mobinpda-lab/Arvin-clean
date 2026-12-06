@@ -583,12 +583,12 @@ void main() {
       // This is a plain Flutter test, not a WidgetTest. Always attempt both
       // executor closes and directory cleanup, even if an earlier close fails.
       try {
-      await databaseA.close();
+        await databaseA.close();
       } finally {
         try {
           await databaseB.close();
         } finally {
-      await directory.delete(recursive: true);
+          await directory.delete(recursive: true);
         }
       }
     }
