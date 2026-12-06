@@ -36,7 +36,6 @@ Future<void> _scrollReportSheetTargetIntoView(
     target,
     delta.toDouble(),
     scrollable: sheetScrollable,
-    alignment: 0.5,
   );
   await tester.pumpAndSettle();
   for (var attempt = 0; attempt < 8; attempt++) {
