@@ -1304,9 +1304,9 @@ void main() {
         unorderedEquals(['restore-local-reminder', 'restore-source-reminder']),
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_b_exists');
-      expect(await fileB.exists(), isTrue);
+      expect(fileB.existsSync(), isTrue);
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
-      expect(await fileA.exists(), isTrue);
+      expect(fileA.existsSync(), isTrue);
     } finally {
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
       await databaseA.close();
