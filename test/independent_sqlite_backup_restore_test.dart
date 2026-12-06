@@ -871,7 +871,7 @@ void main() {
       await tester.pump();
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_dialog_pump');
       await _pumpStableFrames(tester);
-      print('ARVIN_BACKUP_RESTORE_TEST=before_completion_wait stages=${pipelineStages.join('|')}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=before_completion_wait stages=${pipelineStages.join('|')}');
       await waitForRealAsync(
         tester,
         completion.future,
