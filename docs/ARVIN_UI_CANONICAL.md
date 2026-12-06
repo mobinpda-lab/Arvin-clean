@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [governance/ARCHITECTURE.md](governance/ARCHITECTURE.md) است. در هر تعارض، Control Plane جدید اولویت دارد. قراردادهای قدیمی UI فقط شواهد پشتیبان‌اند؛ پنج فیلتر و Primary Blue جدید اولویت دارند.
+
+---
+
 # Arvin Canonical UI Reference
 
 ## Canonical ontology — owner decision 2026-10-10
