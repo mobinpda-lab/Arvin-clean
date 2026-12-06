@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [../governance/DEFECT_REGISTER.md](../governance/DEFECT_REGISTER.md) است. در هر تعارض، Control Plane جدید اولویت دارد. این گزارش تاریخی است و نباید Tracker اجرایی موازی تلقی شود.
+
+---
+
 # Arvin Master Execution Registry — Anti-Forgetting / One-Path Index
 
 **Registry ID:** `ARVIN-REGISTRY-001`  
