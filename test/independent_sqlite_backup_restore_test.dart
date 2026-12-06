@@ -855,15 +855,31 @@ void main() {
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=restore_button_tapped');
       await _pumpStableFrames(tester);
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=restore_frames_pumped');
-      expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
-      expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
-      expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
+      final plaintextWarning = find.byKey(const Key('restore_plaintext_warning'));
+      final plaintextLabel = find.textContaining('Plaintext (متنِ بدون رمزگذاری)');
       final confirmRestore = find.byKey(const Key('restore_confirm_apply'));
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_found count=${confirmRestore.evaluate().length}');
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=${confirmRestore.hitTestable().evaluate().length}');
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=before_ensure_visible');
-      await tester.ensureVisible(confirmRestore);
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_ensure_visible rect=${tester.getRect(confirmRestore)} hit_testable=${confirmRestore.hitTestable().evaluate().length}');
+      final warningCount = plaintextWarning.evaluate().length;
+      final plaintextLabelCount = plaintextLabel.evaluate().length;
+      final confirmCount = confirmRestore.evaluate().length;
+      print('ARVIN_BACKUP_RESTORE_TEST=confirmation_elements warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
+      if (warningCount != 1 || plaintextLabelCount != 1 || confirmCount != 1) {
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+        if (navigator.canPop()) {
+          navigator.pop(false);
+          await _pumpStableFrames(tester);
+        }
+        fail('Restore confirmation dialog did not render expected elements: warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
+      }
+      final confirmHitTestableCount = confirmRestore.hitTestable().evaluate().length;
+      print('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=${tester.getRect(confirmRestore)}');
+      if (confirmHitTestableCount != 1) {
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+        if (navigator.canPop()) {
+          navigator.pop(false);
+          await _pumpStableFrames(tester);
+        }
+        fail('Restore confirmation button is not hit-testable.');
+      }
       await tester.tap(confirmRestore);
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_confirm_tap');
       // Let the dialog route complete and resume the restore Future before

@@ -89,6 +89,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'ذخیره'));
       await _pumpStableFrames(tester);
 
+      final persistedRename = (await pumpStorage(store.loadCategoryOptions)).single;
+      expect(persistedRename.id, category.id);
+      expect(persistedRename.name, 'دسته ویرایش‌شده');
+      await _pumpStableFrames(tester);
       await _pumpUntilFinder(tester, find.text('دسته ویرایش‌شده'));
       final renamedRow = find.byKey(ValueKey('category-row-${category.id}'));
       final renamedMenu = find.byKey(ValueKey('category-actions-${category.id}'));

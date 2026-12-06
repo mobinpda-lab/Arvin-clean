@@ -6,24 +6,57 @@ import 'package:arvin/task_detail_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> _scrollToNearestScrollable(
+Future<void> _scrollReportSheetTargetIntoView(
   WidgetTester tester,
   Finder target,
   int delta,
 ) async {
-  // Always scroll the ListView owned by the Report Center Bottom Sheet.
-  // Nested page/dialog scrollables must not receive these gestures.
   final sheetList = find.byKey(const ValueKey('report-filter-sheet-list'));
+  expect(sheetList, findsOneWidget);
+  final targetInList = find.descendant(of: sheetList, matching: target);
+  if (targetInList.evaluate().isEmpty) {
+    // Apply/Clear live in the fixed sheet footer, outside the ListView.
+    expect(
+      target.hitTestable(),
+      findsOneWidget,
+      reason: 'Fixed Report Center sheet controls must remain hit-testable.',
+    );
+    return;
+  }
   final sheetScrollable = find.descendant(
     of: sheetList,
     matching: find.byType(Scrollable),
   );
-  final scrollable = sheetScrollable.first;
-  await tester.scrollUntilVisible(
-    target,
-    delta.toDouble(),
-    scrollable: scrollable,
+  expect(
+    sheetScrollable,
+    findsOneWidget,
+    reason: 'The Report Center filter ListView must own one unambiguous Scrollable.',
   );
+  for (var attempt = 0; attempt < 30; attempt++) {
+    final viewportRect = tester.getRect(sheetList);
+    final targetRect = tester.getRect(target);
+    final topOverflow = viewportRect.top - targetRect.top;
+    final bottomOverflow = targetRect.bottom - viewportRect.bottom;
+    if (topOverflow <= 0 && bottomOverflow <= 0) break;
+    final required = bottomOverflow > 0
+        ? bottomOverflow + 24
+        : topOverflow + 24;
+    final step = required.clamp(24.0, delta.toDouble()).toDouble();
+    final offset = bottomOverflow > 0
+        ? Offset(0, -step)
+        : Offset(0, step);
+    await tester.drag(sheetScrollable, offset);
+    await tester.pumpAndSettle();
+  }
+  final viewportRect = tester.getRect(sheetList);
+  final targetRect = tester.getRect(target);
+  expect(
+    targetRect.top >= viewportRect.top && targetRect.bottom <= viewportRect.bottom,
+    isTrue,
+    reason: 'Report Center filter target must fit inside the sheet viewport before tap. '
+        'target=$targetRect viewport=$viewportRect',
+  );
+  expect(target.hitTestable(), findsOneWidget);
 }
 
 void main() {
@@ -48,7 +81,12 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('report-filter-header'))).height, 64);
 
     final applyBeforeScroll = tester.getRect(find.byKey(const ValueKey('report-filter-apply')));
-    await tester.drag(find.descendant(of: find.byKey(const ValueKey('report-filter-sheet-list')), matching: find.byType(Scrollable)).first, const Offset(0, -700));
+    final sheetScrollable = find.descendant(
+      of: find.byKey(const ValueKey('report-filter-sheet-list')),
+      matching: find.byType(Scrollable),
+    );
+    expect(sheetScrollable, findsOneWidget);
+    await tester.drag(sheetScrollable, const Offset(0, -700));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('report-filter-apply')), findsOneWidget);
@@ -99,14 +137,14 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'امروز'));
       await tester.pumpAndSettle();
 
-      await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 200);
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 200);
       await tester.tap(find.byKey(const ValueKey('report-filter-section-دسته')));
       await tester.pumpAndSettle();
-      await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-category-کار')), 200);
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-category-کار')), 200);
       await tester.tap(find.byKey(const ValueKey('report-filter-category-کار')));
       await tester.pumpAndSettle();
 
-      await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
       await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
       await tester.pumpAndSettle();
 
@@ -165,18 +203,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
     final typeSection = find.byKey(const ValueKey('report-filter-section-نوع'));
-    await _scrollToNearestScrollable(tester, typeSection, 200);
-    await tester.ensureVisible(typeSection);
+    await _scrollReportSheetTargetIntoView(tester, typeSection, 200);
     await tester.tap(typeSection);
     await tester.pumpAndSettle();
     final waitingChip = find.text('منتظر پاسخ');
-    await _scrollToNearestScrollable(tester, waitingChip, 200);
-    await tester.ensureVisible(waitingChip);
+    await _scrollReportSheetTargetIntoView(tester, waitingChip, 200);
     await tester.tap(waitingChip);
     await tester.pumpAndSettle();
     final applyFilters = find.byKey(const ValueKey('report-filter-apply'));
-    await _scrollToNearestScrollable(tester, applyFilters, 200);
-    await tester.ensureVisible(applyFilters);
+    await _scrollReportSheetTargetIntoView(tester, applyFilters, 200);
     await tester.tap(applyFilters);
     await tester.pumpAndSettle();
 
@@ -188,13 +223,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-اشخاص')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-person-ana')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-person-ana')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-person-ana')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
@@ -233,10 +268,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-اشخاص')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-اشخاص')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')), 200);
 
     expect(find.text('شخص حذف‌شده'), findsOneWidget);
     expect(find.byKey(const ValueKey('report-filter-person-person-deleted-stable-id')), findsOneWidget);
@@ -280,16 +315,14 @@ void main() {
     final typeSection = find.byKey(
       const ValueKey('report-filter-section-نوع'),
     );
-    await _scrollToNearestScrollable(tester, typeSection, 200);
+    await _scrollReportSheetTargetIntoView(tester, typeSection, 200);
     await tester.tap(typeSection);
     await tester.pumpAndSettle();
     final waitingChip = find.text('منتظر پاسخ');
-    await _scrollToNearestScrollable(tester, waitingChip, 200);
-    await tester.ensureVisible(waitingChip);
+    await _scrollReportSheetTargetIntoView(tester, waitingChip, 200);
     expect(waitingChip.hitTestable(), findsOneWidget);
     await tester.tap(waitingChip);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('report-filter-apply')));
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
@@ -352,27 +385,27 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('report-center-filters')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-section-مرکز')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-مرکز')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-مرکز')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-center-report-center-a')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-report-center-a')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-a')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-center-report-center-b')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-report-center-b')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-center-report-center-b')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-center-__report_no_center__')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-center-__report_no_center__')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-center-__report_no_center__')));
     await tester.pumpAndSettle();
 
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-section-دسته')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-section-دسته')));
     await tester.pumpAndSettle();
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-category-عملیاتی')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-category-عملیاتی')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-category-عملیاتی')));
     await tester.pumpAndSettle();
 
-    await _scrollToNearestScrollable(tester, find.byKey(const ValueKey('report-filter-apply')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 160);
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 

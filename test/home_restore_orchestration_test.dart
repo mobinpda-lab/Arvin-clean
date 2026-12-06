@@ -117,6 +117,7 @@ void main() {
       final settingsBefore = await storage(settingsService.load(), 'Read initial settings');
       final scheduleBefore = await storage(BackupSchedule.load(), 'Read initial backup schedule');
       final restoreFailureReached = Completer<void>();
+      final rollbackCompleted = Completer<void>();
       final emergencyBackupWritten = Completer<void>();
       final rollbackEvidence =
           <String, Map<String, List<Map<String, Object?>>>>{};
@@ -192,6 +193,9 @@ void main() {
                     ),
                   };
                 });
+                if (stage == 'rollback:reload' && !rollbackCompleted.isCompleted) {
+                  rollbackCompleted.complete();
+                }
               }
             },
           ),
@@ -224,7 +228,12 @@ void main() {
         timeout: const Duration(seconds: 30),
         operation: 'Reach injected late restore failure',
       );
-      await storage(taskStore.load(), 'Wait for rollback to finish');
+      await waitForRealAsync(
+        tester,
+        rollbackCompleted.future,
+        timeout: const Duration(seconds: 30),
+        operation: 'Wait for Home restore rollback completion',
+      );
       await _pumpStableFrames(tester);
 
       expect(backupService.readCount, 1);
