@@ -80,13 +80,14 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const expectedRepo = owner + '/' + repo;
             if (context.eventName === 'pull_request') {
               const pr = context.payload.pull_request;
               if (pr.base.ref !== 'main' ||
                   pr.head.ref !== 'recovery-02/main-based-integration' ||
                   !pr.head.repo ||
-                  pr.head.repo.full_name !== \`${owner}/${repo}\`) {
-                core.setFailed(\`UNAUTHORIZED_CANONICAL_PATH base=\${pr.base.ref} head=\${pr.head.ref}\`);
+                  pr.head.repo.full_name !== expectedRepo) {
+                core.setFailed('UNAUTHORIZED_CANONICAL_PATH base=' + pr.base.ref + ' head=' + pr.head.ref);
                 return;
               }
             } else if (context.eventName === 'push') {
@@ -96,11 +97,12 @@ jobs:
                 'refs/heads/recovery-02/main-based-integration'
               ];
               if (!allowed.includes(context.ref)) {
-                core.setFailed(\`UNAUTHORIZED_PUSH_REF=\${context.ref}\`);
+                core.setFailed('UNAUTHORIZED_PUSH_REF=' + context.ref);
                 return;
               }
             } else if (context.eventName === 'workflow_dispatch') {
-              const targetSha = context.payload.inputs?.target_sha || '';
+              const inputs = context.payload.inputs || {};
+              const targetSha = inputs.target_sha || '';
               if (!targetSha) {
                 core.setFailed('WORKFLOW_DISPATCH_REQUIRES_CANONICAL_TARGET_SHA');
                 return;
@@ -115,9 +117,9 @@ jobs:
                   pr.base.ref !== 'main' ||
                   pr.head.ref !== 'recovery-02/main-based-integration' ||
                   !pr.head.repo ||
-                  pr.head.repo.full_name !== \`${owner}/${repo}\` ||
+                  pr.head.repo.full_name !== expectedRepo ||
                   pr.head.sha !== targetSha) {
-                core.setFailed(\`UNAUTHORIZED_DISPATCH_TARGET=\${targetSha}\`);
+                core.setFailed('UNAUTHORIZED_DISPATCH_TARGET=' + targetSha);
                 return;
               }
             }
