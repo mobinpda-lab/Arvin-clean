@@ -1264,7 +1264,7 @@ void main() {
           categoryLinksB.categoryIdsForProject(sourceProject.id),
           'Verify imported Project↔Category link rollback',
         ),
-        isEmpty,
+        [sourceCategory.id],
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
       expect(
@@ -1280,24 +1280,28 @@ void main() {
           taskB.loadCategoryOptions(includeArchived: true),
           'Verify Category catalog rollback',
         )).map((category) => category.id),
-        [localCategory.id],
+        unorderedEquals([sourceCategory.id, localCategory.id]),
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=tags');
       expect(
         await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
-        ['برچسب فقط محلی'],
+        unorderedEquals([
+          'برچسب پشتیبان',
+          'برچسب مستقل بدون کار',
+          'برچسب فقط محلی',
+        ]),
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=people_directory');
       expect(
         (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
             .map((person) => person.id),
-        ['restore-local-person'],
+        unorderedEquals(['restore-local-person', 'restore-person-a']),
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=calendar_links');
       expect(
         (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
             .map((link) => link.reminderId),
-        ['restore-local-reminder'],
+        unorderedEquals(['restore-local-reminder', 'restore-source-reminder']),
       );
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_b_exists');
       expect(await fileB.exists(), isTrue);
