@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [../governance/DEFECT_REGISTER.md](../governance/DEFECT_REGISTER.md) است. در هر تعارض، Control Plane جدید اولویت دارد. این Snapshot دفتر عیب فعال نیست.
+
+---
+
 # REV10 — LIVE CONSOLIDATION BLOCKERS
 **Checkpoint:** 2026-11-17  
 **Canonical PR:** #3495 / `recovery-02/main-based-integration`  
