@@ -14,6 +14,17 @@ Future<void> _pumpStableFrames(WidgetTester tester) async {
   }
 }
 
+Future<void> _pumpUntilFinder(
+  WidgetTester tester,
+  Finder finder, {
+  int maxFrames = 40,
+}) async {
+  for (var frame = 0; frame < maxFrames && finder.evaluate().isEmpty; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(finder, findsOneWidget);
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -78,11 +89,23 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'ذخیره'));
       await _pumpStableFrames(tester);
 
+      await _pumpUntilFinder(tester, find.text('دسته ویرایش‌شده'));
+      final renamedRow = find.byKey(ValueKey('category-row-${category.id}'));
+      final renamedMenu = find.byKey(ValueKey('category-actions-${category.id}'));
+      await _pumpUntilFinder(tester, renamedRow);
+      await _pumpUntilFinder(tester, renamedMenu);
+      final renamedCategory = (await pumpStorage(store.loadCategoryOptions)).single;
+      expect(renamedCategory.id, category.id);
+      expect(
+        tester.widget<ListTile>(renamedRow).key,
+        ValueKey('category-row-${category.id}'),
+      );
+
       final renamedTask = (await pumpStorage(store.load)).single;
       expect(renamedTask.categoryId, category.id);
       expect(renamedTask.category, 'دسته ویرایش‌شده');
 
-      await tester.tap(find.byKey(ValueKey('category-actions-${category.id}')));
+      await tester.tap(renamedMenu);
       await _pumpStableFrames(tester);
       await tester.tap(find.text('بایگانی'));
       await _pumpStableFrames(tester);

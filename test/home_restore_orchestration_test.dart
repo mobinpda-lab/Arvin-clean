@@ -118,6 +118,8 @@ void main() {
       final scheduleBefore = await storage(BackupSchedule.load(), 'Read initial backup schedule');
       final restoreFailureReached = Completer<void>();
       final emergencyBackupWritten = Completer<void>();
+      final rollbackEvidence =
+          <String, Map<String, List<Map<String, Object?>>>>{};
       final backupService = _HomeRestoreBackupService(<String, dynamic>{
         'type': ArvinBackupService.backupType,
         'formatVersion': ArvinBackupService.backupFormatVersion,
@@ -171,6 +173,26 @@ void main() {
                 }
                 throw StateError('injected after catalogs');
               }
+              if (stage.startsWith('rollback:')) {
+                rollbackEvidence[stage] =
+                    await TaskStorageLock.synchronized(() async {
+                  final executor = TaskStore.sharedTestExecutor;
+                  return <String, List<Map<String, Object?>>>{
+                    'categories': await executor.runSelect(
+                      'SELECT id, name, legacy_name, is_archived FROM categories ORDER BY id',
+                      const [],
+                    ),
+                    'legacyCategories': await executor.runSelect(
+                      'SELECT name FROM taxonomy_categories ORDER BY name',
+                      const [],
+                    ),
+                    'tasks': await executor.runSelect(
+                      'SELECT id, category, category_id FROM tasks ORDER BY id',
+                      const [],
+                    ),
+                  };
+                });
+              }
             },
           ),
         ),
@@ -210,6 +232,26 @@ void main() {
       expect((await storage(taskStore.load(), 'Verify Task rollback')).map((task) => task.id), ['local-task']);
       expect(await storage(taskStore.loadCategories(), 'Verify local Category'), contains('دسته محلی'));
       expect(await storage(taskStore.loadCategories(), 'Verify removed restored Category'), isNot(contains('دسته بازیابی‌شده')));
+      expect(
+        rollbackEvidence.keys,
+        containsAll(<String>[
+          'rollback:category-records',
+          'rollback:legacy-category-cleanup',
+          'rollback:reload',
+        ]),
+      );
+      for (final stage in <String>[
+        'rollback:category-records',
+        'rollback:legacy-category-cleanup',
+        'rollback:reload',
+      ]) {
+        final rows = rollbackEvidence[stage]!['categories']!;
+        expect(
+          rows.map((row) => row['name']).toList(),
+          <String>['دسته محلی'],
+          reason: 'Direct SQLite Category rows after $stage must equal the pre-restore snapshot.',
+        );
+      }
       expect(await storage(taskStore.loadTags(), 'Verify local Tag'), contains('برچسب محلی'));
       expect(await storage(taskStore.loadTags(), 'Verify removed restored Tag'), isNot(contains('برچسب بازیابی‌شده')));
       expect(

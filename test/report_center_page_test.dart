@@ -283,7 +283,11 @@ void main() {
     await _scrollToNearestScrollable(tester, typeSection, 200);
     await tester.tap(typeSection);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('منتظر پاسخ'));
+    final waitingChip = find.text('منتظر پاسخ');
+    await _scrollToNearestScrollable(tester, waitingChip, 200);
+    await tester.ensureVisible(waitingChip);
+    expect(waitingChip.hitTestable(), findsOneWidget);
+    await tester.tap(waitingChip);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('report-filter-apply')));
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));

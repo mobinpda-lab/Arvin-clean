@@ -2430,6 +2430,7 @@ class _HomePageState extends State<HomePage> {
                   ]),
             ],
           );
+          await widget.restoreStageHook?.call('rollback:category-records');
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
           final oldSchedule = previousSettings!['backupSchedule'];
@@ -2456,10 +2457,12 @@ class _HomePageState extends State<HomePage> {
               await taskStore.deleteTagCatalog(tag);
             }
           }
+          await widget.restoreStageHook?.call('rollback:legacy-category-cleanup');
           await taskStore.savePeopleDirectory(previousPeople ?? const <PersonReference>[]);
           final appliedSettings = await appSettingsService.load();
           if (mounted) widget.onSettingsChanged?.call(appliedSettings);
           await _load();
+          await widget.restoreStageHook?.call('rollback:reload');
         },
       );
       await _load();

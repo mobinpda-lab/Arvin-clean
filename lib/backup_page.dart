@@ -437,6 +437,7 @@ class _BackupPageState extends State<BackupPage> {
         passphrase: passphrase,
       );
       if (candidate == null) return;
+      await widget.restoreStageHook?.call('pipeline:candidate-decoded');
       if (candidate.settings != null) {
         settingsService.decodePortableJson(candidate.settings!);
         final rawSchedule = candidate.settings!['backupSchedule'];
@@ -459,13 +460,16 @@ class _BackupPageState extends State<BackupPage> {
         }
       }
       if (!mounted) return;
+      await widget.restoreStageHook?.call('pipeline:confirmation-start');
       final confirmed = await _confirmRestore(
         candidate.tasks.length,
         hasSettings: candidate.settings != null,
         hasCalendarLinks: candidate.calendarLinks != null,
         isPlaintext: passphrase == null,
       );
+      await widget.restoreStageHook?.call('pipeline:confirmation-returned');
       if (!confirmed || !mounted) return;
+      await widget.restoreStageHook?.call('pipeline:snapshot-start');
       // Snapshot every store this restore flow can mutate before the first write.
       final tasksBeforeRestore = (await widget.loadTasks())
           .map((value) => Map<String, dynamic>.from(value))
@@ -482,6 +486,7 @@ class _BackupPageState extends State<BackupPage> {
       previousTags = await _taskStore.loadTags();
       previousPeople = await _taskStore.loadPeopleDirectory();
       previousSettings = await _portableBackupSettings();
+      await widget.restoreStageHook?.call('pipeline:snapshot-complete');
       final currentTasks = tasksBeforeRestore
           .map((value) => Task.fromJson(value))
           .toList(growable: false);
@@ -530,6 +535,7 @@ class _BackupPageState extends State<BackupPage> {
               backup: candidate.people ?? const <PersonReference>[],
             )
           : previousPeople;
+      await widget.restoreStageHook?.call('pipeline:apply-start');
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {

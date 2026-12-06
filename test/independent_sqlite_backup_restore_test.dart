@@ -809,6 +809,7 @@ void main() {
 
       var failAfterPeopleDirectory = false;
       var completion = Completer<void>();
+      final pipelineStages = <String>[];
       final directoryLoaded = Completer<void>();
       await tester.pumpWidget(
         MaterialApp(
@@ -829,6 +830,7 @@ void main() {
               values.map((value) => Task.fromJson(value)).toList(growable: false),
             ),
             restoreStageHook: (stage) async {
+              pipelineStages.add(stage);
               if (failAfterPeopleDirectory && stage == 'people-directory') {
                 failAfterPeopleDirectory = false;
                 throw StateError('injected failure after every production restore mutation');
@@ -856,6 +858,10 @@ void main() {
       final confirmRestore = find.byKey(const Key('restore_confirm_apply'));
       await tester.ensureVisible(confirmRestore);
       await tester.tap(confirmRestore);
+      // Let the dialog route complete and resume the restore Future before
+      // waiting on the production pipeline's completion callback.
+      await tester.pump();
+      await _pumpStableFrames(tester);
       await waitForRealAsync(
         tester,
         completion.future,
@@ -863,6 +869,25 @@ void main() {
         operation: 'Production BackupPage restore to independent Database B',
       );
       await _pumpStableFrames(tester);
+      expect(
+        pipelineStages,
+        containsAll(<String>[
+          'pipeline:candidate-decoded',
+          'pipeline:confirmation-start',
+          'pipeline:confirmation-returned',
+          'pipeline:snapshot-start',
+          'pipeline:snapshot-complete',
+          'pipeline:apply-start',
+        ]),
+      );
+      expect(
+        pipelineStages.indexOf('pipeline:confirmation-returned'),
+        lessThan(pipelineStages.indexOf('pipeline:snapshot-start')),
+      );
+      expect(
+        pipelineStages.indexOf('pipeline:snapshot-complete'),
+        lessThan(pipelineStages.indexOf('pipeline:apply-start')),
+      );
 
       final restoredTasks = await storage(taskB.load(), 'Verify restored Tasks');
       expect(restoredTasks.map((task) => task.id),
@@ -945,6 +970,8 @@ void main() {
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
       await _pumpStableFrames(tester);
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      await tester.pump();
+      await _pumpStableFrames(tester);
       await waitForRealAsync(
         tester,
         completion.future,

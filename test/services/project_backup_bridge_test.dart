@@ -174,6 +174,22 @@ void main() {
     await relationStore.linkCategory(oldProject.id, oldCategory.id);
     final previousCategories =
         await taskStore.loadCategoryOptions(includeArchived: true);
+    final previousCategoryRows = await database.runSelect(
+      'SELECT id, name, is_archived FROM categories ORDER BY id',
+      const [],
+    );
+    final previousProjectRows = await database.runSelect(
+      'SELECT id FROM projects ORDER BY id',
+      const [],
+    );
+    final previousProjectCategoryRows = await database.runSelect(
+      'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
+      const [],
+    );
+    final previousTaskCategoryRows = await database.runSelect(
+      'SELECT id, category_id FROM tasks ORDER BY id',
+      const [],
+    );
     final previousLinks = await relationStore.loadAllLinks();
 
     await expectLater(
@@ -202,7 +218,11 @@ void main() {
         rollback: () async {
           await relationStore.replaceAllLinks(previousLinks);
           await projectStore.replaceAll([oldProject]);
-          await taskStore.restoreCategoryRecords(previousCategories);
+          await taskStore.restoreCategoryRecords(
+            previousCategories,
+            importedIds: const <String>['new-category'],
+            importedNames: const <String>['دسته واردشده'],
+          );
         },
       ),
       throwsA(isA<RestoreExecutionFailure>().having(
@@ -219,13 +239,39 @@ void main() {
       ['old-project:${oldCategory.id}'],
     );
     final categories = await taskStore.loadCategoryOptions(includeArchived: true);
+    // The imported Category was absent from the pre-restore snapshot. Rollback
+    // must restore that exact state; only previously existing Categories keep
+    // their original Archived value.
     expect(
-      categories.singleWhere((category) => category.id == oldCategory.id).isArchived,
-      isFalse,
+      categories.map((category) => '${category.id}|${category.name}|${category.isArchived}').toList(),
+      previousCategories
+          .map((category) => '${category.id}|${category.name}|${category.isArchived}')
+          .toList(),
     );
     expect(
-      categories.singleWhere((category) => category.id == 'new-category').isArchived,
-      isTrue,
+      await database.runSelect(
+        'SELECT id, name, is_archived FROM categories ORDER BY id',
+        const [],
+      ),
+      previousCategoryRows,
+    );
+    expect(
+      await database.runSelect('SELECT id FROM projects ORDER BY id', const []),
+      previousProjectRows,
+    );
+    expect(
+      await database.runSelect(
+        'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
+        const [],
+      ),
+      previousProjectCategoryRows,
+    );
+    expect(
+      await database.runSelect(
+        'SELECT id, category_id FROM tasks ORDER BY id',
+        const [],
+      ),
+      previousTaskCategoryRows,
     );
   });
 
