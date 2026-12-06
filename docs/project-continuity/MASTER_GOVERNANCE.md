@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [../governance/README.md](../governance/README.md) است. در هر تعارض، Control Plane جدید اولویت دارد. این فایل فقط سابقه و شواهد است؛ فهرست قبلی مراجع فعال دیگر معتبر نیست.
+
+---
+
 # REV10 — ONE PATH CONSOLIDATION ADDENDUM
 **Effective:** 2026-11-17  
 **Repository:** `mobinpda-lab/Arvin-clean`  
