@@ -477,7 +477,6 @@ void main() {
       // Reopen the independent destination database before the second backup
       // and verify both Task and historical Project metadata survive process
       // restart, not just the in-memory restore session.
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_b_close');
       await databaseB.close();
       databaseB = NativeDatabase(databaseBFile);
       await verifyDatabaseB(expectedTask: sourceTasks.single);
@@ -584,15 +583,12 @@ void main() {
       // This is a plain Flutter test, not a WidgetTest. Always attempt both
       // executor closes and directory cleanup, even if an earlier close fails.
       try {
-        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
       await databaseA.close();
       } finally {
         try {
           await databaseB.close();
         } finally {
-          debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=directory_delete');
       await directory.delete(recursive: true);
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=cleanup_complete');
         }
       }
     }
@@ -985,7 +981,6 @@ void main() {
         (await storage(centerB.load(), 'Verify restored Centers')).single.name,
         'مرکز نسخه پشتیبان',
       );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_links');
       expect(
         await storage(
           centerB.projectIdsForCenter(center.id),
@@ -993,7 +988,6 @@ void main() {
         ),
         ['restore-project-a'],
       );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=source_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject(sourceProject.id),
@@ -1001,7 +995,6 @@ void main() {
         ),
         [sourceCategory.id],
       );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject('restore-local-project'),
@@ -1214,7 +1207,6 @@ void main() {
       );
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_completion_received');
       await _pumpStableFrames(tester);
-
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
       final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
@@ -1253,6 +1245,7 @@ void main() {
         (await storage(centerB.load(), 'Verify Center rollback')).single.name,
         'مرکز نسخه پشتیبان',
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_links');
       expect(
         await storage(
           centerB.projectIdsForCenter(center.id),
@@ -1260,6 +1253,7 @@ void main() {
         ),
         ['restore-project-a'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=source_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject(sourceProject.id),
@@ -1267,6 +1261,7 @@ void main() {
         ),
         isEmpty,
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject('restore-local-project'),
@@ -1304,9 +1299,13 @@ void main() {
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
       expect(await fileA.exists(), isTrue);
     } finally {
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
       await databaseA.close();
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_b_close');
       await databaseB.close();
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=directory_delete');
       await directory.delete(recursive: true);
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=cleanup_complete');
     }
   });
 
