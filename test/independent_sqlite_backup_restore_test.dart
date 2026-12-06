@@ -870,13 +870,13 @@ void main() {
         }
         fail('Restore confirmation dialog did not render expected elements: warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
       }
-      // AlertDialog(scrollable: true) may place its action below the visible
-      // viewport. Reveal the real production action before hit-testing/tapping;
-      // do not bypass the dialog or call its callback directly.
-      await tester.ensureVisible(confirmRestore);
-      await tester.pump();
+      // Check the production action at its rendered position before tapping.
+      // Do not call ensureVisible here: it can await a scroll animation that
+      // never advances in this real-async WidgetTest harness. If the action is
+      // outside the viewport, fail with its geometry instead of hanging.
+      final confirmRect = tester.getRect(confirmRestore);
       final confirmHitTestableCount = confirmRestore.hitTestable().evaluate().length;
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=${tester.getRect(confirmRestore)}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=$confirmRect');
       if (confirmHitTestableCount != 1) {
         final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
         if (navigator.canPop()) {
