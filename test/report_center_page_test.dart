@@ -9,12 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> _scrollReportSheetTargetIntoView(
   WidgetTester tester,
   Finder target,
-  int delta,
-) async {
+  int delta, {
+  bool fixedFooter = false,
+}) async {
   final sheetList = find.byKey(const ValueKey('report-filter-sheet-list'));
   expect(sheetList, findsOneWidget);
-  final targetInList = find.descendant(of: sheetList, matching: target);
-  if (targetInList.evaluate().isEmpty) {
+  if (fixedFooter) {
     // Apply/Clear live in the fixed sheet footer, outside the ListView.
     expect(
       target.hitTestable(),
@@ -32,7 +32,14 @@ Future<void> _scrollReportSheetTargetIntoView(
     findsOneWidget,
     reason: 'The Report Center filter ListView must own one unambiguous Scrollable.',
   );
-  for (var attempt = 0; attempt < 30; attempt++) {
+  await tester.scrollUntilVisible(
+    target,
+    delta.toDouble(),
+    scrollable: sheetScrollable,
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+  for (var attempt = 0; attempt < 8; attempt++) {
     final viewportRect = tester.getRect(sheetList);
     final targetRect = tester.getRect(target);
     final topOverflow = viewportRect.top - targetRect.top;
@@ -144,7 +151,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('report-filter-category-کار')));
       await tester.pumpAndSettle();
 
-      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
+      await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200, fixedFooter: true);
       await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
       await tester.pumpAndSettle();
 
@@ -211,7 +218,7 @@ void main() {
     await tester.tap(waitingChip);
     await tester.pumpAndSettle();
     final applyFilters = find.byKey(const ValueKey('report-filter-apply'));
-    await _scrollReportSheetTargetIntoView(tester, applyFilters, 200);
+    await _scrollReportSheetTargetIntoView(tester, applyFilters, 200, fixedFooter: true);
     await tester.tap(applyFilters);
     await tester.pumpAndSettle();
 
@@ -229,7 +236,7 @@ void main() {
     await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-person-ana')), 200);
     await tester.tap(find.byKey(const ValueKey('report-filter-person-ana')));
     await tester.pumpAndSettle();
-    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 200, fixedFooter: true);
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
@@ -405,7 +412,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('report-filter-category-عملیاتی')));
     await tester.pumpAndSettle();
 
-    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 160);
+    await _scrollReportSheetTargetIntoView(tester, find.byKey(const ValueKey('report-filter-apply')), 160, fixedFooter: true);
     await tester.tap(find.byKey(const ValueKey('report-filter-apply')));
     await tester.pumpAndSettle();
 
