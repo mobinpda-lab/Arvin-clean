@@ -876,9 +876,13 @@ void main() {
       }
       // Reveal the real production action through the dialog's scrollable
       // content before hit-testing. This preserves the user's actual scroll path.
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=before_ensure_visible');
       await tester.ensureVisible(confirmRestore);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_ensure_visible');
       await tester.pump();
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_ensure_visible_pump');
       final confirmRect = tester.getRect(confirmRestore);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_confirm_get_rect rect=$confirmRect');
       final confirmHitTestableCount = confirmRestore.hitTestable().evaluate().length;
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=$confirmRect');
       if (confirmHitTestableCount != 1) {
@@ -889,6 +893,7 @@ void main() {
         }
         fail('Restore confirmation button is not hit-testable.');
       }
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=before_confirm_tap');
       await tester.tap(confirmRestore);
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_confirm_tap');
       // Let the dialog route complete and resume the restore Future before
