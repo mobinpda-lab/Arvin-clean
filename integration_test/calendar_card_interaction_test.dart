@@ -198,6 +198,13 @@ void main() {
         320,
         scrollable: calendarScrollable,
       );
+      // The selected-day list shares the screen with the fixed primary
+      // navigation. A partially visible first card can still have its center
+      // underneath the navigation hit target; move the list content fully
+      // into the tappable viewport before exercising the real card tap.
+      await tester.drag(calendarScrollable, const Offset(0, -96));
+      await tester.pumpAndSettle();
+      expect(cardTile.hitTestable(), findsOneWidget);
       debugPrint(
         'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '
         'scrollables=${calendarScrollable.evaluate().length} '
