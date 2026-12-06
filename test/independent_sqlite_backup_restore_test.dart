@@ -831,7 +831,7 @@ void main() {
             ),
             restoreStageHook: (stage) async {
               pipelineStages.add(stage);
-              print('ARVIN_BACKUP_RESTORE_STAGE=$stage');
+              debugPrint('ARVIN_BACKUP_RESTORE_STAGE=$stage');
               if (failAfterPeopleDirectory && stage == 'people-directory') {
                 failAfterPeopleDirectory = false;
                 throw StateError('injected failure after every production restore mutation');
@@ -852,24 +852,24 @@ void main() {
       await _pumpStableFrames(tester);
 
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-      print('ARVIN_BACKUP_RESTORE_TEST=restore_button_tapped');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=restore_button_tapped');
       await _pumpStableFrames(tester);
-      print('ARVIN_BACKUP_RESTORE_TEST=restore_frames_pumped');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=restore_frames_pumped');
       expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
       expect(find.textContaining('Plaintext (متنِ بدون رمزگذاری)'), findsOneWidget);
       expect(find.byKey(const Key('restore_confirm_apply')), findsOneWidget);
       final confirmRestore = find.byKey(const Key('restore_confirm_apply'));
-      print('ARVIN_BACKUP_RESTORE_TEST=confirm_found count=${confirmRestore.evaluate().length}');
-      print('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=${confirmRestore.hitTestable().evaluate().length}');
-      print('ARVIN_BACKUP_RESTORE_TEST=before_ensure_visible');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_found count=${confirmRestore.evaluate().length}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=${confirmRestore.hitTestable().evaluate().length}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=before_ensure_visible');
       await tester.ensureVisible(confirmRestore);
-      print('ARVIN_BACKUP_RESTORE_TEST=after_ensure_visible rect=${tester.getRect(confirmRestore)} hit_testable=${confirmRestore.hitTestable().evaluate().length}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_ensure_visible rect=${tester.getRect(confirmRestore)} hit_testable=${confirmRestore.hitTestable().evaluate().length}');
       await tester.tap(confirmRestore);
-      print('ARVIN_BACKUP_RESTORE_TEST=after_confirm_tap');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_confirm_tap');
       // Let the dialog route complete and resume the restore Future before
       // waiting on the production pipeline's completion callback.
       await tester.pump();
-      print('ARVIN_BACKUP_RESTORE_TEST=after_dialog_pump');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=after_dialog_pump');
       await _pumpStableFrames(tester);
       print('ARVIN_BACKUP_RESTORE_TEST=before_completion_wait stages=${pipelineStages.join('|')}');
       await waitForRealAsync(
