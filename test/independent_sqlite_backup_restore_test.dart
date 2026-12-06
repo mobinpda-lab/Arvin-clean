@@ -861,7 +861,7 @@ void main() {
       final warningCount = plaintextWarning.evaluate().length;
       final plaintextLabelCount = plaintextLabel.evaluate().length;
       final confirmCount = confirmRestore.evaluate().length;
-      print('ARVIN_BACKUP_RESTORE_TEST=confirmation_elements warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirmation_elements warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
       if (warningCount != 1 || plaintextLabelCount != 1 || confirmCount != 1) {
         final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
         if (navigator.canPop()) {
@@ -871,7 +871,7 @@ void main() {
         fail('Restore confirmation dialog did not render expected elements: warning=$warningCount plaintext=$plaintextLabelCount confirm=$confirmCount');
       }
       final confirmHitTestableCount = confirmRestore.hitTestable().evaluate().length;
-      print('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=${tester.getRect(confirmRestore)}');
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=confirm_hit_testable count=$confirmHitTestableCount rect=${tester.getRect(confirmRestore)}');
       if (confirmHitTestableCount != 1) {
         final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
         if (navigator.canPop()) {
