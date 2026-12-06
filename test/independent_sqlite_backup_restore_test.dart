@@ -1081,13 +1081,19 @@ void main() {
       expect(repeatedProjectCategoryLinks, hasLength(2));
       debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=source_category_ids:start');
       expect(
-        await categoryLinksB.categoryIdsForProject(sourceProject.id),
+        await storage(
+          categoryLinksB.categoryIdsForProject(sourceProject.id),
+          'Verify source Project Category links',
+        ),
         [sourceCategory.id],
       );
       debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=source_category_ids:done');
       debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=local_category_ids:start');
       expect(
-        await categoryLinksB.categoryIdsForProject('restore-local-project'),
+        await storage(
+          categoryLinksB.categoryIdsForProject('restore-local-project'),
+          'Verify local Project Category links',
+        ),
         [localCategory.id],
       );
       debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=local_category_ids:done');
