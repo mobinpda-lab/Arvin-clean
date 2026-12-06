@@ -838,6 +838,7 @@ void main() {
               }
             },
             onRestoreComplete: () {
+              debugPrint('ARVIN_BACKUP_RESTORE_TEST=on_restore_complete completed=${completion.isCompleted}');
               if (!completion.isCompleted) completion.complete();
             },
           ),
@@ -1006,17 +1007,23 @@ void main() {
       // restore path. Identity-based reconciliation and idempotent relation
       // merges must not duplicate any destination rows.
       completion = Completer<void>();
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_before_button_tap');
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_after_button_tap');
       await _pumpStableFrames(tester);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_after_dialog_frames');
       await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_after_confirm_tap');
       await tester.pump();
       await _pumpStableFrames(tester);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_before_completion_wait');
       await waitForRealAsync(
         tester,
         completion.future,
         timeout: const Duration(seconds: 45),
         operation: 'Repeat production restore of the same source backup',
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_completion_received');
       await _pumpStableFrames(tester);
 
       final repeatedTasks = await storage(taskB.load(), 'Verify repeated Task restore');
@@ -1146,15 +1153,25 @@ void main() {
       failAfterPeopleDirectory = true;
       completion = Completer<void>();
 
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_before_button_tap');
       await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_button_tap');
       await _pumpStableFrames(tester);
-      await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_dialog_frames');
+      final rollbackConfirm = find.byKey(const Key('restore_confirm_apply'));
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_confirm_count=${rollbackConfirm.evaluate().length} hit_testable=${rollbackConfirm.hitTestable().evaluate().length}');
+      await tester.tap(rollbackConfirm);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_confirm_tap');
+      await tester.pump();
+      await _pumpStableFrames(tester);
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_before_completion_wait');
       await waitForRealAsync(
         tester,
         completion.future,
         timeout: const Duration(seconds: 45),
         operation: 'Production restore rollback after injected Project-membership-stage failure',
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_completion_received');
       await _pumpStableFrames(tester);
 
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
