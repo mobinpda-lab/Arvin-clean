@@ -477,6 +477,7 @@ void main() {
       // Reopen the independent destination database before the second backup
       // and verify both Task and historical Project metadata survive process
       // restart, not just the in-memory restore session.
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_b_close');
       await databaseB.close();
       databaseB = NativeDatabase(databaseBFile);
       await verifyDatabaseB(expectedTask: sourceTasks.single);
@@ -583,12 +584,15 @@ void main() {
       // This is a plain Flutter test, not a WidgetTest. Always attempt both
       // executor closes and directory cleanup, even if an earlier close fails.
       try {
-        await databaseA.close();
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
+      await databaseA.close();
       } finally {
         try {
           await databaseB.close();
         } finally {
-          await directory.delete(recursive: true);
+          debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=directory_delete');
+      await directory.delete(recursive: true);
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=cleanup_complete');
         }
       }
     }
@@ -981,6 +985,7 @@ void main() {
         (await storage(centerB.load(), 'Verify restored Centers')).single.name,
         'مرکز نسخه پشتیبان',
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_links');
       expect(
         await storage(
           centerB.projectIdsForCenter(center.id),
@@ -988,6 +993,7 @@ void main() {
         ),
         ['restore-project-a'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=source_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject(sourceProject.id),
@@ -995,6 +1001,7 @@ void main() {
         ),
         [sourceCategory.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
       expect(
         await storage(
           categoryLinksB.categoryIdsForProject('restore-local-project'),
@@ -1208,11 +1215,13 @@ void main() {
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_completion_received');
       await _pumpStableFrames(tester);
 
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
       final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
       expect(rolledBackTask.title, sourceTask.title);
       expect(rolledBackTask.occurrenceHistory[occurrenceKey], sourceOccurrenceState);
       expect(rolledBackTask.checklistOccurrences[occurrenceKey], sourceChecklistOccurrence);
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=occurrence_state_query');
       expect(
         jsonDecode((await databaseB.runSelect(
           'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
@@ -1220,6 +1229,7 @@ void main() {
         )).single['state_json'] as String),
         sourceOccurrenceState,
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=checklist_query');
       expect(
         (await databaseB.runSelect(
           'SELECT value FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal',
@@ -1228,6 +1238,7 @@ void main() {
         sourceChecklistOccurrence,
       );
       expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=project_load');
       final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
       expect(
         projectsAfterRollback.singleWhere((project) => project.id == sourceProject.id).title,
@@ -1237,6 +1248,7 @@ void main() {
         projectsAfterRollback.map((project) => project.id),
         contains('restore-local-project'),
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_load');
       expect(
         (await storage(centerB.load(), 'Verify Center rollback')).single.name,
         'مرکز نسخه پشتیبان',
@@ -1262,6 +1274,7 @@ void main() {
         ),
         [localCategory.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=category_catalog');
       expect(
         (await storage(
           taskB.loadCategoryOptions(includeArchived: true),
@@ -1269,21 +1282,26 @@ void main() {
         )).map((category) => category.id),
         [localCategory.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=tags');
       expect(
         await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
         ['برچسب فقط محلی'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=people_directory');
       expect(
         (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
             .map((person) => person.id),
         ['restore-local-person'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=calendar_links');
       expect(
         (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
             .map((link) => link.reminderId),
         ['restore-local-reminder'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_b_exists');
       expect(await fileB.exists(), isTrue);
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
       expect(await fileA.exists(), isTrue);
     } finally {
       await databaseA.close();
