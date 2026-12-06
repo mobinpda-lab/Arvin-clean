@@ -1026,14 +1026,19 @@ void main() {
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=repeat_restore_completion_received');
       await _pumpStableFrames(tester);
 
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_tasks:start');
       final repeatedTasks = await storage(taskB.load(), 'Verify repeated Task restore');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_tasks:done');
       expect(repeatedTasks.map((task) => task.id).toList()..sort(),
           ['restore-local-task', 'restore-task-a']);
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_followups:start');
       final repeatedFollowUps = await databaseB.runSelect(
         'SELECT id FROM follow_ups WHERE id = ?',
         const <Object?>['restore-follow-up-a'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_followups:done');
       expect(repeatedFollowUps, hasLength(1));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=occurrence_rows:start');
       expect(
         await databaseB.runSelect(
           'SELECT task_id FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
@@ -1041,6 +1046,8 @@ void main() {
         ),
         hasLength(1),
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=occurrence_rows:done');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=checklist_rows:start');
       expect(
         await databaseB.runSelect(
           'SELECT item_ordinal FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ?',
@@ -1048,45 +1055,66 @@ void main() {
         ),
         hasLength(1),
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=checklist_rows:done');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_projects:start');
       final repeatedProjects = await storage(projectB.load(), 'Verify repeated Project restore');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_projects:done');
       expect(repeatedProjects.map((project) => project.id).toList()..sort(),
           ['restore-local-project', 'restore-project-a']);
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_centers:start');
       final repeatedCenters = await storage(centerB.load(), 'Verify repeated Center restore');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=repeated_centers:done');
       expect(repeatedCenters, hasLength(1));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=center_links:start');
       final repeatedCenterLinks = await databaseB.runSelect(
         'SELECT center_id, project_id FROM center_projects WHERE center_id = ? AND project_id = ?',
         <Object?>[center.id, sourceProject.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=center_links:done');
       expect(repeatedCenterLinks, hasLength(1));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=project_category_links:start');
       final repeatedProjectCategoryLinks = await databaseB.runSelect(
         'SELECT project_id, category_id FROM project_categories ORDER BY project_id, category_id',
         const <Object?>[],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=project_category_links:done');
       expect(repeatedProjectCategoryLinks, hasLength(2));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=source_category_ids:start');
       expect(
         await categoryLinksB.categoryIdsForProject(sourceProject.id),
         [sourceCategory.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=source_category_ids:done');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=local_category_ids:start');
       expect(
         await categoryLinksB.categoryIdsForProject('restore-local-project'),
         [localCategory.id],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=local_category_ids:done');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=task_people:start');
       final repeatedTaskPeople = await databaseB.runSelect(
         'SELECT task_id, person_id FROM task_people WHERE task_id = ? AND person_id = ?',
         const <Object?>['restore-task-a', 'restore-person-a'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=task_people:done');
       expect(repeatedTaskPeople, hasLength(1));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=follow_up_people:start');
       final repeatedFollowUpPeople = await databaseB.runSelect(
         'SELECT follow_up_id, person_id FROM follow_up_people WHERE follow_up_id = ? AND person_id = ?',
         const <Object?>['restore-follow-up-a', 'restore-person-a'],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=follow_up_people:done');
       expect(repeatedFollowUpPeople, hasLength(1));
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=integrity_check:start');
       final repeatedIntegrity = await databaseB.runSelect(
         'PRAGMA integrity_check',
         const [],
       );
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=integrity_check:done');
       expect(repeatedIntegrity.single.values.single, 'ok');
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=foreign_key_check:start');
       expect(await databaseB.runSelect('PRAGMA foreign_key_check', const []), isEmpty);
+      debugPrint('ARVIN_BACKUP_RESTORE_VERIFY=foreign_key_check:done');
 
       // Update the source file and inject failure after the production restore
       // has written Tasks, Project membership, Centers and graph edges into B.
