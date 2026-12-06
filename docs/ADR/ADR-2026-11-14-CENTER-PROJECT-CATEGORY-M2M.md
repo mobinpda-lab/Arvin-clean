@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [../governance/ARCHITECTURE.md](../governance/ARCHITECTURE.md) است. در هر تعارض، Control Plane جدید اولویت دارد. تصمیم مصوب M2M حفظ شده و در مرجع یکتای معماری تجمیع شده است.
+
+---
+
 # ADR-2026-11-14 — Center–Project and Project–Category Many-to-Many Relations
 
 - **Status:** APPROVED — explicit Product Owner confirmation, 2026-11-14.
