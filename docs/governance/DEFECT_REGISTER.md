@@ -187,3 +187,38 @@ This checkpoint records diagnosis and safe operating constraints only. It does n
 - Product code modified for this defect: NO.
 - Main modified / PR merged / release published: NO.
 - Release: BLOCKED / NO-GO.
+
+
+
+## LIVE RECONCILIATION CHECKPOINT — 2026-12-07 (follow-up)
+
+**Purpose:** Refresh the Main/development comparison and reconcile the previously requested shard-4 retry with newly observed exact-SHA workflow runs.
+
+### Live Git graph
+- Main remains at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical branch compare now reports **1,438 commits ahead / 0 behind**; merge base remains exactly Main SHA `45e4202...`.
+- The count increased from the earlier checkpoint because new commits landed on the canonical branch. There is still no Main-only ancestry to merge into development. This is a promotion backlog, not two-sided history divergence.
+- PR #3495 remains OPEN / DRAFT / UNMERGED; the PR metadata reports 1,438 commits and 461 changed files. No Main write or merge was performed.
+
+### Fresh workflow evidence observed
+- COMMAND 20-E run `47901064286` is queued for branch `recovery-02/main-based-integration`, head SHA `34f099babfe3ac7625090bed374a1f7541dfbfaf`; it is **PENDING**, not PASS.
+- Device Smoke run `47901062033` is queued for the same head SHA `34f099babfe3ac7625090bed374a1f7541dfbfaf`; it is **PENDING**, not PASS.
+- The older COMMAND 20-E run `47890054345` remains completed with conclusion FAILURE on source SHA `62380624...`. Its latest reported attempt is still 1; therefore the earlier single-job retry request has **not been verified as a completed retry attempt**. Do not count it as a pass or as a successful reproduction.
+- The previously inspected Build run `47890054124` targeted SHA `62380624...`; its shard-4 timeout remains a historical failing result and does not describe the new documentation HEAD.
+- The current exact-SHA Build result has not yet been confirmed from the available run listing. Missing Build evidence remains a blocker.
+
+### Interpretation / next actions
+- Two exact-head workflows have now been observed queued after the latest checkpoint commit. Wait for their completion and inspect every job/artifact against the exact run SHA.
+- Locate or trigger the required Build workflow for the same exact head only through the repository's existing approved workflow path; do not fabricate a pass from prior SHA runs.
+- Continue isolating the shard-4 PDF renderer test only if a fresh Build reproduces the timeout. The Helvetica warning remains a lead, not a proven root cause.
+- Do not merge the 1,438-commit candidate merely to make the branch counts equal. Promotion requires the full fail-closed acceptance contract, complete diff/data-safety review, and post-merge verification.
+
+### Checkpoint result
+- Git graph: VERIFIED — 1,438 ahead / 0 behind; merge base = Main.
+- Main changed: NO.
+- PR #3495 merged: NO.
+- Fresh COMMAND 20-E: QUEUED / PENDING on `34f099b...`.
+- Fresh Device Smoke: QUEUED / PENDING on `34f099b...`.
+- Exact-head Build: NOT YET VERIFIED.
+- Shard-4 root cause: NOT PROVEN.
+- Release: BLOCKED / NO-GO.
