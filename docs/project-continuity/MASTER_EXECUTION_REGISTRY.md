@@ -639,3 +639,10 @@ Wait/poll exact candidate runs `47136655555`, `47136655748`, `47136655738`, `471
 
 ### Release and merge
 Official signing secrets must be configured by the repository owner in GitHub Actions Secrets; connector cannot read or set secret values. Never paste keystore/passwords into chat. Product acceptance remains NOT ACCEPTED; Release NO-GO. No merge, release, deployment, Main write, branch deletion, history rewrite, or production-data mutation occurred in this checkpoint.
+
+
+---
+
+## MAIN ↔ CANONICAL BRANCH RECONCILIATION — LIVE CHECKPOINT 2026-12-07
+
+The latest live Git-graph correction and execution plan are maintained in [MAIN-BRANCH-RECONCILIATION-CHECKPOINT.md](MAIN-BRANCH-RECONCILIATION-CHECKPOINT.md). It supersedes earlier shorthand that described the refs as diverged: current compare is Main ancestor / canonical ahead / zero behind. Do not merge Main into development or rewrite history. Main remains read-only; PR #3495 remains the only promotion route. Product acceptance and release remain NO-GO pending exact-SHA Build, COMMAND 20-E, migration/data parity, independent Backup/Restore, promotion guard, official signing and final acceptance.
