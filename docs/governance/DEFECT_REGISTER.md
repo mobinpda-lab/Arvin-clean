@@ -90,3 +90,21 @@
 - Do not merge or release on this evidence. The latest owner instruction authorizes considering promotion/release, but does not waive the documented data-safety, exact-SHA, signing and product-acceptance gates.
 
 **Current product state:** NOT ACCEPTED. **Build:** FAILED. **Device Smoke:** PASS ON EXACT SHA (CI only). **COMMAND 20-E:** NO-GO. **Merge/Release:** NOT READY.
+
+
+## AUTOMATION ROOT-CAUSE CHECKPOINT — 2026-12-07
+
+### Canonical PR is not enrolled in the active promotion queue
+- PR #3495 currently has only the `zero-dollar-environment-smoke` label; it does **not** have `arvin-auto`.
+- The active `main` workflow `.github/workflows/production-orchestrator.yml` filters all candidate PRs by the `arvin-auto` label. Its latest observed run `47889777445` processed stale PRs #2918 and #1901 and skipped them; it did not process #3495.
+- Therefore the canonical PR is not currently being advanced by that orchestrator. This is a confirmed queue-enrollment gap, not a product-code failure.
+- **Do not add `arvin-auto` yet.** The active `main` orchestrator's merge condition checks Fast, Build and Device Smoke, but does not check COMMAND 20-E, Governance Validation, Calendar Provider Acceptance, Follow-up Persistence, the unified Acceptance Matrix or data-safety gates. Enrolling #3495 before that guard is corrected could permit premature merge.
+- The active `main` Factory REST Promotion Bridge also promotes Draft PRs based on Fast-only evidence. It does not merge, but its Ready-for-review transition is weaker than the canonical acceptance contract.
+- The candidate branch contains a contract test asserting the legacy orchestrator paths are retired, but those workflow files still exist on Main until the canonical PR is merged. This transition state must remain safe; do not activate the label as a workaround.
+
+### Release path safety
+- Main's `.github/workflows/release-closure.yml` starts from successful Device Smoke on a push to Main or manual dispatch. It checks Issue #2102 and PR #1901 before creating an Arvin prerelease; both must be resolved. This is not a substitute for the full acceptance matrix.
+- The workflow's later stale-prerelease cleanup is destructive to prior release records. Before any release workflow is enabled, audit the cleanup behavior and require an explicit retention/rollback policy; preserve prior tags and release assets unless their removal is specifically approved and proven safe.
+- Latest observed orchestrator run `47889777445` completed successfully without merging #3495. Latest release-closure run `47889777335` was SKIPPED. No merge or release occurred in this checkpoint.
+
+**New root blocker:** P0-10 — Promotion orchestration is not aligned with the canonical acceptance contract. Close only after a single guarded path evaluates exact SHA, PR #3495, Build, Device, COMMAND 20-E, Governance, Calendar, Follow-up, migration/backup/restore, final acceptance and owner authorization; no label-only or Fast-only promotion.
