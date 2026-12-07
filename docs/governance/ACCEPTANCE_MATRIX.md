@@ -33,3 +33,12 @@
 
 ## قانون Promotion
 فقط PR #3495 مجاز به ادغام مسیر Canonical در Main است. تا بسته‌شدن A-01 تا A-22 یا Waiver صریح و ثبت‌شده مبین، Merge و Release ممنوع است. تأیید ضمنی وجود ندارد.
+
+
+## LIVE OWNER/ACTION CHECKPOINT — 2026-12-07
+
+- Owner authorization for autonomous development, PR management, merge and release has been granted explicitly and recorded as DEC-018. The former missing-owner-permission blocker is cleared.
+- This is not a technical acceptance. The latest inspected product candidate `8903cc5ddf7f966f1cb02457cc7fd1cfc69cc3f3` failed Build because test shard 4 timed out and COMMAND 20-E returned INCOMPLETE / NO-GO. Device Smoke passed on that SHA, but does not replace the failed gates.
+- Documentation commits that record DEC-018 and the exact-SHA checkpoint are not product fixes. All technical gates must be rerun on the latest resulting SHA.
+- A-22 owner authorization component: **SATISFIED**. A-22 final release closure: **NOT SATISFIED** until all required rows and final exact-SHA evidence pass.
+- Current decision: **DO NOT MERGE / DO NOT RELEASE YET**. Continue remediation; do not waive data safety, exact-SHA CI, physical-device, production-signing or rollback requirements.
