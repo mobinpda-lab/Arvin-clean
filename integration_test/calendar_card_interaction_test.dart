@@ -197,8 +197,11 @@ void main() {
         cardTile,
         320,
         scrollable: calendarScrollable,
-        alignment: 0.5,
       );
+      // scrollUntilVisible has no alignment parameter in the pinned Flutter
+      // test API. Ensure the actual ListTile is fully visible at the leading
+      // edge so its hit target cannot remain beneath the bottom navigation.
+      await tester.ensureVisible(cardTile);
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
       expect(cardTile, findsOneWidget);
@@ -214,7 +217,7 @@ void main() {
         'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
         'targetFound=${card.evaluate().length}',
       );
-      // Align the actual interactive ListTile at the start of the visible list.
+      // Keep the actual interactive ListTile fully visible before tapping.
       // Scrolling only the outer Card can leave the tile's center underneath
       // the bottom navigation overlay on Android, so a tap may miss the tile.
       expect(card, findsOneWidget);

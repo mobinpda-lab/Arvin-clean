@@ -17,7 +17,7 @@ void main() {
     );
     expect(
       build,
-      contains('branches: [main, master, recovery-02/main-based-integration]'),
+      contains('branches: [main, recovery-02/main-based-integration]'),
     );
     expect(build, contains('branches: [main]'));
     expect(build, contains('name: Canonical development path guard'));
