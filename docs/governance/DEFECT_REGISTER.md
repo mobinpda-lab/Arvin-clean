@@ -68,3 +68,25 @@
 - Exactly two refs are the protected product line endpoints: `main` and the sole Canonical Development branch `recovery-02/main-based-integration`. The remaining **1,484 branch refs are non-canonical** and must not be used as active development routes.
 - The 144 open PRs contain 144 distinct head branch names (including #3495). Thus the open-PR inventory does not account for all branch refs; most refs have no open PR head in this snapshot and require classification against closed/merged PRs, unique commits, tags, release artifacts and provenance.
 - This is an inventory count, not authorization to delete. Do not delete 1,484 refs in bulk. Preserve all history and artifacts; audit in batches, identify branch owner/PR/unique commits, recover useful changes into the canonical branch, then close obsolete PRs and delete branches only when safe.
+
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-07 — exact SHA 8903cc5
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`; Main remains `45e4202b03a434459e4c021a04efa7e8396359db` and was not modified. Candidate SHA: `8903cc5ddf7f966f1cb02457cc7fd1cfc69cc3f3`.
+
+### Fresh exact-SHA evidence
+- Arvin Build run [47743603747](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603747): FAILURE. Analyze and test shards 0, 1, 2, 3 and 5 passed; shard 4 timed out at its 15-minute step limit. Both Debug and Release APK build jobs succeeded; release APK is unsigned CI output, not a production-signed release.
+- Failed job: `quality (test-4)`, Job ID `146380615422`. The final log line confirms the Test action timed out after 15 minutes. Its trace artifact was uploaded with metadata reporting `TEST_OUTCOME=failure` and `TRACE_EVIDENCE_STATUS=MISSING`; therefore trace evidence is not accepted.
+- The shard log contains a `FormatException` event from `home.task_store_load` at `lib/main.dart:444`. This is a concrete diagnostic lead, not yet proven to be the cause of the later hang. The log shows TaskStore/ProjectStore schema and load operations completing in the observed excerpt; no final Flutter test summary was emitted before timeout.
+- Arvin Device Smoke run [47743603768](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603768): SUCCESS on this SHA; all eight jobs visible in the run succeeded, including Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar and Reminder Window. This is CI smoke evidence, not physical-device acceptance.
+- COMMAND 20-E run [47743603749](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603749): FAILURE / `EVIDENCE_COLLECTION_STATUS=INCOMPLETE` / `COMMAND_20E_OVERALL=NO-GO`. Its complete-evidence job failed the final `.overall == PASS` assertion. Storage-persistence job passed, but the collector did not produce a complete acceptance package.
+- Governance Validation, Follow-up File Persistence and Calendar Provider Acceptance runs succeeded on the same SHA. Their PASS does not override the failed Build or COMMAND 20-E gates.
+
+### Root-cause status and next action
+- Confirmed failure mode: test shard 4 exceeded its 15-minute action timeout. Do not label this a product defect or a harmless infrastructure flake until the exact stalled test is isolated.
+- Diagnostic lead: `home.task_store_load` emitted a FormatException event. Inspect the corresponding test fixture/input and the complete event sequence before changing runtime parsing or weakening assertions.
+- Separate collector failure: COMMAND 20-E returned incomplete evidence and NO-GO. Inspect its generated `external-workflow-wait.txt`, fetch-status files and regression summary from artifact `16027299358` before changing collector logic. Do not convert missing evidence into PASS.
+- A targeted retry of failed jobs was requested for Build run `47743603747`; its new attempt must be checked against the same candidate SHA. No retry result is assumed here.
+- Do not merge or release on this evidence. The latest owner instruction authorizes considering promotion/release, but does not waive the documented data-safety, exact-SHA, signing and product-acceptance gates.
+
+**Current product state:** NOT ACCEPTED. **Build:** FAILED. **Device Smoke:** PASS ON EXACT SHA (CI only). **COMMAND 20-E:** NO-GO. **Merge/Release:** NOT READY.
