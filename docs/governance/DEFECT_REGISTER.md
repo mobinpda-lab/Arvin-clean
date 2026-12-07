@@ -108,3 +108,47 @@
 - Latest observed orchestrator run `47889777445` completed successfully without merging #3495. Latest release-closure run `47889777335` was SKIPPED. No merge or release occurred in this checkpoint.
 
 **New root blocker:** P0-10 — Promotion orchestration is not aligned with the canonical acceptance contract. Close only after a single guarded path evaluates exact SHA, PR #3495, Build, Device, COMMAND 20-E, Governance, Calendar, Follow-up, migration/backup/restore, final acceptance and owner authorization; no label-only or Fast-only promotion.
+
+
+## MAIN ↔ CANONICAL BRANCH RECONCILIATION CHECKPOINT — 2026-12-07
+
+**Scope:** Diagnose and safely resolve the apparent divergence between `main` and `recovery-02/main-based-integration`.
+
+### Verified Git graph (live GitHub compare)
+- Base branch: `main` at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical branch: `recovery-02/main-based-integration` at `62380624dfc11151c12ed46070d53c54e4295dc9`.
+- Compare result: `ahead`; canonical branch is **1,433 commits ahead and 0 commits behind**; merge base equals the current Main SHA.
+- Therefore there is no two-sided Git-history divergence and no Main-only commit to merge into the canonical branch at this checkpoint. Do not merge Main into the canonical branch, rebase, force-push, or rewrite history as a supposed fix.
+- PR #3495 remains the only canonical promotion route: OPEN, DRAFT, unmerged, mergeable=true at inspection; base `main`, head `recovery-02/main-based-integration`; 1,433 commits, 460 changed files, 104,156 additions, 3,760 deletions. The scale of this promotion is a review/acceptance risk, not proof of code correctness.
+
+### Root-cause correction
+- The earlier shorthand “Main and development diverged” is inaccurate for the live Git graph. The verified problem is **promotion backlog / stale Main**, not Git ancestry divergence.
+- Main remains behind because the only canonical candidate has not passed the required acceptance gates and is still a draft PR. Main must remain unchanged until the candidate is safely accepted.
+- A prior exact-SHA checkpoint at `8903cc5...` is historical and must not be presented as evidence for current HEAD `6238062...`.
+
+### Current blockers carried forward (not yet remediated by this checkpoint)
+- COMMAND 20-E on SHA `62380624dfc11151c12ed46070d53c54e4295dc9` returned NO-GO; evidence collection completed but final regression summary was not PASS. The failure must be traced to the exact failed acceptance row/artifact; missing evidence must never be converted to PASS.
+- Build/quality acceptance on the current SHA is not established by the older run. Re-run the required Build, Analyze, test shards, Debug/Release packaging and exact-SHA evidence after each product-code change.
+- Historical defect register identifies P0 migration, SQLite ownership/relations, Backup/Restore, unknown-field/NULL preservation, and promotion orchestration gaps. Re-verify each against current HEAD before changing code; do not assume old defect status is still current.
+- Promotion automation gap remains: PR #3495 is not enrolled in the active Main orchestrator, and that orchestrator's current gates are weaker than the canonical acceptance contract. Do not add an automation label or enable auto-promotion until the guard is proven to require every mandatory exact-SHA gate.
+- Device Smoke CI PASS is not physical-device acceptance. No production-signed release evidence is established here.
+
+### Safe resolution plan
+1. Keep Main untouched and keep PR #3495 as the sole promotion route.
+2. Reconcile all 1,433 commits and 460 changed files by risk domains, beginning with migration/data preservation, SQLite single-writer ownership, Backup/Restore, and workflow/promotion safety. Preserve history; do not cherry-pick or squash the entire candidate blindly.
+3. Inspect the current COMMAND 20-E artifact and current-SHA Build job logs; identify the precise failing/missing gate and reproduce it. Fix the root cause, not the assertion or timeout symptom.
+4. Re-run the complete mandatory acceptance suite on one exact candidate SHA; record run IDs, artifacts, and outcome in this register and the Acceptance Matrix.
+5. Audit the promotion workflow so it cannot merge or release on label-only, Fast-only, stale-SHA, partial, or missing evidence.
+6. Only after all mandatory gates pass, review the complete PR diff and promote through PR #3495 under the recorded owner authorization. Verify Main's resulting SHA and rerun post-merge smoke/upgrade checks.
+7. Do not bulk-close PRs or delete branches. First inventory unique commits and artifacts; recover useful work into the canonical route, then retire duplicates individually with evidence.
+
+### Checkpoint result
+- **Git ancestry diagnosis:** VERIFIED — 0 behind / 1,433 ahead.
+- **Main modified:** NO.
+- **History rewritten:** NO.
+- **PR merged:** NO.
+- **Product code changed:** NO.
+- **Release:** BLOCKED / NO-GO.
+- **Next action:** exact-SHA CI and COMMAND 20-E artifact for `62380624...`, followed by defect-specific remediation and checkpoint update.
+
+This checkpoint records diagnosis and safe operating constraints only. It does not claim the migration, data, product, build, or release blockers are fixed.
