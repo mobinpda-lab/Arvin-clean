@@ -70,3 +70,31 @@ Owner authorization for autonomous development, PR management, merge and release
 
 ## Non-negotiable safeguards
 No direct Main write, no force push, no history rewrite, no destructive branch/PR cleanup, no production database operation, no test weakening, no timeout inflation without measured root-cause evidence, no secret values in source/chat, and no claim of completion without exact-SHA acceptance.
+
+
+## Checkpoint 2 — inspect exact COMMAND 20-E / Build evidence — 2026-12-07
+
+### Re-read live refs after checkpoint commits
+- Main: 45e4202b03a434459e4c021a04efa7e8396359db (unchanged).
+- Canonical branch / PR #3495 head before this addendum: a6d1b36eca10172e7205049983e8d3580828f994.
+- Fresh compare: 1,437 commits ahead / 0 behind; merge base remains Main. PR #3495: OPEN / DRAFT / UNMERGED; 1,437 commits; 461 changed files; GitHub mergeable=true. This is still not product acceptance.
+
+### COMMAND 20-E artifact inspected, not just its summary
+- Run: 47890054345; final evidence artifact: 16092897210; phase artifact: 16092576872.
+- storage-persistence job 146877551325: SUCCESS. Flutter Analyze, parser unit tests, ProjectStore file-backed persistence and SharedPreferences stop/fresh-process read succeeded.
+- complete-evidence job 146883833934: FAILURE at final enforcement because regression_summary.json overall was NO-GO.
+- The collector's regression_summary.json identifies the reason: Build run 47890054124 was FAILURE; its quality (test-4) job 146881889551 timed out after 15 minutes. Analyze, test-0, test-1, test-2, test-3, test-5, async-runner regression, trace aggregation, Debug APK and unsigned Release APK succeeded. Thus five of six quality shards passed; shard 4 did not.
+- Device Smoke run 47890054431: SUCCESS. Governance 47890054108, Follow-up Persistence 47890054291 and Calendar Provider 47890054121: SUCCESS on SHA 62380624... These are older exact-SHA results, not current-head acceptance.
+- Build log shows test output continued through test/work_agenda_pdf_renderer_test.dart at 18:34:52 UTC, then no further test completion output before the 15-minute timeout at 18:45:57 UTC. The trace artifact has no test-4 JSONL (status MISSING). The log contains Persian glyph font-fallback warnings and a FormatException trace event in a test explicitly labelled “unreadable canonical storage is explicit and blocks Home writes”; that test itself passed. These are diagnostic observations, not proof that the PDF renderer, font warnings or FormatException caused the hang.
+- 187 distinct test-file paths appear in the shard-4 log. The final visible test passed; the Flutter test process did not emit the aggregate “All tests passed” terminal summary before timeout. Root cause of the lingering process is therefore NOT YET IDENTIFIED. Do not change product parsing, PDF code, test assertions, or timeout based only on correlation.
+- A rerun of job 146881889551 was attempted but GitHub returned 403 because its containing workflow run 47890054124 is still reported as queued; no rerun occurred. Treat the run as unresolved, not as a successful retry.
+
+### Current workflow queue observation
+At the last poll, workflow runs 47901064286 (COMMAND 20-E) and 47901062033 (Device Smoke) were queued for SHA 34f099babfe3ac7625090bed374a1f7541dfbfaf; runs 47900867882, 47900867887 and 47900867935 were queued for SHA 01a05c596f0657f43e342b19649fc8ef66aba867. Neither SHA equals the current PR head a6d1b36...; do not transfer their results to current HEAD. A fresh full Build on the exact current head is not yet evidenced.
+
+### Checkpoint 2 disposition
+- Git ancestry diagnosis: VERIFIED — 0 behind.
+- COMMAND 20-E root cause: BUILD QUALITY SHARD 4 TIMEOUT; underlying process hang NOT YET ROOT-CAUSED.
+- COMMAND 20-E collector: correctly rejected the candidate; no false PASS.
+- Main modified: NO. Product source modified: NO. PR merged: NO. Release: NO-GO.
+- Next: obtain a fresh full Build on one exact current candidate SHA; isolate the shard-4 hang by reproducing the last-running suite/test and inspecting outstanding timers/async resources; keep all six shards and the 15-minute bound unchanged until measured evidence justifies a narrowly scoped fix. Then rerun COMMAND 20-E on that exact SHA. Continue schema v7→v9, relation parity, independent Backup A→B/rollback, promotion-guard and official-signing gates independently.
