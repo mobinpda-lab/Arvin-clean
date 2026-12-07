@@ -30,7 +30,7 @@ void main() {
     expect(build, isNot(contains('ready_for_review')));
     expect(
       device,
-      contains('branches: [main, master, recovery-02/main-based-integration]'),
+      contains('branches: [main, recovery-02/main-based-integration]'),
     );
     expect(device, contains('branches: [main]'));
     expect(device, contains('name: Canonical development path guard'));

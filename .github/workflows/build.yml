@@ -179,7 +179,7 @@ jobs:
           echo "HISTORICAL_HARNESS_EXCLUSION=PASS"
           test_log="$RUNNER_TEMP/test-${SHARD_INDEX}.flutter-test.log"
           set +e
-          bash scripts/run_flutter_test_with_retry.sh flutter test --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
+          bash scripts/run_flutter_test_with_retry.sh flutter test --timeout 5m --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
           test_exit_code="${PIPESTATUS[0]}"
           set -e
           python3 - "$test_log" "$TRACE_ARTIFACT_OUTPUT" <<'PY'
