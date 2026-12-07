@@ -37,3 +37,22 @@
 - هر تغییر در Cardinality، فونت، رنگ، Home filters، معماری داده یا مسیر واحد توسعه به Decision ID و تأیید صریح جدید نیاز دارد.
 
 هر تصمیم جدید باید ID، تاریخ، متن دقیق، مرجع اختیار، دامنه، تصمیم جایگزین‌شده، اثر معماری، تست‌ها و Migration/Rollback را ثبت کند. تاریخچه پاک نمی‌شود.
+
+
+## DEC-018 — Owner authorization for autonomous completion and promotion — 2026-12-07
+
+**Authority:** Mobin, Product Owner — explicit instruction in the current conversation.  
+**Status:** APPROVED / OWNER-AUTHORIZED.  
+**Supersedes:** Any earlier blanket statement that Merge/Release/Deployment are categorically unauthorized solely for lack of owner permission, including the operational restriction in DEC-016. DEC-016 remains the safety rule for the absence of explicit permission.
+
+The Product Owner authorizes the Arvin execution agent to perform the development, testing, documentation, PR management, merge and release actions reasonably required to complete and deliver Arvin, without requesting a second permission solely for those action categories.
+
+**Conditions that remain mandatory:**
+1. No merge or release may be represented as safe until all required exact-SHA gates pass and the canonical acceptance matrix is satisfied.
+2. Preserve Main and user data until migration, backup, restore, rollback, relation parity and integrity are proven.
+3. Production signing credentials, certificate identity, release destination and any other owner-controlled secrets must come from the authorized owner-controlled GitHub configuration; never invent, expose or replace them.
+4. The sole canonical route remains PR #3495 and `recovery-02/main-based-integration`. No parallel PR, force push, history rewrite or destructive branch cleanup.
+5. Every promotion/release must be tied to the exact accepted SHA, with test, device, artifact, provenance and rollback evidence.
+6. If a required gate fails, continue independent safe development and remediation; do not bypass the failed gate or label the product complete.
+
+**Current application:** This authorization is effective immediately. It does not convert the current NO-GO evidence into PASS. The exact-SHA candidate must still pass acceptance before promotion.
