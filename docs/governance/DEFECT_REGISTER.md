@@ -222,3 +222,57 @@ This checkpoint records diagnosis and safe operating constraints only. It does n
 - Exact-head Build: NOT YET VERIFIED.
 - Shard-4 root cause: NOT PROVEN.
 - Release: BLOCKED / NO-GO.
+
+
+## MAIN / CANONICAL BRANCH RECONCILIATION — LIVE CHECKPOINT 2026-12-07 23:17 ASIA/TEHRAN
+
+**Audit scope:** Main vs the sole canonical development branch; current PR ancestry; exact-SHA workflow evidence; current owner authorization.
+
+### Verified Git graph
+- Main: `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical PR #3495 branch: `recovery-02/main-based-integration`.
+- Latest observed canonical head: `1448c87b59f65aab52253e6681c9122843d9c2a1` (confirmed by the latest PR checkpoint comment and the live compare count).
+- Live compare: **1,439 commits ahead / 0 behind**; merge base is exactly Main SHA `45e4202...`.
+- Conclusion: this is **not a two-sided Git ancestry divergence**. The canonical development branch already contains Main's full history; Main has no unique commit missing from development. The outstanding difference is a very large, unpromoted development backlog (1,439 commits / 461 changed files), not a need to merge or rebase Main into the development branch.
+- Do not merge Main into development, rebase, force-push, squash the full history, or reset either ref to make the counts appear equal. Such actions would not solve the real acceptance backlog and could discard provenance.
+
+### PR and owner authority
+- PR #3495: OPEN / DRAFT / UNMERGED; base `main`; remains the sole canonical promotion route.
+- The Product Owner's explicit autonomous-completion authorization is recorded as DEC-018 in `docs/governance/DECISION_LOG.md`. Development, testing and PR management are authorized. Merge/release categories are owner-authorized, but only after all technical/data/device/signing gates pass.
+- Main is unchanged. No merge, release, deployment, force-push, history rewrite, branch deletion or production database operation was performed.
+
+### Exact-head evidence at `1448c87...`
+- Combined commit status: **no status checks returned**.
+- Pull-request workflow runs queried for this exact SHA: **none returned**.
+- Therefore the live PR head has no verified complete exact-SHA acceptance set.
+- COMMAND 20-E run `47890054345` was on older source SHA `62380624...`; its `complete-evidence` job `146883833934` failed because `regression_summary.json` did not satisfy `.overall == "PASS"`. Storage-persistence job `146877551325` passed. This is an explicit NO-GO, not a workflow infrastructure success.
+- Build run `47890054124` did not return jobs in the current inspection; the previous exact-SHA shard-4 timeout remains historical failure evidence, not a current-head result.
+- Zero Dollar Environment run `47902912206` on SHA `34f099...` failed its exact-head guard because the PR head had moved by the time the diagnostic compared `PR_HEAD_SHA` to `TARGET_SHA`. This is a stale-target guard failure, not proof of an Android product defect.
+- Build run `47902912109` on `34f099...` was cancelled after the canonical branch moved; it is not PASS.
+- All these runs are older than the live head and cannot be transferred to it.
+
+### Root-cause classification
+1. **Git ancestry:** VERIFIED — Main is fully contained in canonical development; 0 behind.
+2. **Promotion backlog:** VERIFIED — 1,439 commits / 461 changed files remain unpromoted and require a complete risk-based review and acceptance; do not treat commit count equality as the goal.
+3. **Exact-SHA CI coverage:** BLOCKED — current head has no returned status checks or PR workflow runs.
+4. **COMMAND 20-E:** BLOCKED — complete-evidence rejected the old SHA's regression summary.
+5. **Build shard 4:** UNRESOLVED — prior timeout root cause not proven; do not increase timeout or weaken/remove tests.
+6. **Zero-dollar smoke:** STALE-TARGET failure on `34f099...`; reconcile dispatch so the guard and test use one frozen PR head.
+7. **Data safety, migration, backup/restore, Reminder, product UX, physical device, production signing:** remain NOT ACCEPTED as recorded in the Unified Acceptance Matrix.
+
+### Next execution order
+1. Freeze and re-read the live PR head before launching any workflow; ensure all required workflows target that same SHA and that no new commit supersedes it mid-run.
+2. Run/inspect Build (Analyze, all six shards, Debug and unsigned Release APK, async/trace), Device Smoke, COMMAND 20-E, Calendar Provider, Follow-up Persistence and Governance Validation on the same frozen head.
+3. Inspect the COMMAND 20-E evidence artifact and reproduce the first failing acceptance predicate; fix the source/evidence producer, not the final assertion.
+4. Isolate shard-4 timeout with the existing time limits; prove the root cause before changing runtime/test harness behavior.
+5. Continue migration and independent SQLite A→B backup/restore acceptance, plus product P0/P1 acceptance. Preserve all valid unique commits from quarantined PRs before any closure/deletion.
+6. Only after a single exact SHA satisfies the full Acceptance Matrix, use PR #3495 for the authorized promotion and verify Main's resulting SHA plus post-merge checks.
+
+### Checkpoint result
+- Git ancestry reconciliation: **VERIFIED**.
+- Main changed: **NO**.
+- Main-only commits missing from development: **NONE**.
+- Canonical branch moved/reset/rebased: **NO**.
+- Current-head CI acceptance: **NOT VERIFIED**.
+- Product acceptance: **NOT ACCEPTED**.
+- Merge / release: **NOT PERFORMED — TECHNICAL GATES OPEN**.
