@@ -152,3 +152,38 @@
 - **Next action:** exact-SHA CI and COMMAND 20-E artifact for `62380624...`, followed by defect-specific remediation and checkpoint update.
 
 This checkpoint records diagnosis and safe operating constraints only. It does not claim the migration, data, product, build, or release blockers are fixed.
+
+
+## COMMAND 20-E ARTIFACT FORENSIC CHECKPOINT — 2026-12-07
+
+**Target source SHA:** `62380624dfc11151c12ed46070d53c54e4295dc9` (pre-documentation checkpoint SHA; source code under test).
+**Evidence artifact:** [arvin-command-20e-evidence](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47890054345/artifacts/16092897210), artifact ID `16092897210`.
+
+### Confirmed evidence
+- Flutter Analyze: PASS.
+- Test shards 0, 1, 2, 3 and 5: PASS.
+- Test shard 4: FAILURE because the GitHub Actions Test step exceeded its 15-minute timeout. Its trace artifact `16092757692` contains only the missing-evidence metadata; no usable JSONL trace was emitted.
+- Debug APK build: PASS; Release APK build: PASS as **unsigned CI artifact only**.
+- Device Smoke CI: PASS across its eight scenarios, including SQL persistence/migration, Backup/Restore, People, Calendar and Reminder. This is emulator/CI evidence, not owner-device acceptance.
+- Follow-up persistence, Calendar Provider Acceptance, Governance Validation, ProjectStore persistence, Calendar restart and cleanup checks: PASS on source SHA `62380624...`.
+- COMMAND 20-E overall: NO-GO because Build failed and the final regression summary was not PASS. Do not treat the passing sub-gates as an overall pass.
+
+### Shard 4 forensic narrowing
+- The failed job was `quality (test-4)`, job ID `146881889551`, in Build run `47890054124`.
+- Its last emitted passing test was `test/work_agenda_pdf_renderer_test.dart: existing PDF renderer builds grouped Work Agenda bytes` at 18:34:52 UTC. The process then emitted repeated Helvetica/PDF font Unicode warnings and produced no further test completion output before the 15-minute timeout at 18:45:57 UTC.
+- The PDF test source injects Helvetica/HelveticaBold and asserts generated PDF bytes. The warning is consistent with the chosen test font lacking Persian glyph coverage, but **the available log does not prove that the font warning caused the hang**. It is a diagnostic lead only.
+- An earlier Home test emitted a FormatException trace at `home.task_store_load`, but the trace shows the operation completed and subsequent Home tests passed. This is not established as the shard timeout cause.
+- No test assertion failure was observed before timeout. No timeout increase, assertion weakening, test deletion or blind font substitution is authorized as a “fix”.
+
+### Retry / next forensic action
+- A retry of failed job `146881889551` was requested via GitHub Actions. At checkpoint update, GitHub reported the workflow run queued and no completed retry result was available. Treat it as pending, not PASS.
+- If retry reproduces the same hang, isolate the final test and preceding test-file cleanup/resource lifecycle. Run the PDF renderer test alone and with the preceding shard-4 subset; inspect open timers, isolates, streams, image/font resources and asynchronous teardown. Keep the existing 5-minute per-test timeout and 15-minute job step timeout until evidence identifies the correct bound.
+- Once the root cause is corrected, rerun all required shards and COMMAND 20-E on the new exact SHA.
+
+### Checkpoint result
+- Artifact inspection: COMPLETED.
+- Root cause of shard-4 hang: **NOT YET PROVEN**.
+- Retry: REQUESTED / PENDING.
+- Product code modified for this defect: NO.
+- Main modified / PR merged / release published: NO.
+- Release: BLOCKED / NO-GO.
