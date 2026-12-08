@@ -25,6 +25,7 @@ class _RecordingBackupManager extends ArvinBackupManager {
   List<PersonReference>? capturedPeople;
   List<Center>? capturedCenters;
   List<Map<String,dynamic>>? capturedCenterProjectLinks;
+  List<Map<String, String>>? capturedPersonDirectoryExclusions;
 
   @override
   Future<String?> backupCanonicalTasks(
@@ -39,6 +40,7 @@ class _RecordingBackupManager extends ArvinBackupManager {
     Iterable<Map<String,dynamic>>? centerProjectLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
+    Iterable<Map<String, String>>? personDirectoryExclusions,
     String? encryptionPassphrase,
   }) async {
     capturedTasks = List<Task>.of(tasks);
@@ -51,6 +53,11 @@ class _RecordingBackupManager extends ArvinBackupManager {
     capturedProjectCategoryLinks = projectCategoryLinks == null ? null : List<ProjectCategoryLink>.of(projectCategoryLinks);
     capturedTags = tags == null ? null : List<String>.of(tags);
     capturedPeople = people == null ? null : List<PersonReference>.of(people);
+    capturedPersonDirectoryExclusions = personDirectoryExclusions == null
+        ? null
+        : personDirectoryExclusions
+            .map((entry) => Map<String, String>.from(entry))
+            .toList();
     capturedCenters=centers==null?null:List<Center>.of(centers);capturedCenterProjectLinks=centerProjectLinks?.map((v)=>Map<String,dynamic>.from(v)).toList();
     return 'arvin-test-backup.json';
   }
@@ -85,6 +92,12 @@ void main() {
       lastSyncedFingerprint: 'fingerprint-t1',
     );
     await ExternalCalendarLinkStore().save([link]);
+    await taskStore.restorePeopleDirectoryExclusions([
+      <String, String>{
+        'personId': 'excluded-person',
+        'excludedAt': '2026-12-08T08:00:00.000Z',
+      },
+    ]);
     final manager = _RecordingBackupManager();
     final bridge = ProjectBackupBridge(
       projectStore: store,
@@ -109,6 +122,12 @@ void main() {
     expect(manager.capturedCategoryRecords?.single.id, category.id);
     expect(manager.capturedTags, isNotNull);
     expect(manager.capturedPeople, isNotNull);
+    expect(manager.capturedPersonDirectoryExclusions, [
+      <String, String>{
+        'personId': 'excluded-person',
+        'excludedAt': '2026-12-08T08:00:00.000Z',
+      },
+    ]);
     expect(manager.capturedCenters?.single.id,'center-p1');expect(manager.capturedCenterProjectLinks?.single['centerId'],'center-p1');
   });
 
@@ -145,6 +164,8 @@ void main() {
       tags: null,
       people: null,
       hasPeople: false,
+      personDirectoryExclusions: null,
+      hasPersonDirectoryExclusions: false,
     );
 
     await bridge.restoreProjects(candidate);
@@ -295,6 +316,8 @@ void main() {
       tags: null,
       people: null,
       hasPeople: false,
+      personDirectoryExclusions: null,
+      hasPersonDirectoryExclusions: false,
     );
 
     await bridge.restoreProjects(candidate);
@@ -348,6 +371,8 @@ void main() {
       tags: null,
       people: null,
       hasPeople: false,
+      personDirectoryExclusions: null,
+      hasPersonDirectoryExclusions: false,
     );
 
     await bridge.restoreProjects(candidate(
@@ -398,6 +423,8 @@ void main() {
       tags: null,
       people: null,
       hasPeople: false,
+      personDirectoryExclusions: null,
+      hasPersonDirectoryExclusions: false,
     );
     await expectLater(
       bridge.restoreProjects(invalidCandidate),
