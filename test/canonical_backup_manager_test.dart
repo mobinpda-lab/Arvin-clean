@@ -945,6 +945,55 @@ void main() {
     expect(candidate?.tasks.single.followUps.single.personIds, ['person-orphan']);
   });
 
+  test('canonical backup restores Person Directory exclusion tombstones A to B', () async {
+    await TaskStore.resetTestDatabase();
+    try {
+      final sourceStore = TaskStore();
+      await sourceStore.savePeopleDirectory([
+        PersonReference(id: 'person-excluded', displayName: 'فرد حذف‌شده'),
+      ]);
+      await sourceStore.savePeopleDirectory(const <PersonReference>[]);
+      final sourceExclusions = await sourceStore.loadPeopleDirectoryExclusions();
+      expect(sourceExclusions, hasLength(1));
+      expect(sourceExclusions.single['personId'], 'person-excluded');
+
+      final service = _FakeBackupService();
+      final manager = ArvinBackupManager(service: service);
+      await manager.backupCanonicalTasks(
+        const <Task>[],
+        people: await sourceStore.loadPeopleDirectory(),
+        personDirectoryExclusions: sourceExclusions,
+      );
+      service.restoreDocument = service.writtenPayload;
+      final candidate = await manager.restoreCanonicalBackup();
+      expect(candidate, isNotNull);
+      expect(candidate!.hasPersonDirectoryExclusions, isTrue);
+      expect(candidate.personDirectoryExclusions, sourceExclusions);
+
+      await TaskStore.resetTestDatabase();
+      final targetStore = TaskStore();
+      await targetStore.savePeopleDirectory(candidate.people!);
+      await targetStore.restorePeopleDirectoryExclusions(
+        candidate.personDirectoryExclusions!,
+      );
+      expect(await targetStore.loadPeopleDirectory(), isEmpty);
+      expect(await targetStore.loadPeopleDirectoryExclusions(), sourceExclusions);
+
+      final reactivated = PersonReference(
+        id: 'person-excluded',
+        displayName: 'فرد فعال‌شده',
+      );
+      final reconciled = ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
+        current: sourceExclusions,
+        backup: sourceExclusions,
+        activePeople: [reactivated],
+      );
+      expect(reconciled, isEmpty);
+    } finally {
+      await TaskStore.resetTestDatabase();
+    }
+  });
+
   test('TaskStore persists orphan people and follow-up person links', () async {
     await TaskStore.resetTestDatabase();
     try {
