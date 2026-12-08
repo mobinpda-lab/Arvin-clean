@@ -29,6 +29,7 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
     return runnerWait.then<void>((_) => _pumpSharedWidgetBinding(tester));
   }
 
+  debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=pump_requested');
   _fakeAsyncPumpInProgress = true;
   late final Future<void> pump;
   try {
@@ -36,6 +37,7 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
       if (identical(_sharedWidgetPump, pump)) {
         _sharedWidgetPump = null;
         _fakeAsyncPumpInProgress = false;
+        debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=pump_completed');
       }
     });
   } catch (_) {
@@ -75,6 +77,7 @@ Future<void> _waitForSharedRunnerIdle(
   _sharedRunnerWaitClock = clock;
   _sharedRunnerWaitDeadline = remaining;
 
+  debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=runner_idle_wait_started active=$_activeFlutterAsyncRunners pending=$_pendingFlutterAsyncRunners');
   final runAsync = tester.runAsync<bool>(() async {
     while (true) {
       while (_activeFlutterAsyncRunners != 0) {
@@ -100,6 +103,7 @@ Future<void> _waitForSharedRunnerIdle(
 
   late final Future<void> wait;
   wait = runAsync.then<void>((completed) {
+    debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=runner_idle_wait_completed active=$_activeFlutterAsyncRunners pending=$_pendingFlutterAsyncRunners');
     if (completed != true) {
       final exception = tester.takeException();
       if (exception != null) {
@@ -180,6 +184,7 @@ Future<T> waitForRealAsync<T>(
 
     if (_activeFlutterAsyncRunners != 0) {
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=active_wait_returned');
       yieldedRootTurn = false;
     } else if (_pendingFlutterAsyncRunners != 0) {
       // A pending Runner has been scheduled with a Zone.root timer but has
@@ -188,12 +193,14 @@ Future<T> waitForRealAsync<T>(
       // Once the Runner enters, the active branch waits for its storage work;
       // widget continuations are pumped after the Runner has fully settled.
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=pending_wait_returned');
       yieldedRootTurn = true;
     } else if (!yieldedRootTurn) {
       // A TaskStorageLock entry may already be queued while its next Runner
       // is deferred to a Zone.root Timer. Give that real event loop one turn
       // before pumping FakeAsync continuations.
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      debugPrintSynchronously('ARVIN_ASYNC_HANDOFF=idle_wait_returned');
       yieldedRootTurn = true;
     } else {
       await _pumpSharedWidgetBinding(tester);
