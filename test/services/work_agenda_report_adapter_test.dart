@@ -48,6 +48,30 @@ void main() {
     expect(item.events, hasLength(2));
   });
 
+  test('report adapter carries independent reminder identity and title', () {
+    final task = Task(
+      id: 'task-report-reminders',
+      title: 'گزارش یادآورها',
+      taskReminders: [
+        TaskReminder(
+          id: 'report-reminder-1',
+          title: 'پیگیری قرارداد',
+          date: DateTime(2026, 8, 28, 14),
+          sequence: 1,
+        ),
+      ],
+    );
+
+    final report = adapter.forDay(
+      [task],
+      day: DateTime(2026, 8, 28),
+    );
+
+    final event = report.days.single.items.single.events.single;
+    expect(event.reminderId, 'report-reminder-1');
+    expect(event.reminderTitle, 'پیگیری قرارداد');
+  });
+
   test('range preserves agenda day grouping and allows same task on different days', () {
     final task = Task(
       id: 'task',
