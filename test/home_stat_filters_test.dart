@@ -23,10 +23,11 @@ void main() {
     });
   });
 
-  testWidgets('Home exposes the four final grouping controls', (tester) async {
+  testWidgets('Home exposes all five final filter dimensions', (tester) async {
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('زمان'), findsOneWidget);
+    expect(find.text('مرکز'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
     expect(find.text('دسته'), findsOneWidget);
     expect(find.text('برچسب‌ها'), findsOneWidget);
@@ -67,6 +68,7 @@ void main() {
     expect(find.byKey(const ValueKey('home-canonical-search')), findsOneWidget);
     expect(find.text('زمان'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
+    expect(find.text('مرکز'), findsOneWidget);
     expect(find.text('دسته'), findsOneWidget);
     expect(find.text('برچسب‌ها'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-canonical-add')), findsOneWidget);
@@ -81,6 +83,8 @@ void main() {
     final before = prefs.getString('arvin.tasks');
 
     await tester.tap(find.text('دسته'));
+    await _pumpStableFrames(tester);
+    await tester.tap(find.byTooltip('بستن').last);
     await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب‌ها'));
     await _pumpStableFrames(tester);
