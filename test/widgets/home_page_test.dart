@@ -39,6 +39,14 @@ void _installStorageRunner(WidgetTester tester) {
   );
   addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
   addTearDown(TaskStorageLock.resetTraceForTesting);
+  addTearDown(() async {
+    await waitForRealAsync(
+      tester,
+      CenterStore.resetTestDatabase(),
+      timeout: const Duration(seconds: 8),
+      operation: 'Home widget test database teardown',
+    );
+  });
 }
 
 Future<T> _pumpFuture<T>(
@@ -131,13 +139,6 @@ void main() {
     await ProjectStore.resetTestDatabase();
     await CenterStore.resetTestDatabase();
     SharedPreferences.setMockInitialValues({});
-  });
-
-  // The shared in-memory SQLite executor is reused by Task, Project and
-  // Center stores. Close it after the final Home test too, so the test worker
-  // can terminate instead of retaining a native SQLite handle.
-  tearDown(() async {
-    await CenterStore.resetTestDatabase();
   });
 
   testWidgets('renders the current canonical HomePage shell', (tester) async {
