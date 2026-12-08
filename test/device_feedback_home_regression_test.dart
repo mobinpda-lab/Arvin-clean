@@ -2,8 +2,8 @@ import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/canonical_sqlite_fixture.dart';
 import 'support/flutter_async_cleanup.dart';
 import 'support/async_page_harness.dart';
 
@@ -41,14 +41,10 @@ Future<void> _pumpHome(WidgetTester tester) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-  });
-
   testWidgets('Home keeps backup in the More menu instead of the header',
       (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    await setCanonicalSqliteFixture({});
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byKey(const ValueKey('home-menu')), findsOneWidget);
@@ -64,7 +60,7 @@ void main() {
 
   testWidgets('Home uses the canonical header identity block', (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    await setCanonicalSqliteFixture({});
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byType(AppBar), findsNothing);
@@ -81,12 +77,11 @@ void main() {
   testWidgets('compact Home keeps Task card and add action clear of navigation',
       (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"compact-task","title":"کار جمع‌وجور"}]',
     });
 
@@ -123,12 +118,11 @@ void main() {
   testWidgets('normal-height Home keeps empty groups and floating add action',
       (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"normal-task","title":"کار عادی"}]',
     });
 
@@ -146,8 +140,7 @@ void main() {
   testWidgets('RTL swipe mapping remains configurable and data-safe',
       (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks':
           '[{"id":"archive-me","title":"برای بایگانی"},{"id":"trash-me","title":"برای حذف"}]',
     });
