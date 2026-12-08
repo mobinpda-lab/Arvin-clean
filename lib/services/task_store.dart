@@ -123,6 +123,23 @@ class TaskStore {
     });
   }
 
+  /// Returns explicit Person Directory exclusions with their original timestamps.
+  /// These tombstones prevent legacy Task hydration from resurrecting removed people.
+  Future<List<Map<String, String>>> loadPeopleDirectoryExclusions() async {
+    return TaskStorageLock.synchronized<List<Map<String, String>>>(() async {
+      final executor = _database;
+      await _ensureReady();
+      final rows = await executor.runSelect(
+        'SELECT person_id, excluded_at FROM person_directory_exclusions ORDER BY person_id',
+        const [],
+      );
+      return List<Map<String, String>>.unmodifiable(rows.map((row) => <String, String>{
+        'personId': row['person_id'] as String,
+        'excludedAt': row['excluded_at'] as String,
+      }));
+    });
+  }
+
   /// Replaces the canonical directory atomically. Task relations remain in
   /// task_people; the directory is independent and can contain orphan people.
   Future<void> savePeopleDirectory(Iterable<PersonReference> people) async {
@@ -170,6 +187,50 @@ class TaskStore {
           await executor.runUpdate(
             'UPDATE task_people SET person_json = ? WHERE person_id = ?',
             <Object?>[jsonEncode(person.toJson()), person.id],
+          );
+        }
+        await executor.runCustom('COMMIT');
+      } catch (_) {
+        try { await executor.runCustom('ROLLBACK'); } catch (_) {}
+        rethrow;
+      }
+    });
+  }
+
+  /// Replaces only the exclusion snapshot. Call after restoring the active
+  /// directory so its active IDs and the exclusion IDs remain mutually exclusive.
+  Future<void> restorePeopleDirectoryExclusions(
+    Iterable<Map<String, String>> exclusions,
+  ) async {
+    final normalized = <String, String>{};
+    for (final entry in exclusions) {
+      final id = entry['personId']?.trim() ?? '';
+      final timestamp = entry['excludedAt']?.trim() ?? '';
+      if (id.isEmpty || timestamp.isEmpty || DateTime.tryParse(timestamp) == null) {
+        throw const FormatException('Person Directory exclusion entry is invalid');
+      }
+      if (normalized.containsKey(id)) {
+        throw FormatException('Duplicate Person Directory exclusion ID: $id');
+      }
+      normalized[id] = timestamp;
+    }
+    await TaskStorageLock.synchronized<void>(() async {
+      final executor = _database;
+      await _ensureReady();
+      final activeRows = await executor.runSelect('SELECT id FROM people', const []);
+      final activeIds = activeRows.map((row) => row['id'] as String).toSet();
+      if (normalized.keys.any(activeIds.contains)) {
+        throw const FormatException(
+          'A Person Directory ID cannot be both active and excluded',
+        );
+      }
+      await executor.runCustom('BEGIN');
+      try {
+        await executor.runCustom('DELETE FROM person_directory_exclusions');
+        for (final entry in normalized.entries) {
+          await executor.runInsert(
+            'INSERT INTO person_directory_exclusions (person_id, excluded_at) VALUES (?, ?)',
+            <Object?>[entry.key, entry.value],
           );
         }
         await executor.runCustom('COMMIT');
