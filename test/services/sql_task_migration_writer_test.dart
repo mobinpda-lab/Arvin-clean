@@ -459,4 +459,63 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+
+  test('migration preserves explicit NULL optional Task fields and unknown metadata through TaskStore save', () async {
+    const raw = '''
+      [{
+        "id": "migration-explicit-null-task",
+        "title": "مهاجرت با NULL صریح",
+        "notebookKind": null,
+        "templateTaskId": null,
+        "focusDate": null,
+        "recurrence": null,
+        "futureField": {"preserve": true, "revision": 7}
+      }]
+    ''';
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('arvin.tasks', raw);
+
+    await const SqlTaskMigrationWriter().migrateFromPreferences(
+      executor: database,
+      preferences: preferences,
+    );
+
+    var row = (await database.runSelect(
+      'SELECT notebook_kind, recurrence_json, legacy_payload_json FROM tasks WHERE id = ?',
+      const ['migration-explicit-null-task'],
+    )).single;
+    expect(row['notebook_kind'], isNull);
+    expect(row['recurrence_json'], isNull);
+    var envelope = Map<String, dynamic>.from(
+      jsonDecode(row['legacy_payload_json'] as String) as Map,
+    );
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(envelope.containsKey(key), isTrue, reason: '$key lost during migration');
+      expect(envelope[key], isNull, reason: '$key changed during migration');
+    }
+    expect(envelope['futureField'], {'preserve': true, 'revision': 7});
+
+    final store = TaskStore(executor: database);
+    final loaded = await store.load();
+    expect(loaded.single.id, 'migration-explicit-null-task');
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(loaded.single.toJson().containsKey(key), isTrue, reason: '$key lost on load');
+      expect(loaded.single.toJson()[key], isNull, reason: '$key changed on load');
+    }
+
+    await store.save(loaded);
+    row = (await database.runSelect(
+      'SELECT legacy_payload_json FROM tasks WHERE id = ?',
+      const ['migration-explicit-null-task'],
+    )).single;
+    envelope = Map<String, dynamic>.from(
+      jsonDecode(row['legacy_payload_json'] as String) as Map,
+    );
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(envelope.containsKey(key), isTrue, reason: '$key lost after canonical save');
+      expect(envelope[key], isNull, reason: '$key changed after canonical save');
+    }
+    expect(envelope['futureField'], {'preserve': true, 'revision': 7});
+  });
+
 }
