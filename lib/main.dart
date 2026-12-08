@@ -2325,7 +2325,7 @@ class _HomePageState extends State<HomePage> {
           : previousPeople;
       final reconciledPeopleExclusions = candidate.hasPersonDirectoryExclusions
           ? ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
-              current: previousPeopleExclusions ?? const <Map<String, String>>[],
+              current: previousPeopleExclusions,
               backup: candidate.personDirectoryExclusions ?? const <Map<String, String>>[],
               activePeople: reconciledPeople,
             )
@@ -2412,7 +2412,7 @@ class _HomePageState extends State<HomePage> {
           }
           if (candidate.hasPersonDirectoryExclusions) {
             await taskStore.restorePeopleDirectoryExclusions(
-              reconciledPeopleExclusions ?? const <Map<String, String>>[],
+              reconciledPeopleExclusions,
             );
           }
           await widget.restoreStageHook?.call('people-directory');
