@@ -3,7 +3,6 @@ import 'package:arvin/services/task_report_pdf_renderer.dart';
 import 'package:arvin/services/work_agenda_projection.dart';
 import 'package:arvin/services/work_agenda_report_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf/widgets.dart' as pw;
 
 void main() {
   test('agenda reason labels stay explicit and Jalali/Persian', () {
@@ -43,12 +42,8 @@ void main() {
     expect(report.days, hasLength(1));
     expect(report.days.single.items.single.events, hasLength(2));
 
-    final renderer = TaskReportPdfRenderer(
-      fontLoader: () async => TaskReportFonts(
-        base: pw.Font.helvetica(),
-        bold: pw.Font.helveticaBold(),
-      ),
-    );
+    // Exercise the production Vazirmatn font path for Persian PDF content.
+    final renderer = TaskReportPdfRenderer();
     final bytes = await renderer.buildWorkAgenda(report);
 
     expect(bytes.length, greaterThan(100));
