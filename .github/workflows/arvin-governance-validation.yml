@@ -11,11 +11,6 @@ on:
       - 'test/arvin_primary_blue_contract_test.dart'
   push:
     branches: [recovery-02/main-based-integration]
-    paths:
-      - 'lib/arvin_colors.dart'
-      - 'docs/project-continuity/PRODUCT_DECISIONS.md'
-      - '.github/workflows/arvin-governance-validation.yml'
-      - 'test/arvin_primary_blue_contract_test.dart'
   workflow_dispatch:
 
 permissions:

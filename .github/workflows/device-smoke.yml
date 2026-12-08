@@ -2,7 +2,7 @@ name: Arvin Device Smoke
 
 on:
   push:
-    branches: [main]
+    branches: [main, recovery-02/main-based-integration]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]

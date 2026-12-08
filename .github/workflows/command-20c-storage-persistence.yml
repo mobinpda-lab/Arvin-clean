@@ -2,6 +2,8 @@ name: Arvin COMMAND 20-E Acceptance
 run-name: Arvin COMMAND 20-E (${{ github.event.pull_request.head.sha || inputs.target_sha || github.sha }})
 
 on:
+  push:
+    branches: [recovery-02/main-based-integration]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
