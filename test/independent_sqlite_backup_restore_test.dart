@@ -1307,6 +1307,17 @@ void main() {
       expect(fileB.existsSync(), isTrue);
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
       expect(fileA.existsSync(), isTrue);
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=integrity_check');
+      final rollbackIntegrity = await databaseB.runSelect(
+        'PRAGMA integrity_check',
+        const [],
+      );
+      expect(rollbackIntegrity.single.values.single, 'ok');
+      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=foreign_key_check');
+      expect(
+        await databaseB.runSelect('PRAGMA foreign_key_check', const []),
+        isEmpty,
+      );
     } finally {
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
       await databaseA.close();
