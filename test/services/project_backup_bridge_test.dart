@@ -51,11 +51,9 @@ class _RecordingBackupManager extends ArvinBackupManager {
     capturedProjectCategoryLinks = projectCategoryLinks == null ? null : List<ProjectCategoryLink>.of(projectCategoryLinks);
     capturedTags = tags == null ? null : List<String>.of(tags);
     capturedPeople = people == null ? null : List<PersonReference>.of(people);
-    capturedPersonDirectoryExclusions = personDirectoryExclusions == null
-        ? null
-        : personDirectoryExclusions
-            .map((entry) => Map<String, String>.from(entry))
-            .toList();
+    capturedPersonDirectoryExclusions = personDirectoryExclusions
+        ?.map((entry) => Map<String, String>.from(entry))
+        .toList();
     capturedCenters=centers==null?null:List<Center>.of(centers);capturedCenterProjectLinks=centerProjectLinks?.map((v)=>Map<String,dynamic>.from(v)).toList();
     return 'arvin-test-backup.json';
   }
