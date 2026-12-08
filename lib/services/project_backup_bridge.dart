@@ -40,6 +40,8 @@ class ProjectBackupBridge {
     final categories = await taskStore.loadCategories();
     final tags = await taskStore.loadTags();
     final people = await taskStore.loadPeopleDirectory();
+    final personDirectoryExclusions =
+        await taskStore.loadPeopleDirectoryExclusions();
     final categoryRecords = await taskStore.loadCategoryOptions(includeArchived: true);
     final projectCategoryLinks = await projectCategoryStore.loadAllLinks();
     final centers = await centerStore.load();
@@ -56,6 +58,7 @@ class ProjectBackupBridge {
       centerProjectLinks: centerProjectLinks,
       tags: tags,
       people: people,
+      personDirectoryExclusions: personDirectoryExclusions,
       encryptionPassphrase: encryptionPassphrase,
     );
   }
