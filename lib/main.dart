@@ -2169,6 +2169,7 @@ class _HomePageState extends State<HomePage> {
         centerProjectLinks: await CenterStore().loadAllProjectLinks(),
         tags: await taskStore.loadTags(),
         people: await taskStore.loadPeopleDirectory(),
+        personDirectoryExclusions: await taskStore.loadPeopleDirectoryExclusions(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2200,6 +2201,7 @@ class _HomePageState extends State<HomePage> {
     List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
+    List<Map<String, String>>? previousPeopleExclusions;
     Map<String, dynamic>? previousSettings;
     try {
       final candidate = await backupManager.restoreCanonicalBackup();
@@ -2243,6 +2245,7 @@ class _HomePageState extends State<HomePage> {
       previousCenterProjectLinks = await CenterStore().loadAllProjectLinks();
       previousTags = await taskStore.loadTags();
       previousPeople = await taskStore.loadPeopleDirectory();
+      previousPeopleExclusions = await taskStore.loadPeopleDirectoryExclusions();
       final settingsBeforeRestore = await _portableBackupSettings();
       previousSettings = settingsBeforeRestore;
       final emergencyBackup = await backupManager.backupCanonicalTasks(
@@ -2257,6 +2260,7 @@ class _HomePageState extends State<HomePage> {
         centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
+        personDirectoryExclusions: previousPeopleExclusions,
       );
       if (emergencyBackup == null) {
         if (mounted) {
@@ -2319,6 +2323,13 @@ class _HomePageState extends State<HomePage> {
               backup: candidate.people ?? const <PersonReference>[],
             )
           : previousPeople;
+      final reconciledPeopleExclusions = candidate.hasPersonDirectoryExclusions
+          ? ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
+              current: previousPeopleExclusions ?? const <Map<String, String>>[],
+              backup: candidate.personDirectoryExclusions ?? const <Map<String, String>>[],
+              activePeople: reconciledPeople,
+            )
+          : previousPeopleExclusions;
 
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
@@ -2399,6 +2410,11 @@ class _HomePageState extends State<HomePage> {
           if (candidate.hasPeople) {
             await taskStore.savePeopleDirectory(reconciledPeople);
           }
+          if (candidate.hasPersonDirectoryExclusions) {
+            await taskStore.restorePeopleDirectoryExclusions(
+              reconciledPeopleExclusions ?? const <Map<String, String>>[],
+            );
+          }
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
@@ -2459,6 +2475,9 @@ class _HomePageState extends State<HomePage> {
           }
           await widget.restoreStageHook?.call('rollback:legacy-category-cleanup');
           await taskStore.savePeopleDirectory(previousPeople ?? const <PersonReference>[]);
+          await taskStore.restorePeopleDirectoryExclusions(
+            previousPeopleExclusions ?? const <Map<String, String>>[],
+          );
           final appliedSettings = await appSettingsService.load();
           if (mounted) widget.onSettingsChanged?.call(appliedSettings);
           await _load();
