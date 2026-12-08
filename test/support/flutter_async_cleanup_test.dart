@@ -155,7 +155,6 @@ void main() {
         operation: 'Storage started during pumpWidget must complete after pump release',
       );
 
-      print('ARVIN_HOME_HANDOFF=test_body_completed');
       expect(completed.isCompleted, isTrue);
     },
   );
@@ -172,14 +171,15 @@ void main() {
       // addTearDown callbacks run in reverse registration order. Close the
       // shared database while the real-async test Runner is still installed.
       addTearDown(() {
-        print('ARVIN_HOME_HANDOFF=runner_reset_started');
         TaskStorageLock.resetWorkRunnerForTesting();
-        print('ARVIN_HOME_HANDOFF=runner_reset_completed');
       });
       addTearDown(() async {
-        print('ARVIN_HOME_HANDOFF=database_cleanup_started');
-        await CenterStore.resetTestDatabase();
-        print('ARVIN_HOME_HANDOFF=database_cleanup_completed');
+        await waitForRealAsync(
+          tester,
+          CenterStore.resetTestDatabase(),
+          timeout: const Duration(seconds: 8),
+          operation: 'Home-style shared database teardown',
+        );
       });
 
       final completed = Completer<void>();
@@ -304,21 +304,15 @@ class _ConcurrentHomeBootstrapState extends State<_ConcurrentHomeBootstrap> {
     final taskLoad = TaskStore().load();
     final projectLoad = ProjectStore().load();
     final centerLoad = CenterStore().load();
-    taskLoad.then((_) => print('ARVIN_HOME_HANDOFF=task_future_completed'));
-    projectLoad.then((_) => print('ARVIN_HOME_HANDOFF=project_future_completed'));
-    centerLoad.then((_) => print('ARVIN_HOME_HANDOFF=center_future_completed'));
     unawaited(
       Future.wait<Object?>([taskLoad, projectLoad, centerLoad]).then<void>(
         (_) {
-          print('ARVIN_HOME_HANDOFF=all_store_futures_completed mounted=$mounted');
           if (!mounted) return;
           setState(() {
             _loaded = true;
-            print('ARVIN_HOME_HANDOFF=set_state_loaded');
           });
         },
         onError: (Object error, StackTrace stackTrace) {
-          print('ARVIN_HOME_HANDOFF=store_future_error error=$error');
           if (!widget.completed.isCompleted) {
             widget.completed.completeError(error, stackTrace);
           }
@@ -331,12 +325,9 @@ class _ConcurrentHomeBootstrapState extends State<_ConcurrentHomeBootstrap> {
   Widget build(BuildContext context) {
     if (_loaded && !_completionScheduled) {
       _completionScheduled = true;
-      print('ARVIN_HOME_HANDOFF=loaded_build_schedule_post_frame');
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        print('ARVIN_HOME_HANDOFF=post_frame_callback_fired');
         if (!widget.completed.isCompleted) {
           widget.completed.complete();
-          print('ARVIN_HOME_HANDOFF=completion_future_completed');
         }
       });
     }
