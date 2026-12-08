@@ -165,12 +165,13 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await CenterStore.resetTestDatabase();
-      // Registered before the Runner reset so database cleanup runs afterward.
-      addTearDown(CenterStore.resetTestDatabase);
       TaskStorageLock.setWorkRunnerForTesting(
         (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
       );
+      // addTearDown callbacks run in reverse registration order. Close the
+      // shared database while the real-async test Runner is still installed.
       addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+      addTearDown(CenterStore.resetTestDatabase);
 
       final completed = Completer<void>();
       await tester.pumpWidget(
