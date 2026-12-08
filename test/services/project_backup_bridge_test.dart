@@ -45,9 +45,7 @@ class _RecordingBackupManager extends ArvinBackupManager {
   }) async {
     capturedTasks = List<Task>.of(tasks);
     capturedProjects = projects == null ? null : List<ProjectPlan>.of(projects);
-    capturedCalendarLinks = calendarLinks == null
-        ? null
-        : List<ExternalCalendarEventLink>.of(calendarLinks);
+    capturedCalendarLinks = calendarLinks?.toList();
     capturedCategories = categories == null ? null : List<String>.of(categories);
     capturedCategoryRecords = categoryRecords == null ? null : List<TaskCategoryOption>.of(categoryRecords);
     capturedProjectCategoryLinks = projectCategoryLinks == null ? null : List<ProjectCategoryLink>.of(projectCategoryLinks);
