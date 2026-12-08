@@ -314,6 +314,10 @@ class _BackupPageState extends State<BackupPage> {
       );
       final tags = await arvinTraceFutureFactory('backup.load_tags', () => _taskStore.loadTags());
       final people = await arvinTraceFutureFactory('backup.load_people', () => _taskStore.loadPeopleDirectory());
+      final peopleExclusions = await arvinTraceFutureFactory(
+        'backup.load_people_exclusions',
+        () => _taskStore.loadPeopleDirectoryExclusions(),
+      );
       final centers = await arvinTraceFutureFactory('backup.load_centers', () => _centerStore.load());
       final centerProjectLinks = await arvinTraceFutureFactory('backup.load_center_project_links', () => _centerStore.loadAllProjectLinks());
       final fileName = await arvinTraceFutureFactory(
@@ -337,6 +341,12 @@ class _BackupPageState extends State<BackupPage> {
           centerProjectLinks: centerProjectLinks,
           tags: tags,
           peopleDirectory: people.map((person) => person.toJson()).toList(growable: false),
+          personDirectoryExclusions: peopleExclusions
+              .map((entry) => <String, dynamic>{
+                    'personId': entry['personId'],
+                    'excludedAt': entry['excludedAt'],
+                  })
+              .toList(growable: false),
           encryptionPassphrase: passphrase,
         ),
       );
@@ -431,6 +441,7 @@ class _BackupPageState extends State<BackupPage> {
     List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
+    List<Map<String, String>>? previousPeopleExclusions;
     Map<String, dynamic>? previousSettings;
     try {
       final candidate = await manager.restoreCanonicalBackup(
@@ -488,6 +499,7 @@ class _BackupPageState extends State<BackupPage> {
       previousCenterProjectLinks = await _centerStore.loadAllProjectLinks();
       previousTags = await _taskStore.loadTags();
       previousPeople = await _taskStore.loadPeopleDirectory();
+      previousPeopleExclusions = await _taskStore.loadPeopleDirectoryExclusions();
       previousSettings = await _portableBackupSettings();
       await widget.restoreStageHook?.call('pipeline:snapshot-complete');
       final currentTasks = tasksBeforeRestore
@@ -505,6 +517,7 @@ class _BackupPageState extends State<BackupPage> {
         centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
+        personDirectoryExclusions: previousPeopleExclusions,
       );
       if (emergencyBackup == null) {
         if (mounted) {
@@ -538,6 +551,13 @@ class _BackupPageState extends State<BackupPage> {
               backup: candidate.people ?? const <PersonReference>[],
             )
           : previousPeople;
+      final reconciledPeopleExclusions = candidate.hasPersonDirectoryExclusions
+          ? ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
+              current: previousPeopleExclusions ?? const <Map<String, String>>[],
+              backup: candidate.personDirectoryExclusions ?? const <Map<String, String>>[],
+              activePeople: reconciledPeople,
+            )
+          : previousPeopleExclusions;
       await widget.restoreStageHook?.call('pipeline:apply-start');
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
@@ -612,6 +632,11 @@ class _BackupPageState extends State<BackupPage> {
           if (candidate.hasPeople) {
             await _taskStore.savePeopleDirectory(reconciledPeople);
           }
+          if (candidate.hasPersonDirectoryExclusions) {
+            await _taskStore.restorePeopleDirectoryExclusions(
+              reconciledPeopleExclusions ?? const <Map<String, String>>[],
+            );
+          }
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
@@ -671,6 +696,9 @@ class _BackupPageState extends State<BackupPage> {
             }
           }
           await _taskStore.savePeopleDirectory(previousPeople!);
+          await _taskStore.restorePeopleDirectoryExclusions(
+            previousPeopleExclusions ?? const <Map<String, String>>[],
+          );
         },
       );
       if (mounted) {
