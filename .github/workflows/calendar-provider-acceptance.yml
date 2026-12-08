@@ -3,6 +3,7 @@ name: Arvin Calendar Provider Acceptance
 on:
   push:
     branches: [main, recovery-02/main-based-integration]
+    paths:
       - 'test/calendar_integration_settings_page_test.dart'
       - 'test/services/calendar_outbound_sync_service_test.dart'
       - 'test/services/calendar_integration_settings_contract_test.dart'
