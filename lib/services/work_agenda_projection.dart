@@ -20,8 +20,9 @@ class WorkAgendaEvent {
   final String? reminderId;
   final String? reminderTitle;
 
-  String get stableKey =>
-      '${kind.name}:${followUpId ?? ''}:${reminderId ?? ''}:${at.toIso8601String()}';
+  String get stableKey => reminderId == null
+      ? '${kind.name}:${followUpId ?? ''}:${at.toIso8601String()}'
+      : '${kind.name}:$reminderId:${at.toIso8601String()}';
 }
 
 class WorkAgendaItem {
