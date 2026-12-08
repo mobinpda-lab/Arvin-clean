@@ -994,6 +994,46 @@ void main() {
     }
   });
 
+  test('Person Directory exclusion timestamps survive failed restore rollback', () async {
+    await TaskStore.resetTestDatabase();
+    try {
+      final store = TaskStore();
+      await store.savePeopleDirectory([
+        PersonReference(id: 'person-rollback', displayName: 'فرد حذف‌شده'),
+      ]);
+      await store.savePeopleDirectory(const <PersonReference>[]);
+      final previousPeople = await store.loadPeopleDirectory();
+      final previousExclusions = await store.loadPeopleDirectoryExclusions();
+      expect(previousExclusions, hasLength(1));
+
+      await expectLater(
+        runRestoreWithRollback<void>(
+          recoveryBackup: 'people-exclusions-emergency.json',
+          apply: () async {
+            await store.restorePeopleDirectoryExclusions(
+              const <Map<String, String>>[],
+            );
+            throw StateError('injected after exclusion snapshot replacement');
+          },
+          rollback: () async {
+            await store.savePeopleDirectory(previousPeople);
+            await store.restorePeopleDirectoryExclusions(previousExclusions);
+          },
+        ),
+        throwsA(isA<RestoreExecutionFailure>().having(
+          (error) => error.rolledBack,
+          'rolledBack',
+          isTrue,
+        )),
+      );
+
+      expect(await store.loadPeopleDirectory(), isEmpty);
+      expect(await store.loadPeopleDirectoryExclusions(), previousExclusions);
+    } finally {
+      await TaskStore.resetTestDatabase();
+    }
+  });
+
   test('TaskStore persists orphan people and follow-up person links', () async {
     await TaskStore.resetTestDatabase();
     try {
