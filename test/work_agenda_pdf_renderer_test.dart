@@ -18,6 +18,20 @@ void main() {
     );
   });
 
+  test('PDF agenda label uses canonical independent reminder title', () {
+    final event = WorkAgendaEvent(
+      kind: WorkAgendaEventKind.taskReminder,
+      at: DateTime(2026, 8, 29, 9, 15),
+      reminderId: 'reminder-pdf',
+      reminderTitle: 'ارسال نسخه نهایی',
+    );
+
+    expect(
+      TaskReportPdfRenderer.agendaEventLabel(event),
+      'ارسال نسخه نهایی: ۱۴۰۵/۰۶/۰۷ ۰۹:۱۵',
+    );
+  });
+
   test('existing PDF renderer builds grouped Work Agenda bytes', () async {
     final task = Task(
       id: 'task-1',
