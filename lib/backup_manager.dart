@@ -27,6 +27,8 @@ typedef CanonicalBackupCandidate = ({
   List<String>? tags,
   List<PersonReference>? people,
   bool hasPeople,
+  List<Map<String, String>>? personDirectoryExclusions,
+  bool hasPersonDirectoryExclusions,
 });
 
 /// Coordinates the portable backup format with Arvin's local task storage.
@@ -179,6 +181,7 @@ class ArvinBackupManager {
     List<Map<String, dynamic>>? centerProjectLinks,
     List<String>? tags,
     List<Map<String, dynamic>>? peopleDirectory,
+    List<Map<String, dynamic>>? personDirectoryExclusions,
     String? encryptionPassphrase,
   }) async {
     final directory = await getDirectory();
@@ -199,6 +202,8 @@ class ArvinBackupManager {
         if (centerProjectLinks != null) 'centerProjectLinks': centerProjectLinks,
         if (tags != null) 'tags': tags,
         if (peopleDirectory != null) 'peopleDirectory': peopleDirectory,
+        if (personDirectoryExclusions != null)
+          'personDirectoryExclusions': personDirectoryExclusions,
       },
       fileName: fileName,
       encryptionPassphrase: encryptionPassphrase,
@@ -221,6 +226,7 @@ class ArvinBackupManager {
     Iterable<Map<String, dynamic>>? centerProjectLinks,
     Iterable<String>? tags,
     Iterable<PersonReference>? people,
+    Iterable<Map<String, String>>? personDirectoryExclusions,
     String? encryptionPassphrase,
   }) {
     return backupTasks(
@@ -242,6 +248,12 @@ class ArvinBackupManager {
       centerProjectLinks: centerProjectLinks?.map((v)=>Map<String,dynamic>.from(v)).toList(growable:false),
       tags: tags?.toList(growable: false),
       peopleDirectory: people?.map((person) => person.toJson()).toList(growable: false),
+      personDirectoryExclusions: personDirectoryExclusions
+          ?.map((entry) => <String, dynamic>{
+                'personId': entry['personId'],
+                'excludedAt': entry['excludedAt'],
+              })
+          .toList(growable: false),
       encryptionPassphrase: encryptionPassphrase,
     );
   }
@@ -319,6 +331,8 @@ class ArvinBackupManager {
     }
     final tags = _decodeCatalog(document, 'tags', 'Tag');
     final people = _decodePeopleDirectory(document);
+    final personDirectoryExclusions =
+        _decodePeopleDirectoryExclusions(document);
     // Follow-up person IDs are historical identity references. A person may
     // have been deleted from the active directory while their ID must remain
     // restorable with the historical Follow-up record.
@@ -344,6 +358,9 @@ class ArvinBackupManager {
       tags: tags,
       people: people,
       hasPeople: document.containsKey('peopleDirectory'),
+      personDirectoryExclusions: personDirectoryExclusions,
+      hasPersonDirectoryExclusions:
+          document.containsKey('personDirectoryExclusions'),
     );
   }
 
@@ -425,6 +442,63 @@ class ArvinBackupManager {
       people.add(person);
     }
     return List<PersonReference>.unmodifiable(people);
+  }
+
+  List<Map<String, String>>? _decodePeopleDirectoryExclusions(
+    Map<String, dynamic> document,
+  ) {
+    if (!document.containsKey('personDirectoryExclusions')) return null;
+    final raw = document['personDirectoryExclusions'];
+    if (raw is! List) {
+      throw const FormatException('Person Directory exclusions are invalid');
+    }
+    final ids = <String>{};
+    final result = <Map<String, String>>[];
+    for (final entry in raw) {
+      if (entry is! Map) {
+        throw const FormatException('Person Directory exclusion entry is invalid');
+      }
+      final value = Map<String, dynamic>.from(entry);
+      final id = value['personId'];
+      final timestamp = value['excludedAt'];
+      if (id is! String || id.trim().isEmpty ||
+          timestamp is! String || DateTime.tryParse(timestamp) == null ||
+          !ids.add(id)) {
+        throw const FormatException(
+          'Person Directory exclusion fields are invalid or duplicated',
+        );
+      }
+      result.add(<String, String>{
+        'personId': id,
+        'excludedAt': timestamp,
+      });
+    }
+    return List<Map<String, String>>.unmodifiable(result);
+  }
+
+  /// Local-only and backup exclusions are retained by stable Person ID.
+  /// Active people win over tombstones to prevent contradictory directory state.
+  static List<Map<String, String>> reconcilePeopleDirectoryExclusionsById({
+    required Iterable<Map<String, String>> current,
+    required Iterable<Map<String, String>> backup,
+    required Iterable<PersonReference> activePeople,
+  }) {
+    final result = <String, String>{
+      for (final entry in current) entry['personId']!: entry['excludedAt']!,
+    };
+    for (final entry in backup) {
+      result[entry['personId']!] = entry['excludedAt']!;
+    }
+    final activeIds = activePeople.map((person) => person.id).toSet();
+    result.removeWhere((id, _) => activeIds.contains(id));
+    return List<Map<String, String>>.unmodifiable(
+      result.entries
+          .map((entry) => <String, String>{
+                'personId': entry.key,
+                'excludedAt': entry.value,
+              })
+          .toList(growable: false),
+    );
   }
 
   /// Reconciles the standalone directory by stable identity, retaining local-only
