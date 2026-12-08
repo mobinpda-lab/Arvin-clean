@@ -182,10 +182,13 @@ Future<T> waitForRealAsync<T>(
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
       yieldedRootTurn = false;
     } else if (_pendingFlutterAsyncRunners != 0) {
-      // A queued Runner can be waiting for a widget continuation. Pump when
-      // nothing is active instead of waiting for the pending count to vanish.
-      await _pumpSharedWidgetBinding(tester);
-      yieldedRootTurn = false;
+      // A pending Runner has been scheduled with a Zone.root timer but has
+      // not entered its callback yet. Give the real event loop a turn first;
+      // pumping FakeAsync here can starve that timer until the test times out.
+      // Once the Runner enters, the active branch waits for its storage work;
+      // widget continuations are pumped after the Runner has fully settled.
+      await _waitForSharedRunnerIdle(tester, remaining: remaining);
+      yieldedRootTurn = true;
     } else if (!yieldedRootTurn) {
       // A TaskStorageLock entry may already be queued while its next Runner
       // is deferred to a Zone.root Timer. Give that real event loop one turn
