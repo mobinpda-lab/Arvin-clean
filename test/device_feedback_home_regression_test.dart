@@ -44,7 +44,7 @@ void main() {
   testWidgets('Home keeps backup in the More menu instead of the header',
       (tester) async {
     _installStorageRunner(tester);
-    await setCanonicalSqliteFixture({});
+    await _pumpStorage(tester, () => setCanonicalSqliteFixture({}));
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byKey(const ValueKey('home-menu')), findsOneWidget);
@@ -60,7 +60,7 @@ void main() {
 
   testWidgets('Home uses the canonical header identity block', (tester) async {
     _installStorageRunner(tester);
-    await setCanonicalSqliteFixture({});
+    await _pumpStorage(tester, () => setCanonicalSqliteFixture({}));
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byType(AppBar), findsNothing);
@@ -81,9 +81,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await setCanonicalSqliteFixture({
+    await _pumpStorage(
+      tester,
+      () => setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"compact-task","title":"کار جمع‌وجور"}]',
-    });
+      }),
+    );
 
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
@@ -122,9 +125,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await setCanonicalSqliteFixture({
+    await _pumpStorage(
+      tester,
+      () => setCanonicalSqliteFixture({
       'arvin.tasks': '[{"id":"normal-task","title":"کار عادی"}]',
-    });
+      }),
+    );
 
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
@@ -140,10 +146,13 @@ void main() {
   testWidgets('RTL swipe mapping remains configurable and data-safe',
       (tester) async {
     _installStorageRunner(tester);
-    await setCanonicalSqliteFixture({
+    await _pumpStorage(
+      tester,
+      () => setCanonicalSqliteFixture({
       'arvin.tasks':
           '[{"id":"archive-me","title":"برای بایگانی"},{"id":"trash-me","title":"برای حذف"}]',
-    });
+      }),
+    );
 
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
