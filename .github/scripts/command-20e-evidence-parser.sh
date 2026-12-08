@@ -130,6 +130,16 @@ write_command20e_regression_summary() {
   local input_json="$1" output_json="$2" expected_sha="$3"
   jq --arg expected_sha "$expected_sha" '
     def job_success: (.state == "SUCCESS") and (.job_id != null);
+    def required_device_smoke_names: [
+      "device-smoke (home)",
+      "device-smoke (quick-capture)",
+      "device-smoke (sql-persistence)",
+      "device-smoke (sql-migration)",
+      "device-smoke (reminder-window)",
+      "device-smoke (backup-restore)",
+      "device-smoke (people)",
+      "device-smoke (calendar)"
+    ];
     . as $document
     | (
         (.target_sha == $expected_sha)
@@ -184,7 +194,9 @@ write_command20e_regression_summary() {
         and (.gates.cleanup.state == "PASS")
         and (.gates.cleanup.source_job_id != null)
         and (.gates.follow_up_persistence | job_success)
-        and ((.gates.device_smoke | length) == 7)
+        and (.gates.device_smoke | type == "array")
+        and ((.gates.device_smoke | length) == 8)
+        and (([.gates.device_smoke[].job_name] | sort) == (required_device_smoke_names | sort))
         and (all(.gates.device_smoke[]; job_success))
       ) as $passed
     | $document + {overall:(if $passed then "PASS" else "NO-GO" end)}

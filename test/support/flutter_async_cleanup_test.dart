@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:arvin/services/center_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -159,6 +161,33 @@ void main() {
 
 
   testWidgets(
+    'Home-style concurrent store bootstrap pumps queued Runner work',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await CenterStore.resetTestDatabase();
+      // Registered before the Runner reset so database cleanup runs afterward.
+      addTearDown(CenterStore.resetTestDatabase);
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final completed = Completer<void>();
+      await tester.pumpWidget(
+        _ConcurrentHomeBootstrap(completed: completed),
+      );
+      await waitForRealAsync(
+        tester,
+        completed.future,
+        timeout: const Duration(seconds: 8),
+        operation: 'Home-style concurrent Task/Project/Center bootstrap',
+      );
+
+      expect(completed.isCompleted, isTrue);
+    },
+  );
+
+  testWidgets(
     'CenterStore bootstrap completes across Task and Project storage handoffs',
     (tester) async {
       TaskStorageLock.setWorkRunnerForTesting(
@@ -243,4 +272,52 @@ class _StorageStartedInInitStateState
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class _ConcurrentHomeBootstrap extends StatefulWidget {
+  const _ConcurrentHomeBootstrap({required this.completed});
+
+  final Completer<void> completed;
+
+  @override
+  State<_ConcurrentHomeBootstrap> createState() =>
+      _ConcurrentHomeBootstrapState();
+}
+
+class _ConcurrentHomeBootstrapState extends State<_ConcurrentHomeBootstrap> {
+  bool _loaded = false;
+  bool _completionScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      Future.wait<Object?>([
+        TaskStore().load(),
+        ProjectStore().load(),
+        CenterStore().load(),
+      ]).then<void>(
+        (_) {
+          if (!mounted) return;
+          setState(() => _loaded = true);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!widget.completed.isCompleted) {
+            widget.completed.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loaded && !_completionScheduled) {
+      _completionScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!widget.completed.isCompleted) widget.completed.complete();
+      });
+    }
+    return const SizedBox.shrink();
+  }
 }

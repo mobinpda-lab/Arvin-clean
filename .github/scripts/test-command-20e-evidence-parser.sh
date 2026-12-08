@@ -91,12 +91,18 @@ doc={"target_sha":sha,"repository":{"full_name":"mobinpda-lab/Arvin-clean","repo
 "apk_debug":dict(job,artifact_id="301",artifact_digest="sha256:"+"c"*64,artifact_expired=False),
 "apk_release":dict(job,artifact_id="302",artifact_digest="sha256:"+"d"*64,artifact_expired=False),
 "project_store_file_persistence":{"state":"PASS","source_job_id":"400"},"calendar_process_restart":{"state":"PASS","source_job_id":"400"},"cleanup":{"state":"PASS","source_job_id":"400"},
-"follow_up_persistence":job,"device_smoke":[dict(job,job_name=f"device-{i}") for i in range(7)]}}
+"follow_up_persistence":job,"device_smoke":[dict(job,job_name=name) for name in ["device-smoke (home)","device-smoke (quick-capture)","device-smoke (sql-persistence)","device-smoke (sql-migration)","device-smoke (reminder-window)","device-smoke (backup-restore)","device-smoke (people)","device-smoke (calendar)"]]}}
 pathlib.Path(sys.argv[1]).write_text(json.dumps(doc))
 PYFIX
 summary_sha="$(printf '%040d' 0 | tr '0' 'a')"
 write_command20e_regression_summary "$tmp/summary-input.json" "$tmp/regression_summary.json" "$summary_sha"
 assert_eq "$(jq -r '.overall' "$tmp/regression_summary.json")" PASS C20-14-summary-all-success
+jq 'del(.gates.device_smoke[] | select(.job_name == "device-smoke (reminder-window)"))' "$tmp/summary-input.json" > "$tmp/summary-missing-reminder.json"
+write_command20e_regression_summary "$tmp/summary-missing-reminder.json" "$tmp/regression-summary-missing-reminder.json" "$summary_sha"
+assert_eq "$(jq -r '.overall' "$tmp/regression-summary-missing-reminder.json")" NO-GO C20-14-summary-missing-reminder-window
+jq '.gates.device_smoke[7].job_name = .gates.device_smoke[0].job_name' "$tmp/summary-input.json" > "$tmp/summary-duplicate-device.json"
+write_command20e_regression_summary "$tmp/summary-duplicate-device.json" "$tmp/regression-summary-duplicate-device.json" "$summary_sha"
+assert_eq "$(jq -r '.overall' "$tmp/regression-summary-duplicate-device.json")" NO-GO C20-14-summary-duplicate-device-lane
 assert_eq "$(jq -r '.workflow_completion.build.raw_status' "$tmp/regression_summary.json")" completed C20-14-summary-raw-status
 assert_eq "$(jq -r '.workflow_completion.build.raw_conclusion' "$tmp/regression_summary.json")" success C20-14-summary-raw-conclusion
 assert_eq "$(jq -r '.workflow_completion.build.run_attempt' "$tmp/regression_summary.json")" 1 C20-14-summary-run-attempt

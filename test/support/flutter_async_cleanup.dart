@@ -77,24 +77,22 @@ Future<void> _waitForSharedRunnerIdle(
 
   final runAsync = tester.runAsync<bool>(() async {
     while (true) {
-      while (_activeFlutterAsyncRunners != 0 ||
-          _pendingFlutterAsyncRunners != 0) {
+      while (_activeFlutterAsyncRunners != 0) {
         final deadline = _sharedRunnerWaitDeadline!;
         if (clock.elapsed >= deadline) {
           throw TimeoutException(
-            'Storage Runner did not become idle within $deadline',
+            'Active storage Runner did not finish within $deadline',
             deadline,
           );
         }
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
 
-      // TaskStorageLock deliberately schedules the next queued entry on a
-      // later root-zone event-loop turn after a completion listener returns.
-      // Yield once before declaring the queue idle, then re-check counters.
+      // Yield one real-async turn after active work finishes. Do not wait for
+      // queued entries here: a pending Runner may require a widget pump before
+      // TaskStorageLock can start it.
       await Future<void>.delayed(const Duration(milliseconds: 1));
-      if (_activeFlutterAsyncRunners == 0 &&
-          _pendingFlutterAsyncRunners == 0) {
+      if (_activeFlutterAsyncRunners == 0) {
         return true;
       }
     }
@@ -122,8 +120,9 @@ Future<void> _waitForSharedRunnerIdle(
 
 /// Awaits a real-async operation while cooperatively pumping FakeAsync.
 /// Runner execution and WidgetTester pumping are deliberately separate:
-/// runAsync waits for active storage work; an awaited pump then resumes any
-/// widget continuation that enqueues the next serialized storage operation.
+/// runAsync waits only for active storage work. If work remains queued while no
+/// Runner is active, an awaited pump resumes the widget continuation needed to
+/// start the next serialized storage operation.
 Future<T> waitForRealAsync<T>(
   WidgetTester tester,
   Future<T> future, {
@@ -179,10 +178,14 @@ Future<T> waitForRealAsync<T>(
       );
     }
 
-    if (_activeFlutterAsyncRunners != 0 ||
-        _pendingFlutterAsyncRunners != 0) {
+    if (_activeFlutterAsyncRunners != 0) {
       await _waitForSharedRunnerIdle(tester, remaining: remaining);
-      yieldedRootTurn = true;
+      yieldedRootTurn = false;
+    } else if (_pendingFlutterAsyncRunners != 0) {
+      // A queued Runner can be waiting for a widget continuation. Pump when
+      // nothing is active instead of waiting for the pending count to vanish.
+      await _pumpSharedWidgetBinding(tester);
+      yieldedRootTurn = false;
     } else if (!yieldedRootTurn) {
       // A TaskStorageLock entry may already be queued while its next Runner
       // is deferred to a Zone.root Timer. Give that real event loop one turn
@@ -199,8 +202,8 @@ Future<T> waitForRealAsync<T>(
 ///
 /// The callback must not call WidgetTester APIs. It performs native/IO work
 /// (SQLite, preferences and file operations) in Zone.root. The coordinator
-/// waits for this Runner to become idle through a shared WidgetTester.runAsync
-/// boundary before it starts a pump to resume queued widget continuations.
+/// waits for active work through a shared WidgetTester.runAsync boundary, then
+/// pumps when queued work needs a widget continuation to start.
 Future<void> runFlutterAsyncWithCleanupHandshake(
   WidgetTester tester,
   Future<void> Function() work,
