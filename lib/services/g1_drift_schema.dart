@@ -68,6 +68,9 @@ class G1DriftSchema implements QueryExecutorUser {
 
   @override
   Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) async {
+    // Drift passes a before-open executor wrapper that must be explicitly
+    // marked ready before it can issue SQL.
+    await executor.ensureOpen(this);
     await _runMigrations(
       executor,
       sourceVersion: details.versionBefore,
