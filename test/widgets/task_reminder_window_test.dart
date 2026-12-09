@@ -288,7 +288,14 @@ void main() {
         ),
       ),
     ));
-    await tester.pump(const Duration(milliseconds: 100));
+    // Wait for the widget's asynchronous TaskStore load, not an arbitrary
+    // number of frame pumps, before asserting that the reminder is visible.
+    await waitForRealAsync(
+      tester,
+      store.load(),
+      timeout: const Duration(seconds: 10),
+      operation: 'wait for Reminder Window initial Task and Reminder load',
+    );
     await tester.pump();
     expect(find.text('کار برای تعویق'), findsOneWidget);
 
