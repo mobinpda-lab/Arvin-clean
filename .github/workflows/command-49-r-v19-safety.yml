@@ -51,6 +51,8 @@ jobs:
           mkdir -p test
           git show "${CANONICAL_SHA}:test/command49_v19_safety_test.dart" > test/command49_v19_safety_test.dart
           test -s test/command49_v19_safety_test.dart
+          git show "${CANONICAL_SHA}:.github/scripts/patch-v19-occurrence-idempotency.py" > /tmp/patch-v19-occurrence-idempotency.py
+          test -s /tmp/patch-v19-occurrence-idempotency.py
           {
             echo "CANONICAL_TEST_COMMIT=${CANONICAL_SHA}"
             echo "V19_SOURCE_SHA=${V19_SOURCE_SHA}"
@@ -105,6 +107,12 @@ jobs:
           path.write_text(source.replace(old, new))
           PY
           echo "DIAGNOSTIC_ONLY=legacy envelope traced before decode, after model serialization, and after merge"
+      - name: Apply canonical V19 occurrence idempotency correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 /tmp/patch-v19-occurrence-idempotency.py
+
       - name: Install SQLite and Flutter runtime
         shell: bash
         run: |
