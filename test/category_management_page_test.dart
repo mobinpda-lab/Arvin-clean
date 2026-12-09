@@ -19,6 +19,15 @@ Future<void> _pumpUntilFinder(
   Finder finder, {
   int maxFrames = 40,
 }) async {
+  // CategoryManagementPage refreshes from native SQLite after save. Pumping
+  // FakeAsync frames alone does not drain that real-async Runner; wait for its
+  // queue and widget continuations before checking the rendered catalog.
+  await waitForRealAsync(
+    tester,
+    Future<void>.delayed(const Duration(milliseconds: 1)),
+    timeout: const Duration(seconds: 20),
+    operation: 'Category management real-async UI refresh',
+  );
   for (var frame = 0; frame < maxFrames && finder.evaluate().isEmpty; frame++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -125,7 +134,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('category-archived-filter')));
       await _pumpStableFrames(tester);
-      expect(find.text('دسته ویرایش‌شده'), findsOneWidget);
+      await _pumpUntilFinder(tester, find.text('دسته ویرایش‌شده'));
       await tester.tap(find.byKey(ValueKey('category-actions-${category.id}')));
       await _pumpStableFrames(tester);
       await tester.tap(find.text('بازیابی'));
