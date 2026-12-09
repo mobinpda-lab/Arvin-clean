@@ -7,8 +7,11 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/services/follow_up_reminder_projection.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/task_reminder_action_service.dart';
+import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/widgets/task_reminder_window.dart';
+
+import '../support/flutter_async_cleanup.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +19,7 @@ void main() {
   const reminderAlarmAudioChannel = MethodChannel('arvin/reminder_alarm_audio');
 
   setUp(() async {
+    TaskStorageLock.resetWorkRunnerForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(reminderAlarmAudioChannel, (call) async => true);
     SharedPreferences.setMockInitialValues({});
@@ -23,9 +27,10 @@ void main() {
   });
 
   tearDown(() async {
+    await TaskStore.resetTestDatabase();
+    TaskStorageLock.resetWorkRunnerForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(reminderAlarmAudioChannel, null);
-    await TaskStore.resetTestDatabase();
   });
 
   testWidgets('reminder window shows all four actions for the same active reminder',
@@ -86,6 +91,7 @@ void main() {
       reason: 'The four actions must remain in the owner-approved order.',
     );
   });
+
   testWidgets('Stop action delegates audio stop and preserves the same Task and Reminder',
       (tester) async {
     final scheduledAt = DateTime(2026, 11, 30, 9);
@@ -182,7 +188,6 @@ void main() {
     expect(completed.taskReminders.single.date, scheduledAt);
   });
 
-
   testWidgets('Follow-up action saves a record against the same Task',
       (tester) async {
     final scheduledAt = DateTime(2026, 11, 30, 9);
@@ -234,27 +239,35 @@ void main() {
     expect(saved.taskReminders.single.date, scheduledAt);
   });
 
-
   testWidgets('Snooze action updates the same Reminder through the picker flow',
       (tester) async {
+    TaskStorageLock.setWorkRunnerForTesting(
+      (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+    );
+
     final now = DateTime.now();
     final scheduledAt = now.add(const Duration(days: 1));
     final nextDate = DateTime(now.year, now.month, now.day + 2);
     final store = TaskStore();
-    await store.save([
-      Task(
-        id: 'snooze-task-1',
-        title: 'کار برای تعویق',
-        taskReminders: [
-          TaskReminder(
-            id: 'snooze-reminder-1',
-            title: 'یادآور تعویق',
-            date: scheduledAt,
-            sequence: 7,
-          ),
-        ],
-      ),
-    ]);
+    await waitForRealAsync(
+      tester,
+      store.save([
+        Task(
+          id: 'snooze-task-1',
+          title: 'کار برای تعویق',
+          taskReminders: [
+            TaskReminder(
+              id: 'snooze-reminder-1',
+              title: 'یادآور تعویق',
+              date: scheduledAt,
+              sequence: 7,
+            ),
+          ],
+        ),
+      ]),
+      timeout: const Duration(seconds: 10),
+      operation: 'seed Task and Reminder for Snooze widget test',
+    );
     final actions = TaskReminderActionService(
       taskStore: store,
       reminderReschedule: () async {},
@@ -275,11 +288,21 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('reminder-window-snooze')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.text('کار برای تعویق'), findsOneWidget);
 
-    final snoozed = (await store.load()).single;
+    await tester.tap(find.byKey(const ValueKey('reminder-window-snooze')));
+    await tester.pump();
+    final snoozed = (await waitForRealAsync(
+      tester,
+      store.load(),
+      timeout: const Duration(seconds: 10),
+      operation: 'Snooze action persistence and storage queue completion',
+    )).single;
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(TaskReminderWindow), findsNothing);
     expect(snoozed.id, 'snooze-task-1');
     expect(snoozed.taskReminders, hasLength(1));
     expect(snoozed.taskReminders.single.id, 'snooze-reminder-1');
@@ -289,6 +312,5 @@ void main() {
       DateTime(nextDate.year, nextDate.month, nextDate.day, 10, 30),
     );
     expect(snoozed.completed, isFalse);
-  });
-
+  }, timeout: const Timeout(Duration(seconds: 45)));
 }
