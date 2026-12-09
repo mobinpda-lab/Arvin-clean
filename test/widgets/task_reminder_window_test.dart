@@ -312,5 +312,5 @@ void main() {
       DateTime(nextDate.year, nextDate.month, nextDate.day, 10, 30),
     );
     expect(snoozed.completed, isFalse);
-  }, timeout: const Timeout(Duration(seconds: 45)));
+  });
 }
