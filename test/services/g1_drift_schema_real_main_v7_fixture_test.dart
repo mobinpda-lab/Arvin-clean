@@ -22,6 +22,19 @@ class _MainV7FixtureSchema implements QueryExecutorUser {
   ) async {}
 }
 
+class _VersionedFixtureSchema implements QueryExecutorUser {
+  const _VersionedFixtureSchema(this.schemaVersion);
+
+  @override
+  final int schemaVersion;
+
+  @override
+  Future<void> beforeOpen(
+    QueryExecutor executor,
+    OpeningDetails details,
+  ) async {}
+}
+
 typedef _LegacySnapshot = ({
   List<String> columns,
   List<Map<String, Object?>> rows,
@@ -189,6 +202,12 @@ void main() {
         );
         expect(v9Marker.single['value'], '9');
         expect(
+          (await db.runSelect('PRAGMA user_version', const []))
+              .single.values.first,
+          9,
+          reason: 'user_version advances only after the full v9 install succeeds.',
+        );
+        expect(
           (await db.runSelect('PRAGMA integrity_check', const []))
               .single.values.first,
           'ok',
@@ -273,6 +292,19 @@ void main() {
           throwsStateError,
         );
 
+        // Drift marks this executor unusable after beforeOpen fails. Close it,
+        // inspect the unchanged physical file through the v7 reader, then retry
+        // with a fresh executor exactly as an app restart would.
+        await migrated.close();
+        migrated = null;
+        migrated = NativeDatabase(File('${directory.path}/migration.sqlite'));
+        await migrated.ensureOpen(const _MainV7FixtureSchema());
+        expect(
+          (await migrated.runSelect('PRAGMA user_version', const []))
+              .single.values.first,
+          7,
+          reason: 'A failed v8→v9 open must not publish schema version 9.',
+        );
         final markerAfterRollback = await migrated.runSelect(
           'SELECT value FROM arvin_storage_meta WHERE key = ?',
           const ['rev10_hierarchy_schema_version'],
@@ -289,6 +321,9 @@ void main() {
               .toList(),
           ['task-active-001', 'task-done-002'],
         );
+        await migrated.close();
+        migrated = null;
+        migrated = NativeDatabase(File('${directory.path}/migration.sqlite'));
 
         await G1DriftSchema.install(migrated);
         await _expectLegacySnapshotPreserved(migrated, original);
@@ -298,6 +333,11 @@ void main() {
           const ['rev10_hierarchy_schema_version'],
         );
         expect(hierarchyMarker.single['value'], '9');
+        expect(
+          (await migrated.runSelect('PRAGMA user_version', const []))
+              .single.values.first,
+          9,
+        );
 
         expect(
           await migrated.runSelect('SELECT id FROM tasks ORDER BY id', const []),
@@ -413,4 +453,95 @@ void main() {
       }
     },
   );
+  test(
+    'historical v9-A, v19 and v20 databases are rejected without downgrade or mutation',
+    () async {
+      final cases = <({int version, bool taskTemplates})>[
+        (version: 9, taskTemplates: true),
+        (version: 19, taskTemplates: false),
+        (version: 20, taskTemplates: false),
+      ];
+      for (final fixture in cases) {
+        final directory = await Directory.systemTemp.createTemp(
+          'arvin-unsupported-schema-${fixture.version}-',
+        );
+        final file = File('${directory.path}/historical.sqlite');
+        NativeDatabase? seed;
+        NativeDatabase? candidate;
+        NativeDatabase? verify;
+        try {
+          seed = NativeDatabase(file);
+          await seed.ensureOpen(_VersionedFixtureSchema(fixture.version));
+          if (fixture.taskTemplates) {
+            await seed.runCustom(
+              'CREATE TABLE task_templates (id TEXT NOT NULL PRIMARY KEY, payload TEXT NOT NULL)',
+            );
+            await seed.runInsert(
+              'INSERT INTO task_templates (id, payload) VALUES (?, ?)',
+              const ['historical-template-1', 'preserve-me'],
+            );
+          } else {
+            await seed.runCustom(
+              'CREATE TABLE historical_sentinel (id TEXT NOT NULL PRIMARY KEY, payload TEXT NOT NULL)',
+            );
+            await seed.runInsert(
+              'INSERT INTO historical_sentinel (id, payload) VALUES (?, ?)',
+              <Object?>['historical-${fixture.version}', 'preserve-me'],
+            );
+          }
+          await seed.close();
+          seed = null;
+
+          candidate = NativeDatabase(file);
+          await expectLater(
+            G1DriftSchema.install(candidate),
+            throwsA(isA<StateError>()),
+          );
+          await candidate.close();
+          candidate = null;
+
+          verify = NativeDatabase(file);
+          await verify.ensureOpen(_VersionedFixtureSchema(fixture.version));
+          expect(
+            (await verify.runSelect('PRAGMA user_version', const []))
+                .single.values.first,
+            fixture.version,
+          );
+          if (fixture.taskTemplates) {
+            expect(
+              await verify.runSelect(
+                'SELECT id, payload FROM task_templates',
+                const [],
+              ),
+              <Map<String, Object?>>[
+                <String, Object?>{
+                  'id': 'historical-template-1',
+                  'payload': 'preserve-me',
+                },
+              ],
+            );
+          } else {
+            expect(
+              await verify.runSelect(
+                'SELECT id, payload FROM historical_sentinel',
+                const [],
+              ),
+              <Map<String, Object?>>[
+                <String, Object?>{
+                  'id': 'historical-${fixture.version}',
+                  'payload': 'preserve-me',
+                },
+              ],
+            );
+          }
+        } finally {
+          await seed?.close();
+          await candidate?.close();
+          await verify?.close();
+          await directory.delete(recursive: true);
+        }
+      }
+    },
+  );
+
 }
