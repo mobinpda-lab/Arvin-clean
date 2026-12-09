@@ -244,6 +244,52 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'waitForRealAsync resumes a serialized storage handoff from a widget callback',
+    (tester) async {
+      TaskStorageLock.setWorkRunnerForTesting(
+        (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+      );
+      addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
+
+      final completed = Completer<void>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: GestureDetector(
+            key: const ValueKey('serialized-storage-handoff'),
+            onTap: () {
+              unawaited(() async {
+                await TaskStorageLock.synchronized<void>(() async {
+                  await Future<void>.delayed(const Duration(milliseconds: 10));
+                });
+                // The second operation is queued by the widget-zone
+                // continuation after the first Runner releases ownership.
+                await TaskStorageLock.synchronized<void>(() async {
+                  await Future<void>.delayed(const Duration(milliseconds: 10));
+                });
+                if (!completed.isCompleted) completed.complete();
+              }());
+            },
+            child: const Text('start'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('serialized-storage-handoff')));
+      await tester.pump();
+      await waitForRealAsync(
+        tester,
+        completed.future,
+        timeout: const Duration(seconds: 2),
+        operation: 'Widget callback serialized storage handoff',
+      );
+
+      expect(completed.isCompleted, isTrue);
+    },
+  );
+
 }
 
 
