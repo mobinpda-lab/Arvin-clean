@@ -172,6 +172,9 @@ Future<T> waitForRealAsync<T>(
 
     final remaining = timeout - stopwatch.elapsed;
     if (remaining <= Duration.zero) {
+      debugPrintSynchronously(
+        'ARVIN_ASYNC_WAIT_TIMEOUT operation=$operation active=$_activeFlutterAsyncRunners pending=$_pendingFlutterAsyncRunners pump=$_fakeAsyncPumpInProgress sharedPump=${_sharedWidgetPump != null} sharedIdleWait=${_sharedRunnerIdleWait != null} yieldedRootTurn=$yieldedRootTurn',
+      );
       throw TimeoutException(
         '$operation did not complete within $timeout',
         timeout,
