@@ -276,3 +276,44 @@ This checkpoint records diagnosis and safe operating constraints only. It does n
 - Current-head CI acceptance: **NOT VERIFIED**.
 - Product acceptance: **NOT ACCEPTED**.
 - Merge / release: **NOT PERFORMED — TECHNICAL GATES OPEN**.
+
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-09
+
+**Exact source candidate inspected:** `b356f518d69a5ef0b9b308054cd6e20b3f27ac8b`  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged)  
+**Canonical route:** `recovery-02/main-based-integration` → PR #3495 → `main`.  
+**PR #3495:** OPEN / DRAFT / UNMERGED. No Main write or release.
+
+### Exact-SHA CI and COMMAND 20-E
+- PR Build run `48144373344`; targeted retry of failed job `147784442812` completed **FAILURE**. The Test step again reached its unchanged 15-minute timeout.
+- The final emitted passing test was `test/work_agenda_pdf_renderer_test.dart: existing PDF renderer builds grouped Work Agenda bytes` at 20:27:10 UTC; the Test step was terminated at 20:37:45 UTC. No assertion failure was emitted. The trace extraction step recorded `TRACE_EVIDENCE_STATUS=MISSING` because the test process was killed before extraction.
+- The retry log references 186 distinct test files, but it does not provide a final successful test-run summary. Do not infer all suites completed.
+- Root cause of the process hang remains **NOT PROVEN**. The PDF renderer is the last observed completed test, not an established cause. Do not increase timeouts, remove tests, or weaken assertions.
+- Build lanes on this SHA: Analyze PASS; shards 0,1,2,3,5 PASS; shard 4 FAILURE; Debug APK PASS; unsigned Release APK PASS; Async Runner PASS; Trace JSONL PASS.
+- COMMAND 20-E PR run `48144378500`, artifact `16208876684`, digest `sha256:4717c5f97a963d05906fefb63c1b740fe660175d340dfbcd02129ff29e281361`: exact target SHA matched, overall **NO-GO** because selected Build failed on shard 4.
+- On the same SHA: Device Smoke (8 scenarios), Calendar Provider, Follow-up Persistence and Governance PASS. These are CI/emulator results, not physical-device/signing acceptance.
+
+### SQLite A→B restore evidence
+- Build run `48144373344`, Analyze job `147755216371`, ran `test/independent_sqlite_backup_restore_test.dart`; log ended **All tests passed!** (2 tests).
+- Proven on this SHA: independent file A→backup→database B; repeat restore without duplicates; identity/nullable/extension-data and listed relation preservation; close/reopen; injected failure rollback; `PRAGMA integrity_check=ok`; empty `PRAGMA foreign_key_check`.
+- This is a verified core slice, not full backup acceptance. Encrypted-backup behavior and all Person Directory exclusion/tombstone parity still need their dedicated evidence.
+
+### Schema-version reconciliation — code and workflow evidence
+- Current canonical code declares `G1DriftSchema.version = 9`.
+- Its ordered path is Main v7 → additive transactional v8 base migration (`G1MainV7ToV8Migration`) → additive transactional v9 hierarchy migration (`G1Rev10HierarchyV9Migration`) → marker-based Person Directory exclusion and Occurrence mirror migrations.
+- Historical source SHA `310c0e20e3447c488c1e1c102c38bea5040708ca` declares schema version 19. Historical source SHA `812082964c649be7660c41213209ec34aea7167b` declares schema version 20 and contains a separate v19→v20 M2M migration. These are distinct historical source snapshots, not steps in the current v7→v8→v9 installer. Do not downgrade or splice them into the current schema by changing a version integer.
+- `command-48-r-v19-compatibility.yml` runs the actual historical v7→v19 installer on an isolated v7 fixture.
+- `command-49-r-v19-safety.yml` and `command-50-r-occurrence-forensic.yml` run the historical v19 retry/rollback and occurrence forensic harnesses; their test files are deliberately excluded from general shards because they require dedicated historical fixtures.
+- `arvin-historical-migration.yml` checks out both historical v19 and v20 source SHAs and opens the v7 fixture read-only. It verifies historical runtime/source compatibility; it does **not** itself execute a v7→v20 migration.
+- Therefore v7→v8→v9 source migration is present; historical v7→v19 and v19→v20 remain separate acceptance tracks. A full v7→v20 migration acceptance is **not established** by the read-only runtime workflow.
+
+### Scope and current defect states
+- P0-01 Build acceptance: **VERIFICATION PENDING** — shard 4 fails.
+- P0-03 COMMAND 20-E: **VERIFICATION PENDING** — exact artifact NO-GO.
+- P0-04 independent Restore/Rollback: **PARTIAL / VERIFICATION PENDING** — core A→B slice passes; encrypted backup and remaining parity gates open.
+- P0-05 encrypted Backup: **OPEN**.
+- P0-06 migration/version parity: **OPEN** — current v9 path and historical v19/v20 tracks must be independently evidenced; v7→v20 migration is not yet proven.
+- P0-07 complete relation-graph restore: **OPEN** pending full Center↔Project and Project↔Category backup/restore parity.
+- DEC-002 explicitly keeps P2P / multi-device sync out of release scope until a new owner decision. P2P is therefore not a current release gate.
+- Merge/release remain blocked by technical gates. No timeout, test, assertion, Main history or release guard was changed in this checkpoint.
