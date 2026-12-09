@@ -6,6 +6,7 @@ import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:drift/native.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/raw_fixture_schema.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,7 @@ void main() {
       // Open the executor, then install the exact v8 source table shapes used
       // by the historical schema. The fixture deliberately includes the
       // pre-existing Center catalog and nullable Project.center_id FK.
-      await database!.ensureOpen(G1DriftSchema());
+      await database!.ensureOpen(const RawFixtureSchema(8));
       await database!.runCustom('PRAGMA foreign_keys = ON');
       await database!.runCustom('''
         CREATE TABLE tasks (
@@ -376,7 +377,7 @@ void main() {
   final file = File('${directory.path}/canonical-v8-valid.sqlite');
   var database = NativeDatabase(file);
   try {
-    await database.ensureOpen(G1DriftSchema());
+    await database.ensureOpen(const RawFixtureSchema(8));
     await database.runCustom('PRAGMA foreign_keys = ON');
     await database.runCustom('''
       CREATE TABLE tasks (

@@ -297,7 +297,17 @@ Future<void> main() async {
           const [],
         );
         expect(centersAfterRollback, isEmpty);
+        final userVersionAfterRollback = await migrated.runSelect(
+          'PRAGMA user_version',
+          const [],
+        );
+        expect(userVersionAfterRollback.single.values.first, 7);
 
+        // Drift caches a failed beforeOpen result on this executor. Retry the
+        // physical file through a fresh executor, as an application restart does.
+        await migrated.close();
+        migrated = null;
+        migrated = NativeDatabase(file);
         await G1DriftSchema.install(migrated);
         final marker = await migrated.runSelect(
           'SELECT value FROM arvin_storage_meta WHERE key = ?',

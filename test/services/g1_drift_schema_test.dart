@@ -4,6 +4,7 @@ import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:arvin/services/g1_rev10_hierarchy_v9_migration.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/raw_fixture_schema.dart';
 
 void main() {
   late NativeDatabase database;
@@ -76,7 +77,7 @@ void main() {
 
   test('v8 to v9 hierarchy migration preserves legacy rows and classifies ambiguous links', () async {
     // Raw fixture SQL must run only after the Drift executor has been opened.
-    await database.ensureOpen(G1DriftSchema());
+    await database.ensureOpen(const RawFixtureSchema(8));
     await database.runCustom('PRAGMA foreign_keys = ON');
     await database.runCustom('''
       CREATE TABLE tasks (
@@ -96,6 +97,7 @@ void main() {
     await database.runCustom("INSERT INTO tasks (id, title, description, follow_up_enabled, category, priority, archived, trashed, completed) VALUES ('task-single', 'تک‌پروژه', '', 0, NULL, 'none', 0, 0, 0), ('task-multi', 'چندپروژه', '', 0, NULL, 'none', 0, 0, 0), ('task-category', 'دسته مستقل', '', 0, 'شخصی', 'none', 0, 0, 0), ('task-ambiguous-category', 'دسته مبهم', '', 0, 'کاری', 'none', 0, 0, 0)");
     await database.runCustom("INSERT INTO project_items (project_id, task_id, ordinal) VALUES ('project-a', 'task-single', 0), ('project-a', 'task-multi', 0), ('project-b', 'task-multi', 1), ('project-a', 'task-ambiguous-category', 0)");
     await database.runCustom("INSERT INTO taxonomy_categories (name, created_at) VALUES ('قدیمی', '2026-01-01T00:00:00Z')");
+    await database.runCustom('PRAGMA user_version = 8');
     await G1DriftSchema.install(database);
 
     final schemaVersion = await database.runSelect('PRAGMA user_version', const []);
@@ -202,32 +204,70 @@ void main() {
     expect(repairMarker.single['value'], '1');
   });
 
-  test('v8 to v9 migration rolls back atomically and can be retried', () async {
-    await G1DriftSchema.install(database, failureInjector: (stage) {
-      if (stage == 'after_legacy_relationship_transfer') {
-        throw StateError('injected v9 migration failure');
-      }
-    }).catchError((_) {});
-    final marker = await database.runSelect(
-      'SELECT value FROM arvin_storage_meta WHERE key = ?',
-      const ['rev10_hierarchy_schema_version'],
-    );
-    expect(marker, isEmpty);
-    final columns = await database.runSelect("PRAGMA table_info('tasks')", const []);
-    expect(columns.map((row) => row['name']), isNot(contains('project_id')));
+  test('fresh schema install rolls back atomically and can be retried after reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('arvin-fresh-v9-');
+    final file = File('${directory.path}/fresh-v9.sqlite');
+    await database.close();
+    var fileDatabase = NativeDatabase(file);
+    database = fileDatabase;
+    try {
+      await expectLater(
+        G1DriftSchema.install(
+          fileDatabase,
+          failureInjector: (stage) {
+            if (stage == 'after_legacy_relationship_transfer') {
+              throw StateError('injected v9 migration failure');
+            }
+          },
+        ),
+        throwsStateError,
+      );
+      final marker = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const ['rev10_hierarchy_schema_version'],
+      );
+      expect(marker, isEmpty);
+      final columns = await fileDatabase.runSelect(
+        "PRAGMA table_info('tasks')",
+        const [],
+      );
+      expect(columns.map((row) => row['name']), isNot(contains('project_id')));
+      final baseMarker = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const ['g1_main_v7_to_v8_base_schema'],
+      );
+      expect(baseMarker.single['value'], '8');
+      final sourceVersion = await fileDatabase.runSelect(
+        'PRAGMA user_version',
+        const [],
+      );
+      expect(sourceVersion.single.values.first, 0);
 
-    await G1DriftSchema.install(database);
-    final installed = await database.runSelect(
-      'SELECT value FROM arvin_storage_meta WHERE key = ?',
-      const ['rev10_hierarchy_schema_version'],
-    );
-    expect(installed.single['value'], '9');
-    await G1DriftSchema.install(database);
-    final duplicate = await database.runSelect(
-      'SELECT value FROM arvin_storage_meta WHERE key = ?',
-      const ['rev10_hierarchy_schema_version'],
-    );
-    expect(duplicate, hasLength(1));
+      await fileDatabase.close();
+      fileDatabase = NativeDatabase(file);
+      database = fileDatabase;
+      await G1DriftSchema.install(fileDatabase);
+      final installed = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const ['rev10_hierarchy_schema_version'],
+      );
+      expect(installed.single['value'], '9');
+      final installedVersion = await fileDatabase.runSelect(
+        'PRAGMA user_version',
+        const [],
+      );
+      expect(installedVersion.single.values.first, 9);
+      await G1DriftSchema.install(fileDatabase);
+      final duplicate = await fileDatabase.runSelect(
+        'SELECT value FROM arvin_storage_meta WHERE key = ?',
+        const ['rev10_hierarchy_schema_version'],
+      );
+      expect(duplicate, hasLength(1));
+    } finally {
+      await fileDatabase.close();
+      await directory.delete(recursive: true);
+      database = NativeDatabase.memory();
+    }
   });
 
   test('coalesces concurrent schema installation on one executor', () async {
@@ -303,7 +343,7 @@ void main() {
     );
   });
   test('upgrades an existing pre-taxonomy schema without losing task data', () async {
-    await database.ensureOpen(G1DriftSchema());
+    await database.ensureOpen(const RawFixtureSchema(7));
     await database.runCustom("CREATE TABLE tasks (id TEXT NOT NULL PRIMARY KEY, storage_ordinal INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NULL, updated_at TEXT NULL, due_date TEXT NULL, follow_up_enabled INTEGER NOT NULL, follow_up_date TEXT NULL, category TEXT NULL, notebook_kind TEXT NULL, reminder_date TEXT NULL, priority TEXT NOT NULL, archived INTEGER NOT NULL, trashed INTEGER NOT NULL, completed INTEGER NOT NULL, recurrence_json TEXT NULL)");
     await database.runCustom("INSERT INTO tasks (id, title, description, follow_up_enabled, priority, archived, trashed, completed) VALUES ('legacy-task', 'قدیمی', '', 0, 'none', 0, 0, 1)");
     await G1DriftSchema.install(database);

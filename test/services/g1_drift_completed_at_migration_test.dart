@@ -1,11 +1,12 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
+import '../support/raw_fixture_schema.dart';
 
 void main() {
   test('schema installer adds nullable completed_at to an existing task table', () async {
     final database = NativeDatabase.memory();
-    await database.ensureOpen(G1DriftSchema());
+    await database.ensureOpen(const RawFixtureSchema(7));
     try {
       await database.runCustom('''CREATE TABLE tasks (
         id TEXT NOT NULL PRIMARY KEY, storage_ordinal INTEGER NOT NULL DEFAULT 0,

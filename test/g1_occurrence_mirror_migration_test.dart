@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:arvin/services/g1_occurrence_mirror_v1_migration.dart';
 import 'package:drift/native.dart';
-import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/raw_fixture_schema.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +20,7 @@ void main() {
     };
 
     try {
-      await database.ensureOpen(G1DriftSchema());
+      await database.ensureOpen(const RawFixtureSchema(0));
       await database.runCustom('PRAGMA foreign_keys = ON');
       await database.runCustom('''
         CREATE TABLE tasks (

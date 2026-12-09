@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:arvin/services/g1_drift_schema.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/raw_fixture_schema.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +27,7 @@ void main() {
     try {
       // Open only the low-level executor. No current-schema installer is run;
       // every application table below comes from the historical SQL fixture.
-      await database.ensureOpen(G1DriftSchema());
+      await database.ensureOpen(const RawFixtureSchema(8));
       final sql = utf8.decode(bytes);
       // Remove full-line SQL comments before splitting statements. A comment
       // may itself contain semicolons; splitting first would turn its tail
