@@ -32,7 +32,11 @@ Future<void> _pumpSharedWidgetBinding(WidgetTester tester) {
   _fakeAsyncPumpInProgress = true;
   late final Future<void> pump;
   try {
-    pump = tester.pump().whenComplete(() {
+    // Advance the FakeAsync clock by the smallest useful interval. A zero-
+    // duration pump does not complete 1ms delayed continuations awaited by
+    // waitForRealAsync, leaving the waiter stuck even after all storage
+    // Runners have drained.
+    pump = tester.pump(const Duration(milliseconds: 1)).whenComplete(() {
       if (identical(_sharedWidgetPump, pump)) {
         _sharedWidgetPump = null;
         _fakeAsyncPumpInProgress = false;
