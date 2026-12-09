@@ -4,6 +4,7 @@ import 'package:arvin/main.dart';
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/flutter_async_cleanup.dart';
 
@@ -11,6 +12,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('first-run guide remains disabled', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     TaskStorageLock.setWorkRunnerForTesting(
       (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
     );
