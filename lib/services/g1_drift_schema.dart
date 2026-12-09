@@ -11,7 +11,12 @@ import 'arvin_async_trace.dart';
 
 /// G1-DRIFT relational schema foundation.
 class G1DriftSchema implements QueryExecutorUser {
+  G1DriftSchema({this.failureInjector});
+
   static const int version = 9;
+
+  final G1HierarchyFailureInjector? failureInjector;
+  bool _migrationsCompleted = false;
 
   static const List<String> _statements = <String>[
     '''CREATE TABLE IF NOT EXISTS tasks (
@@ -62,7 +67,15 @@ class G1DriftSchema implements QueryExecutorUser {
   int get schemaVersion => version;
 
   @override
-  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) async {}
+  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) async {
+    await _runMigrations(
+      executor,
+      sourceVersion: details.versionBefore,
+      failureInjector: failureInjector,
+    );
+    // Drift persists schemaVersion only after this callback completes.
+    _migrationsCompleted = true;
+  }
 
   // Successful installation is shared for the lifetime of one executor.
   // Multiple Stores use the same executor; rerunning PRAGMA and DDL from each
@@ -112,15 +125,63 @@ class G1DriftSchema implements QueryExecutorUser {
     }
   }
 
-  static Future<void> _installNow(
+  static Future<void> _runMigrations(
     QueryExecutor executor, {
+    required int? sourceVersion,
     G1HierarchyFailureInjector? failureInjector,
   }) async {
-    final schema = G1DriftSchema();
-    await executor.ensureOpen(schema);
+    if (sourceVersion != null &&
+        sourceVersion != 0 &&
+        sourceVersion < 7) {
+      throw StateError(
+        'Unsupported Arvin SQLite schema version $sourceVersion; '
+        'the canonical v9 path only accepts Main v7/v8/v9-B.',
+      );
+    }
+    if (sourceVersion != null && sourceVersion > version) {
+      throw StateError(
+        'Arvin SQLite schema version $sourceVersion is a historical '
+        'v19/v20-or-later lineage. No verified upgrade edge to canonical '
+        'v9-B exists; refusing to downgrade or rewrite this database.',
+      );
+    }
+
     await executor.runCustom('PRAGMA foreign_keys = ON');
+    final foreignKeys = await executor.runSelect(
+      'PRAGMA foreign_keys',
+      const [],
+    );
+    if (foreignKeys.isEmpty ||
+        (foreignKeys.single.values.first as num).toInt() != 1) {
+      throw StateError('Canonical G1 migration requires SQLite foreign_keys=ON.');
+    }
     await executor.runCustom('PRAGMA busy_timeout = 5000');
     await executor.runCustom('PRAGMA synchronous = NORMAL');
+
+    if (sourceVersion == version) {
+      final metaTable = await executor.runSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'arvin_storage_meta'",
+        const [],
+      );
+      var hierarchyMarker = <Map<String, Object?>>[];
+      if (metaTable.isNotEmpty) {
+        hierarchyMarker = await executor.runSelect(
+          'SELECT value FROM arvin_storage_meta WHERE key = ?',
+          const [G1Rev10HierarchyV9Migration.markerKey],
+        );
+      }
+      final taskTemplateTables = await executor.runSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_templates'",
+        const [],
+      );
+      if (hierarchyMarker.isEmpty && taskTemplateTables.isNotEmpty) {
+        throw StateError(
+          'Schema version 9 belongs to the historical v9-A Task Template '
+          'lineage, not canonical v9-B. No verified migration edge exists.',
+        );
+      }
+    }
+
     await G1MainV7ToV8Migration().migrate(
       executor,
       failureInjector: failureInjector,
@@ -129,6 +190,33 @@ class G1DriftSchema implements QueryExecutorUser {
         .migrate(executor);
     await const G1PersonDirectoryExclusionV1Migration().migrate(executor);
     await const G1OccurrenceMirrorV1Migration().migrate(executor);
+  }
+
+  static Future<void> _installNow(
+    QueryExecutor executor, {
+    G1HierarchyFailureInjector? failureInjector,
+  }) async {
+    final schema = G1DriftSchema(failureInjector: failureInjector);
+    await executor.ensureOpen(schema);
+
+    // QueryExecutor.ensureOpen skips beforeOpen for an executor that another
+    // Store or fixture already opened. In that case run the same guarded
+    // migration pipeline explicitly and publish user_version only on success.
+    if (!schema._migrationsCompleted) {
+      final rows = await executor.runSelect('PRAGMA user_version', const []);
+      final sourceVersion =
+          (rows.single.values.first as num?)?.toInt() ?? 0;
+      await _runMigrations(
+        executor,
+        sourceVersion: sourceVersion == 0 ? null : sourceVersion,
+        failureInjector: failureInjector,
+      );
+      await executor.runCustom('PRAGMA user_version = $version');
+    }
+
+    await executor.runCustom('PRAGMA foreign_keys = ON');
+    await executor.runCustom('PRAGMA busy_timeout = 5000');
+    await executor.runCustom('PRAGMA synchronous = NORMAL');
   }
 
   /// Copies historical task-person identities into the canonical directory.
