@@ -13,6 +13,36 @@ import 'package:arvin/widgets/task_reminder_window.dart';
 
 import '../support/flutter_async_cleanup.dart';
 
+Future<void> _openReminderDialog(
+  WidgetTester tester, {
+  required FollowUpReminderCandidate candidate,
+  TaskReminderActionService? actionService,
+  ReminderWindowDatePicker? datePicker,
+  ReminderWindowTimePicker? timePicker,
+}) async {
+  await tester.pumpWidget(MaterialApp(
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          key: const ValueKey('open-reminder-window'),
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => TaskReminderWindow(
+              candidate: candidate,
+              actionService: actionService,
+              datePicker: datePicker,
+              timePicker: timePicker,
+            ),
+          ),
+          child: const Text('open reminder'),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.byKey(const ValueKey('open-reminder-window')));
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,19 +81,16 @@ void main() {
       ),
     ]);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TaskReminderWindow(
-          candidate: FollowUpReminderCandidate.task(
-            taskId: 'window-task-1',
-            taskTitle: 'تماس با همکار',
-            taskReminderId: 'window-reminder-1',
-            label: 'تماس',
-            scheduledAt: scheduledAt,
-          ),
-        ),
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'window-task-1',
+        taskTitle: 'تماس با همکار',
+        taskReminderId: 'window-reminder-1',
+        label: 'تماس',
+        scheduledAt: scheduledAt,
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('تماس با همکار'), findsOneWidget);
@@ -116,19 +143,16 @@ void main() {
       stopAlarmAudio: (_) async { stopCalls++; },
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TaskReminderWindow(
-          candidate: FollowUpReminderCandidate.task(
-            taskId: 'stop-task-1',
-            taskTitle: 'کار برای توقف زنگ',
-            taskReminderId: 'stop-reminder-1',
-            scheduledAt: scheduledAt,
-          ),
-          actionService: actions,
-        ),
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'stop-task-1',
+        taskTitle: 'کار برای توقف زنگ',
+        taskReminderId: 'stop-reminder-1',
+        scheduledAt: scheduledAt,
       ),
-    ));
+      actionService: actions,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reminder-window-stop')));
     await tester.pumpAndSettle();
@@ -164,19 +188,16 @@ void main() {
       reminderReschedule: () async {},
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TaskReminderWindow(
-          candidate: FollowUpReminderCandidate.task(
-            taskId: 'complete-task-1',
-            taskTitle: 'کار برای تکمیل',
-            taskReminderId: 'complete-reminder-1',
-            scheduledAt: scheduledAt,
-          ),
-          actionService: actions,
-        ),
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'complete-task-1',
+        taskTitle: 'کار برای تکمیل',
+        taskReminderId: 'complete-reminder-1',
+        scheduledAt: scheduledAt,
       ),
-    ));
+      actionService: actions,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reminder-window-complete')));
     await tester.pumpAndSettle();
@@ -212,19 +233,16 @@ void main() {
       reminderReschedule: () async {},
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TaskReminderWindow(
-          candidate: FollowUpReminderCandidate.task(
-            taskId: 'followup-task-1',
-            taskTitle: 'کار برای پیگیری',
-            taskReminderId: 'followup-reminder-1',
-            scheduledAt: scheduledAt,
-          ),
-          actionService: actions,
-        ),
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'followup-task-1',
+        taskTitle: 'کار برای پیگیری',
+        taskReminderId: 'followup-reminder-1',
+        scheduledAt: scheduledAt,
       ),
-    ));
+      actionService: actions,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reminder-window-follow-up')));
     await tester.pumpAndSettle();
@@ -273,32 +291,18 @@ void main() {
       reminderReschedule: () async {},
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            key: const ValueKey('open-reminder-window'),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => TaskReminderWindow(
-                candidate: FollowUpReminderCandidate.task(
-                  taskId: 'snooze-task-1',
-                  taskTitle: 'کار برای تعویق',
-                  taskReminderId: 'snooze-reminder-1',
-                  scheduledAt: scheduledAt,
-                ),
-                actionService: actions,
-                datePicker: (_, __) async => nextDate,
-                timePicker: (_, __) async => const TimeOfDay(hour: 10, minute: 30),
-              ),
-            ),
-            child: const Text('open reminder'),
-          ),
-        ),
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'snooze-task-1',
+        taskTitle: 'کار برای تعویق',
+        taskReminderId: 'snooze-reminder-1',
+        scheduledAt: scheduledAt,
       ),
-    ));
-    await tester.tap(find.byKey(const ValueKey('open-reminder-window')));
-    await tester.pump();
+      actionService: actions,
+      datePicker: (_, __) async => nextDate,
+      timePicker: (_, __) async => const TimeOfDay(hour: 10, minute: 30),
+    );
     // Exercise the real dialog route used by the app. Popping the root home
     // route is intentionally not a substitute for dismissing the reminder.
     await waitForRealAsync(
