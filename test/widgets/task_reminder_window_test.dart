@@ -274,22 +274,33 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TaskReminderWindow(
-          candidate: FollowUpReminderCandidate.task(
-            taskId: 'snooze-task-1',
-            taskTitle: 'کار برای تعویق',
-            taskReminderId: 'snooze-reminder-1',
-            scheduledAt: scheduledAt,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            key: const ValueKey('open-reminder-window'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => TaskReminderWindow(
+                candidate: FollowUpReminderCandidate.task(
+                  taskId: 'snooze-task-1',
+                  taskTitle: 'کار برای تعویق',
+                  taskReminderId: 'snooze-reminder-1',
+                  scheduledAt: scheduledAt,
+                ),
+                actionService: actions,
+                datePicker: (_, __) async => nextDate,
+                timePicker: (_, __) async => const TimeOfDay(hour: 10, minute: 30),
+              ),
+            ),
+            child: const Text('open reminder'),
           ),
-          actionService: actions,
-          datePicker: (_, __) async => nextDate,
-          timePicker: (_, __) async => const TimeOfDay(hour: 10, minute: 30),
         ),
       ),
     ));
-    // Wait for the widget's asynchronous TaskStore load, not an arbitrary
-    // number of frame pumps, before asserting that the reminder is visible.
+    await tester.tap(find.byKey(const ValueKey('open-reminder-window')));
+    await tester.pump();
+    // Exercise the real dialog route used by the app. Popping the root home
+    // route is intentionally not a substitute for dismissing the reminder.
     await waitForRealAsync(
       tester,
       store.load(),
