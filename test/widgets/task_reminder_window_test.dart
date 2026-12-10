@@ -117,7 +117,8 @@ void main() {
       orderedEquals(actionTopPositions.toList()..sort()),
       reason: 'The four actions must remain in the owner-approved order.',
     );
-    await tester.pageBack();
+    final reminderContext = tester.element(find.byType(TaskReminderWindow));
+    Navigator.of(reminderContext).pop();
     await tester.pumpAndSettle();
   });
 
