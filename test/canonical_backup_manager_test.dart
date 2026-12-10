@@ -1064,7 +1064,15 @@ void main() {
     final service = _FakeBackupService()
       ..restoreDocument = <String, dynamic>{
         'tasks': [
-          (_completeTask()
+          (Task.fromJson({
+            ..._completeTask().toJson(),
+            'people': [
+              PersonReference(
+                id: 'person-deleted-historically',
+                displayName: 'شخص تاریخی',
+              ).toJson(),
+            ],
+          })
                 ..followUps = [
                   FollowUp(
                     id: 'fu-historical-orphan',
@@ -1215,5 +1223,110 @@ void main() {
       await TaskStore.resetTestDatabase();
     }
   });
+
+
+  test('rejects deleted People in the active backup directory before restore', () async {
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+        'peopleDirectory': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'person-deleted-active',
+            'displayName': 'شخص حذف‌شده',
+            'isDeleted': true,
+          },
+        ],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects an identity present in both active People and exclusions', () async {
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+        'peopleDirectory': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'person-conflict',
+            'displayName': 'شخص',
+          },
+        ],
+        'personDirectoryExclusions': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'personId': 'person-conflict',
+            'excludedAt': '2026-12-10T10:00:00.000',
+          },
+        ],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects dangling Follow-up Person IDs without an identity source', () async {
+    final task = _completeTask()
+      ..followUps = [
+        FollowUp(
+          id: 'fu-dangling-person',
+          dateTime: DateTime(2026, 12, 10, 10),
+          personIds: const ['person-missing'],
+        ),
+      ];
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <Map<String, dynamic>>[task.toJson()],
+        'peopleDirectory': <dynamic>[],
+        'personDirectoryExclusions': <dynamic>[],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('accepts Follow-up Person IDs backed by an exclusion tombstone', () async {
+    final task = _completeTask()
+      ..followUps = [
+        FollowUp(
+          id: 'fu-tombstone-person',
+          dateTime: DateTime(2026, 12, 10, 10),
+          personIds: const ['person-excluded-history'],
+        ),
+      ];
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <Map<String, dynamic>>[task.toJson()],
+        'peopleDirectory': <dynamic>[],
+        'personDirectoryExclusions': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'personId': 'person-excluded-history',
+            'excludedAt': '2026-12-10T09:00:00.000',
+          },
+        ],
+      };
+
+    final candidate =
+        await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate, isNotNull);
+    expect(candidate!.personDirectoryExclusions, hasLength(1));
+    expect(candidate.tasks.single.followUps.single.personIds,
+        const ['person-excluded-history']);
+  });
+
 
 }

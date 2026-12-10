@@ -150,6 +150,58 @@ void main() {
       }
     });
 
+    test('rejects deleted active People and contradictory Person exclusions', () {
+      final base = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+      };
+      final deletedPerson = <String, dynamic>{
+        'id': 'person-deleted',
+        'displayName': 'شخص حذف‌شده',
+        'isDeleted': true,
+      };
+      final overlapping = <String, dynamic>{
+        'id': 'person-overlap',
+        'displayName': 'شخص',
+      };
+      final exclusion = <String, dynamic>{
+        'personId': 'person-overlap',
+        'excludedAt': '2026-12-10T10:00:00.000',
+      };
+
+      expect(
+        () => ArvinBackupService.encodeBackupDocument({
+          'tasks': <dynamic>[],
+          'peopleDirectory': [deletedPerson],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.validateBackupDocument({
+          ...base,
+          'peopleDirectory': [deletedPerson],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.encodeBackupDocument({
+          'tasks': <dynamic>[],
+          'peopleDirectory': [overlapping],
+          'personDirectoryExclusions': [exclusion],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.validateBackupDocument({
+          ...base,
+          'peopleDirectory': [overlapping],
+          'personDirectoryExclusions': [exclusion],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('rejects invalid settings payload without creating a new format', () {
       expect(
         () => ArvinBackupService.encodeBackupDocument({

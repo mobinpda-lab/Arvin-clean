@@ -332,7 +332,14 @@ class ArvinBackupManager {
     final tags = _decodeCatalog(document, 'tags', 'Tag');
     final people = _decodePeopleDirectory(document);
     final personDirectoryExclusions =
-        _decodePeopleDirectoryExclusions(document);
+        _decodePeopleDirectoryExclusions(document, people: people);
+    if (people != null || personDirectoryExclusions != null) {
+      _validateFollowUpPersonReferences(
+        tasks,
+        people ?? const <PersonReference>[],
+        personDirectoryExclusions ?? const <Map<String, String>>[],
+      );
+    }
     // Follow-up person IDs are historical identity references. A person may
     // have been deleted from the active directory while their ID must remain
     // restorable with the historical Follow-up record.
@@ -428,9 +435,15 @@ class ArvinBackupManager {
       if (raw is! Map) {
         throw const FormatException('Arvin backup person entry is invalid');
       }
+      final rawPerson = Map<String, dynamic>.from(raw);
+      if (rawPerson['isDeleted'] == true) {
+        throw const FormatException(
+          'Arvin backup active People directory contains a deleted Person',
+        );
+      }
       late final PersonReference person;
       try {
-        person = PersonReference.fromJson(Map<String, dynamic>.from(raw));
+        person = PersonReference.fromJson(rawPerson);
       } on FormatException {
         rethrow;
       } catch (_) {
@@ -445,14 +458,16 @@ class ArvinBackupManager {
   }
 
   List<Map<String, String>>? _decodePeopleDirectoryExclusions(
-    Map<String, dynamic> document,
-  ) {
+    Map<String, dynamic> document, {
+    required List<PersonReference>? people,
+  }) {
     if (!document.containsKey('personDirectoryExclusions')) return null;
     final raw = document['personDirectoryExclusions'];
     if (raw is! List) {
       throw const FormatException('Person Directory exclusions are invalid');
     }
     final ids = <String>{};
+    final activeIds = people?.map((person) => person.id).toSet() ?? <String>{};
     final result = <Map<String, String>>[];
     for (final entry in raw) {
       if (entry is! Map) {
@@ -468,12 +483,43 @@ class ArvinBackupManager {
           'Person Directory exclusion fields are invalid or duplicated',
         );
       }
+      if (activeIds.contains(id)) {
+        throw FormatException(
+          'Arvin backup Person is both active and excluded: $id',
+        );
+      }
       result.add(<String, String>{
         'personId': id,
         'excludedAt': timestamp,
       });
     }
     return List<Map<String, String>>.unmodifiable(result);
+  }
+
+  /// Rejects dangling Follow-up person IDs before restore confirmation.
+  /// A reference is valid when it resolves to the active directory, an explicit
+  /// exclusion tombstone, or the Task's own historical Person snapshot.
+  void _validateFollowUpPersonReferences(
+    Iterable<Task> tasks,
+    Iterable<PersonReference> people,
+    Iterable<Map<String, String>> exclusions,
+  ) {
+    final knownIds = people.map((person) => person.id).toSet()
+      ..addAll(exclusions.map((entry) => entry['personId']!));
+    for (final task in tasks) {
+      knownIds.addAll(task.people.map((person) => person.id));
+    }
+    for (final task in tasks) {
+      for (final followUp in task.followUps) {
+        for (final personId in followUp.personIds) {
+          if (!knownIds.contains(personId)) {
+            throw FormatException(
+              'Arvin backup Follow-up references an unknown Person: $personId',
+            );
+          }
+        }
+      }
+    }
   }
 
   /// Local-only and backup exclusions are retained by stable Person ID.
