@@ -317,3 +317,38 @@ This checkpoint records diagnosis and safe operating constraints only. It does n
 - P0-07 complete relation-graph restore: **OPEN** pending full Center↔Project and Project↔Category backup/restore parity.
 - DEC-002 explicitly keeps P2P / multi-device sync out of release scope until a new owner decision. P2P is therefore not a current release gate.
 - Merge/release remain blocked by technical gates. No timeout, test, assertion, Main history or release guard was changed in this checkpoint.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-10 — exact source SHA 493db947 / remediation cd216559
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`. Main remains `45e4202b03a434459e4c021a04efa7e8396359db`; no Main write, merge, release or deployment was performed.
+
+### Exact-SHA evidence on source `493db94718166aba40fa420e2bdbc196ea00d681`
+
+- Build run [48302632769](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302632769): **FAILURE**. Canonical-path guard, Analyze, independent SQLite A→B core test, Debug APK, unsigned Release APK, trace JSONL and Async Runner passed. Test shards 0, 1, 2 and 3 passed; shard 4 timed out at its existing 15-minute limit; shard 5 failed one Reminder Window widget test.
+- Shard 4 log ends after the Work Agenda PDF renderer test passed, then emits no further test completion before the 15-minute timeout. No failing assertion or trace identifies the stalled test. **Root cause remains UNPROVEN**; do not change timeout or remove tests as a workaround.
+- Shard 5 failure was exact and reproducible in the test contract: `Snooze action updates the same Reminder through the picker flow` expected `Navigator.pop` to remove `TaskReminderWindow`, but mounted that dialog widget directly as the app's root Home body. The production widget correctly pops its dialog route; the fixture was not using a dialog route.
+- Remediation commit [cd216559e23a190fd92c6f9dcf81080b8c4d5eed](https://github.com/mobinpda-lab/Arvin-clean/commit/cd216559e23a190fd92c6f9dcf81080b8c4d5eed) changes only `test/widgets/task_reminder_window_test.dart` to open the Reminder Window through `showDialog`, matching production navigation. This is a test-harness correction, not a claim that the test has passed; fresh CI on the new SHA is required.
+- COMMAND 20-E run [48302632848](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302632848): **NO-GO** because exact-SHA Build was FAILURE. Its storage-persistence phase passed: Flutter Analyze, parser tests, file-backed ProjectStore persistence, real SharedPreferences write/force-stop/fresh-process read, and cleanup. The collector's overall assertion correctly rejected the failed Build.
+- Device Smoke run [48302633129](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302633129): **SUCCESS** for all eight CI emulator scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar, Reminder Window). This is CI emulator evidence, not physical-device acceptance.
+- Zero Dollar Environment run [48302617803](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302617803): **CANCELLED** during emulator/KVM environment verification; it is not a pass.
+
+### Entity, relationship, migration and recovery state
+
+- Approved contract remains: Center↔Project M2M; Project↔Category M2M; optional Task→Center/Project/Category 0..1; Task↔Tag M2M; Person is independently reusable and linked to Task/Follow-up.
+- Canonical source declares Drift schema v9 with ordered Main v7→transactional v8→transactional v9 hierarchy migration and marker-based Person exclusion / Occurrence mirror steps. This is source implementation evidence, not complete historical migration acceptance. Full v7→v20 migration is **NOT ESTABLISHED**; historical v19/v20 tracks must not be spliced into the active v7→v9 installer.
+- Independent SQLite A→B core test passed on this SHA: independent file B, repeat restore without duplicates, listed identity/nullable/extension-data/relation preservation, close/reopen, injected failure rollback, `integrity_check=ok`, and empty `foreign_key_check`. Full Backup acceptance remains **PARTIAL**: encrypted wrong-password/no-write, exactly-one-write, busy recovery, Person Directory exclusion/tombstone parity, and full Center↔Project / Project↔Category relation parity remain open.
+- Product/UI acceptance remains open for full People management, Checklist/Recurrence end-to-end, Home/Report coverage, Calendar recovery/duplicate prevention, typography/RTL device acceptance and physical-device validation.
+- PR #3495 remains the sole OPEN/DRAFT/UNMERGED promotion path. DEC-018 authorizes the owner-approved action categories, but no promotion gate is waived. Release remains **BLOCKED / NO-GO**.
+
+### Next execution order
+
+1. Run and inspect Build + COMMAND 20-E + Device Smoke on the remediation HEAD `cd216559...`; confirm the dialog-route test now passes.
+2. Isolate shard-4's stalled test without raising its timeout or weakening coverage. Use a targeted split/reproduction to identify the exact test before changing production code or harness behavior.
+3. Continue full relation-graph and Person tombstone Backup/Restore parity, encrypted backup acceptance, and historical migration evidence.
+4. Reconcile the remaining non-canonical PR/branch histories only after unique commits and evidence are preserved; do not close/delete blindly.
+5. Update this checkpoint with the new exact SHA and run/artifact IDs after each meaningful stage.
+
+**Acceptance:** NOT ACCEPTED. **Build:** FAILED on prior source SHA; remediation awaiting fresh CI. **Data safety:** PARTIAL. **Merge/Release:** BLOCKED / NO-GO.
