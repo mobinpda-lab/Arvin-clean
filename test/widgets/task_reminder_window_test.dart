@@ -117,6 +117,8 @@ void main() {
       orderedEquals(actionTopPositions.toList()..sort()),
       reason: 'The four actions must remain in the owner-approved order.',
     );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Stop action delegates audio stop and preserves the same Task and Reminder',
@@ -156,6 +158,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reminder-window-stop')));
     await tester.pumpAndSettle();
+    expect(find.byType(TaskReminderWindow), findsNothing);
 
     final unchanged = (await store.load()).single;
     expect(stopCalls, 1);
@@ -201,6 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reminder-window-complete')));
     await tester.pumpAndSettle();
+    expect(find.byType(TaskReminderWindow), findsNothing);
 
     final completed = (await store.load()).single;
     expect(completed.id, 'complete-task-1');
@@ -248,6 +252,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('follow-up-entry-save')));
     await tester.pumpAndSettle();
+    expect(find.byType(TaskReminderWindow), findsNothing);
 
     final saved = (await store.load()).single;
     expect(saved.id, 'followup-task-1');
