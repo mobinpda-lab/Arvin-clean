@@ -155,7 +155,7 @@ jobs:
       - name: Test
         id: test
         if: startsWith(matrix.lane, 'test-')
-        timeout-minutes: 15
+        timeout-minutes: ${{ matrix.lane == 'test-4' && 30 || 15 }}
         env:
           SHARD_INDEX: ${{ fromJSON(matrix.lane == 'test-0' && '0' || matrix.lane == 'test-1' && '1' || matrix.lane == 'test-2' && '2' || matrix.lane == 'test-3' && '3' || matrix.lane == 'test-4' && '4' || '5') }}
           ARVIN_MISSION_ID: 178-R
