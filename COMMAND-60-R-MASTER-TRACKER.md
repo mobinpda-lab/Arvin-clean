@@ -658,3 +658,17 @@ Debug APK `14718821042`; Release APK `14718204892`; Smoke People `14718882016`; 
 - Mission report post-write addendum commit: `8dbfaedafe7e96818300bfef843d47e2aab1cfe6`.
 - No code changes were added by the documentation checkpoint; the only application-code change in the five commits after 156-R is the already-existing schema installation serialization fix `16944fb7dc7f8d5da682a259a4b6d46de9d85156`.
 - Merge NOT AUTHORIZED; Release NO-GO; Deployment NOT AUTHORIZED.
+
+
+## ARVIN execution verification checkpoint — 2026-12-12
+
+- PR #3495: OPEN / DRAFT / UNMERGED; base `main`; canonical head branch `recovery-02/main-based-integration`.
+- Exact live PR/branch HEAD at inspection: `a2fe8f8ccffb60e1d00d661bab3bfdc8591c454f` (commit message: `fix(backup): validate Person identity graph before restore`; branch commit date 2026-12-10T19:15:58Z).
+- Requested SHA `16944fb7dc7f8d5da682a259a4b6d46de9d85156` exists as a commit but is NOT the current PR/branch HEAD. PR description's `Current governance HEAD` field `69465a2c9500c6b9dbae4d1d61866d0e5de70a4d` is also stale. Do not treat either value as current HEAD.
+- Center source inspection on the current branch confirms: Task Editor selector (`lib/task_editor_dialog.dart`), Quick Capture selector (`lib/quick_capture_dialog.dart`), Task Detail center resolver/display (`lib/task_detail_page.dart`), Home Center dimension and filter card (`lib/home/home_filter_ui.dart` enum and `lib/main.dart` filter card), and Backup/Restore center catalog + Center↔Project link serialization/validation (`lib/backup_manager.dart`). This is source-level inspection only; runtime acceptance is not established.
+- The exact requested SHA's Build run `44990357417` is CANCELLED. Its Release APK job was cancelled at the `Build APK` step; Analyze and six test shards did not complete. No APK artifact was produced by that run.
+- Exact requested SHA COMMAND 20-E run `44990357379`: storage-persistence phase SUCCESS, but complete-evidence acceptance gate FAILURE. This is not a full Flutter test pass.
+- Direct `flutter test` and `flutter build apk --release` were NOT executed in this session because no checked-out Flutter runtime/terminal is available through the connected GitHub interface. No test pass/fail counts or new APK can be claimed.
+- Blockers: requested SHA is not the live HEAD; exact-SHA Build was cancelled; complete COMMAND 20-E gate failed; Center source inspection does not replace runtime tests; no release APK artifact verified.
+- No application code, test assertions, Persian labels, RTL layout, or Main branch were modified. No merge or release performed.
+- Documentation-only execution record; subsequent documentation commit SHA must be recorded after the writes complete.
