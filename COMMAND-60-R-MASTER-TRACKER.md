@@ -727,3 +727,9 @@ Debug APK `14718821042`; Release APK `14718204892`; Smoke People `14718882016`; 
 - Re-run the exact-SHA Build after the timeout-only change and confirm all six shards.
 - Re-run COMMAND 20-E on the same resulting HEAD; it must independently reach PASS.
 - Keep release BLOCKED until every required acceptance gate passes. No Persian UI, RTL, test logic, or application source changes were made in this checkpoint.
+
+### Timeout configuration completeness — 2026-12-12
+- The Shard 4 Test step is configured for 30 minutes only on matrix lane `test-4`; all other test lanes remain at 15 minutes.
+- The enclosing `quality` job has a 20-minute cap, so it is conditionally raised to 35 minutes for `test-4` only. This avoids the job-level cap terminating the requested 30-minute test step early and leaves other quality lanes at 20 minutes.
+- Both edits are timeout configuration only. No test code, test selection, retry logic, assertions, UI or app source is changed.
+- Timeout-only commits: `c6af510278dcb2fb752ab112ebc798cc5b0e0bf1` and `22c11ed6d2dbe6ceca4f5ca6ccf38548c8384cd5`.
