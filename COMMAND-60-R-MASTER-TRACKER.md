@@ -686,3 +686,44 @@ Debug APK `14718821042`; Release APK `14718204892`; Smoke People `14718882016`; 
 
 
 - Documentation writes for this checkpoint: `COMMAND-60-R-MASTER-TRACKER.md` commit `9e7c9b9ceaf8a633810b9bf09673e406f33a304b`; `PROJECT_DOCUMENTATION_FA.md` commit `6b889fd56b4ae97be28efd67822207895aa3e7cc`. This tracker correction records the exact Release artifact size (33,091,972 bytes). No application source or tests changed.
+
+---
+
+## 2026-12-12 — Remaining blocker execution checkpoint
+
+**Canonical route:** PR #3495 / `recovery-02/main-based-integration`  
+**Code SHA under validation:** `03b5a6c94db39f20efa2b25423d6ceebc2a7325f`  
+**Branch documentation HEAD at checkpoint start:** `bd8788f1266150d6554cf3ecb8bc3ce246dc84af`  
+**Status:** OPEN / DRAFT / UNMERGED — no merge, Main write, or release.
+
+### Build / test findings
+- Build run `48953671996` on code SHA `03b5a6c94db39f20efa2b25423d6ceebc2a7325f`: FAILURE.
+- Shards 0, 1, 2, 3 and 5: PASS. Shard 4: FAILURE because the Test step hit its 15-minute timeout.
+- Exact log message: `The action 'Test' has timed out after 15 minutes.`
+- Last emitted passing tests before timeout: `test/work_agenda_page_test.dart` and `test/work_agenda_pdf_renderer_test.dart`. The available log does not identify the next active test, so no individual hanging test is asserted.
+- Change applied: only the Test step timeout is extended for matrix lane `test-4` to 30 minutes; other lanes retain 15 minutes. No test source, assertion, selection, or execution logic is changed.
+- Debug APK artifact: `16608795406` — build PASS.
+- Release unsigned APK artifact: `16607908535` — build PASS (33,091,972 bytes).
+
+### COMMAND 20-E artifact investigation
+- Workflow run: `48953671994`; evidence artifact: `16609170776`.
+- Evidence collection completed; exact target SHA verified.
+- ProjectStore file-backed persistence: PASS.
+- Independent SQLite close/reopen, integrity and foreign-key checks: PASS.
+- SharedPreferences write/stop/fresh-process read: PASS.
+- Calendar process restart and cleanup: PASS.
+- Final acceptance returned NO-GO because the exact-SHA Build workflow was FAILURE (Shard 4 timeout), not because the storage-persistence test failed.
+- Collector final gate evaluated `.overall == "PASS"` as `false` and correctly exited 1. No defect in the evidence collector is established; do not weaken or bypass this gate.
+
+### Exact evidence references
+- Build run: `48953671996`
+- Failed Shard 4 job: `150566761732`
+- COMMAND 20-E run: `48953671994`
+- Evidence artifact: `16609170776`
+- Debug APK artifact: `16608795406`
+- Release unsigned APK artifact: `16607908535`
+
+### Remaining work
+- Re-run the exact-SHA Build after the timeout-only change and confirm all six shards.
+- Re-run COMMAND 20-E on the same resulting HEAD; it must independently reach PASS.
+- Keep release BLOCKED until every required acceptance gate passes. No Persian UI, RTL, test logic, or application source changes were made in this checkpoint.
