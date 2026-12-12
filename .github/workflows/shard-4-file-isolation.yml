@@ -1,0 +1,107 @@
+name: Arvin Shard 4 File Isolation Diagnostic
+run-name: Arvin test-file isolation (\${{ github.sha }})
+
+on:
+  push:
+    branches: [recovery-02/main-based-integration]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arvin-shard4-file-isolation
+  cancel-in-progress: false
+
+jobs:
+  isolate-test-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          ref: \${{ github.sha }}
+      - name: Verify target SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA"
+          echo "DIAGNOSTIC_TARGET_SHA=$actual"
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+      - name: Resolve locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
+      - name: Run every test file individually in sorted order
+        id: isolate
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p shard4-file-isolation/logs
+          summary="shard4-file-isolation/results.tsv"
+          printf 'index\tfile\tstatus\tduration_seconds\texit_code\n' > "$summary"
+
+          mapfile -t test_files < <(
+            find test -type f -name '*_test.dart' \
+              ! -name 'command49_v19_safety_test.dart' \
+              ! -name 'command50_occurrence_forensic_test.dart' \
+              | sort
+          )
+          printf 'TOTAL_TEST_FILES=%s\n' "\${#test_files[@]}" | tee shard4-file-isolation/summary.txt
+
+          index=0
+          for test_file in "\${test_files[@]}"; do
+            index=$((index + 1))
+            safe_name="\${test_file//\//__}"
+            log="shard4-file-isolation/logs/\${safe_name}.log"
+            started="$(date +%s)"
+            printf 'START index=%s file=%s\n' "$index" "$test_file" | tee -a shard4-file-isolation/summary.txt
+
+            timeout --signal=TERM --kill-after=20s 5m \
+              flutter test --no-pub --timeout 5m --reporter expanded "$test_file" \
+              >"$log" 2>&1
+            result=$?
+            ended="$(date +%s)"
+            duration=$((ended - started))
+
+            if [[ "$result" -eq 0 ]]; then
+              status=PASS
+            elif [[ "$result" -eq 124 || "$result" -eq 137 ]]; then
+              status=TIMEOUT
+            else
+              status=FAIL
+            fi
+
+            printf '%s\t%s\t%s\t%s\t%s\n' \
+              "$index" "$test_file" "$status" "$duration" "$result" >> "$summary"
+            printf 'RESULT index=%s file=%s status=%s duration_seconds=%s exit_code=%s\n' \
+              "$index" "$test_file" "$status" "$duration" "$result" \
+              | tee -a shard4-file-isolation/summary.txt
+
+            if [[ "$status" == TIMEOUT ]]; then
+              echo "FIRST_SLOW_OR_HUNG_FILE=$test_file" | tee -a shard4-file-isolation/summary.txt
+              echo "STOP_REASON=individual file exceeded 5 minutes" | tee -a shard4-file-isolation/summary.txt
+              break
+            fi
+          done
+
+          printf 'FILES_CHECKED=%s\n' "$index" | tee -a shard4-file-isolation/summary.txt
+          if [[ "$index" -eq "\${#test_files[@]}" ]]; then
+            echo "ALL_FILES_COMPLETED=YES" | tee -a shard4-file-isolation/summary.txt
+          fi
+      - name: Upload isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: arvin-shard4-file-isolation-\${{ github.run_id }}
+          path: shard4-file-isolation/
+          if-no-files-found: error
+          retention-days: 14
