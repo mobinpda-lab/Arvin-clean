@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/quick_capture_dialog.dart';
 
 void main() {
@@ -565,6 +567,7 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار زمان‌دار',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('امروز'));
@@ -615,11 +618,13 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار با یادآوری دستی',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('امروز'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('۱۵ دقیقه قبل'));
@@ -728,6 +733,192 @@ void main() {
     expect(find.byKey(const ValueKey('quick-capture-follow-up-enabled')), findsNothing);
     expect(find.byKey(const ValueKey('quick-capture-follow-up-rollbox')), findsNothing);
     expect(find.text('دارای پیگیری'), findsNothing);
+  });
+
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task draft',
+      (tester) async {
+    Task? captured;
+    const centerId = 'quick-capture-center';
+    final center = domain.Center(
+      id: centerId,
+      name: 'مرکز آزمون',
+      createdAt: DateTime.utc(2026, 11, 30),
+      updatedAt: DateTime.utc(2026, 11, 30),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => FilledButton(
+                onPressed: () async {
+                  captured = await showModalBottomSheet<Task>(
+                    context: context,
+                    builder: (_) => QuickCaptureDialog(
+                      idFactory: () => 'quick-center-task',
+                      centers: <domain.Center>[center],
+                    ),
+                  );
+                },
+                child: const Text('باز کردن'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    final centerPicker = find.byKey(
+      const ValueKey('quick-capture-center-rollbox'),
+    );
+    expect(centerPicker, findsOneWidget);
+    await tester.ensureVisible(centerPicker);
+    await tester.tap(centerPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز آزمون'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز مشخص',
+    );
+    final submit = find.byKey(const ValueKey('quick-capture-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.id, 'quick-center-task');
+    expect(captured!.centerId, centerId);
+  });
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task',
+      (tester) async {
+    final captured = <Task>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-center-task',
+              now: () => timestamp,
+              centers: <domain.Center>[
+                domain.Center(
+                  id: 'quick-center-a',
+                  name: 'مرکز فروش',
+                  createdAt: timestamp,
+                  updatedAt: timestamp,
+                ),
+              ],
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز فروش').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'تماس با مشتری مرکز فروش',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-capture-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.id, 'quick-center-task');
+    expect(captured.single.title, 'تماس با مشتری مرکز فروش');
+    expect(captured.single.centerId, 'quick-center-a');
+  });
+
+  testWidgets('changing Center clears and reports an incompatible Quick Capture Project', (tester) async {
+    final captured = <Task>[];
+    final reportedProjectIds = <String?>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    final oldCenter = domain.Center(
+      id: 'quick-center-old',
+      name: 'مرکز قدیمی',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final newCenter = domain.Center(
+      id: 'quick-center-new',
+      name: 'مرکز جدید',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final oldProject = ProjectPlan(
+      id: 'quick-project-old',
+      title: 'پروژه قدیمی',
+      centerIds: const ['quick-center-old'],
+    );
+    final newProject = ProjectPlan(
+      id: 'quick-project-new',
+      title: 'پروژه جدید',
+      centerIds: const ['quick-center-new'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-hierarchy-task',
+              now: () => timestamp,
+              centers: [oldCenter, newCenter],
+              projects: [oldProject, newProject],
+              initialCenterId: 'quick-center-old',
+              initialProjectId: 'quick-project-old',
+              onProjectChanged: reportedProjectIds.add,
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('مرکز جدید'), findsOneWidget);
+    await tester.tap(find.text('مرکز جدید').last);
+    await tester.pumpAndSettle();
+    expect(reportedProjectIds, contains(null));
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-project-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('پروژه قدیمی'), findsNothing);
+    expect(find.text('پروژه جدید'), findsOneWidget);
+    await tester.tap(find.text('پروژه جدید'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز و پروژه جدید',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.centerId, 'quick-center-new');
+    expect(reportedProjectIds.last, 'quick-project-new');
   });
 
 }

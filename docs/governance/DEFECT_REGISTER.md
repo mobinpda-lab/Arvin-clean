@@ -1,0 +1,354 @@
+# ARVIN — Defect Register
+**تنها دفتر رسمی عیب‌ها و کارهای باقی‌مانده | Snapshot: 2026-12-06**
+
+## P0 — موانع انتشار و ایمنی داده
+| ID | مورد | شواهد/وضعیت | شرط بسته‌شدن |
+|---|---|---|---|
+| P0-01 | Build دقیق SHA | روی SHA قبلی `9413dc2`، APKهای Debug/Release، Guard، Async و Trace موفق شدند؛ اما Analyze lane در تست مستقل BackupPage Timeout ده‌دقیقه‌ای داشت و Shard 2 به‌علت قرارداد تاریخی DOCUMENT_AUTHORITY_INDEX شکست خورد. Shard 4 نیز در همان تست BackupPage Timeout شد. پس از اصلاح تست/سند، Commitهای جدید `8bbc0d9`, `0f376a5`, `40f6d94` ثبت شدند؛ CI تازه روی HEAD جدید باید کامل شود. | Analyze، شش Shard و Debug/Release روی SHA نهایی جدید موفق شوند. PASSهای SHA قبلی منتقل نمی‌شوند. |
+| P0-02 | Device Smoke ناقص | Run [47653505224](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505224) روی `9413dc2`: ۷ سناریو موفق؛ Calendar شکست خورد چون نقطه Tap کارت زیر hit target ناوبری پایین افتاد و Artifact اسکرین‌شات تولید نشد. تست برای اسکرول واقعی محتوا به ناحیه قابل لمس اصلاح شده؛ نتیجه باید روی HEAD جدید تکرار شود. | هر ۸ سناریو و Artifactها روی SHA واحد موفق و بازبینی شوند؛ Tap باید واقعاً به کارت برسد و Dialog ویرایش باز شود. |
+| P0-03 | COMMAND 20-E | Run [47653505367](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505367) روی `9413dc2`: storage-persistence موفق؛ evidence collection کامل شد اما Overall=NO-GO. فایل‌های شواهد موجودند ولی gateهای Build/Smoke/Calendar هنوز سبز نیستند. | همه شواهد روی SHA نهایی جدید کامل و Overall=PASS شود. |
+| P0-04 | SQLite Backup/Restore مستقل A→B | [Issue #3619](https://github.com/mobinpda-lab/Arvin-clean/issues/3619). علاوه بر آزمون مستقل A→B، ممیزی دقیق `7fe22d2` ثابت کرد جدول `person_directory_exclusions` در payload و rollback snapshot قبلی جا افتاده بود. در `f94120f` مسیر موجود BackupManager، TaskStore، BackupPage و Home برای ذخیره/بازیابی tombstoneها تکمیل و آزمون A→B و rollback اضافه شد؛ نتیجه CI این SHA هنوز در انتظار است. | فایل مستقل A→B، parity کامل Entity/NULL/metadata/catalog/relation و Person Directory exclusions، reopen، Restore تکراری بدون Duplicate، FK/Integrity و Rollback دقیق به وضعیت قبل از خطا. |
+| P0-05 | Backup رمزگذاری‌شده و علت Timeout | [Issue #3671](https://github.com/mobinpda-lab/Arvin-clean/issues/3671). Timeout فعلی تست مستقل BackupPage به `File.exists()` در FakeAsync مربوط است؛ هنوز نباید آن را به Timeout رمزگذاری نسبت داد. رفتار رمز اشتباه/یک Write موفق/Busy recovery جداگانه پذیرش نشده است. | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، بازیابی خطا و آزادشدن Busy state. رمز و داده کاربر در Log ممنوع. |
+| P0-06 | Migration و M2M | Main در اسناد REV10 با Schema v7 ثبت شده؛ PRهای #3384/#3463 زنجیره تاریخی v19/v20 هستند. Migration ترتیبی و Repository integration کامل پذیرفته نشده‌اند. | بررسی Schema واقعی، Migration ترتیبی فایل‌محور، حفظ ID/Legacy/Relation، Rollback/Retry و parity. |
+| P0-07 | گراف روابط در Restore | ممیزی منبع قبلی خطر عدم تطبیق Center↔Project و Project↔Category هنگام Restore را ثبت کرده؛ باید بعد از اصلاحات اخیر دوباره روی کد فعلی بررسی شود. | مالک یکتای Edgeها، ترتیب امن Restore و اثبات parity/rollback. |
+| P0-08 | حذف مسیرهای موازی | GitHub در دو صفحه ۱۴۴ PR باز نشان داد؛ فقط #3495 مجاز است، ۱۴۳ PR دیگر قرنطینه‌اند. | ممیزی Unique Commit؛ بازیابی موارد مفید در #3495؛ بستن PRهای غیررسمی؛ حذف شاخه فقط بعد از حفظ تاریخچه. |
+| P0-09 | پذیرش نهایی و تأیید مالک | [Issue #2102](https://github.com/mobinpda-lab/Arvin-clean/issues/2102) باز است؛ #1901 منبع تاریخی Regression است. | Golden Flow، Device واقعی، Backup/Restore، Calendar و UI پذیرفته شوند؛ سپس تأیید صریح مبین. |
+
+## P1 — تکمیل محصول و UX
+- **P1-01 Home:** پنج فیلتر Time/Center/Project/Category/Tag، OR داخل بُعد و AND بین ابعاد، اولویت کار عقب‌افتاده و شواهد RTL/device.
+- **P1-02 People:** UI کامل مدیریت Person، exclusion/tombstone، لینک Task/Follow-up و Backup/Restore؛ Persistence تنها کافی نیست.
+- **P1-03 Checklist/Recurrence:** چک‌لیست روزانه و تکرارشونده، فعال/غیرفعال، Occurrence، تکمیل و تاریخچه.
+- **P1-04 Calendar:** ویرایش همان رویداد، مجوزها، بازیابی لینک خراب، جلوگیری از رویداد تکراری، Restart و Restore.
+- **P1-05 Typography/RTL:** Vazirmatn و وزن‌های 300/400/500/600/700، اعداد و متن ترکیبی، نمایشگر کوچک/بزرگ و تست دیداری روی دستگاه.
+- **P1-06 Report Center:** فیلترها، تاریخچه Follow-up، خروجی فارسی/Jalali، Scroll و Export. نقص ثبت‌شده: `WorkAgendaProjection` در SHA `7fe22d2` فقط `Task.dueDate` و `Task.reminderDate` را وارد می‌کرد و `Task.taskReminders` مستقل را جا می‌انداخت. در `f94120f` projection، برچسب UI/PDF و آزمون‌های projection/adapter/PDF برای شناسه و عنوان یادآورهای مستقل تکمیل شد؛ CI همان SHA هنوز تعیین‌کننده پذیرش است.
+- **P1-07 Task Form:** آیکون تقویم و ساعت کنار هم؛ همان Universal Arvin Time Picker؛ آزمون Keyboard/Scroll/Validation.
+
+## P2 — حاکمیت و سخت‌سازی Release
+- Canonical branch در حال حاضر ۱۴ فایل Workflow دارد؛ Main دارای ۲۳ فایل است. ادعای قدیمی «۹ Workflow» در توضیحات PR #3495 قدیمی است.
+- برای یک SHA هم Push و هم PR Build اجرا می‌شوند؛ باید شواهد در یک مسیر واحد تجمیع شوند، بدون حذف محافظت PR.
+- ممیزی کامل Branch inventory و ارتباط Branch→PR تکمیل نشده؛ عدد تاریخی ۱٬۴۳۹ شاخه آمار زنده امروز نیست.
+- SHA-256، Provenance، APK unsigned داخلی در برابر Release امضاشده، نصب/ارتقا/بازیابی و تحویل باید ثبت شوند.
+- Snapshotهای قدیمی باید به این Control Plane ارجاع دهند و مرجع موازی نباشند.
+
+## نمونه‌های مسیرهای غیرمجاز و قرنطینه
+- #3609 تا #3639: زنجیره‌های stacked برای Explicit NULL، Backup/Restore، Home و Unknown Envelope.
+- #3556 تا #3575 و #3564: مسیرهای چندگانه UI/Design/Person/Font و Tracker.
+- #3548: PR مستقل با Base شاخه Canonical.
+- #3470، #3463، #3384، #3366، #3364، #3356: زنجیره‌های Migration/Editor/Font غیرمبتنی بر مسیر Canonical.
+- #3601 و #3052: PRهای مستقیم به Main؛ مجوز ادغام ندارند.
+- #1901: منبع Regression تاریخی؛ مسیر توسعه دوم نیست.
+- PRهای قدیمی Calendar/Reminder/Font/Taxonomy/Release نیز فقط بعد از ممیزی Unique Commit تعیین تکلیف می‌شوند.
+
+[فهرست زنده PRهای باز در GitHub](https://github.com/mobinpda-lab/Arvin-clean/pulls?q=is%3Aopen) مرجع فهرست لحظه‌ای است. شمار ۱۴۴، Snapshot تاریخ 2026-12-06 است، نه تضمین تعداد فعلی.
+
+## قانون بستن
+هیچ PR بسته یا Branch حذف نشود مگر Unique Commit، تست، تصمیم، مستند و Artifact آن بررسی و موارد مفید به `recovery-02/main-based-integration` منتقل شده باشد. بستن PR به معنی مجوز حذف Branch نیست. هیچ توسعه جدیدی روی مسیر قرنطینه انجام نشود.
+
+
+## ممیزی CI جدید — ریشه‌یابی شکست‌های SHA `9413dc23`
+- Build run [47653505350](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505350): Analyze واقعاً `No issues found` گزارش کرد؛ همان Lane بعد از Analyze تست مستقل BackupPage را اجرا کرد و در تست دوم، به علت انتظار Future فایل‌سیستم در FakeAsync، ده دقیقه Timeout شد. APK Debug/Release، Guard، Async و Trace موفق بودند. Shard 4 نیز روی همان تست Timeout شد.
+- Shard 2 run: شکست صرفاً از قرارداد تاریخی تست `test/recovery_authority_contract_test.dart` بود که عبارت `Current owner recovery ledger` و پیوند Issue #845 را در DOCUMENT_AUTHORITY_INDEX انتظار دارد. Index به‌جای حذف سابقه، با برچسب Historical و بدون اعطای Authority فعال اصلاح شد.
+- Device Smoke Calendar run [47653505224](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47653505224): لاگ نشان داد Tap در مرکز ListTile به‌جای کارت، روی آیکون ناوبری پایین فرود می‌آمد؛ کارت از نظر finder موجود بود اما مرکز آن قابل لمس نبود. تست اکنون قبل از Tap، ListView را واقعاً به سمت بالا اسکرول می‌کند و hitTestable بودن را الزام می‌کند. این اصلاح هنوز اثبات نشده تا CI تازه سبز شود.
+- این سه اصلاح ثبت‌شده در شاخه Canonical هستند. HEAD هنگام ثبت این به‌روزرسانی: `40f6d942f5ab5a84963e5f0cd2c097af543a9462`. هیچ‌کدام از نتایج CI روی SHA قبلی، پذیرش SHA جدید محسوب نمی‌شوند.
+
+
+## ممیزی کامیت‌محور نمونه‌های زنجیره‌ای — Snapshot 2026-12-06
+- **#3548 / UI tokens:** Patch هفت‌فایلی شامل تغییر Primary به فیروزه‌ای `#078B91`، تغییر سطوح/رنگ‌ها و Home با چهار فیلتر (بدون Center) است؛ این با DEC-005/DEC-008/DEC-010 تعارض مستقیم دارد. این PR بر اساس شاخه Canonical قدیمی ساخته شده و به‌عنوان تغییر قابل انتقال رد می‌شود؛ هیچ بخشی از پالت یا Home contract آن وارد شاخه رسمی نشود. اعداد مقایسه Commitها به دلیل تاریخچه‌های بسیار بزرگ/محدودیت API، مبنای تشخیص Unique Commit قرار نگرفتند.
+- **#3633 / Task JSON field contract:** تغییر نام `_knownJsonKeys` به `jsonFieldNames` در شاخه Canonical حاضر است؛ در نتیجه این بخش از تغییر از قبل در مسیر رسمی وجود دارد.
+- **#3634 / second backup file:** تست رسمی فعلی `test/independent_sqlite_backup_restore_test.dart` از `secondBackupFile` مستقل استفاده می‌کند و Restore دوم را از فایل دوم می‌خواند؛ سهم اصلی این PR در تست موجود است. تست فعلی به علت Future خام `File.exists()` در WidgetTest دچار Hang بود که اصلاح شده و منتظر CI جدید است.
+- **#3639 / nested unknown fields:** PR از APIای به نام `preservedUnknownFields` استفاده می‌کند که در مدل Canonical وجود ندارد؛ مدل فعلی از `extensionData` استفاده می‌کند. `TaskReminder.toJson` و `FollowUp.toJson` فیلدهای توسعه را حمل می‌کنند، Follow-up نیز `extension_json` در SQLite دارد، و تست مستقل A→B فیلدهای ناشناخته Reminder/Follow-up را می‌آزماید. اجرای تست اول در SHA `9413dc2` موفق شد؛ تست دوم همان فایل به دلیل Hang فایل‌سیستم متوقف شد. بنابراین PR #3639 به شکل فعلی cherry-pick نمی‌شود؛ اگر تست جدید نشان داد شکاف واقعی وجود دارد، اصلاح باید با API فعلی و آزمون رگرسیون مستقل انجام شود.
+- **#3463 / M2M v19/v20:** Main فعلی `G1DriftSchema.version=7` و فاقد جداول M2M است. شاخه Canonical فعلی `G1DriftSchema.version=9` دارد و مهاجرت `g1_rev10_hierarchy_v9_migration.dart` جداول canonical `center_projects` و `project_categories` را می‌سازد. بنابراین طرح مستقل v19/v20 این PR نباید به‌صورت wholesale وارد شود؛ مسئله واقعی، اثبات مسیر ترتیبی Main v7 تا Canonical v9 و پذیرش داده/رابطه/rollback است. PR #3463 یک تاریخچه diverged بزرگ دارد و تنها در صورت کشف یک رفتار مفقود مشخص، ایده یا تست آن جداگانه بررسی می‌شود.
+- **#3384 / envelope migration:** هنوز بررسی فایل‌به‌فایل و Unique Commit کامل نشده؛ در قرنطینه باقی می‌ماند.
+
+این نمونه‌ممیزی به معنی بسته‌شدن PRها نیست. PRها و شاخه‌ها تا پایان بررسی همه کامیت‌ها حفظ می‌شوند؛ هیچ حذف یا بستن گروهی انجام نشده است.
+
+
+## Branch inventory — live GitHub count 2026-12-06
+- GitHub REST Branches API was paged through all results: **1,486 branch refs** were returned (pages 1–14: 100 each; page 15: 86; page 16 empty).
+- Exactly two refs are the protected product line endpoints: `main` and the sole Canonical Development branch `recovery-02/main-based-integration`. The remaining **1,484 branch refs are non-canonical** and must not be used as active development routes.
+- The 144 open PRs contain 144 distinct head branch names (including #3495). Thus the open-PR inventory does not account for all branch refs; most refs have no open PR head in this snapshot and require classification against closed/merged PRs, unique commits, tags, release artifacts and provenance.
+- This is an inventory count, not authorization to delete. Do not delete 1,484 refs in bulk. Preserve all history and artifacts; audit in batches, identify branch owner/PR/unique commits, recover useful changes into the canonical branch, then close obsolete PRs and delete branches only when safe.
+
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-07 — exact SHA 8903cc5
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`; Main remains `45e4202b03a434459e4c021a04efa7e8396359db` and was not modified. Candidate SHA: `8903cc5ddf7f966f1cb02457cc7fd1cfc69cc3f3`.
+
+### Fresh exact-SHA evidence
+- Arvin Build run [47743603747](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603747): FAILURE. Analyze and test shards 0, 1, 2, 3 and 5 passed; shard 4 timed out at its 15-minute step limit. Both Debug and Release APK build jobs succeeded; release APK is unsigned CI output, not a production-signed release.
+- Failed job: `quality (test-4)`, Job ID `146380615422`. The final log line confirms the Test action timed out after 15 minutes. Its trace artifact was uploaded with metadata reporting `TEST_OUTCOME=failure` and `TRACE_EVIDENCE_STATUS=MISSING`; therefore trace evidence is not accepted.
+- The shard log contains a `FormatException` event from `home.task_store_load` at `lib/main.dart:444`. This is a concrete diagnostic lead, not yet proven to be the cause of the later hang. The log shows TaskStore/ProjectStore schema and load operations completing in the observed excerpt; no final Flutter test summary was emitted before timeout.
+- Arvin Device Smoke run [47743603768](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603768): SUCCESS on this SHA; all eight jobs visible in the run succeeded, including Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar and Reminder Window. This is CI smoke evidence, not physical-device acceptance.
+- COMMAND 20-E run [47743603749](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47743603749): FAILURE / `EVIDENCE_COLLECTION_STATUS=INCOMPLETE` / `COMMAND_20E_OVERALL=NO-GO`. Its complete-evidence job failed the final `.overall == PASS` assertion. Storage-persistence job passed, but the collector did not produce a complete acceptance package.
+- Governance Validation, Follow-up File Persistence and Calendar Provider Acceptance runs succeeded on the same SHA. Their PASS does not override the failed Build or COMMAND 20-E gates.
+
+### Root-cause status and next action
+- Confirmed failure mode: test shard 4 exceeded its 15-minute action timeout. Do not label this a product defect or a harmless infrastructure flake until the exact stalled test is isolated.
+- Diagnostic lead: `home.task_store_load` emitted a FormatException event. Inspect the corresponding test fixture/input and the complete event sequence before changing runtime parsing or weakening assertions.
+- Separate collector failure: COMMAND 20-E returned incomplete evidence and NO-GO. Inspect its generated `external-workflow-wait.txt`, fetch-status files and regression summary from artifact `16027299358` before changing collector logic. Do not convert missing evidence into PASS.
+- A targeted retry of failed jobs was requested for Build run `47743603747`; its new attempt must be checked against the same candidate SHA. No retry result is assumed here.
+- Do not merge or release on this evidence. The latest owner instruction authorizes considering promotion/release, but does not waive the documented data-safety, exact-SHA, signing and product-acceptance gates.
+
+**Current product state:** NOT ACCEPTED. **Build:** FAILED. **Device Smoke:** PASS ON EXACT SHA (CI only). **COMMAND 20-E:** NO-GO. **Merge/Release:** NOT READY.
+
+
+## AUTOMATION ROOT-CAUSE CHECKPOINT — 2026-12-07
+
+### Canonical PR is not enrolled in the active promotion queue
+- PR #3495 currently has only the `zero-dollar-environment-smoke` label; it does **not** have `arvin-auto`.
+- The active `main` workflow `.github/workflows/production-orchestrator.yml` filters all candidate PRs by the `arvin-auto` label. Its latest observed run `47889777445` processed stale PRs #2918 and #1901 and skipped them; it did not process #3495.
+- Therefore the canonical PR is not currently being advanced by that orchestrator. This is a confirmed queue-enrollment gap, not a product-code failure.
+- **Do not add `arvin-auto` yet.** The active `main` orchestrator's merge condition checks Fast, Build and Device Smoke, but does not check COMMAND 20-E, Governance Validation, Calendar Provider Acceptance, Follow-up Persistence, the unified Acceptance Matrix or data-safety gates. Enrolling #3495 before that guard is corrected could permit premature merge.
+- The active `main` Factory REST Promotion Bridge also promotes Draft PRs based on Fast-only evidence. It does not merge, but its Ready-for-review transition is weaker than the canonical acceptance contract.
+- The candidate branch contains a contract test asserting the legacy orchestrator paths are retired, but those workflow files still exist on Main until the canonical PR is merged. This transition state must remain safe; do not activate the label as a workaround.
+
+### Release path safety
+- Main's `.github/workflows/release-closure.yml` starts from successful Device Smoke on a push to Main or manual dispatch. It checks Issue #2102 and PR #1901 before creating an Arvin prerelease; both must be resolved. This is not a substitute for the full acceptance matrix.
+- The workflow's later stale-prerelease cleanup is destructive to prior release records. Before any release workflow is enabled, audit the cleanup behavior and require an explicit retention/rollback policy; preserve prior tags and release assets unless their removal is specifically approved and proven safe.
+- Latest observed orchestrator run `47889777445` completed successfully without merging #3495. Latest release-closure run `47889777335` was SKIPPED. No merge or release occurred in this checkpoint.
+
+**New root blocker:** P0-10 — Promotion orchestration is not aligned with the canonical acceptance contract. Close only after a single guarded path evaluates exact SHA, PR #3495, Build, Device, COMMAND 20-E, Governance, Calendar, Follow-up, migration/backup/restore, final acceptance and owner authorization; no label-only or Fast-only promotion.
+
+
+## MAIN ↔ CANONICAL BRANCH RECONCILIATION CHECKPOINT — 2026-12-07
+
+**Scope:** Diagnose and safely resolve the apparent divergence between `main` and `recovery-02/main-based-integration`.
+
+### Verified Git graph (live GitHub compare)
+- Base branch: `main` at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical branch: `recovery-02/main-based-integration` at `62380624dfc11151c12ed46070d53c54e4295dc9`.
+- Compare result: `ahead`; canonical branch is **1,433 commits ahead and 0 commits behind**; merge base equals the current Main SHA.
+- Therefore there is no two-sided Git-history divergence and no Main-only commit to merge into the canonical branch at this checkpoint. Do not merge Main into the canonical branch, rebase, force-push, or rewrite history as a supposed fix.
+- PR #3495 remains the only canonical promotion route: OPEN, DRAFT, unmerged, mergeable=true at inspection; base `main`, head `recovery-02/main-based-integration`; 1,433 commits, 460 changed files, 104,156 additions, 3,760 deletions. The scale of this promotion is a review/acceptance risk, not proof of code correctness.
+
+### Root-cause correction
+- The earlier shorthand “Main and development diverged” is inaccurate for the live Git graph. The verified problem is **promotion backlog / stale Main**, not Git ancestry divergence.
+- Main remains behind because the only canonical candidate has not passed the required acceptance gates and is still a draft PR. Main must remain unchanged until the candidate is safely accepted.
+- A prior exact-SHA checkpoint at `8903cc5...` is historical and must not be presented as evidence for current HEAD `6238062...`.
+
+### Current blockers carried forward (not yet remediated by this checkpoint)
+- COMMAND 20-E on SHA `62380624dfc11151c12ed46070d53c54e4295dc9` returned NO-GO; evidence collection completed but final regression summary was not PASS. The failure must be traced to the exact failed acceptance row/artifact; missing evidence must never be converted to PASS.
+- Build/quality acceptance on the current SHA is not established by the older run. Re-run the required Build, Analyze, test shards, Debug/Release packaging and exact-SHA evidence after each product-code change.
+- Historical defect register identifies P0 migration, SQLite ownership/relations, Backup/Restore, unknown-field/NULL preservation, and promotion orchestration gaps. Re-verify each against current HEAD before changing code; do not assume old defect status is still current.
+- Promotion automation gap remains: PR #3495 is not enrolled in the active Main orchestrator, and that orchestrator's current gates are weaker than the canonical acceptance contract. Do not add an automation label or enable auto-promotion until the guard is proven to require every mandatory exact-SHA gate.
+- Device Smoke CI PASS is not physical-device acceptance. No production-signed release evidence is established here.
+
+### Safe resolution plan
+1. Keep Main untouched and keep PR #3495 as the sole promotion route.
+2. Reconcile all 1,433 commits and 460 changed files by risk domains, beginning with migration/data preservation, SQLite single-writer ownership, Backup/Restore, and workflow/promotion safety. Preserve history; do not cherry-pick or squash the entire candidate blindly.
+3. Inspect the current COMMAND 20-E artifact and current-SHA Build job logs; identify the precise failing/missing gate and reproduce it. Fix the root cause, not the assertion or timeout symptom.
+4. Re-run the complete mandatory acceptance suite on one exact candidate SHA; record run IDs, artifacts, and outcome in this register and the Acceptance Matrix.
+5. Audit the promotion workflow so it cannot merge or release on label-only, Fast-only, stale-SHA, partial, or missing evidence.
+6. Only after all mandatory gates pass, review the complete PR diff and promote through PR #3495 under the recorded owner authorization. Verify Main's resulting SHA and rerun post-merge smoke/upgrade checks.
+7. Do not bulk-close PRs or delete branches. First inventory unique commits and artifacts; recover useful work into the canonical route, then retire duplicates individually with evidence.
+
+### Checkpoint result
+- **Git ancestry diagnosis:** VERIFIED — 0 behind / 1,433 ahead.
+- **Main modified:** NO.
+- **History rewritten:** NO.
+- **PR merged:** NO.
+- **Product code changed:** NO.
+- **Release:** BLOCKED / NO-GO.
+- **Next action:** exact-SHA CI and COMMAND 20-E artifact for `62380624...`, followed by defect-specific remediation and checkpoint update.
+
+This checkpoint records diagnosis and safe operating constraints only. It does not claim the migration, data, product, build, or release blockers are fixed.
+
+
+## COMMAND 20-E ARTIFACT FORENSIC CHECKPOINT — 2026-12-07
+
+**Target source SHA:** `62380624dfc11151c12ed46070d53c54e4295dc9` (pre-documentation checkpoint SHA; source code under test).
+**Evidence artifact:** [arvin-command-20e-evidence](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/47890054345/artifacts/16092897210), artifact ID `16092897210`.
+
+### Confirmed evidence
+- Flutter Analyze: PASS.
+- Test shards 0, 1, 2, 3 and 5: PASS.
+- Test shard 4: FAILURE because the GitHub Actions Test step exceeded its 15-minute timeout. Its trace artifact `16092757692` contains only the missing-evidence metadata; no usable JSONL trace was emitted.
+- Debug APK build: PASS; Release APK build: PASS as **unsigned CI artifact only**.
+- Device Smoke CI: PASS across its eight scenarios, including SQL persistence/migration, Backup/Restore, People, Calendar and Reminder. This is emulator/CI evidence, not owner-device acceptance.
+- Follow-up persistence, Calendar Provider Acceptance, Governance Validation, ProjectStore persistence, Calendar restart and cleanup checks: PASS on source SHA `62380624...`.
+- COMMAND 20-E overall: NO-GO because Build failed and the final regression summary was not PASS. Do not treat the passing sub-gates as an overall pass.
+
+### Shard 4 forensic narrowing
+- The failed job was `quality (test-4)`, job ID `146881889551`, in Build run `47890054124`.
+- Its last emitted passing test was `test/work_agenda_pdf_renderer_test.dart: existing PDF renderer builds grouped Work Agenda bytes` at 18:34:52 UTC. The process then emitted repeated Helvetica/PDF font Unicode warnings and produced no further test completion output before the 15-minute timeout at 18:45:57 UTC.
+- The PDF test source injects Helvetica/HelveticaBold and asserts generated PDF bytes. The warning is consistent with the chosen test font lacking Persian glyph coverage, but **the available log does not prove that the font warning caused the hang**. It is a diagnostic lead only.
+- An earlier Home test emitted a FormatException trace at `home.task_store_load`, but the trace shows the operation completed and subsequent Home tests passed. This is not established as the shard timeout cause.
+- No test assertion failure was observed before timeout. No timeout increase, assertion weakening, test deletion or blind font substitution is authorized as a “fix”.
+
+### Retry / next forensic action
+- A retry of failed job `146881889551` was requested via GitHub Actions. At checkpoint update, GitHub reported the workflow run queued and no completed retry result was available. Treat it as pending, not PASS.
+- If retry reproduces the same hang, isolate the final test and preceding test-file cleanup/resource lifecycle. Run the PDF renderer test alone and with the preceding shard-4 subset; inspect open timers, isolates, streams, image/font resources and asynchronous teardown. Keep the existing 5-minute per-test timeout and 15-minute job step timeout until evidence identifies the correct bound.
+- Once the root cause is corrected, rerun all required shards and COMMAND 20-E on the new exact SHA.
+
+### Checkpoint result
+- Artifact inspection: COMPLETED.
+- Root cause of shard-4 hang: **NOT YET PROVEN**.
+- Retry: REQUESTED / PENDING.
+- Product code modified for this defect: NO.
+- Main modified / PR merged / release published: NO.
+- Release: BLOCKED / NO-GO.
+
+
+
+## LIVE RECONCILIATION CHECKPOINT — 2026-12-07 (follow-up)
+
+**Purpose:** Refresh the Main/development comparison and reconcile the previously requested shard-4 retry with newly observed exact-SHA workflow runs.
+
+### Live Git graph
+- Main remains at `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical branch compare now reports **1,438 commits ahead / 0 behind**; merge base remains exactly Main SHA `45e4202...`.
+- The count increased from the earlier checkpoint because new commits landed on the canonical branch. There is still no Main-only ancestry to merge into development. This is a promotion backlog, not two-sided history divergence.
+- PR #3495 remains OPEN / DRAFT / UNMERGED; the PR metadata reports 1,438 commits and 461 changed files. No Main write or merge was performed.
+
+### Fresh workflow evidence observed
+- COMMAND 20-E run `47901064286` is queued for branch `recovery-02/main-based-integration`, head SHA `34f099babfe3ac7625090bed374a1f7541dfbfaf`; it is **PENDING**, not PASS.
+- Device Smoke run `47901062033` is queued for the same head SHA `34f099babfe3ac7625090bed374a1f7541dfbfaf`; it is **PENDING**, not PASS.
+- The older COMMAND 20-E run `47890054345` remains completed with conclusion FAILURE on source SHA `62380624...`. Its latest reported attempt is still 1; therefore the earlier single-job retry request has **not been verified as a completed retry attempt**. Do not count it as a pass or as a successful reproduction.
+- The previously inspected Build run `47890054124` targeted SHA `62380624...`; its shard-4 timeout remains a historical failing result and does not describe the new documentation HEAD.
+- The current exact-SHA Build result has not yet been confirmed from the available run listing. Missing Build evidence remains a blocker.
+
+### Interpretation / next actions
+- Two exact-head workflows have now been observed queued after the latest checkpoint commit. Wait for their completion and inspect every job/artifact against the exact run SHA.
+- Locate or trigger the required Build workflow for the same exact head only through the repository's existing approved workflow path; do not fabricate a pass from prior SHA runs.
+- Continue isolating the shard-4 PDF renderer test only if a fresh Build reproduces the timeout. The Helvetica warning remains a lead, not a proven root cause.
+- Do not merge the 1,438-commit candidate merely to make the branch counts equal. Promotion requires the full fail-closed acceptance contract, complete diff/data-safety review, and post-merge verification.
+
+### Checkpoint result
+- Git graph: VERIFIED — 1,438 ahead / 0 behind; merge base = Main.
+- Main changed: NO.
+- PR #3495 merged: NO.
+- Fresh COMMAND 20-E: QUEUED / PENDING on `34f099b...`.
+- Fresh Device Smoke: QUEUED / PENDING on `34f099b...`.
+- Exact-head Build: NOT YET VERIFIED.
+- Shard-4 root cause: NOT PROVEN.
+- Release: BLOCKED / NO-GO.
+
+
+## MAIN / CANONICAL BRANCH RECONCILIATION — LIVE CHECKPOINT 2026-12-07 23:17 ASIA/TEHRAN
+
+**Audit scope:** Main vs the sole canonical development branch; current PR ancestry; exact-SHA workflow evidence; current owner authorization.
+
+### Verified Git graph
+- Main: `45e4202b03a434459e4c021a04efa7e8396359db`.
+- Canonical PR #3495 branch: `recovery-02/main-based-integration`.
+- Latest observed canonical head: `1448c87b59f65aab52253e6681c9122843d9c2a1` (confirmed by the latest PR checkpoint comment and the live compare count).
+- Live compare: **1,439 commits ahead / 0 behind**; merge base is exactly Main SHA `45e4202...`.
+- Conclusion: this is **not a two-sided Git ancestry divergence**. The canonical development branch already contains Main's full history; Main has no unique commit missing from development. The outstanding difference is a very large, unpromoted development backlog (1,439 commits / 461 changed files), not a need to merge or rebase Main into the development branch.
+- Do not merge Main into development, rebase, force-push, squash the full history, or reset either ref to make the counts appear equal. Such actions would not solve the real acceptance backlog and could discard provenance.
+
+### PR and owner authority
+- PR #3495: OPEN / DRAFT / UNMERGED; base `main`; remains the sole canonical promotion route.
+- The Product Owner's explicit autonomous-completion authorization is recorded as DEC-018 in `docs/governance/DECISION_LOG.md`. Development, testing and PR management are authorized. Merge/release categories are owner-authorized, but only after all technical/data/device/signing gates pass.
+- Main is unchanged. No merge, release, deployment, force-push, history rewrite, branch deletion or production database operation was performed.
+
+### Exact-head evidence at `1448c87...`
+- Combined commit status: **no status checks returned**.
+- Pull-request workflow runs queried for this exact SHA: **none returned**.
+- Therefore the live PR head has no verified complete exact-SHA acceptance set.
+- COMMAND 20-E run `47890054345` was on older source SHA `62380624...`; its `complete-evidence` job `146883833934` failed because `regression_summary.json` did not satisfy `.overall == "PASS"`. Storage-persistence job `146877551325` passed. This is an explicit NO-GO, not a workflow infrastructure success.
+- Build run `47890054124` did not return jobs in the current inspection; the previous exact-SHA shard-4 timeout remains historical failure evidence, not a current-head result.
+- Zero Dollar Environment run `47902912206` on SHA `34f099...` failed its exact-head guard because the PR head had moved by the time the diagnostic compared `PR_HEAD_SHA` to `TARGET_SHA`. This is a stale-target guard failure, not proof of an Android product defect.
+- Build run `47902912109` on `34f099...` was cancelled after the canonical branch moved; it is not PASS.
+- All these runs are older than the live head and cannot be transferred to it.
+
+### Root-cause classification
+1. **Git ancestry:** VERIFIED — Main is fully contained in canonical development; 0 behind.
+2. **Promotion backlog:** VERIFIED — 1,439 commits / 461 changed files remain unpromoted and require a complete risk-based review and acceptance; do not treat commit count equality as the goal.
+3. **Exact-SHA CI coverage:** BLOCKED — current head has no returned status checks or PR workflow runs.
+4. **COMMAND 20-E:** BLOCKED — complete-evidence rejected the old SHA's regression summary.
+5. **Build shard 4:** UNRESOLVED — prior timeout root cause not proven; do not increase timeout or weaken/remove tests.
+6. **Zero-dollar smoke:** STALE-TARGET failure on `34f099...`; reconcile dispatch so the guard and test use one frozen PR head.
+7. **Data safety, migration, backup/restore, Reminder, product UX, physical device, production signing:** remain NOT ACCEPTED as recorded in the Unified Acceptance Matrix.
+
+### Next execution order
+1. Freeze and re-read the live PR head before launching any workflow; ensure all required workflows target that same SHA and that no new commit supersedes it mid-run.
+2. Run/inspect Build (Analyze, all six shards, Debug and unsigned Release APK, async/trace), Device Smoke, COMMAND 20-E, Calendar Provider, Follow-up Persistence and Governance Validation on the same frozen head.
+3. Inspect the COMMAND 20-E evidence artifact and reproduce the first failing acceptance predicate; fix the source/evidence producer, not the final assertion.
+4. Isolate shard-4 timeout with the existing time limits; prove the root cause before changing runtime/test harness behavior.
+5. Continue migration and independent SQLite A→B backup/restore acceptance, plus product P0/P1 acceptance. Preserve all valid unique commits from quarantined PRs before any closure/deletion.
+6. Only after a single exact SHA satisfies the full Acceptance Matrix, use PR #3495 for the authorized promotion and verify Main's resulting SHA plus post-merge checks.
+
+### Checkpoint result
+- Git ancestry reconciliation: **VERIFIED**.
+- Main changed: **NO**.
+- Main-only commits missing from development: **NONE**.
+- Canonical branch moved/reset/rebased: **NO**.
+- Current-head CI acceptance: **NOT VERIFIED**.
+- Product acceptance: **NOT ACCEPTED**.
+- Merge / release: **NOT PERFORMED — TECHNICAL GATES OPEN**.
+
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-09
+
+**Exact source candidate inspected:** `b356f518d69a5ef0b9b308054cd6e20b3f27ac8b`  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged)  
+**Canonical route:** `recovery-02/main-based-integration` → PR #3495 → `main`.  
+**PR #3495:** OPEN / DRAFT / UNMERGED. No Main write or release.
+
+### Exact-SHA CI and COMMAND 20-E
+- PR Build run `48144373344`; targeted retry of failed job `147784442812` completed **FAILURE**. The Test step again reached its unchanged 15-minute timeout.
+- The final emitted passing test was `test/work_agenda_pdf_renderer_test.dart: existing PDF renderer builds grouped Work Agenda bytes` at 20:27:10 UTC; the Test step was terminated at 20:37:45 UTC. No assertion failure was emitted. The trace extraction step recorded `TRACE_EVIDENCE_STATUS=MISSING` because the test process was killed before extraction.
+- The retry log references 186 distinct test files, but it does not provide a final successful test-run summary. Do not infer all suites completed.
+- Root cause of the process hang remains **NOT PROVEN**. The PDF renderer is the last observed completed test, not an established cause. Do not increase timeouts, remove tests, or weaken assertions.
+- Build lanes on this SHA: Analyze PASS; shards 0,1,2,3,5 PASS; shard 4 FAILURE; Debug APK PASS; unsigned Release APK PASS; Async Runner PASS; Trace JSONL PASS.
+- COMMAND 20-E PR run `48144378500`, artifact `16208876684`, digest `sha256:4717c5f97a963d05906fefb63c1b740fe660175d340dfbcd02129ff29e281361`: exact target SHA matched, overall **NO-GO** because selected Build failed on shard 4.
+- On the same SHA: Device Smoke (8 scenarios), Calendar Provider, Follow-up Persistence and Governance PASS. These are CI/emulator results, not physical-device/signing acceptance.
+
+### SQLite A→B restore evidence
+- Build run `48144373344`, Analyze job `147755216371`, ran `test/independent_sqlite_backup_restore_test.dart`; log ended **All tests passed!** (2 tests).
+- Proven on this SHA: independent file A→backup→database B; repeat restore without duplicates; identity/nullable/extension-data and listed relation preservation; close/reopen; injected failure rollback; `PRAGMA integrity_check=ok`; empty `PRAGMA foreign_key_check`.
+- This is a verified core slice, not full backup acceptance. Encrypted-backup behavior and all Person Directory exclusion/tombstone parity still need their dedicated evidence.
+
+### Schema-version reconciliation — code and workflow evidence
+- Current canonical code declares `G1DriftSchema.version = 9`.
+- Its ordered path is Main v7 → additive transactional v8 base migration (`G1MainV7ToV8Migration`) → additive transactional v9 hierarchy migration (`G1Rev10HierarchyV9Migration`) → marker-based Person Directory exclusion and Occurrence mirror migrations.
+- Historical source SHA `310c0e20e3447c488c1e1c102c38bea5040708ca` declares schema version 19. Historical source SHA `812082964c649be7660c41213209ec34aea7167b` declares schema version 20 and contains a separate v19→v20 M2M migration. These are distinct historical source snapshots, not steps in the current v7→v8→v9 installer. Do not downgrade or splice them into the current schema by changing a version integer.
+- `command-48-r-v19-compatibility.yml` runs the actual historical v7→v19 installer on an isolated v7 fixture.
+- `command-49-r-v19-safety.yml` and `command-50-r-occurrence-forensic.yml` run the historical v19 retry/rollback and occurrence forensic harnesses; their test files are deliberately excluded from general shards because they require dedicated historical fixtures.
+- `arvin-historical-migration.yml` checks out both historical v19 and v20 source SHAs and opens the v7 fixture read-only. It verifies historical runtime/source compatibility; it does **not** itself execute a v7→v20 migration.
+- Therefore v7→v8→v9 source migration is present; historical v7→v19 and v19→v20 remain separate acceptance tracks. A full v7→v20 migration acceptance is **not established** by the read-only runtime workflow.
+
+### Scope and current defect states
+- P0-01 Build acceptance: **VERIFICATION PENDING** — shard 4 fails.
+- P0-03 COMMAND 20-E: **VERIFICATION PENDING** — exact artifact NO-GO.
+- P0-04 independent Restore/Rollback: **PARTIAL / VERIFICATION PENDING** — core A→B slice passes; encrypted backup and remaining parity gates open.
+- P0-05 encrypted Backup: **OPEN**.
+- P0-06 migration/version parity: **OPEN** — current v9 path and historical v19/v20 tracks must be independently evidenced; v7→v20 migration is not yet proven.
+- P0-07 complete relation-graph restore: **OPEN** pending full Center↔Project and Project↔Category backup/restore parity.
+- DEC-002 explicitly keeps P2P / multi-device sync out of release scope until a new owner decision. P2P is therefore not a current release gate.
+- Merge/release remain blocked by technical gates. No timeout, test, assertion, Main history or release guard was changed in this checkpoint.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-10 — exact source SHA 493db947 / remediation cd216559
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`. Main remains `45e4202b03a434459e4c021a04efa7e8396359db`; no Main write, merge, release or deployment was performed.
+
+### Exact-SHA evidence on source `493db94718166aba40fa420e2bdbc196ea00d681`
+
+- Build run [48302632769](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302632769): **FAILURE**. Canonical-path guard, Analyze, independent SQLite A→B core test, Debug APK, unsigned Release APK, trace JSONL and Async Runner passed. Test shards 0, 1, 2 and 3 passed; shard 4 timed out at its existing 15-minute limit; shard 5 failed one Reminder Window widget test.
+- Shard 4 log ends after the Work Agenda PDF renderer test passed, then emits no further test completion before the 15-minute timeout. No failing assertion or trace identifies the stalled test. **Root cause remains UNPROVEN**; do not change timeout or remove tests as a workaround.
+- Shard 5 failure was exact and reproducible in the test contract: `Snooze action updates the same Reminder through the picker flow` expected `Navigator.pop` to remove `TaskReminderWindow`, but mounted that dialog widget directly as the app's root Home body. The production widget correctly pops its dialog route; the fixture was not using a dialog route.
+- Remediation commit [cd216559e23a190fd92c6f9dcf81080b8c4d5eed](https://github.com/mobinpda-lab/Arvin-clean/commit/cd216559e23a190fd92c6f9dcf81080b8c4d5eed) changes only `test/widgets/task_reminder_window_test.dart` to open the Reminder Window through `showDialog`, matching production navigation. This is a test-harness correction, not a claim that the test has passed; fresh CI on the new SHA is required.
+- COMMAND 20-E run [48302632848](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302632848): **NO-GO** because exact-SHA Build was FAILURE. Its storage-persistence phase passed: Flutter Analyze, parser tests, file-backed ProjectStore persistence, real SharedPreferences write/force-stop/fresh-process read, and cleanup. The collector's overall assertion correctly rejected the failed Build.
+- Device Smoke run [48302633129](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302633129): **SUCCESS** for all eight CI emulator scenarios (Home, Quick Capture, SQL persistence, SQL migration, Backup/Restore, People, Calendar, Reminder Window). This is CI emulator evidence, not physical-device acceptance.
+- Zero Dollar Environment run [48302617803](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/48302617803): **CANCELLED** during emulator/KVM environment verification; it is not a pass.
+
+### Entity, relationship, migration and recovery state
+
+- Approved contract remains: Center↔Project M2M; Project↔Category M2M; optional Task→Center/Project/Category 0..1; Task↔Tag M2M; Person is independently reusable and linked to Task/Follow-up.
+- Canonical source declares Drift schema v9 with ordered Main v7→transactional v8→transactional v9 hierarchy migration and marker-based Person exclusion / Occurrence mirror steps. This is source implementation evidence, not complete historical migration acceptance. Full v7→v20 migration is **NOT ESTABLISHED**; historical v19/v20 tracks must not be spliced into the active v7→v9 installer.
+- Independent SQLite A→B core test passed on this SHA: independent file B, repeat restore without duplicates, listed identity/nullable/extension-data/relation preservation, close/reopen, injected failure rollback, `integrity_check=ok`, and empty `foreign_key_check`. Full Backup acceptance remains **PARTIAL**: encrypted wrong-password/no-write, exactly-one-write, busy recovery, Person Directory exclusion/tombstone parity, and full Center↔Project / Project↔Category relation parity remain open.
+- Product/UI acceptance remains open for full People management, Checklist/Recurrence end-to-end, Home/Report coverage, Calendar recovery/duplicate prevention, typography/RTL device acceptance and physical-device validation.
+- PR #3495 remains the sole OPEN/DRAFT/UNMERGED promotion path. DEC-018 authorizes the owner-approved action categories, but no promotion gate is waived. Release remains **BLOCKED / NO-GO**.
+
+### Next execution order
+
+1. Run and inspect Build + COMMAND 20-E + Device Smoke on the remediation HEAD `cd216559...`; confirm the dialog-route test now passes.
+2. Isolate shard-4's stalled test without raising its timeout or weakening coverage. Use a targeted split/reproduction to identify the exact test before changing production code or harness behavior.
+3. Continue full relation-graph and Person tombstone Backup/Restore parity, encrypted backup acceptance, and historical migration evidence.
+4. Reconcile the remaining non-canonical PR/branch histories only after unique commits and evidence are preserved; do not close/delete blindly.
+5. Update this checkpoint with the new exact SHA and run/artifact IDs after each meaningful stage.
+
+**Acceptance:** NOT ACCEPTED. **Build:** FAILED on prior source SHA; remediation awaiting fresh CI. **Data safety:** PARTIAL. **Merge/Release:** BLOCKED / NO-GO.

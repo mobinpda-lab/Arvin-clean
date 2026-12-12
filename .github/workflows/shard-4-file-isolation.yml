@@ -1,0 +1,135 @@
+name: Arvin Shard 4 File Isolation Diagnostic
+run-name: Arvin all-test-files diagnostic (${{ github.sha }})
+
+on:
+  push:
+    branches: [recovery-02/main-based-integration]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arvin-shard4-file-isolation
+  cancel-in-progress: false
+
+jobs:
+  isolate-test-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify target SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA"
+          echo "DIAGNOSTIC_TARGET_SHA=$actual"
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+      - name: Resolve locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
+      - name: Run all test files individually and continue after failures
+        id: isolate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p shard4-file-isolation/logs
+          summary="shard4-file-isolation/results.tsv"
+          details="shard4-file-isolation/summary.txt"
+          printf 'index\tfile\tstatus\tduration_seconds\texit_code\n' > "$summary"
+
+          mapfile -t test_files < <(
+            find test -type f -name '*_test.dart' \
+              ! -name 'command49_v19_safety_test.dart' \
+              ! -name 'command50_occurrence_forensic_test.dart' \
+              | sort
+          )
+          total="${#test_files[@]}"
+          printf 'TOTAL_TEST_FILES=%s\n' "$total" | tee "$details"
+
+          index=0
+          pass_count=0
+          fail_count=0
+          timeout_count=0
+          infra_count=0
+
+          for test_file in "${test_files[@]}"; do
+            index=$((index + 1))
+            safe_name="${test_file//\//__}"
+            log="shard4-file-isolation/logs/${safe_name}.log"
+            started="$(date +%s)"
+            printf 'START index=%s/%s file=%s\n' "$index" "$total" "$test_file" | tee -a "$details"
+
+            # Preserve the actual exit code; the harmless true branch prevents errexit.
+            result=0
+            timeout --signal=TERM --kill-after=15s 60s \
+              flutter test --no-pub --timeout 5m --reporter expanded "$test_file" \
+              >"$log" 2>&1 || { result=$?; true; }
+
+            ended="$(date +%s)"
+            duration=$((ended - started))
+
+            if [[ "$result" -eq 0 ]]; then
+              status=PASS
+              pass_count=$((pass_count + 1))
+            elif [[ "$result" -eq 124 || "$result" -eq 137 || "$result" -eq 143 ]]; then
+              status=TIMEOUT
+              timeout_count=$((timeout_count + 1))
+            elif [[ "$result" -eq 126 || "$result" -eq 127 || "$result" -ge 128 ]]; then
+              status=INFRA_ERROR
+              infra_count=$((infra_count + 1))
+            else
+              status=FAIL
+              fail_count=$((fail_count + 1))
+            fi
+
+            printf '%s\t%s\t%s\t%s\t%s\n' \
+              "$index" "$test_file" "$status" "$duration" "$result" >> "$summary"
+            printf 'RESULT index=%s/%s file=%s status=%s duration_seconds=%s exit_code=%s\n' \
+              "$index" "$total" "$test_file" "$status" "$duration" "$result" \
+              | tee -a "$details"
+
+            if [[ "$status" != "PASS" ]]; then
+              printf '%s\t%s\t%s\t%s\n' "$test_file" "$status" "$result" "$log" \
+                >> shard4-file-isolation/failures.tsv
+            fi
+          done
+
+          {
+            echo "FILES_CHECKED=$index"
+            echo "PASS_FILES=$pass_count"
+            echo "FAIL_FILES=$fail_count"
+            echo "TIMEOUT_FILES=$timeout_count"
+            echo "INFRA_ERROR_FILES=$infra_count"
+            if [[ "$index" -eq "$total" ]]; then
+              echo "ALL_FILES_COMPLETED=YES"
+            else
+              echo "ALL_FILES_COMPLETED=NO"
+            fi
+            echo "EXPECTED_FILES=$total"
+          } | tee -a "$details"
+
+          if [[ "$index" -ne "$total" ]]; then
+            echo "INVENTORY_ERROR=processed count differs from discovered count" | tee -a "$details"
+            exit 1
+          fi
+      - name: Upload complete diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: arvin-all-test-files-diagnostic-${{ github.run_id }}
+          path: shard4-file-isolation/
+          if-no-files-found: error
+          retention-days: 14

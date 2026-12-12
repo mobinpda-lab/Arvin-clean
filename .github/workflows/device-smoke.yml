@@ -2,9 +2,9 @@ name: Arvin Device Smoke
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, recovery-02/main-based-integration]
   pull_request:
-    # Validate PRs targeting integration branches too; product code can live there before main integration.
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -32,6 +32,11 @@ on:
         required: true
         default: true
         type: boolean
+      run_reminder_window:
+        description: 'Run Reminder window and native alarm audio scenario'
+        required: true
+        default: true
+        type: boolean
       run_calendar:
         description: 'Run Calendar interaction scenario'
         required: true
@@ -50,6 +55,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: arvin-device-smoke-${{ github.event.pull_request.number || github.ref_name }}
@@ -61,9 +67,69 @@ env:
   TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  canonical-path-guard:
+    name: Canonical development path guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Validate authorized source and exact dispatch target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const expectedRepo = owner + '/' + repo;
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              if (pr.number !== 3495 ||
+                  pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== expectedRepo) {
+                core.setFailed('UNAUTHORIZED_CANONICAL_PATH base=' + pr.base.ref + ' head=' + pr.head.ref);
+                return;
+              }
+            } else if (context.eventName === 'push') {
+              const allowed = [
+                'refs/heads/main',
+                'refs/heads/recovery-02/main-based-integration'
+              ];
+              if (!allowed.includes(context.ref)) {
+                core.setFailed('UNAUTHORIZED_PUSH_REF=' + context.ref);
+                return;
+              }
+            } else if (context.eventName === 'workflow_dispatch') {
+              const inputs = context.payload.inputs || {};
+              const targetSha = inputs.target_sha || '';
+              if (!targetSha) {
+                core.setFailed('WORKFLOW_DISPATCH_REQUIRES_CANONICAL_TARGET_SHA');
+                return;
+              }
+              const response = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: 3495
+              });
+              const pr = response.data;
+              if (pr.state !== 'open' ||
+                  pr.base.ref !== 'main' ||
+                  pr.head.ref !== 'recovery-02/main-based-integration' ||
+                  !pr.head.repo ||
+                  pr.head.repo.full_name !== expectedRepo ||
+                  pr.head.sha !== targetSha) {
+                core.setFailed('UNAUTHORIZED_DISPATCH_TARGET=' + targetSha);
+                return;
+              }
+            }
+            core.info('CANONICAL_PATH_GUARD=PASS');
+
   prepare-matrix:
+    needs: canonical-path-guard
     name: Prepare selected smoke scenarios
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
@@ -76,6 +142,7 @@ jobs:
           RUN_BACKUP_RESTORE: ${{ inputs.run_backup_restore }}
           RUN_PEOPLE: ${{ inputs.run_people }}
           RUN_CALENDAR: ${{ inputs.run_calendar }}
+          RUN_REMINDER_WINDOW: ${{ inputs.run_reminder_window }}
           RUN_SQL_PERSISTENCE: ${{ inputs.run_sql_persistence }}
           RUN_SQL_MIGRATION: ${{ inputs.run_sql_migration }}
         shell: bash
@@ -90,6 +157,7 @@ jobs:
               {"scenario":"sql-migration","test_file":"integration_test/android_upgrade_migration_smoke_test.dart"},
               {"scenario":"backup-restore","test_file":"integration_test/android_backup_restore_sql_smoke_test.dart"},
               {"scenario":"people","test_file":"integration_test/android_people_smoke_test.dart"},
+              {"scenario":"reminder-window","test_file":"integration_test/android_reminder_window_smoke_test.dart"},
               {"scenario":"calendar","test_file":"integration_test/calendar_card_interaction_test.dart"}
             ]'
           else
@@ -104,6 +172,9 @@ jobs:
             fi
             if [ "$RUN_PEOPLE" = "true" ]; then
               scenarios="$(jq -c '. + [{"scenario":"people","test_file":"integration_test/android_people_smoke_test.dart"}]' <<< "$scenarios")"
+            fi
+            if [ "$RUN_REMINDER_WINDOW" = "true" ]; then
+              scenarios="$(jq -c '. + [{"scenario":"reminder-window","test_file":"integration_test/android_reminder_window_smoke_test.dart"}]' <<< "$scenarios")"
             fi
             if [ "$RUN_CALENDAR" = "true" ]; then
               scenarios="$(jq -c '. + [{"scenario":"calendar","test_file":"integration_test/calendar_card_interaction_test.dart"}]' <<< "$scenarios")"
@@ -124,7 +195,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   device-smoke:
-    needs: prepare-matrix
+    needs: [canonical-path-guard, prepare-matrix]
     # Draft PRs need CI evidence before they are marked ready; this job never promotes or merges.
     name: device-smoke (${{ matrix.scenario }})
     runs-on: ubuntu-latest
@@ -134,9 +205,16 @@ jobs:
       max-parallel: 2
       matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
     steps:
+      # Pull requests must validate the exact contributor head, not the synthetic merge ref.
       - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
         with:
           ref: ${{ env.TARGET_SHA }}
+      # Keep the documented Fast Lane target contract for manual and push runs.
+      - uses: actions/checkout@v5
+        if: github.event_name != 'pull_request'
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.sha }}
       - name: Record and verify checkout revision
         env:
           TARGET_SHA: ${{ env.TARGET_SHA }}
@@ -150,6 +228,7 @@ jobs:
           git cat-file -e "$TARGET_SHA^{commit}"
           actual="$(git rev-parse HEAD)"
           echo "EXPECTED_TARGET_SHA=$TARGET_SHA"
+          echo "CHECKOUT_SHA=$actual"
           echo "CHECKED_OUT_SHA=$actual"
           if [ "$actual" != "$TARGET_SHA" ]; then
             echo "CHECKOUT SHA mismatch: expected $TARGET_SHA, got $actual" >&2
@@ -202,6 +281,7 @@ jobs:
           git diff --exit-code -- pubspec.lock
       - name: Verify Reminder legacy compatibility
         if: matrix.scenario == 'calendar'
+        timeout-minutes: 30
         run: flutter test test/task_reminder_legacy_compatibility_test.dart test/follow_up_entry_page_test.dart
 
       - name: Enable KVM
@@ -210,6 +290,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run selected canonical smoke on Android emulator
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -219,10 +300,10 @@ jobs:
           script: |
             # android-emulator-runner executes script lines in separate /usr/bin/sh processes.
             # Discover the ready device instead of relying on EMULATOR_PORT being exported.
-            adb devices -l && device="$(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1; exit}')" && test -n "$device" && echo "ADB_DEVICE=$device" && adb -s "$device" shell getprop sys.boot_completed && adb -s "$device" shell getprop ro.build.version.sdk && flutter drive --driver=test_driver/integration_test.dart --target=${{ matrix.test_file }} -d "$device"
+            adb devices -l && device="$(adb devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1; exit}')" && test -n "$device" && echo "ADB_DEVICE=$device" && adb -s "$device" shell getprop sys.boot_completed && adb -s "$device" shell getprop ro.build.version.sdk && bash scripts/run_flutter_test_with_retry.sh flutter drive --driver=test_driver/integration_test.dart --target=${{ matrix.test_file }} -d "$device"
 
       - name: Upload Android smoke screenshot evidence
-        if: always() && (matrix.scenario == 'home' || matrix.scenario == 'quick-capture' || matrix.scenario == 'people')
+        if: always() && (matrix.scenario == 'home' || matrix.scenario == 'quick-capture' || matrix.scenario == 'people' || matrix.scenario == 'reminder-window')
         uses: actions/upload-artifact@v5
         with:
           name: arvin-device-smoke-${{ matrix.scenario }}-${{ env.TARGET_SHA }}

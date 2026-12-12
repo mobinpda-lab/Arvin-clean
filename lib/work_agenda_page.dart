@@ -96,7 +96,9 @@ class _WorkAgendaPageState extends State<WorkAgendaPage> {
   String _eventLabel(WorkAgendaEvent event) {
     final label = switch (event.kind) {
       WorkAgendaEventKind.taskDue => 'موعد کار',
-      WorkAgendaEventKind.taskReminder => 'یادآوری کار',
+      WorkAgendaEventKind.taskReminder => event.reminderTitle?.trim().isNotEmpty == true
+          ? event.reminderTitle!.trim()
+          : 'یادآوری کار',
     };
     return '$label • ${_time(event.at)}';
   }

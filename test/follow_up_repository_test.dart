@@ -121,6 +121,11 @@ void main() {
               'completed': false,
               'waitingForResponse': true,
               'personIds': ['person-1', 'person-2'],
+              'futureMetadata': {
+                'origin': 'newer-client',
+                'revision': 7,
+                'flags': ['kept', 'round-trip'],
+              },
             },
           ],
         },
@@ -137,9 +142,17 @@ void main() {
     expect(updated.nextFollowUp, DateTime(2026, 8, 20, 10, 15));
     expect(updated.waitingForResponse, isTrue);
     expect(updated.personIds, ['person-1', 'person-2']);
+    expect(updated.extensionData, {
+      'futureMetadata': {
+        'origin': 'newer-client',
+        'revision': 7,
+        'flags': ['kept', 'round-trip'],
+      },
+    });
 
     final stored = (await repository.loadForTask('t1')).single;
     expect(stored.toJson(), updated.toJson());
+    expect(stored.extensionData, updated.extensionData);
   });
 
   test('update fails when the FollowUp id does not exist', () async {

@@ -1,0 +1,44 @@
+# ARVIN — Unified Acceptance Matrix
+**تنها ماتریس پذیرش | Release: BLOCKED / NO-GO**
+
+وضعیت‌ها: NOT ACCEPTED، PARTIAL، PASS ON EXACT SHA، BLOCKED، OWNER APPROVAL REQUIRED. «Implemented» به معنی «Accepted» نیست.
+
+| ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
+|---|---|---|---|---|
+| A-01 | مسیر توسعه واحد | فقط شاخه Canonical و PR #3495؛ تعیین تکلیف ۱۴۳ PR دیگر | P0 | BLOCKED |
+| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL؛ این Commit باید CI تازه بگیرد |
+| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | NOT ACCEPTED |
+| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PARTIAL |
+| A-05 | SQL-only | یک SQLite canonical و یک مالک برای هر داده/رابطه | P0 | NOT ACCEPTED؛ بدهی Legacy باقی است |
+| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | NOT ACCEPTED |
+| A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | NOT ACCEPTED |
+| A-08 | Task persistence | فیلدها، زمان تکمیل، لینک‌ها، Tag، Checklist، NULL و metadata حفظ شوند | P0 | PARTIAL |
+| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL |
+| A-10 | Reminder | Reminder مستقل، چندگانه، Alarm، Edit/Delete و Restart | P0 | NOT ACCEPTED |
+| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PARTIAL |
+| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | NOT ACCEPTED |
+| A-13 | Backup رمزگذاری | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، recovery و Busy release | P0 | NOT ACCEPTED |
+| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PARTIAL |
+| A-15 | Home | پنج فیلتر Time/Center/Project/Category/Tag؛ OR داخل و AND بین ابعاد؛ اولویت overdue | P1 | PARTIAL |
+| A-16 | People | UI مدیریت، exclusion/tombstone، ارتباط Task/Follow-up و Backup | P1 | PARTIAL |
+| A-17 | Checklist/Recurrence | چک‌لیست روزانه/تکراری، فعال‌بودن، Occurrence و تاریخچه | P1 | PARTIAL |
+| A-18 | RTL/Typography | Vazirmatn 300/400/500/600/700، بدون VazirHarf/System fallback و Device visual | P1 | PARTIAL |
+| A-19 | Task Form | آیکون ساعت و تقویم کنار هم؛ یک Universal Time Picker؛ Keyboard/Scroll | P1 | NOT ACCEPTED |
+| A-20 | Report Center | فیلتر، تاریخچه Follow-up، خروجی فارسی/Jalali، Export/Scroll | P1 | NOT ACCEPTED |
+| A-21 | Security/Artifact | Signing custody، checksum، provenance، نصب/ارتقا/بازیابی و تحویل | P0 | NOT ACCEPTED |
+| A-22 | Release Closure | تمام ردیف‌های لازم روی SHA نهایی و تأیید صریح مبین | P0 | OWNER APPROVAL REQUIRED |
+
+## قانون پذیرش واحد
+تمام شواهد لازم باید روی دقیقاً یک SHA نهایی باشند. با هر Commit جدید، Gateهای لازم باید دوباره اجرا شوند؛ PASS از SHA قبلی منتقل نمی‌شود.
+
+## قانون Promotion
+فقط PR #3495 مجاز به ادغام مسیر Canonical در Main است. تا بسته‌شدن A-01 تا A-22 یا Waiver صریح و ثبت‌شده مبین، Merge و Release ممنوع است. تأیید ضمنی وجود ندارد.
+
+
+## LIVE OWNER/ACTION CHECKPOINT — 2026-12-07
+
+- Owner authorization for autonomous development, PR management, merge and release has been granted explicitly and recorded as DEC-018. The former missing-owner-permission blocker is cleared.
+- This is not a technical acceptance. The latest inspected product candidate `8903cc5ddf7f966f1cb02457cc7fd1cfc69cc3f3` failed Build because test shard 4 timed out and COMMAND 20-E returned INCOMPLETE / NO-GO. Device Smoke passed on that SHA, but does not replace the failed gates.
+- Documentation commits that record DEC-018 and the exact-SHA checkpoint are not product fixes. All technical gates must be rerun on the latest resulting SHA.
+- A-22 owner authorization component: **SATISFIED**. A-22 final release closure: **NOT SATISFIED** until all required rows and final exact-SHA evidence pass.
+- Current decision: **DO NOT MERGE / DO NOT RELEASE YET**. Continue remediation; do not waive data safety, exact-SHA CI, physical-device, production-signing or rollback requirements.
