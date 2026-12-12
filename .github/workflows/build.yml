@@ -146,6 +146,15 @@ jobs:
           set -euo pipefail
           flutter pub get --enforce-lockfile
           git diff --exit-code -- pubspec.lock
+      - name: Isolate Shard 4 Snooze widget test (diagnostic only)
+        if: matrix.lane == 'test-4'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          echo "ARVIN_SHARD4_DIAGNOSTIC=START test=task_reminder_window_snooze"
+          flutter test --no-pub --reporter expanded --timeout 90s --plain-name "Snooze action updates the same Reminder through the picker flow" test/widgets/task_reminder_window_test.dart
+          echo "ARVIN_SHARD4_DIAGNOSTIC=PASS test=task_reminder_window_snooze"
       - name: Analyze
         if: matrix.lane == 'analyze'
         run: flutter analyze
