@@ -86,8 +86,8 @@ jobs:
   quality:
     needs: [canonical-path-guard, async-runner-regression]
     # Draft PRs are valid product work and must receive real quality/build evidence.
-    # Bound a stuck Flutter test process; individual test/watchdog limits remain unchanged.
-    timeout-minutes: 20
+    # Give test-4 enough job budget for its 30-minute step plus setup/cleanup; other lanes stay bounded.
+    timeout-minutes: ${{ matrix.lane == 'test-4' && 35 || 20 }}
     # Test execution is sharded across independent runners to reduce wall-clock time
     # without reducing coverage: every test shard is required by the quality gate.
     runs-on: ubuntu-latest
