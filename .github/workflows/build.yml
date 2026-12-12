@@ -174,7 +174,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$(dirname "$TRACE_ARTIFACT_OUTPUT")"
           # These harnesses require the pinned historical V19 checkout and dedicated SQLite fixtures.
-          mapfile -t test_files < <(find test -type f -name '*_test.dart' ! -name 'command49_v19_safety_test.dart' ! -name 'command50_occurrence_forensic_test.dart' | sort)
+          mapfile -t test_files < <(find test -type f -name '*_test.dart' ! -name 'command49_v19_safety_test.dart' ! -name 'command50_occurrence_forensic_test.dart' ! -name 'task_reminder_window_test.dart' | sort)
           test "${#test_files[@]}" -gt 0
           for test_file in "${test_files[@]}"; do
             case "$test_file" in
@@ -228,6 +228,23 @@ jobs:
                       output.write(raw + "\n")
           print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
           PY
+          exit "$test_exit_code"
+      # Isolate the last-known active widget-test file from test-4's long shard.
+      # It remains fully covered exactly once; only execution grouping changes.
+      - name: Isolated Task Reminder Window widget tests
+        if: matrix.lane == 'test-4'
+        timeout-minutes: 8
+        env:
+          ARVIN_MISSION_ID: 178-R
+          ARVIN_TRACE_CONSOLE_JSONL: '1'
+        run: |
+          set -euo pipefail
+          test_log="$RUNNER_TEMP/task-reminder-window-isolated.log"
+          set +e
+          flutter test --no-pub --reporter expanded --timeout 5m test/widgets/task_reminder_window_test.dart 2>&1 | tee "$test_log"
+          test_exit_code="${PIPESTATUS[0]}"
+          set -e
+          echo "ISOLATED_TASK_REMINDER_WINDOW_EXIT=$test_exit_code"
           exit "$test_exit_code"
       - name: Record shard trace status
         if: ${{ always() && startsWith(matrix.lane, 'test-') }}
