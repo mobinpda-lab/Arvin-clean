@@ -1,0 +1,97 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:arvin/backup_manager.dart';
+import 'package:arvin/backup_page.dart';
+import 'package:arvin/backup_service.dart';
+import 'package:arvin/services/encrypted_backup_envelope.dart';
+
+class _EncryptedBytesBackupService extends ArvinBackupService {
+  _EncryptedBytesBackupService(
+    this.encryptedBytes,
+    ArvinEncryptedBackupEnvelope envelope,
+  ) : super(encryptedEnvelope: envelope);
+
+  final Uint8List encryptedBytes;
+
+  @override
+  Future<Map<String, dynamic>?> readBackup({String? passphrase}) {
+    return decodeBackupBytes(encryptedBytes, passphrase: passphrase);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'wrong encrypted-backup passphrase is rejected before any restore snapshot or write',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final envelope = ArvinEncryptedBackupEnvelope(
+        memoryKiB: ArvinEncryptedBackupEnvelope.minMemoryKiB,
+        iterations: ArvinEncryptedBackupEnvelope.minIterations,
+        parallelism: ArvinEncryptedBackupEnvelope.minParallelism,
+      );
+      final writer = ArvinBackupService(encryptedEnvelope: envelope);
+      final encryptedBytes = await writer.prepareBackupBytes(
+        <String, dynamic>{
+          'tasks': <Map<String, dynamic>>[
+            <String, dynamic>{'id': 'remote-task', 'title': 'Remote task'},
+          ],
+        },
+        passphrase: 'correct-passphrase',
+      );
+      final manager = ArvinBackupManager(
+        service: _EncryptedBytesBackupService(encryptedBytes, envelope),
+      );
+
+      var loadTasksCalls = 0;
+      var replaceTasksCalls = 0;
+      var restoreCompleteCalls = 0;
+      final restoreStages = <String>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BackupPage(
+            manager: manager,
+            loadTasks: () async {
+              loadTasksCalls++;
+              return <Map<String, dynamic>>[
+                <String, dynamic>{'id': 'local-task', 'title': 'Keep local'},
+              ];
+            },
+            replaceTasks: (_) async {
+              replaceTasksCalls++;
+            },
+            restoreStageHook: (stage) async {
+              restoreStages.add(stage);
+            },
+            onRestoreComplete: () => restoreCompleteCalls++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('restore_encrypted_backup_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('restore_passphrase_field')),
+        'wrong-passphrase',
+      );
+      await tester.tap(find.byKey(const Key('restore_passphrase_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('بازیابی رمزگذاری‌شده انجام نشد؛ رمز نادرست است یا فایل معتبر نیست'),
+        findsOneWidget,
+      );
+      expect(loadTasksCalls, 0);
+      expect(replaceTasksCalls, 0);
+      expect(restoreStages, isEmpty);
+      expect(restoreCompleteCalls, 1);
+    },
+  );
+}
