@@ -1,5 +1,5 @@
 name: Arvin Shard 4 File Isolation Diagnostic
-run-name: Arvin test-file isolation (\${{ github.sha }})
+run-name: Arvin test-file isolation (${{ github.sha }})
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
       - name: Verify target SHA
         shell: bash
         run: |
@@ -55,13 +55,13 @@ jobs:
               ! -name 'command50_occurrence_forensic_test.dart' \
               | sort
           )
-          printf 'TOTAL_TEST_FILES=%s\n' "\${#test_files[@]}" | tee shard4-file-isolation/summary.txt
+          printf 'TOTAL_TEST_FILES=%s\n' "${#test_files[@]}" | tee shard4-file-isolation/summary.txt
 
           index=0
-          for test_file in "\${test_files[@]}"; do
+          for test_file in "${test_files[@]}"; do
             index=$((index + 1))
-            safe_name="\${test_file//\//__}"
-            log="shard4-file-isolation/logs/\${safe_name}.log"
+            safe_name="${test_file//\//__}"
+            log="shard4-file-isolation/logs/${safe_name}.log"
             started="$(date +%s)"
             printf 'START index=%s file=%s\n' "$index" "$test_file" | tee -a shard4-file-isolation/summary.txt
 
@@ -94,14 +94,14 @@ jobs:
           done
 
           printf 'FILES_CHECKED=%s\n' "$index" | tee -a shard4-file-isolation/summary.txt
-          if [[ "$index" -eq "\${#test_files[@]}" ]]; then
+          if [[ "$index" -eq "${#test_files[@]}" ]]; then
             echo "ALL_FILES_COMPLETED=YES" | tee -a shard4-file-isolation/summary.txt
           fi
       - name: Upload isolation evidence
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: arvin-shard4-file-isolation-\${{ github.run_id }}
+          name: arvin-shard4-file-isolation-${{ github.run_id }}
           path: shard4-file-isolation/
           if-no-files-found: error
           retention-days: 14
