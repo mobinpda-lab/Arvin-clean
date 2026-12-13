@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,7 @@ void main() {
       var loadTasksCalls = 0;
       var replaceTasksCalls = 0;
       var restoreCompleteCalls = 0;
+      final restoreCompleted = Completer<void>();
       final restoreStages = <String>[];
 
       await tester.pumpWidget(
@@ -69,7 +71,10 @@ void main() {
             restoreStageHook: (stage) async {
               restoreStages.add(stage);
             },
-            onRestoreComplete: () => restoreCompleteCalls++,
+            onRestoreComplete: () {
+              restoreCompleteCalls++;
+              if (!restoreCompleted.isCompleted) restoreCompleted.complete();
+            },
           ),
         ),
       );
@@ -82,7 +87,15 @@ void main() {
         'wrong-passphrase',
       );
       await tester.tap(find.byKey(const Key('restore_passphrase_confirm')));
-      await tester.pumpAndSettle();
+
+      // Restore performs asynchronous Argon2id work while the page displays an
+      // indeterminate busy indicator. pumpAndSettle cannot finish while that
+      // indicator is animating; let the real async crypto future complete.
+      await tester.pump();
+      await tester.runAsync(
+        () => restoreCompleted.future.timeout(const Duration(seconds: 45)),
+      );
+      await tester.pump();
 
       expect(
         find.text('بازیابی رمزگذاری‌شده انجام نشد؛ رمز نادرست است یا فایل معتبر نیست'),
