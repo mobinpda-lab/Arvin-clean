@@ -88,10 +88,12 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('restore_passphrase_confirm')));
 
+      // Finish the password dialog's reverse transition before entering
+      // real async work. A single 16 ms pump leaves the route future pending;
+      // runAsync then suspends fake time before _restoreEncrypted can continue.
+      await tester.pump(const Duration(milliseconds: 300));
       // Restore performs asynchronous Argon2id work while the page displays an
-      // indeterminate busy indicator. pumpAndSettle cannot finish while that
-      // indicator is animating; let the real async crypto future complete.
-      await tester.pump();
+      // indeterminate busy indicator. Do not pumpAndSettle that animation.
       await tester.runAsync(
         () => restoreCompleted.future.timeout(const Duration(seconds: 45)),
       );
