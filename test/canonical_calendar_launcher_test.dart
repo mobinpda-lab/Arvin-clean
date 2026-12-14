@@ -647,7 +647,6 @@ void main() {
 
     // Move one full week forward. The occurrence is still a projection of the
     // same canonical Task, not a separately stored Task/Reminder.
-    final calendarSurface = find.byKey(const ValueKey('calendar-swipe-surface'));
     // Advance with the canonical period control. This assertion is about
     // recurrence projection across weeks, not pointer-velocity synthesis;
     // swipe gesture behavior is covered by the dedicated Calendar UI tests.

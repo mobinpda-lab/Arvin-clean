@@ -572,3 +572,16 @@ On predecessor SHA `9835fc0e847b9504e31721032f5373b6b38068cf`:
 - All fixes above are **PENDING exact-SHA CI**. No PASS is transferred from `9835fc0`.
 - Product acceptance: **NOT ACCEPTED**.
 - Merge / Release: **NOT READY**. Keep the release blocked until Build, COMMAND 20-E, device, backup/data integrity, migration, signing/provenance and product acceptance gates are all satisfied.
+
+
+### Post-checkpoint evidence reconciliation — predecessor SHA `9835fc0`
+
+COMMAND 20-E run [49240843438](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843438) has now completed its evidence collection. The final artifact [16729799677](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843438/artifacts/16729799677) confirms:
+- ProjectStore file persistence: **PASS**.
+- Calendar Link real Android process restart: **PASS**; all 8 links and 32 field assertions matched after verified process stop and fresh process.
+- Cleanup verification: **PASS**; test keys cleaned, app data was not cleared.
+- Overall COMMAND 20-E: **NO-GO**, correctly, because the exact-SHA Build was cancelled after Shard 2 failed and Shard 4 was cancelled by fail-fast. The collector's NO-GO is not a Calendar defect.
+
+The exact candidate `4b737be0c088add3c563b11e6273f467286d142b` has PR and Push Build, Device Smoke, Calendar Provider, COMMAND 20-E and diagnostic workflows running/queued. Those runs are candidate evidence only; they do not yet establish acceptance. A final unused local variable in the recurrence test adjustment was caught during source review and removed in this commit before accepting its Analyze result.
+
+**Current merge/release status remains BLOCKED / NO-GO.**
