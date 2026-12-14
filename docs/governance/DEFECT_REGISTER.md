@@ -661,3 +661,50 @@ The recurrence +7-day projection assertion is moved to the beginning of the test
 The Build, Device Smoke and Follow-up File Persistence workflows previously used `cancel-in-progress: true`, allowing a newer commit to cancel an active exact-SHA test run. Their concurrency groups now include event type and exact candidate SHA, and `cancel-in-progress` is disabled. Build and Device Smoke matrices already use `fail-fast: false`. This ensures a later candidate does not preempt an earlier candidate's active test evidence.
 
 **Promotion remains BLOCKED / NO-GO** until the next exact-SHA Build, Device Smoke, COMMAND 20-E, data-safety and release-provenance gates complete successfully.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-14 15:35 IRST — exact HEAD 24f2a366
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**Canonical PR:** #3495 — OPEN / DRAFT / UNMERGED.  
+**Exact branch/PR HEAD:** `24f2a366489d1a987368fff6ccc335560ecbc028`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**Promotion:** BLOCKED / NO-GO. No merge, tag, signed release or distribution performed.
+
+### Exact-SHA run results
+
+- Build [49269853588](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49269853588): **FAILURE**.
+  - Canonical path guard: PASS.
+  - Analyze + Android V2 audit: PASS.
+  - Independent SQLite Backup/Restore test (analyze lane): PASS.
+  - Debug APK and unsigned Release APK: PASS; font packaging audit and APK verification passed.
+  - Async Runner regression and trace JSONL lane: PASS.
+  - Test shards 1, 2 and 5: PASS.
+  - Test shards 0, 3 and 4: FAIL.
+- Device Smoke [49269853621]: **PASS**.
+- Calendar Provider Acceptance [49269853585]: **PASS**.
+- Follow-up File Persistence [49269853417]: **PASS**.
+- Governance Validation [49269853559]: **PASS**.
+- All-test-files diagnostic [49269840510]: **PASS** as a separate diagnostic execution; it does not replace the required sharded Build.
+- COMMAND 20-E [49269853486]: **CANCELLED**. Earlier same-SHA run [49269840668] was **FAILURE**. Overall acceptance is not PASS.
+
+### Failure evidence and root-cause boundaries
+
+1. **Shard 0 / job 151586107516:** Flutter reports `232 tests passed, 1 failed`; after test execution the trace extractor also reports malformed JSONL at source log line 1476. The exact failing test identity is not yet established by the captured excerpt. Do not label this as trace-only.
+2. **Shard 3 / job 151586107598:** Flutter reports `145 tests passed, 1 failed`; trace extraction independently fails on malformed JSONL at source log line 1056. Exact failing test identity remains unconfirmed.
+3. **Shard 4 / job 151586107587:** recurrence widget test fails to find the expected next-week occurrence key `reminder-card-task-due:repeat-task:2026-12-21T12:00:00.000`. The log also records a tap against a disabled `calendar-period-next` control and the 30-minute Test step eventually times out. This is a reproducible test/projection acceptance failure, not evidence that increasing timeouts is a fix.
+4. Workflow source currently extracts JSONL from human-readable Flutter console output by assuming one complete JSON record per log line. This assumption is disproved by malformed-record failures on two separate shards. Do not skip malformed records or weaken trace validation; replace the console scraping path with an atomic structured trace sink/file or an equivalently lossless framing protocol, then validate record count, JSON schema, mission identity and lifecycle pairing.
+5. The recurrence test must be corrected only after isolating why its next-period control is disabled and why the expected next occurrence is absent. Keep the recurrence assertion strict and do not alter production recurrence behavior without source-level evidence.
+
+### Next execution order
+
+1. Inspect the exact malformed source lines and identify the actual one-test failures on shards 0 and 3; determine whether trace output interleaving is a separate failure from Flutter test assertions.
+2. Replace fragile console-line JSONL extraction with a lossless structured output path and add a regression test for interleaved/non-JSON console output.
+3. Isolate the recurrence widget failure with its exact fixture, week-range calculation and control-enabled state; correct the underlying test or product defect without suppressing the assertion.
+4. Run the three failed shards and then the full exact-SHA Build; retain all existing successful shard evidence only as historical evidence, not as a substitute for the new candidate's checks.
+5. Rerun COMMAND 20-E on the same exact candidate and require Overall=PASS. Preserve the passing Device Smoke, Calendar Provider, Follow-up and Governance evidence as useful but SHA-bound.
+6. Reconcile the Acceptance Matrix and update this register again only with newly observed evidence.
+
+**Current outcome: one verified candidate has real progress, but the product is not complete and is not releasable.**
