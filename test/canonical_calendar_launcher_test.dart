@@ -661,7 +661,7 @@ void main() {
     }
     expect(nextWeekCard, findsOneWidget);
 
-    await tester.fling(calendarSurface, const Offset(500, 0), 1000);
+    await tester.tap(find.byKey(const ValueKey('calendar-period-previous')));
     await _pumpRouteTransition(tester);
     for (var i = 0; i < 30 && card.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));

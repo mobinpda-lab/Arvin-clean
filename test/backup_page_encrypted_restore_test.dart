@@ -85,7 +85,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('restore_encrypted_backup_button')));
+      final restoreButton = tester.widget<OutlinedButton>(
+        find.byKey(const Key('restore_encrypted_backup_button')),
+      );
+      // Start the UI callback in the real root Zone. Argon2id and its async
+      // continuation must not be captured by WidgetTest's FakeAsync Zone.
+      Zone.root.run(() => restoreButton.onPressed!.call());
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('restore_passphrase_field')),

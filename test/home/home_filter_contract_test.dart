@@ -123,6 +123,18 @@ void main() {
     await tester.tap(find.byTooltip('بستن'));
     await _pumpStableFrames(tester);
 
+    // Closing a staged filter sheet must discard unconfirmed selections.
+    expect(find.text('برچسب نامرتبط'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('home-filter-card-tags')));
+    await _pumpStableFrames(tester);
+    await tester.tap(find.text('برچسب اول'));
+    await _pumpStableFrames(tester);
+    await tester.tap(find.text('برچسب دوم'));
+    await _pumpStableFrames(tester);
+    await tester.tap(find.text('اعمال فیلتر'));
+    await _pumpStableFrames(tester);
+
     expect(find.text('فقط برچسب اول'), findsOneWidget);
     expect(find.text('فقط برچسب دوم'), findsOneWidget);
     expect(find.text('هر دو برچسب'), findsOneWidget);
