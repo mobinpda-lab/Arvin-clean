@@ -81,8 +81,8 @@ void main() {
     expect(build, contains('lane: [analyze, test-0, test-1, test-2, test-3, test-4, test-5]'));
     expect(build, contains('flutter test'));
     expect(device, contains('integration_test'));
-    expect(build, contains('cancel-in-progress: true'));
-    expect(device, contains('cancel-in-progress: true'));
+    expect(build, contains('cancel-in-progress: false'));
+    expect(device, contains('cancel-in-progress: false'));
   });
   test('legacy ARVIN release dispatcher cannot cancel exact-head main validation', () {
     expect(
