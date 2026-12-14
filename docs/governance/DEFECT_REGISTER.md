@@ -708,3 +708,48 @@ The Build, Device Smoke and Follow-up File Persistence workflows previously used
 6. Reconcile the Acceptance Matrix and update this register again only with newly observed evidence.
 
 **Current outcome: one verified candidate has real progress, but the product is not complete and is not releasable.**
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-14 — CI contract + recurrence test correction
+
+**Canonical PR:** #3495 — OPEN / DRAFT / UNMERGED.  
+**Main SHA:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**Parent tested candidate:** `8bff1b828a371f942a30b914d5a24f9f576eb0f3`.  
+**Current product candidate before this checkpoint update:** `8997d3adbeb1409ca9bee96ebb3fd463dd1cdf9c`.
+
+### Newly proven root causes
+
+1. Two Build test shards failed on `test/ci_concurrency_contract_test.dart`, not on application code. The test still required `cancel-in-progress: true` after the workflows were deliberately changed to `false` to preserve exact-SHA test evidence. Both assertions were corrected to require `false` and retain exact-head SHA expectations. No CI cancellation safeguard was weakened.
+2. The recurrence calendar widget test attempted to tap the next-period control without first ensuring it was visible. The run's own diagnostic showed the selected day remained Dec 14 and therefore only the current day's card was rendered, while the recurrence projection contained the surrounding week. The test now ensures the control is visible and pumps layout before tapping. The next-week occurrence assertion remains strict and unchanged.
+
+### Source commits
+
+- CI contract test correction: `0dccb8ccfa49de6f8a6ee6855cc978c57971e763`.
+- Calendar next-period hit-test correction: `33fc091007fec24caf69e1e594dce4067ac8d8f4`.
+- Follow-up cleanup removed an unnecessary calendar-header assertion while preserving the next-week occurrence assertion: `8997d3adbeb1409ca9bee96ebb3fd463dd1cdf9c`.
+
+### Test continuity and current evidence
+
+Exact-SHA runs for candidate `33fc091007fec24caf69e1e594dce4067ac8d8f4` were observed active after the two corrections:
+- Build PR run `49351893697`: queued after canonical guard passed.
+- Build push run `49351879366`: active; canonical guard passed; APK, trace and async-runner lanes starting.
+- COMMAND 20-E push run `49351879320`: active.
+- COMMAND 20-E PR run `49351893785`: active.
+- Device Smoke push run `49351879341`: active; canonical guard and scenario preparation passed.
+- Follow-up persistence `49351879419`: active.
+- Governance `49351879500`: PASS.
+- All-test-files diagnostic `49351879532`: pending at last observation.
+
+These are historical exact-SHA executions, not final evidence for the later candidate `8997d3a...`. New checks must run against the current exact PR HEAD. No test is considered passed merely because it is queued or running.
+
+### Still open
+
+- Verify all six Build test shards, especially recurrence test-4 and the two CI contract shards.
+- Confirm JSONL trace extraction produces a complete valid artifact on the exact candidate; do not skip malformed records.
+- COMMAND 20-E must report Overall=PASS with complete exact-SHA regression evidence.
+- Reconfirm Device Smoke, SQLite migration/persistence, Backup/Restore, Calendar Provider, Follow-up and Governance on a single candidate SHA.
+- Broader relational data-graph parity, restore rollback/repeatability, and signed release provenance remain acceptance gates.
+
+**Promotion remains BLOCKED / NO-GO. No merge, release, signing or distribution has been performed.**
