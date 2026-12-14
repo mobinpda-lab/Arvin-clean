@@ -585,3 +585,8 @@ COMMAND 20-E run [49240843438](https://github.com/mobinpda-lab/Arvin-clean/actio
 The exact candidate `4b737be0c088add3c563b11e6273f467286d142b` has PR and Push Build, Device Smoke, Calendar Provider, COMMAND 20-E and diagnostic workflows running/queued. Those runs are candidate evidence only; they do not yet establish acceptance. A final unused local variable in the recurrence test adjustment was caught during source review and removed in this commit before accepting its Analyze result.
 
 **Current merge/release status remains BLOCKED / NO-GO.**
+
+
+### Frozen candidate for next exact-SHA validation
+
+The calendar test cleanup and COMMAND 20-E evidence reconciliation are included in commit `3037626ee25cb28a1e7c253dba5c1cc5458e9060`. The branch is being advanced with this checkpoint record so the next CI wave runs against a frozen SHA that includes the full current checkpoint. No source or test result from an earlier SHA is transferred to that new candidate.
