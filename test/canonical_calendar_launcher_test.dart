@@ -645,11 +645,11 @@ void main() {
     expect(registered?.id, occurrenceId);
     expect(registered?.date, anchor);
 
-    // Move one full week forward. The occurrence is still a projection of the
-    // same canonical Task, not a separately stored Task/Reminder.
-    // Advance with the canonical period control. This assertion is about
-    // recurrence projection across weeks, not pointer-velocity synthesis;
-    // swipe gesture behavior is covered by the dedicated Calendar UI tests.
+    // Move one full week forward. The period control is mode-aware: select
+    // Week before advancing, otherwise the default Month mode skips a week.
+    // The occurrence remains a projection of the same canonical Task.
+    await tester.tap(find.text('هفتگی'));
+    await _pumpRouteTransition(tester);
     await tester.tap(find.byKey(const ValueKey('calendar-period-next')));
     await _pumpRouteTransition(tester);
     final nextWeekDate = anchor.add(const Duration(days: 7));

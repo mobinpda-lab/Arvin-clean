@@ -590,3 +590,41 @@ The exact candidate `4b737be0c088add3c563b11e6273f467286d142b` has PR and Push B
 ### Frozen candidate for next exact-SHA validation
 
 The calendar test cleanup and COMMAND 20-E evidence reconciliation are included in commit `3037626ee25cb28a1e7c253dba5c1cc5458e9060`. The branch is being advanced with this checkpoint record so the next CI wave runs against a frozen SHA that includes the full current checkpoint. No source or test result from an earlier SHA is transferred to that new candidate.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-14 — candidate 63f4b28
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**PR:** #3495 — OPEN / DRAFT / UNMERGED.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**Candidate SHA tested:** `63f4b285a20c44587b75a60663b5d11b68e4c49c`.
+
+### Exact-SHA test evidence
+
+- Build PR [49252340065](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340065): Analyze **PASS**; Debug APK **PASS**; Release APK build **PASS**; test shards 0, 1, 2, 3 and 5 **PASS**; shard 4 **FAIL**. The encrypted wrong-passphrase restore test is now passing in shard 2. The recurrence test in shard 4 fails because the test advances the period while Calendar is still in its default Month mode, then expects a date only seven days later. The period control is intentionally mode-aware: in Month mode it advances one month, not one week. This is a test navigation/contract mismatch; no production recurrence projection defect is established by this evidence.
+- Device Smoke PR [49252340045](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340045): **PASS**, all eight scenarios (SQL migration, SQL persistence, backup/restore, reminder window, Home, quick capture, People, Calendar).
+- Calendar Provider Acceptance [49252340309](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340309): **PASS**.
+- Follow-up File Persistence [49252340076](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340076): **PASS**.
+- Governance Validation [49252340289](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340289): **PASS**.
+- COMMAND 20-E [49252340161](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252340161): **NO-GO**, because its complete-evidence gate correctly rejects the failed exact-SHA Build. The storage-persistence subjob itself passed; no evidence gate was weakened.
+- Zero-dollar Android environment diagnostic [49252327229](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252327229): **FAIL** at emulator integration-test startup because Gradle could not resolve Flutter plugin loader artifacts from the network. This is a separate environment/dependency-resolution issue, not evidence of an application runtime failure. The standard Build's Debug and Release APK jobs did succeed on this same candidate.
+- All-test-files diagnostic [49252327227](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49252327227): workflow **PASS**. Its aggregate result does not override the explicit Build shard-4 failure.
+
+### Consolidated correction in this checkpoint
+
+The recurrence test will explicitly select **هفتگی** before tapping `calendar-period-next`. This exercises the real user-facing weekly period mode and keeps the expected +7-day recurrence assertion meaningful. No production code, recurrence algorithm, test timeout, or assertion strength is changed.
+
+### Entity / product readiness
+
+- Canonical Task and recurrence projection: **device smoke and broad diagnostics passed; full recurrence widget acceptance remains blocked by the test-mode correction and must be rerun**.
+- Encrypted backup rejection before restore snapshots/writes: **the previously failing widget test now passes on candidate 63f4b28**; broader independent A→B restore, repeat/rollback and data-graph parity remain required.
+- SQL migration and persistence: **device smoke passed**; full sequential migration/data-preservation evidence remains required.
+- Calendar Provider, follow-up persistence, governance: **PASS on candidate 63f4b28**.
+- Home filters: included in the passing test shards and broad diagnostic; exact filter contract test must remain green on the next candidate.
+- Overall product acceptance: **NOT COMPLETE**.
+
+### Promotion decision
+
+**MERGE / RELEASE: BLOCKED.** The only remaining red Build shard is a reproducible test-mode mismatch; the environment smoke has a separate Gradle network-resolution failure. APK jobs passing does not mean a signed, provenance-verified release exists. Preserve the current PR as OPEN / DRAFT / UNMERGED until the next exact-SHA Build, all acceptance gates, signing/provenance and data-safety evidence pass.
