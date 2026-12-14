@@ -470,3 +470,57 @@ All run records below reported `head_sha=ffa45c225a9b5ab69f315d53f2c0cb80c4c7495
 - Main changed: **NO**.
 
 **Next required action:** Poll the exact run IDs above to terminal status, inspect failed-job logs and per-file diagnostic artifacts, then make only evidence-supported code/workflow fixes and rerun all required gates on one frozen SHA. Do not change timeout limits, weaken assertions, or exclude coverage as a workaround.
+
+
+---
+
+## OWNER AUTHORIZATION + LIVE CI CHECKPOINT — 2026-12-14 — branch HEAD d7888ea
+
+### Owner authorization
+
+The Product Owner (Mobin) explicitly authorizes autonomous actions necessary to complete Arvin, including source and test fixes, workflow and build-system corrections, integration, PR management, merge and release. This authorization removes the need to request a separate permission solely for those action categories.
+
+This authorization does **not** waive technical acceptance, security, privacy, data integrity, migration, backup/restore, signing, provenance or release gates. Do not claim completion without evidence. Preserve tests and assertions; do not hide failures by excluding coverage, weakening checks or changing timeouts without a proven technical justification. Use the single canonical development path: PR #3495 / branch `recovery-02/main-based-integration` → `main`.
+
+### Live GitHub identity
+
+- PR #3495: OPEN / DRAFT / UNMERGED; mergeable=true; mergeable_state=unstable.
+- Branch HEAD: `d7888ea0a9377546339158e064e7de2dff897f4f`.
+- Main base SHA: `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).
+- PR currently reports 1,525 commits, 482 changed files, +106,586 / -3,797 lines. This unusually large integration surface requires continued unique-commit, migration, data-safety and acceptance review; it is not itself proof of readiness.
+
+### Exact-SHA workflow evidence
+
+For source SHA `d7888ea0a9377546339158e064e7de2dff897f4f`:
+
+- Build PR run [49240073517](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073517): **IN PROGRESS at checkpoint**. Canonical path guard and async-runner regression passed. Debug APK job **FAILED**; Release APK and trace JSONL were still running; Analyze and six test shards were queued.
+- Device Smoke run [49240073525](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073525): **IN PROGRESS**. Canonical path guard and scenario preparation passed; Home and Quick Capture were running; remaining scenarios were queued.
+- COMMAND 20-E PR run [49240073723](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073723): storage-persistence job **IN PROGRESS**.
+- Calendar Provider run [49240073478](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073478): provider instrumentation **IN PROGRESS**.
+- Follow-up File Persistence run [49240073661](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073661): **SUCCESS**.
+- Governance Validation run [49240073545](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073545): **SUCCESS**.
+- Push diagnostic/Zero Dollar runs [49240064891](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240064891) and [49240064873](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240064873) had not exposed jobs at the last poll.
+
+### Confirmed Build failure classification
+
+The Debug APK job [151484443062](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240073517) failed during Gradle plugin classpath dependency resolution, before Dart/Flutter compilation. The log reports missing Kotlin 2.2.21 artifacts (including `kotlin-stdlib`, `kotlin-gradle-plugin` and `kotlin-gradle-plugins-bom`) from the Gradle Plugin Portal. This is currently classified as **dependency repository resolution failure**, not a proven Dart source-code failure.
+
+Maven Central publishes Kotlin 2.2.21 artifacts (for example the Kotlin Gradle Plugin 2.2.21 and Kotlin stdlib 2.2.21). The current `android/settings.gradle.kts` already declares `google()`, `mavenCentral()` and `gradlePluginPortal()` under `pluginManagement.repositories`. Therefore simply adding another `mavenCentral()` declaration without identifying why Gradle resolved these transitive artifacts only from the Plugin Portal would be a speculative fix. Next inspect the included Flutter Gradle build/plugin resolution and repository provenance; then make a minimal reproducible repository-routing or cache/retry correction and rerun the APK build.
+
+### Current decision
+
+- Build: **FAILED on Debug dependency resolution; remaining Build jobs pending**.
+- Device Smoke / COMMAND 20-E / Calendar Provider: **PENDING**.
+- Follow-up Persistence / Governance: **PASS on exact SHA**.
+- Encrypted wrong-password and Shard 4 historical defects: **not yet cleared by this new SHA**.
+- Product acceptance: **NOT ACCEPTED**.
+- Merge / Release: **NOT READY; technical gates remain mandatory**.
+- Main changed: **NO**.
+
+### Next execution
+
+1. Poll all exact-SHA runs to terminal status and inspect every failed job log/artifact.
+2. Trace the Kotlin artifact repository origin through Gradle's included Flutter build; correct the underlying repository-resolution issue without arbitrary version downgrades or blind duplicate repository declarations.
+3. Diagnose encrypted restore and Shard 4 using the exact test outputs; preserve zero-write and full-coverage assertions.
+4. Continue migration, full relation-graph, encrypted Backup/Restore, device and product UX acceptance.
+5. Freeze one candidate SHA and rerun all required gates on that exact SHA. Only after every required gate, signing/provenance checks and owner/product acceptance evidence are satisfied may PR #3495 be merged and a release published.
