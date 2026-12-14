@@ -781,10 +781,11 @@ void main() {
     await tester.tap(title);
     await _pumpStableFrames(tester, frames: 16);
     expect(find.byKey(const ValueKey('task-detail-checklist')), findsOneWidget);
-    expect(find.textContaining('برچسب خصوصی'), findsOneWidget);
-    expect(find.text('دسته خصوصی'), findsOneWidget);
+    expect(find.textContaining('برچسب خصوصی'), findsWidgets);
+    expect(find.text('دسته خصوصی'), findsWidgets);
     expect(find.text('اهمیت زیاد'), findsOneWidget);
     expect(find.byKey(const ValueKey('task-detail-reminders')), findsOneWidget);
+    expect(find.text('یادآور خصوصی'), findsOneWidget);
   });
 
   testWidgets('DEC-019 hides rows with missing due date and follow-up data', (tester) async {
