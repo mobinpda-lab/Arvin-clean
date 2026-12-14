@@ -352,3 +352,67 @@ This checkpoint records diagnosis and safe operating constraints only. It does n
 5. Update this checkpoint with the new exact SHA and run/artifact IDs after each meaningful stage.
 
 **Acceptance:** NOT ACCEPTED. **Build:** FAILED on prior source SHA; remediation awaiting fresh CI. **Data safety:** PARTIAL. **Merge/Release:** BLOCKED / NO-GO.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-14 — exact HEAD c599dd035a19238f18e201d260d8298cb605a8a3
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration` → `main`.  
+**Observed Main SHA:** `45e4202b03a434459e4c021a04efa7e8396359db`.  
+**Observed PR state:** OPEN / DRAFT / UNMERGED.  
+**Observed canonical HEAD:** `c599dd035a19238f18e201d260d8298cb605a8a3`.  
+No merge, Main write, release, deployment, force-push or branch deletion was performed.
+
+### Exact-SHA workflow evidence
+
+All following workflow runs target the exact HEAD above:
+
+- Build run [49077095578](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095578): **FAILURE**.
+  - Canonical path guard: PASS.
+  - Analyze and independent SQLite A→B test: PASS.
+  - Debug APK and unsigned Release APK: PASS.
+  - Async Runner regression and trace JSONL: PASS.
+  - Test shards 0, 1, 3 and 5: PASS.
+  - Test shard 2: FAILURE — 306 tests passed, then `test/backup_page_encrypted_restore_test.dart` timed out after 10 minutes in the test named `wrong encrypted-backup passphrase is rejected before any restore snapshot or write`.
+  - Test shard 4: FAILURE — the Test step timed out after 30 minutes. Last emitted passing tests included `task_dialog_test.dart`, `work_agenda_page_test.dart` and `work_agenda_pdf_renderer_test.dart`; no assertion failure or final test summary identifies the active stalled test. Trace artifact for shard 4 reports MISSING.
+- Device Smoke run [49077095653](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095653): **SUCCESS** (all eight CI emulator scenarios). This is not physical-device acceptance.
+- Calendar Provider Acceptance run [49077095733](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095733): **SUCCESS**.
+- Follow-up File Persistence run [49077095632](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095632): **SUCCESS**.
+- Governance Validation run [49077095599](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095599): **SUCCESS**.
+- COMMAND 20-E run [49077095656](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49077095656): **FAILURE / NO-GO**.
+  - ProjectStore file persistence passed.
+  - The real SharedPreferences fresh-process stage failed while Gradle attempted to fetch Kotlin Gradle plugin artifacts; Maven Central returned HTTP 429 Too Many Requests.
+  - Calendar process restart was consequently recorded as FAILURE; cleanup was NOT TESTED. This run does not establish a Calendar product defect because the Android build did not complete successfully.
+
+### Root-cause classification — do not overstate
+
+1. **Encrypted wrong-password test — OPEN / ROOT CAUSE NOT PROVEN.** The current test encrypts a fixture, opens the real BackupPage flow, submits a wrong passphrase and waits for `onRestoreComplete`. Production `_restore` calls that callback in its `finally` block, including on decode failure. The CI log establishes a timeout but does not show which asynchronous stage failed to settle. The Argon2id derivation, WidgetTester `runAsync` boundary, dialog completion and callback delivery must be instrumented/reproduced before changing production crypto or test expectations. The required invariant remains: wrong password must cause zero snapshot reads and zero writes.
+2. **Shard 4 — OPEN / ROOT CAUSE NOT PROVEN.** The separate diagnostic Snooze test step succeeded, but the general Shard 4 Test step later timed out. The last visible passing test is not proof of the stalled test. Preserve the existing test coverage and timeout while isolating the exact test and asynchronous teardown/lock lifecycle.
+3. **COMMAND 20-E Gradle 429 — ENVIRONMENT FAILURE CONFIRMED.** Maven returned HTTP 429 while resolving Kotlin Gradle plugin BOM dependencies. ProjectStore persistence itself passed. Retry with bounded backoff or a fresh CI attempt may distinguish transient repository throttling from a persistent build problem; do not mark Calendar restart PASS until the full two-process test and cleanup finish.
+4. **Exact-SHA gate — CORRECTLY FAIL-CLOSED.** COMMAND 20-E did not accept the failed Build and incomplete storage evidence. Do not weaken the `.overall == PASS` gate or infer success from the other green workflows.
+
+### Retry attempt
+
+A targeted GitHub Actions rerun request for failed jobs was attempted, but GitHub returned HTTP 403 stating that the containing workflow run was already running. No retry completion is claimed. Re-read the run/attempt state before requesting another retry.
+
+### Next execution order
+
+1. Reproduce the encrypted wrong-password timeout in isolation; add stage-level, secret-free diagnostics around dialog return, envelope decode/KDF completion, catch/finally and callback delivery. Keep assertions that prove zero snapshot reads and zero writes.
+2. Make the isolated Task Reminder Window widget test run even when the general Shard 4 Test step fails, then identify the exact stalled general-suite test from deterministic shard membership and teardown traces. Do not raise limits or exclude tests to hide the hang.
+3. Retry COMMAND 20-E only after Build evidence is available; if Maven 429 recurs, implement bounded dependency-fetch retry/cache behavior in the workflow without treating infrastructure retry as product acceptance.
+4. Freeze the resulting new HEAD, run every required gate against that one SHA, and update this register with exact run IDs and outcomes.
+5. Keep PR #3495 OPEN / DRAFT / UNMERGED and Release BLOCKED / NO-GO until the unified Acceptance Matrix and data-safety gates pass.
+
+### Checkpoint result
+
+- Live branch/PR identity: **VERIFIED**.
+- Exact-SHA Build: **FAILURE** (shards 2 and 4).
+- Device Smoke: **PASS ON EXACT SHA — CI emulator only**.
+- Calendar Provider / Follow-up Persistence / Governance: **PASS ON EXACT SHA**.
+- COMMAND 20-E: **NO-GO** (Gradle 429; Calendar restart and cleanup incomplete).
+- Encrypted wrong-password root cause: **NOT PROVEN**.
+- Shard-4 root cause: **NOT PROVEN**.
+- Product acceptance: **NOT ACCEPTED**.
+- Main changed / PR merged / release published: **NO**.
+- Release: **BLOCKED / NO-GO**.
