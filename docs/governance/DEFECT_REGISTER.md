@@ -524,3 +524,51 @@ Maven Central publishes Kotlin 2.2.21 artifacts (for example the Kotlin Gradle P
 3. Diagnose encrypted restore and Shard 4 using the exact test outputs; preserve zero-write and full-coverage assertions.
 4. Continue migration, full relation-graph, encrypted Backup/Restore, device and product UX acceptance.
 5. Freeze one candidate SHA and rerun all required gates on that exact SHA. Only after every required gate, signing/provenance checks and owner/product acceptance evidence are satisfied may PR #3495 be merged and a release published.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-14 — exact candidate ba175b5
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration` → `main`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR #3495:** OPEN / DRAFT / UNMERGED.  
+**Owner authorization:** Mobin has authorized autonomous fixes, integration, PR management, merge and release. This does not waive evidence-based acceptance or safety gates.
+
+### Forensic results from exact predecessor SHA `9835fc0e847b9504e31721032f5373b6b38068cf`
+
+- Build PR [49240843363](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843363): Debug and unsigned Release APK **PASS**; Analyze **PASS**; shards 0, 1, 3 and 5 **PASS**; shard 2 **FAIL** on encrypted wrong-passphrase WidgetTest; shard 4 was **CANCELLED** after the matrix failure (not a shard-4 timeout on this run).
+- Build Push [49240835413](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240835413): same outcomes; shard 2 failed and shard 4 was cancelled.
+- Isolated all-test-files diagnostic [49240835363](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240835363), artifact [16731191360](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240835363/artifacts/16731191360): all 289 discovered test files were processed; 286 passed, 2 failed, 1 timed out, 0 infrastructure errors. Full Task Reminder Window file passed individually (4 seconds). Thus the separate Shard 4 cancellation in the Build run must not be misreported as a fresh shard-4 timeout.
+- The diagnostic artifact's actual failing tests:
+  - `test/canonical_calendar_launcher_test.dart`: recurrence test failed to find the next-week card after using a synthesized fling; no evidence established a production recurrence data defect.
+  - `test/home/home_filter_contract_test.dart`: the multi-center/multi-tag test expected an Apply button in the Tag filter sheet; the production Tag sheet had no Apply button and applied each checkbox immediately, unlike Center/Project/Category. This was a real UX contract inconsistency.
+  - `test/backup_page_encrypted_restore_test.dart`: isolated 60-second timeout before any encrypted decode trace for that test; its fixture creation awaited Argon2id encryption directly inside WidgetTest FakeAsync.
+- The trace artifact [16729483721](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240835413/artifacts/16729483721) contains no decrypt START attributable to the stalled test; the observed decrypt event belongs to another test earlier in the shard. The failing test performs `writer.prepareBackupBytes(...)` before mounting the page, while still in the WidgetTest fake-async zone. This supports a test-fixture async-zone deadlock, not a production wrong-password acceptance failure. The security invariant (wrong password → zero snapshot reads and zero writes) remains mandatory.
+
+### Remediation committed to the canonical branch
+
+Commit `ba175b528812bfa268bd9ee01e0a19651291bdf2` changes three files:
+
+1. `test/backup_page_encrypted_restore_test.dart`: create the Argon2id encrypted fixture using `tester.runAsync`, outside FakeAsync. This is a targeted test-harness correction; it is not yet accepted until the wrong-password flow itself completes and proves zero reads/writes.
+2. `lib/main.dart`: Tag filter now stages checkbox selection locally and exposes the same explicit «اعمال فیلتر» confirmation pattern as the other Home filter sheets. The filter is applied once on confirmation; clearing all selected tags no longer mutates the active filter prematurely.
+3. `test/canonical_calendar_launcher_test.dart`: recurrence-across-weeks test advances through the canonical next-period control. The test now isolates recurrence projection from gesture velocity synthesis; swipe interaction remains a separate UI behavior.
+
+### Exact-SHA evidence before remediation
+
+On predecessor SHA `9835fc0e847b9504e31721032f5373b6b38068cf`:
+- Device Smoke [49240843503](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843503): all 8 emulator scenarios **PASS**.
+- Calendar Provider [49240843430](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843430): **PASS**.
+- Follow-up Persistence [49240843469](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843469): **PASS**.
+- Governance [49240843374](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843374): **PASS**.
+- COMMAND 20-E [49240843438](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240843438): storage-persistence **PASS**; complete-evidence remained **IN PROGRESS** at last poll. No overall PASS may be inferred.
+- Zero Dollar Environment Smoke [49240835581](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49240835581): still **IN PROGRESS** at last poll.
+
+### Current candidate and validation status
+
+- Candidate commit: `ba175b528812bfa268bd9ee01e0a19651291bdf2`.
+- Branch and PR head were verified at this SHA. Main unchanged.
+- The commit was created through Git tree/commit/ref operations; this update path did not immediately surface new workflow runs in the first poll. A documentation checkpoint update follows to create a fresh PR/push event and trigger validation on the new exact SHA.
+- All fixes above are **PENDING exact-SHA CI**. No PASS is transferred from `9835fc0`.
+- Product acceptance: **NOT ACCEPTED**.
+- Merge / Release: **NOT READY**. Keep the release blocked until Build, COMMAND 20-E, device, backup/data integrity, migration, signing/provenance and product acceptance gates are all satisfied.
