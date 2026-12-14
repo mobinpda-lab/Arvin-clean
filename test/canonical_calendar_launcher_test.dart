@@ -565,6 +565,9 @@ void main() {
   testWidgets('repeat occurrence actions resolve back to the canonical Task', (
     tester,
   ) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    await _mockCalendarProvider();
     final now = IranClock.now();
     // Use a stable same-day time so this test remains valid across midnight.
     final anchor = DateTime(now.year, now.month, now.day, 12);
@@ -617,13 +620,14 @@ void main() {
     // CalendarPage starts in Week mode. Verify recurrence projection while
     // the Calendar route is the active page, before opening any action sheet.
     expect(find.byKey(const ValueKey('calendar-week-view')), findsOneWidget);
-    final nextPeriodButton = tester.widget<IconButton>(
-      find.byKey(const ValueKey('calendar-period-next')),
-    );
-    expect(nextPeriodButton.onPressed, isNotNull);
-    final nextPeriodControl = find.byKey(const ValueKey('calendar-period-next'));
-    await tester.ensureVisible(nextPeriodControl);
-    await tester.pump(const Duration(milliseconds: 200));
+    // The period control is already in the visible calendar header. Use its
+    // hit-testable instance; ensureVisible on this non-scrollable app-bar control
+    // can target an offstage route retained by the widget test harness.
+    final nextPeriodControl = find
+        .byKey(const ValueKey('calendar-period-next'))
+        .hitTestable();
+    expect(nextPeriodControl, findsOneWidget);
+    expect(tester.widget<IconButton>(nextPeriodControl).onPressed, isNotNull);
     await tester.tap(nextPeriodControl);
     await _pumpRouteTransition(tester);
     final nextWeekDate = anchor.add(const Duration(days: 7));
@@ -695,6 +699,8 @@ void main() {
     await tester.tap(find.text('انتقال به سطل زباله'));
     await _pumpRouteTransition(tester);
     expect(identical(deleted, task), isTrue);
+    // Drain the launcher's optional inbound-calendar reconciliation before teardown.
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
 

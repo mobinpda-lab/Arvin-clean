@@ -72,7 +72,6 @@ import 'widgets/arvin_home_primary_add_button.dart';
 import 'widgets/canonical_calendar_launcher.dart';
 import 'widgets/home_my_tasks_sheet.dart';
 import 'widgets/task_bulk_selection_bar.dart';
-import 'widgets/taxonomy_icon_row.dart';
 
 const String _noCenterFilter = '__no_center__';
 
@@ -3142,50 +3141,30 @@ class _HomePageState extends State<HomePage> {
   String? _latestFollowUpPreview(Task task) {
     final followUp = task.lastFollowUp;
     if (followUp == null) return null;
+    final title = (followUp.title ?? '').trim();
     final note = followUp.note.trim();
     final result = (followUp.result ?? '').trim();
-    if (result.isNotEmpty) return result;
-    if (note.isNotEmpty) return note;
-    return 'پیگیری ثبت‌شده';
+    final text = note.isNotEmpty ? note : result;
+    if (title.isEmpty && text.isEmpty) return null;
+    if (title.isEmpty) return text;
+    if (text.isEmpty) return title;
+    return '$title: $text';
   }
 
-  Widget _homeChecklistProgress(Task task) {
-    final total = task.checklist.length;
-    final completed = task.checklist
-        .where((item) => item.trimLeft().startsWith('[x]'))
-        .length;
-    final progress = total == 0 ? 0.0 : completed / total;
-    return Column(
-      key: ValueKey('task-card-checklist-progress-${task.id}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.checklist_rounded, size: 15, color: ArvinColors.primary),
-            const SizedBox(width: 4),
-            Text(
-              'چک‌لیست: ${persianDateFormatter.toPersianDigits('$completed از $total')}',
-              style: const TextStyle(color: ArvinColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: ArvinColors.primarySoft),
-        ),
-      ],
-    );
-  }
   Widget _taskCard(Task task) {
+    final lastFollowUp = task.lastFollowUp;
     final lastFollowUpDate = _homeLastFollowUpDate(task);
-    final projectedReminders = const HomeListProjection().projectReminders(
-      task.taskReminders,
-      followUpDate: lastFollowUpDate,
-    );
+    final nextActionDate = lastFollowUp?.nextFollowUp;
+    final dueDate = task.dueDate;
+    final showDueDate = const HomeListProjection().shouldProjectDueDate(task);
     final late = _overdue(task);
     final colors = Theme.of(context).colorScheme;
     final preview = _latestFollowUpPreview(task);
+    final dueText = dueDate == null
+        ? ''
+        : task.allDay
+            ? '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)}'
+            : '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)} • ${_time(dueDate)}';
     return Dismissible(
       key: ValueKey(task.id),
       direction: selectionMode
@@ -3199,6 +3178,8 @@ class _HomePageState extends State<HomePage> {
           ? _swipeBackground(TaskSwipeAction.trash)
           : _swipeBackground(widget.settings.swipeRightAction),
       child: Material(
+        // DEC-019: do not infer Eisenhower quadrants from linear TaskPriority.
+        // The approved quadrant-to-color mapping is still awaiting owner definition.
         color: ArvinColors.surface,
         elevation: 0,
         shadowColor: Colors.transparent,
@@ -3228,7 +3209,6 @@ class _HomePageState extends State<HomePage> {
                 })
               : () => _openTaskDetail(task),
           child: Padding(
-            // Compact vertical rhythm: save 4 px per card without shrinking text.
             padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3262,13 +3242,13 @@ class _HomePageState extends State<HomePage> {
                           task.completed
                               ? Icons.check_circle_rounded
                               : late
-                              ? Icons.warning_amber_rounded
-                              : Icons.radio_button_unchecked_rounded,
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.radio_button_unchecked_rounded,
                           color: task.completed
                               ? ArvinColors.taskStatusGreen
                               : late
-                              ? ArvinColors.taskStatusAmber
-                              : colors.primary,
+                                  ? ArvinColors.taskStatusAmber
+                                  : colors.primary,
                         ),
                       ),
                 const SizedBox(width: 4),
@@ -3278,6 +3258,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text(
                         task.title,
+                        key: ValueKey('task-card-title-${task.id}'),
                         style: TextStyle(
                           color: ArvinColors.textPrimary,
                           fontWeight: FontWeight.w700,
@@ -3287,10 +3268,66 @@ class _HomePageState extends State<HomePage> {
                               : null,
                         ),
                       ),
+                      if (showDueDate && dueDate != null) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 15,
+                              color: late
+                                  ? ArvinColors.error
+                                  : ArvinColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                dueText,
+                                key: ValueKey('task-card-due-${task.id}'),
+                                style: TextStyle(
+                                  color: late
+                                      ? ArvinColors.error
+                                      : ArvinColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: late
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (_dismissedOverdueWarnings[task.id] != dueDate)
+                              IconButton(
+                                key: ValueKey('task-card-clear-due-${task.id}'),
+                                tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                onPressed: () async {
+                                  final currentDueDate = task.dueDate;
+                                  if (currentDueDate == null) return;
+                                  if (late) {
+                                    setState(() => _dismissedOverdueWarnings[task.id] = currentDueDate);
+                                    return;
+                                  }
+                                  setState(() => task.dueDate = null);
+                                  await _save();
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 17),
+                                color: late
+                                    ? ArvinColors.error
+                                    : ArvinColors.textSecondary,
+                              ),
+                          ],
+                        ),
+                      ],
                       if (preview != null) ...[
                         const SizedBox(height: 3),
                         Text(
                           preview,
+                          key: ValueKey('task-card-last-follow-up-${task.id}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -3299,135 +3336,31 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ],
-                      if (task.checklistEnabled && task.checklist.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        _homeChecklistProgress(task),
-                      ],
-                      if (_projectTitleForTask(task) != null || task.category?.trim().isNotEmpty == true || task.tags.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        TaxonomyIconRow(
-                          project: _projectTitleForTask(task),
-                          category: task.category,
-                          tags: task.tags,
-                          maxTags: 2,
-                        ),
-                      ],
-                      if (task.priority != TaskPriority.none) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.flag_rounded, size: 13, color: ArvinColors.reminder),
-                            const SizedBox(width: 4),
-                            Text(
-                              switch (task.priority) {
-                                TaskPriority.high => 'اهمیت زیاد',
-                                TaskPriority.medium => 'اهمیت متوسط',
-                                TaskPriority.low => 'اهمیت کم',
-                                TaskPriority.none => '',
-                              },
-                              style: const TextStyle(color: ArvinColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (const HomeListProjection().shouldProjectDueDate(task)) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.calendar_today_outlined,
-                              size: 15,
-                              color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                late
-                                    ? 'موعد گذشته: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}'
-                                    : 'موعد: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}',
-                                style: TextStyle(
-                                  color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: late ? FontWeight.w700 : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (_dismissedOverdueWarnings[task.id] != task.dueDate)
-                              IconButton(
-                                key: ValueKey('task-card-clear-due-${task.id}'),
-                                tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                onPressed: () async {
-                                  final dueDate = task.dueDate;
-                                  if (dueDate == null) return;
-                                  if (late) {
-                                    setState(() => _dismissedOverdueWarnings[task.id] = dueDate);
-                                    return;
-                                  }
-                                  setState(() => task.dueDate = null);
-                                  await _save();
-                                },
-                                icon: const Icon(Icons.close_rounded, size: 17),
-                                color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                              ),
-                          ],
-                        ),
-                      ],
                       if (lastFollowUpDate != null) ...[
-                        const SizedBox(height: 7),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.event_outlined,
-                              size: 15,
-                              color: late
-                                  ? ArvinColors.taskStatusAmber
-                                  : ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                'آخرین پیگیری: ${_date(lastFollowUpDate)} • ${_time(lastFollowUpDate)}',
-                                style: TextStyle(
-                                  color: late
-                                      ? ArvinColors.taskStatusAmber
-                                      : ArvinColors.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: late
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 3),
+                        Text(
+                          'آخرین اقدام / پیگیری: ${_date(lastFollowUpDate)} • ${_time(lastFollowUpDate)}',
+                          key: ValueKey('task-card-last-follow-up-date-${task.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ArvinColors.textSecondary,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
-                      for (final reminder in projectedReminders) ...[
+                      if (nextActionDate != null) ...[
                         const SizedBox(height: 3),
-                        Row(
-                          key: ValueKey('task-card-reminder-${task.id}-${reminder.id}'),
-                          children: [
-                            const Icon(
-                              Icons.notifications_active_outlined,
-                              size: 14,
-                              color: ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                "${reminder.title.trim().isEmpty ? 'یادآور' : reminder.title.trim()}: ${_date(reminder.date)} • ${_time(reminder.date)}",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: ArvinColors.textSecondary,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          'اقدام بعدی: ${_date(nextActionDate)} • ${_time(nextActionDate)}',
+                          key: ValueKey('task-card-next-action-${task.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ArvinColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                       if (task.trashed || task.archived)

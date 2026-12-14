@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:arvin/services/arvin_async_trace.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arvin/main.dart';
+import 'package:arvin/models/task.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
@@ -685,6 +687,146 @@ void main() {
     // the primary readable content.
     expect(find.text(title), findsOneWidget);
     expect(find.text(description), findsNothing);
+  });
+
+  testWidgets('DEC-019 Home card shows ordered essential rows and preserves detail data', (tester) async {
+    _installStorageRunner(tester);
+    final dueAt = DateTime(2026, 12, 20, 14, 30);
+    final followUpAt = DateTime(2026, 12, 12, 10, 15);
+    final nextFollowUpAt = DateTime(2026, 12, 18, 9, 30);
+    final task = Task(
+      id: 'dec019-full',
+      title: 'کار مرجع DEC-019',
+      dueDate: dueAt,
+      priority: TaskPriority.high,
+      category: 'دسته خصوصی',
+      centerId: 'meeting-private',
+      projectId: 'project-private',
+      tags: const ['برچسب خصوصی'],
+      checklist: const ['[ ] مورد خصوصی'],
+      checklistEnabled: true,
+      taskReminders: [
+        TaskReminder(
+          id: 'reminder-private',
+          title: 'یادآور خصوصی',
+          date: DateTime(2026, 12, 20, 15),
+          sequence: 1,
+        ),
+      ],
+      followUps: [
+        FollowUp(
+          id: 'follow-up-private',
+          dateTime: followUpAt,
+          title: 'تماس با مشتری',
+          note: 'شرح تماس',
+          result: 'نتیجه تماس',
+          nextFollowUp: nextFollowUpAt,
+        ),
+      ],
+    );
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': jsonEncode([task.toJson()]),
+    });
+
+    await _pumpArvinApp(tester);
+
+    final card = find.byKey(ValueKey(task.id));
+    final title = find.byKey(ValueKey('task-card-title-${task.id}'));
+    final due = find.byKey(ValueKey('task-card-due-${task.id}'));
+    final latest = find.byKey(ValueKey('task-card-last-follow-up-${task.id}'));
+    final latestDate = find.byKey(ValueKey('task-card-last-follow-up-date-${task.id}'));
+    final nextAction = find.byKey(ValueKey('task-card-next-action-${task.id}'));
+    expect(card, findsOneWidget);
+    expect(title, findsOneWidget);
+    expect(due, findsOneWidget);
+    expect(latest, findsOneWidget);
+    expect(latestDate, findsOneWidget);
+    expect(nextAction, findsOneWidget);
+    expect(tester.widget<Text>(latest).maxLines, 1);
+    expect(tester.widget<Text>(nextAction).maxLines, 1);
+
+    final titleY = tester.getTopLeft(title).dy;
+    final dueY = tester.getTopLeft(due).dy;
+    final latestY = tester.getTopLeft(latest).dy;
+    final latestDateY = tester.getTopLeft(latestDate).dy;
+    final nextActionY = tester.getTopLeft(nextAction).dy;
+    expect(titleY, lessThan(dueY));
+    expect(dueY, lessThan(latestY));
+    expect(latestY, lessThan(latestDateY));
+    expect(latestDateY, lessThan(nextActionY));
+    expect(find.text('تماس با مشتری: شرح تماس'), findsOneWidget);
+    expect(find.textContaining('آخرین اقدام / پیگیری:'), findsOneWidget);
+    expect(find.textContaining('اقدام بعدی:'), findsOneWidget);
+
+    // These fields are hidden from Home only; the canonical Task remains intact.
+    expect(find.descendant(of: card, matching: find.text('دسته خصوصی')), findsNothing);
+    expect(find.descendant(of: card, matching: find.text('برچسب خصوصی')), findsNothing);
+    expect(find.descendant(of: card, matching: find.text('یادآور خصوصی')), findsNothing);
+    expect(find.descendant(of: card, matching: find.textContaining('چک‌لیست')), findsNothing);
+    expect(find.descendant(of: card, matching: find.textContaining('اهمیت')), findsNothing);
+
+    final stored = await _pumpFuture(tester, () => TaskStore().load());
+    final saved = stored.singleWhere((item) => item.id == task.id);
+    expect(saved.projectId, 'project-private');
+    expect(saved.centerId, 'meeting-private');
+    expect(saved.category, 'دسته خصوصی');
+    expect(saved.tags, contains('برچسب خصوصی'));
+    expect(saved.checklist, contains('[ ] مورد خصوصی'));
+    expect(saved.taskReminders.single.title, 'یادآور خصوصی');
+    expect(saved.priority, TaskPriority.high);
+    expect(saved.followUps.single.title, 'تماس با مشتری');
+    expect(saved.followUps.single.note, 'شرح تماس');
+    expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
+
+    await tester.tap(title);
+    await _pumpStableFrames(tester, frames: 16);
+    expect(find.byKey(const ValueKey('task-detail-checklist')), findsOneWidget);
+    expect(find.text('برچسب خصوصی'), findsOneWidget);
+    expect(find.text('دسته خصوصی'), findsOneWidget);
+  });
+
+  testWidgets('DEC-019 hides rows with missing due date and follow-up data', (tester) async {
+    _installStorageRunner(tester);
+    final task = Task(id: 'dec019-empty', title: 'کار بدون موعد و پیگیری');
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': jsonEncode([task.toJson()]),
+    });
+
+    await _pumpArvinApp(tester);
+
+    final card = find.byKey(ValueKey(task.id));
+    expect(card, findsOneWidget);
+    expect(find.byKey(ValueKey('task-card-due-${task.id}')), findsNothing);
+    expect(find.byKey(ValueKey('task-card-last-follow-up-${task.id}')), findsNothing);
+    expect(find.byKey(ValueKey('task-card-last-follow-up-date-${task.id}')), findsNothing);
+    expect(find.byKey(ValueKey('task-card-next-action-${task.id}')), findsNothing);
+  });
+
+  testWidgets('DEC-019 shows follow-up and next action when task has no due date', (tester) async {
+    _installStorageRunner(tester);
+    final task = Task(
+      id: 'dec019-follow-up-only',
+      title: 'کار بدون موعد با پیگیری',
+      followUps: [
+        FollowUp(
+          id: 'follow-up-only',
+          dateTime: DateTime(2026, 12, 12, 8, 45),
+          title: 'تماس پیگیری',
+          note: 'منتظر پاسخ',
+          nextFollowUp: DateTime(2026, 12, 18, 11, 30),
+        ),
+      ],
+    );
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': jsonEncode([task.toJson()]),
+    });
+
+    await _pumpArvinApp(tester);
+
+    expect(find.byKey(ValueKey('task-card-due-${task.id}')), findsNothing);
+    expect(find.byKey(ValueKey('task-card-last-follow-up-${task.id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('task-card-last-follow-up-date-${task.id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('task-card-next-action-${task.id}')), findsOneWidget);
   });
 
 }
