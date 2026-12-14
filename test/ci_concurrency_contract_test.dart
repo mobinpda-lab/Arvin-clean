@@ -38,8 +38,10 @@ void main() {
       device,
       contains("pr.head.ref !== 'recovery-02/main-based-integration'"),
     );
-    expect(build, contains('cancel-in-progress: true'));
-    expect(device, contains('cancel-in-progress: true'));
+    expect(build, contains('cancel-in-progress: false'));
+    expect(device, contains('cancel-in-progress: false'));
+    expect(build, contains('github.event.pull_request.head.sha || github.sha'));
+    expect(device, contains('github.event.pull_request.head.sha || github.sha'));
     expect(device, contains('max-parallel: 2'));
     expect(
       build,
