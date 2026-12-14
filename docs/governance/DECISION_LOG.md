@@ -85,3 +85,16 @@ The existing canonical Follow-up fields support a presentation-only binding: Fol
 The current Task model exposes TaskPriority.none/low/medium/high, which is a linear priority scale, not two independent Eisenhower dimensions. No approved mapping from these values to the four Eisenhower quadrants and card colors exists in the inspected repository. Do not infer it, alter TaskPriority semantics, or add urgency/importance storage without an explicit owner decision. Until then, the background-color portion of DEC-019 remains unimplemented.
 
 The current Task/FollowUp model has no separate free-text next-action description field. The present card value is the scheduled next-action date/time from FollowUp.nextFollowUp; a separate text field would require a new product decision.
+
+
+### DEC-019 — تکمیل فشردگی و رنگ‌بندی پیشنهادی کارت — 2026-12-15
+
+**Authority:** تأیید صریح مالک محصول در ادامه گفتگوی 2026-12-15.  
+**Status:** APPROVED — قواعد ظاهری کارت؛ پیاده‌سازی و پذیرش جداگانه‌اند.
+
+- کارت‌ها جمع‌وجورتر شوند و فاصله‌های عمودی غیرضروری کاهش یابد.
+- خط جداکننده و فاصله اضافی میان موعد کار و آخرین پیگیری حذف شود.
+- ساختار پنج‌ردیفی و ترتیب مصوب DEC-019 تغییر نکند.
+- روش رنگ‌بندی معنایی با پس‌زمینه ملایم و متن تیره تأیید شد: مهم/فوری `#FCE8E6`، مهم/غیرفوری `#E8EAFB`، غیرمهم/فوری `#FFF1D6`، غیرمهم/غیرفوری `#ECEEF3`.
+- تأیید ظاهر و پالت به معنی تأیید نگاشت داده‌ای TaskPriority خطی به چهار ربع نیست. منطق اهمیت و فوریت و ذخیره‌سازی لازم همچنان نیازمند تصمیم مستقل مالک محصول است؛ تا آن زمان رنگ در کد حدس زده نشود.
+- تمام قواعد قبلی UI/UX آروین معتبر می‌مانند؛ هیچ تصمیم قبلی بدون تأیید صریح جایگزین نمی‌شود.

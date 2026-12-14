@@ -835,3 +835,48 @@ The next-action row currently presents the scheduled next-action date/time from 
 5. Keep PR #3495 Draft and release blocked until every acceptance gate passes.
 
 **Checkpoint rule:** This entry is included in the current candidate commit. Verify the actual GitHub branch HEAD and exact-SHA workflow results before promotion.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-15 — DEC-019 UI refinement and detail-data regression
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`.  
+**Parent source SHA inspected:** `266236d4ee128dd2b9202bfa6d6266966dc96e24`.  
+**Main:** unchanged at the previously observed `45e4202b03a434459e4c021a04efa7e8396359db`.  
+**PR #3495:** OPEN / DRAFT / UNMERGED.
+
+### Product decisions carried forward
+- DEC-019 remains the canonical Home card information hierarchy.
+- Owner approved a more compact card, removal of the divider and excess gap between due-date and latest-follow-up rows, and the soft semantic four-color palette.
+- All previously approved Arvin UI/UX rules remain in force. New card refinements do not supersede typography, RTL, spacing, interaction, accessibility or other approved design rules.
+- Palette approval does not authorize inferring Eisenhower quadrant from the current linear TaskPriority enum. The data mapping / importance-urgency decision remains unresolved; do not implement quadrant colors by guessing.
+
+### Exact-SHA CI evidence on parent 266236d
+- Device Smoke runs `49410176872` and `49410165798`: SUCCESS.
+- Follow-up File Persistence `49410176803`: SUCCESS.
+- Governance Validation `49410176825`: SUCCESS.
+- All-test-files diagnostic `49410165774`: SUCCESS.
+- Build run `49410165791`: FAILURE. Analyze and APK jobs passed; test shard 5 failed because the DEC-019 regression expected `task-detail-reminders` in Task Details but found no widget. Trace JSONL evidence job also failed. Test shard 4 was still IN_PROGRESS in the other Build attempt at the last inspection.
+- Build run `49410176832`: IN_PROGRESS at last inspection; Analyze passed, test shard 5 reproduced the reminder-section regression, trace JSONL job failed; another test shard remained in progress.
+- Calendar Provider `49410176799`: FAILURE during external Maven Central dependency resolution (HTTP 429); not evidence of a product calendar defect.
+- COMMAND 20-E runs `49410176957` and `49410165829`: CANCELLED by the workflow/provider state; no manual cancellation by this agent and no overall PASS claim.
+- Zero Dollar Environment Smoke `49410166058`: CANCELLED; not a product failure or pass.
+
+### Root-cause investigation and current candidate change
+The failing assertion is in `test/widgets/home_page_test.dart`, DEC-019 detail-data preservation scenario. It proves TaskStore can reload the canonical TaskReminder record, while the Task Details widget is conditionally absent when opened from the Home card. The inspected route passed the in-memory Home Task object directly to TaskDetailPage.
+
+A candidate fix re-reads the canonical Task from TaskStore immediately before opening Task Details, so the detail screen receives the latest complete Task record rather than relying on a Home-card projection object. This is a source-level hypothesis-backed fix, not yet validated. The existing regression assertion is intentionally retained; no test was weakened and no reminder data was removed.
+
+The same candidate reduces Home card vertical padding, removes the excess gap between due date and latest follow-up, and tightens subsequent row spacing. It does not add a divider. No model/schema/store was added.
+
+### Required next steps
+1. Verify the candidate patch on the new exact branch SHA; inspect the regression test result and full Task Details reminder display.
+2. Inspect every failing test shard and the trace JSONL extraction failure independently; do not bypass malformed records or weaken assertions.
+3. Let protected in-progress workflows finish; do not cancel any run manually.
+4. Retry Calendar Provider only after checking dependency availability; do not modify product code for an external 429.
+5. Run exact-SHA Analyze, all test shards, APK builds, trace validation, Device Smoke, Follow-up Persistence, Governance and complete COMMAND 20-E; do not infer an overall pass from selected green jobs.
+6. Perform physical-device visual acceptance for compact cards and all six DEC-019 scenarios, including responsive sizes.
+7. Keep PR #3495 Draft and release NO-GO until all technical and product acceptance gates pass.
+
+**Checkpoint status:** implementation candidate pending exact-SHA validation. No merge, release, signing or distribution performed.

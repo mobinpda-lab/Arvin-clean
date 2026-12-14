@@ -121,3 +121,15 @@ This section supersedes the older run IDs and the older branch-head value above.
 - Protected active CI runs may delay the next source commit; they do not cancel or erase this requirement.
 
 The latest permanent requirement registration is recorded on the canonical branch recovery-02/main-based-integration in commits 627704241654e2d97ae7ce5b79a2d2a472561874 and ed81d8436efc4c40a00b84b68da30bea5e5b9e9d. This is a documentation/continuity safeguard, not proof that all UI integrations are finished.
+
+
+## Live continuation checkpoint — 2026-12-15 — DEC-019 card refinement / detail reminder regression
+
+- Canonical branch: `recovery-02/main-based-integration`; parent source SHA inspected: `266236d4ee128dd2b9202bfa6d6266966dc96e24`; PR #3495 remains OPEN / DRAFT / UNMERGED; Main unchanged.
+- Product decisions: compact Home cards; remove divider and excess gap between due-date and latest-follow-up rows; retain DEC-019 five-row order; approved soft palette `#FCE8E6` / `#E8EAFB` / `#FFF1D6` / `#ECEEF3`; all previous approved Arvin UI/UX rules remain active and cannot be superseded without owner approval.
+- Eisenhower logic remains unresolved: palette approval does not map linear TaskPriority to independent importance/urgency. Do not infer or alter TaskPriority semantics or storage without explicit product decision.
+- Parent-SHA evidence: Device Smoke PASS (49410176872, 49410165798); Follow-up File Persistence PASS (49410176803); Governance PASS (49410176825); all-test-files diagnostic PASS (49410165774). Build 49410165791 FAILURE (DEC-019 Task Details reminder section missing; trace JSONL job failed); Build 49410176832 IN_PROGRESS at last inspection with same reminder regression in test shard 5 and trace JSONL job failed; another shard remained in progress. Calendar Provider 49410176799 failed on Maven Central HTTP 429. COMMAND 20-E 49410176957 / 49410165829 and Zero Dollar Smoke 49410166058 were CANCELLED by workflow/provider state, not manually by this agent; no overall PASS.
+- Root cause under investigation: Home-to-Details route passed the in-memory Home Task directly. TaskStore reload test proves canonical TaskReminder is persisted, but Task Details reminder widget was absent. Candidate patch reloads canonical Task immediately before navigation; regression assertion remains unchanged. Treat as unverified until exact-SHA tests pass.
+- Candidate UI refinement removes the due-date-to-latest-follow-up gap and reduces card vertical padding/other row gaps; no divider introduced.
+- Next: inspect new SHA and CI; validate the detail reminder regression, all test shards, trace parser, Calendar retry, Device Smoke and complete COMMAND 20-E. Preserve all in-progress workflows; do not manually cancel. Do not merge/release until every acceptance gate and physical-device visual check passes.
+- Release remains NO-GO. No merge, signing, distribution or production-data operation.

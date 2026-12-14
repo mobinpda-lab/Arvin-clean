@@ -1805,10 +1805,23 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _openTaskDetail(Task task) async {
     if (!mounted) return;
+    // Re-read the canonical Task before opening Details. Home cards are a
+    // projection surface; the detail page must receive the latest complete
+    // record, including reminder/checklist/tag relations that are not shown
+    // on the card.
+    final latestTasks = await taskStore.load();
+    var detailTask = task;
+    for (final candidate in latestTasks) {
+      if (candidate.id == task.id) {
+        detailTask = candidate;
+        break;
+      }
+    }
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => TaskDetailPage(
-          task: task,
+          task: detailTask,
           projectTitle: _projectTitleForTask(task),
           centerTitleForId: (centerId) {
             if (centerId == null) return null;
@@ -3209,7 +3222,7 @@ class _HomePageState extends State<HomePage> {
                 })
               : () => _openTaskDetail(task),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
+            padding: const EdgeInsets.fromLTRB(5, 1, 5, 1),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -3324,7 +3337,6 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                       if (preview != null) ...[
-                        const SizedBox(height: 3),
                         Text(
                           preview,
                           key: ValueKey('task-card-last-follow-up-${task.id}'),
@@ -3337,7 +3349,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                       if (lastFollowUpDate != null) ...[
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           'آخرین اقدام / پیگیری: ${_date(lastFollowUpDate)} • ${_time(lastFollowUpDate)}',
                           key: ValueKey('task-card-last-follow-up-date-${task.id}'),
@@ -3350,7 +3362,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                       if (nextActionDate != null) ...[
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           'اقدام بعدی: ${_date(nextActionDate)} • ${_time(nextActionDate)}',
                           key: ValueKey('task-card-next-action-${task.id}'),
