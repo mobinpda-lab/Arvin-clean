@@ -57,7 +57,6 @@ void main() {
       var loadTasksCalls = 0;
       var replaceTasksCalls = 0;
       var restoreCompleteCalls = 0;
-      final restoreCompleted = Completer<void>();
       final restoreStages = <String>[];
 
       await tester.pumpWidget(
@@ -78,7 +77,6 @@ void main() {
             },
             onRestoreComplete: () {
               restoreCompleteCalls++;
-              if (!restoreCompleted.isCompleted) restoreCompleted.complete();
             },
           ),
         ),
@@ -102,10 +100,11 @@ void main() {
       // real async work. A single 16 ms pump leaves the route future pending;
       // runAsync then suspends fake time before _restoreEncrypted can continue.
       await tester.pump(const Duration(milliseconds: 300));
-      // Restore performs asynchronous Argon2id work while the page displays an
-      // indeterminate busy indicator. Do not pumpAndSettle that animation.
+      // The wrong-password decrypt future rejects on the real event loop.
+      // Let that work finish, then pump FakeAsync so the page's catch/finally
+      // continuation updates the SnackBar and completion callback.
       await tester.runAsync(
-        () => restoreCompleted.future.timeout(const Duration(seconds: 45)),
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
       );
       await tester.pump();
 
