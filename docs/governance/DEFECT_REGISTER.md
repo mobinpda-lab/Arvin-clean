@@ -416,3 +416,57 @@ A targeted GitHub Actions rerun request for failed jobs was attempted, but GitHu
 - Product acceptance: **NOT ACCEPTED**.
 - Main changed / PR merged / release published: **NO**.
 - Release: **BLOCKED / NO-GO**.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-14 — exact source SHA ffa45c225a9b5ab69f315d53f2c0cb80c4c74957
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration` → `main`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR #3495:** OPEN / DRAFT / UNMERGED.  
+**Source HEAD under verification:** `ffa45c225a9b5ab69f315d53f2c0cb80c4c74957`.
+
+### Reconciliation from prior checkpoint
+
+The previous checkpoint commit `ffa45c2` did not contain product-code changes; it recorded the forensic findings for source SHA `c599dd0`. The current source SHA includes the prior code changes:
+- `8e9a02d`: replaced a hanging `pumpAndSettle` in the wrong-password WidgetTest with a completion future and `tester.runAsync`.
+- `c599dd0`: advanced the passphrase dialog reverse transition by 300 ms before awaiting the restore completion signal.
+- `6d544af`: moved the full Task Reminder Window widget test file out of the general six-way shard and added an isolated execution step in shard 4. Test coverage is intended to remain once, not be dropped.
+These are attempted remediations, not accepted fixes until the current exact-SHA tests pass.
+
+### Fresh exact-SHA workflow runs observed
+
+All run records below reported `head_sha=ffa45c225a9b5ab69f315d53f2c0cb80c4c74957`:
+
+- PR Build: [49239577826](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577826) — QUEUED at last poll. Canonical path guard, async-runner regression and trace JSONL jobs had passed; Debug/Release APK builds and all quality shards were still pending/running.
+- PR Device Smoke: [49239577809](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577809) — QUEUED at last poll; selected emulator scenarios had started.
+- PR COMMAND 20-E: [49239577947](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577947) — IN PROGRESS; Analyze, evidence-parser tests and file-backed ProjectStore test passed; real SharedPreferences fresh-process stage was still running.
+- PR Calendar Provider: [49239577936](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577936) — IN PROGRESS; exact-SHA guard and setup passed; real provider instrumentation still running.
+- PR Follow-up File Persistence: [49239577886](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577886) — SUCCESS.
+- PR Governance Validation: [49239577889](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239577889) — SUCCESS.
+- Push all-test-files diagnostic: [49239568005](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239568005) — IN PROGRESS; individual test-file isolation was running to locate the general-suite hang.
+- Push Zero Dollar Environment Smoke: [49239568023](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239568023) — IN PROGRESS; environment/emulator validation still running.
+- Push COMMAND 20-E: [49239568010](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239568010) — IN PROGRESS; storage persistence stage still running.
+- Push Build: [49239567945](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49239567945) — Build jobs and shards were queued/running at last poll.
+
+### Forensic interpretation
+
+1. **Encrypted wrong-password timeout:** The current test now waits for `onRestoreComplete` rather than calling `pumpAndSettle` while the page's indeterminate progress animation is active. The passphrase dialog is also given 300 ms to complete its reverse transition. The prior 10-minute timeout is therefore not yet proven fixed. The exact-SHA test-2 job and all-test-files diagnostic must show completion; if it fails again, add secret-free stage diagnostics around dialog future completion, encrypted decode/KDF entry/exit, catch/finally and callback delivery. Keep zero snapshot reads and zero writes as hard assertions.
+2. **Shard 4:** The full Reminder Window test file is now run in a separate step after the general shard. The workflow also runs the Snooze test in a diagnostic-only step. This helps distinguish a single-file defect from an accumulated shard lifecycle leak, but the general shard's stalled test remains unidentified until the diagnostic job emits its per-file results.
+3. **Gradle 429 / COMMAND 20-E:** Current run had not reached a terminal result. Do not retry or report Calendar restart as PASS until the real fresh-process read and cleanup finish. If 429 recurs, diagnose dependency-resolution throttling separately from product storage behavior.
+4. **No source-code change in this continuation:** This turn inspected the current code, test harness, workflow and commit diffs. No product-code fix was committed because the exact-SHA reproductions were still active and the root causes were not yet proven.
+
+### Checkpoint result at last poll
+
+- Current source SHA: `ffa45c225a9b5ab69f315d53f2c0cb80c4c74957`.
+- Encrypted wrong-password test: **PENDING EXACT-SHA REPRODUCTION**.
+- General Shard 4 hang: **ROOT CAUSE NOT PROVEN; PER-FILE DIAGNOSTIC RUNNING**.
+- COMMAND 20-E: **IN PROGRESS**.
+- Device Smoke / Calendar Provider: **IN PROGRESS**.
+- Follow-up Persistence / Governance: **PASS ON EXACT SHA**.
+- Product acceptance: **NOT ACCEPTED**.
+- Merge / Release: **BLOCKED / NO-GO**.
+- Main changed: **NO**.
+
+**Next required action:** Poll the exact run IDs above to terminal status, inspect failed-job logs and per-file diagnostic artifacts, then make only evidence-supported code/workflow fixes and rerun all required gates on one frozen SHA. Do not change timeout limits, weaken assertions, or exclude coverage as a workaround.
