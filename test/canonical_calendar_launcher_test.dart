@@ -634,14 +634,14 @@ void main() {
     expect(edit, findsOneWidget);
     expect(register, findsOneWidget);
     await tester.tap(edit);
-    await tester.pump();
+    await _pumpRouteTransition(tester);
     expect(identical(edited, task), isTrue);
 
     await tester.longPress(card);
     await _pumpRouteTransition(tester);
     expect(register, findsOneWidget);
     await tester.tap(register);
-    await tester.pump();
+    await _pumpRouteTransition(tester);
     expect(registered?.id, occurrenceId);
     expect(registered?.date, anchor);
 
