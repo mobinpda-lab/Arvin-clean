@@ -628,3 +628,36 @@ The recurrence test will explicitly select **هفتگی** before tapping `calend
 ### Promotion decision
 
 **MERGE / RELEASE: BLOCKED.** The only remaining red Build shard is a reproducible test-mode mismatch; the environment smoke has a separate Gradle network-resolution failure. APK jobs passing does not mean a signed, provenance-verified release exists. Preserve the current PR as OPEN / DRAFT / UNMERGED until the next exact-SHA Build, all acceptance gates, signing/provenance and data-safety evidence pass.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-14 — forensic correction and test continuity
+
+**Parent candidate:** `f3e9fcd20e955079b05cad12c06fae7e7a0b5fb0`.  
+**Canonical PR:** #3495 — OPEN / DRAFT / UNMERGED.  
+**Main SHA:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.
+
+### Exact-SHA evidence observed on parent candidate
+
+- Build PR [49266539626](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266539626): Analyze, Debug APK, Release APK, async-runner regression, trace JSONL and shards 0, 1, 2, 3, 5 **PASS**. Shard 4 reports a failure in `canonical_calendar_launcher_test.dart` after the test attempted to tap `calendar-period-next` while the widget was disabled/off the active hit-test path. The run is still processing the remainder of the shard; no final Build conclusion is recorded here.
+- Build Push [49266529443](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266529443): Analyze, Debug APK, Release APK, async-runner regression, trace JSONL and shards 0, 1, 3, 5 **PASS**; shards 2 and 4 still running at checkpoint time.
+- Device Smoke [49266539657](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266539657): Home, Quick Capture, People, SQL migration, SQL persistence and Backup/Restore **PASS**; Calendar and Reminder Window were still running.
+- Calendar Provider [49266539605](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266539605): **PASS**.
+- Follow-up File Persistence [49266539564](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266539564): **PASS**.
+- Governance [49266539638](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49266539638): **PASS**.
+- COMMAND 20-E, all-test-files diagnostic and Zero-dollar environment smoke were still running; no final result is asserted.
+
+### Correction to the prior recurrence-test diagnosis
+
+The earlier note that Calendar defaulted to Month mode was incorrect. Source inspection confirms `CalendarPage` starts in **Week** mode. The decisive log evidence is that the next-period IconButton was disabled and the hit-test was routed through an inactive/offstage Navigator route after the test had opened and dismissed the occurrence action sheet. The test was sequencing its recurrence navigation after that modal interaction. This does not establish a recurrence projection defect in production.
+
+### Consolidated test correction
+
+The recurrence +7-day projection assertion is moved to the beginning of the test, while the Calendar route is the active page. It explicitly asserts the Week view and that the next-period action is enabled, advances one week, verifies the same canonical Task's next occurrence, then returns to the original date before testing Edit/Register/Delete actions. No recurrence implementation, timeout, or acceptance assertion is weakened.
+
+### Test-continuity correction
+
+The Build, Device Smoke and Follow-up File Persistence workflows previously used `cancel-in-progress: true`, allowing a newer commit to cancel an active exact-SHA test run. Their concurrency groups now include event type and exact candidate SHA, and `cancel-in-progress` is disabled. Build and Device Smoke matrices already use `fail-fast: false`. This ensures a later candidate does not preempt an earlier candidate's active test evidence.
+
+**Promotion remains BLOCKED / NO-GO** until the next exact-SHA Build, Device Smoke, COMMAND 20-E, data-safety and release-provenance gates complete successfully.

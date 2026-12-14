@@ -18,8 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: arvin-build-${{ github.event_name == 'workflow_dispatch' && inputs.target_sha != '' && inputs.target_sha || github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: true
+  # Keep every exact-SHA run alive; a newer push must never cancel active CI.
+  group: arvin-build-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.target_sha != '' && inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: '3.47.0'

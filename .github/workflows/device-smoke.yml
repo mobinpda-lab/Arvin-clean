@@ -58,8 +58,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: arvin-device-smoke-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: true
+  # Keep device evidence for each candidate SHA; do not cancel on a newer push.
+  group: arvin-device-smoke-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: '3.47.0'

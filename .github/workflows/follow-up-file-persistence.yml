@@ -16,8 +16,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: arvin-follow-up-file-persistence-${{ github.event.pull_request.number || inputs.target_sha || github.ref_name }}
-  cancel-in-progress: true
+  # File-backed persistence evidence is immutable per candidate and never preempted.
+  group: arvin-follow-up-file-persistence-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}-${{ inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: '3.47.0'

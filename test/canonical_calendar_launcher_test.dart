@@ -614,6 +614,31 @@ void main() {
     }
     expect(card, findsOneWidget);
 
+    // CalendarPage starts in Week mode. Verify recurrence projection while
+    // the Calendar route is the active page, before opening any action sheet.
+    expect(find.byKey(const ValueKey('calendar-week-view')), findsOneWidget);
+    final nextPeriodButton = tester.widget<IconButton>(
+      find.byKey(const ValueKey('calendar-period-next')),
+    );
+    expect(nextPeriodButton.onPressed, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('calendar-period-next')));
+    await _pumpRouteTransition(tester);
+    final nextWeekDate = anchor.add(const Duration(days: 7));
+    final nextWeekId =
+        'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
+    final nextWeekCard = find.byKey(ValueKey('reminder-card-$nextWeekId'));
+    for (var i = 0; i < 30 && nextWeekCard.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(nextWeekCard, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-period-previous')));
+    await _pumpRouteTransition(tester);
+    for (var i = 0; i < 30 && card.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(card, findsOneWidget);
+
     final edit = find.byKey(ValueKey('task-due-edit-$occurrenceId'));
     final register = find.byKey(ValueKey('task-due-device-calendar-$occurrenceId'));
     // Management actions are intentionally hidden until a long-press.
@@ -645,28 +670,6 @@ void main() {
     expect(registered?.id, occurrenceId);
     expect(registered?.date, anchor);
 
-    // Move one full week forward. The period control is mode-aware: select
-    // Week before advancing, otherwise the default Month mode skips a week.
-    // The occurrence remains a projection of the same canonical Task.
-    await tester.tap(find.text('هفتگی'));
-    await _pumpRouteTransition(tester);
-    await tester.tap(find.byKey(const ValueKey('calendar-period-next')));
-    await _pumpRouteTransition(tester);
-    final nextWeekDate = anchor.add(const Duration(days: 7));
-    final nextWeekId =
-        'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
-    final nextWeekCard = find.byKey(ValueKey('reminder-card-$nextWeekId'));
-    for (var i = 0; i < 30 && nextWeekCard.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(nextWeekCard, findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('calendar-period-previous')));
-    await _pumpRouteTransition(tester);
-    for (var i = 0; i < 30 && card.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(card, findsOneWidget);
     // Destructive actions are intentionally revealed by long-press, not tap.
     await tester.longPress(card);
     await _pumpRouteTransition(tester);
