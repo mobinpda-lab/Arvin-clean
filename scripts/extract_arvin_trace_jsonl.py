@@ -10,7 +10,7 @@ import sys
 from typing import Any
 
 MARKER = "[ARVIN_TRACE_JSONL] "
-ANSI_ESCAPE = re.compile(r"\\x1b\\[[0-?]*[ -/]*[@-~]")
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 class TraceExtractionError(RuntimeError):
@@ -38,7 +38,7 @@ def _write_failure(
     }
     diagnostic_path.parent.mkdir(parents=True, exist_ok=True)
     diagnostic_path.write_text(
-        json.dumps(diagnostic, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(diagnostic, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -91,7 +91,7 @@ def extract_trace_jsonl(
 
     if records:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text("\\n".join(records) + "\\n", encoding="utf-8")
+        output_path.write_text("\n".join(records) + "\n", encoding="utf-8")
 
     print(f"TRACE_JSONL_EXTRACTED={len(records)} source={log_path.name}")
     return len(records)

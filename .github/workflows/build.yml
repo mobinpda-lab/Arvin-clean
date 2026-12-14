@@ -195,7 +195,7 @@ jobs:
           bash scripts/run_flutter_test_with_retry.sh flutter test --timeout 5m --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
           test_exit_code="${PIPESTATUS[0]}"
           set -e
-          python3 scripts/extract_arvin_trace_jsonl.py "$test_log" "$TRACE_ARTIFACT_OUTPUT" "$ARVIN_MISSION_ID"
+          python3 scripts/extract_arvin_trace_jsonl.py "$test_log" "$TRACE_ARTIFACT_OUTPUT" "${ARVIN_MISSION_ID:-178-R}"
           exit "$test_exit_code"
       # Isolate the last-known active widget-test file from test-4's long shard.
       # It remains fully covered exactly once; only execution grouping changes.

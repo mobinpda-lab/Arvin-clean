@@ -26,7 +26,7 @@ class TraceJsonlExtractorTests(unittest.TestCase):
             output = root / "trace.jsonl"
             raw = json.dumps(self._record(), separators=(",", ":"))
             log.write_text(
-                f"Shell: \\x1b[36m[ARVIN_TRACE_JSONL] {raw}\\x1b[0m\\n",
+                f"Shell: {chr(27)}[36m[ARVIN_TRACE_JSONL] {raw}{chr(27)}[0m\n",
                 encoding="utf-8",
             )
 
@@ -39,7 +39,7 @@ class TraceJsonlExtractorTests(unittest.TestCase):
             log = root / "flutter.log"
             output = root / "trace.jsonl"
             log.write_text(
-                "before\\n[ARVIN_TRACE_JSONL] {not-json}\\nafter\\n",
+                "before\n[ARVIN_TRACE_JSONL] {not-json}\nafter\n",
                 encoding="utf-8",
             )
 

@@ -3141,7 +3141,7 @@ class _HomePageState extends State<HomePage> {
   String? _latestFollowUpPreview(Task task) {
     final followUp = task.lastFollowUp;
     if (followUp == null) return null;
-    final title = (followUp.title ?? '').trim();
+    final title = followUp.title.trim();
     final note = followUp.note.trim();
     final result = (followUp.result ?? '').trim();
     final text = note.isNotEmpty ? note : result;

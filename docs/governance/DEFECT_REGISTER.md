@@ -795,3 +795,43 @@ These are historical exact-SHA executions, not final evidence for the later cand
 **Continuity:** Existing workflows for the prior candidate were observed completed before documentation registration. Do not cancel, supersede or relabel any run. New documentation commits require their own exact-SHA governance/CI evidence. Preserve all existing artifacts and historical results.
 
 **Promotion:** NOT ACCEPTED / RELEASE BLOCKED — NO-GO. Owner authorization for merge/release remains recorded in DEC-018 and the 2026-12-14 PR authorization note; technical acceptance gates remain mandatory.
+
+
+---
+
+## LIVE UPDATE — 2026-12-15 — DEC-019 implementation candidate and CI hardening
+
+**Route:** PR #3495, branch recovery-02/main-based-integration.  
+**Implementation parent SHA:** d53405294424ddf3511fc629d82f78a461fe1509.  
+**Promotion:** OPEN / DRAFT / UNMERGED — RELEASE NO-GO.
+
+### Home card implementation candidate
+- The five-row information hierarchy is implemented in the Home card.
+- Latest action line uses canonical FollowUp.title plus note, falling back to result; the recorded timestamp uses FollowUp.dateTime; the next-action value uses the latest FollowUp.nextFollowUp date/time.
+- Task due date remains immediately below the title. All-day due dates display a date only.
+- Missing rows are omitted. The Home card no longer displays project/category/tag, reminders, checklist, or priority text.
+- Existing task completion, swipe, selection, restore and due-date interactions are retained.
+- No Task model, storage schema, repository or parallel action/follow-up store was introduced.
+- Widget tests cover row order, one-line content, hidden metadata, missing data, follow-up without due date, storage preservation, and the dedicated Task Details checklist/tag/reminder view.
+
+### Explicitly unresolved design gate
+The current Task model has TaskPriority.none/low/medium/high, which is a linear priority scale. It does not provide separate urgency and importance dimensions or a confirmed mapping to the four Eisenhower quadrants. No approved quadrant-to-color mapping was found in the repository. Do not infer a mapping or change the model without an explicit owner decision. The card surface remains neutral until this is resolved; A-23 is PARTIAL / NOT ACCEPTED.
+
+The next-action row currently presents the scheduled next-action date/time from the latest FollowUp.nextFollowUp. No separate free-text next-action description field exists in the current Task/FollowUp model; no new field has been invented.
+
+### CI and test harness hardening
+- Parent SHA 35ca contains the correction to the stale concurrency test; cancel-in-progress remains false.
+- The recurrence widget test now installs the canonical storage runner and deterministic device-calendar mock, and taps the hit-testable calendar-period control rather than calling ensureVisible on the non-scrollable header. The strict next-week occurrence assertion remains.
+- The shard JSONL parser is centralized, strips terminal ANSI control sequences before parsing, and preserves raw malformed-record context in a diagnostic artifact while remaining strict. Unit tests cover ANSI-colored valid records and malformed-record failure.
+- The dedicated 202-R trace artifact for parent run 49352047320 passed. The test-3 shard extraction error is a separate shard-level evidence issue; do not treat the dedicated trace pass as proof that shard-3 extraction passed.
+- The FormatException observed in the shard-4 log occurred in a passing negative-path TaskReminder action test; it is not currently established as the cause of the timeout.
+- On parent SHA 35ca, Governance, Follow-up Persistence and Calendar Provider passed; Build, Device Smoke and COMMAND 20-E were queued at the last status check. These exact-SHA runs were not cancelled. New candidate runs must also be preserved.
+
+### Remaining gates
+1. Product Owner decision for the four Eisenhower quadrants and their exact stored-value/color mapping.
+2. Exact-SHA Flutter Analyze, all test shards, strict trace evidence, persistence, Device Smoke and complete COMMAND 20-E.
+3. Physical-device verification of all six DEC-019 scenarios and responsive sizes.
+4. Proof that Project, Meeting, Tag, Reminder, Checklist, Priority and complete action history remain available in Task Details/history.
+5. Keep PR #3495 Draft and release blocked until every acceptance gate passes.
+
+**Checkpoint rule:** This entry is included in the current candidate commit. Verify the actual GitHub branch HEAD and exact-SHA workflow results before promotion.

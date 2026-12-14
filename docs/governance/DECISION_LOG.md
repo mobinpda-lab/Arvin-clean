@@ -76,3 +76,12 @@ The whole card background is colored according to the four Eisenhower-matrix sta
 Conditional rows with no valid display data are fully hidden; do not create empty placeholders. Keep the row order stable. This is a presentation-only decision: all omitted information, priority, reminders, checklist, full follow-up/action history, time metadata and other Task details remain intact in Task Details/history. Do not delete data, alter storage/model contracts, or create parallel action/follow-up systems. Preserve Home identity and structure.
 
 Acceptance must cover the six scenarios in the canonical specification, including responsive sizes, incomplete information and proof that hidden card fields remain available in Task Details. Registration does not claim implementation, build, tests or final acceptance.
+
+
+### DEC-019 — Implementation audit boundary (2026-12-15; not a new product decision)
+
+The existing canonical Follow-up fields support a presentation-only binding: FollowUp.title plus note (falling back to result) for the latest action line; FollowUp.dateTime for its recorded timestamp; and the latest FollowUp.nextFollowUp for the next-action date/time. Independent TaskReminder data is not substituted for nextFollowUp.
+
+The current Task model exposes TaskPriority.none/low/medium/high, which is a linear priority scale, not two independent Eisenhower dimensions. No approved mapping from these values to the four Eisenhower quadrants and card colors exists in the inspected repository. Do not infer it, alter TaskPriority semantics, or add urgency/importance storage without an explicit owner decision. Until then, the background-color portion of DEC-019 remains unimplemented.
+
+The current Task/FollowUp model has no separate free-text next-action description field. The present card value is the scheduled next-action date/time from FollowUp.nextFollowUp; a separate text field would require a new product decision.
