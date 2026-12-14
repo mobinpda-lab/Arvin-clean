@@ -37,14 +37,19 @@ void main() {
         parallelism: ArvinEncryptedBackupEnvelope.minParallelism,
       );
       final writer = ArvinBackupService(encryptedEnvelope: envelope);
-      final encryptedBytes = await writer.prepareBackupBytes(
-        <String, dynamic>{
-          'tasks': <Map<String, dynamic>>[
-            <String, dynamic>{'id': 'remote-task', 'title': 'Remote task'},
-          ],
-        },
-        passphrase: 'correct-passphrase',
-      );
+      // Argon2id uses real asynchronous work. Generate the encrypted fixture
+      // outside WidgetTest's FakeAsync zone; otherwise its isolate/crypto
+      // continuation can never run and the test stalls before mounting UI.
+      final encryptedBytes = (await tester.runAsync<Uint8List>(
+        () => writer.prepareBackupBytes(
+          <String, dynamic>{
+            'tasks': <Map<String, dynamic>>[
+              <String, dynamic>{'id': 'remote-task', 'title': 'Remote task'},
+            ],
+          },
+          passphrase: 'correct-passphrase',
+        ),
+      ))!;
       final manager = ArvinBackupManager(
         service: _EncryptedBytesBackupService(encryptedBytes, envelope),
       );

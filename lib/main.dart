@@ -1221,7 +1221,7 @@ class _HomePageState extends State<HomePage> {
                 leading: const Icon(Icons.sell_outlined, color: ArvinColors.tag),
                 title: const Text('همه برچسب‌ها'),
                 trailing: Icon(selectedTags.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.tag),
-                onTap: () => setSheetState(() { selectedTags.clear(); setState(() { _tagFilters.clear(); }); }),
+                onTap: () => setSheetState(selectedTags.clear),
               ),
               for (final tag in filtered)
                 CheckboxListTile(
@@ -1230,11 +1230,23 @@ class _HomePageState extends State<HomePage> {
                   title: Text(tag),
                   secondary: const Icon(Icons.sell_rounded, color: ArvinColors.tag),
                   onChanged: (checked) => setSheetState(() {
-                    if (checked == true) selectedTags.add(tag); else selectedTags.remove(tag);
-                    setState(() { _tagFilters..clear()..addAll(selectedTags); });
+                    if (checked == true) selectedTags.add(tag);
+                    else selectedTags.remove(tag);
                   }),
                 ),
             ])),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _tagFilters
+                    ..clear()
+                    ..addAll(selectedTags);
+                });
+                Navigator.of(sheetContext).pop();
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('اعمال فیلتر'),
+            ),
           ]),
         );
       },
