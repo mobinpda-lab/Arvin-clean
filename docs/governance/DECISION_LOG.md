@@ -56,3 +56,23 @@ The Product Owner authorizes the Arvin execution agent to perform the developmen
 6. If a required gate fails, continue independent safe development and remediation; do not bypass the failed gate or label the product complete.
 
 **Current application:** This authorization is effective immediately. It does not convert the current NO-GO evidence into PASS. The exact-SHA candidate must still pass acceptance before promotion.
+
+
+## DEC-019 — Approved Home Task Card information hierarchy — 2026-12-15
+
+**Authority:** Explicit Product Owner approval in the 2026-12-15 continuation.  
+**Status:** APPROVED — product decision; implementation and verification are separate.  
+**Canonical specification:** [HOME_TASK_CARD_DESIGN.md](HOME_TASK_CARD_DESIGN.md).
+
+The Home Task Card has one fixed information order:
+1. Task title.
+2. Due date and time immediately below the title; for forgotten/overdue actions use the relevant task/action date and time. Hide the row when no valid time exists.
+3. Latest action/follow-up title and text on one line.
+4. Latest action/follow-up recorded date and time on its own line.
+5. Next action title and text on one line.
+
+The whole card background is colored according to the four Eisenhower-matrix states, with meaningful coordinated colors and readable contrast. Do not display a separate priority label/badge. Do not show Project, Meeting, Tag, Reminder or Checklist on the Home card.
+
+Conditional rows with no valid display data are fully hidden; do not create empty placeholders. Keep the row order stable. This is a presentation-only decision: all omitted information, priority, reminders, checklist, full follow-up/action history, time metadata and other Task details remain intact in Task Details/history. Do not delete data, alter storage/model contracts, or create parallel action/follow-up systems. Preserve Home identity and structure.
+
+Acceptance must cover the six scenarios in the canonical specification, including responsive sizes, incomplete information and proof that hidden card fields remain available in Task Details. Registration does not claim implementation, build, tests or final acceptance.

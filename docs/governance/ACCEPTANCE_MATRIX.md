@@ -42,3 +42,21 @@
 - Documentation commits that record DEC-018 and the exact-SHA checkpoint are not product fixes. All technical gates must be rerun on the latest resulting SHA.
 - A-22 owner authorization component: **SATISFIED**. A-22 final release closure: **NOT SATISFIED** until all required rows and final exact-SHA evidence pass.
 - Current decision: **DO NOT MERGE / DO NOT RELEASE YET**. Continue remediation; do not waive data safety, exact-SHA CI, physical-device, production-signing or rollback requirements.
+
+
+## A-23 — Home Task Card information hierarchy and preservation
+
+| ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
+|---|---|---|---|---|
+| A-23 | Home Task Card | ترتیب پنج‌ردیفی DEC-019؛ موعد عادی/فراموش‌شده؛ آخرین اقدام و زمان ثبت؛ اقدام بعدی؛ رنگ پس‌زمینه چهار حالت آیزنهاور؛ حذف نشان اولویت و فیلدهای ممنوع از کارت؛ مخفی‌سازی ردیف نامعتبر؛ حفظ کامل داده در Task Details/history؛ تست اندازه‌های مختلف | P1 | NOT ACCEPTED — تصمیم ثبت شده، پیاده‌سازی و شواهد هنوز ثبت نشده |
+
+سناریوهای اجباری A-23:
+1. Task دارای موعد و بدون Follow-up.
+2. Task دارای آخرین Follow-up و Next Action.
+3. Task بدون موعد و دارای Follow-up.
+4. Task دارای موعد فراموش‌شده.
+5. Task بدون Follow-up و Next Action.
+6. اثبات حفظ Project/Meeting/Tag/Reminder/Checklist/Priority و تاریخچه در صفحه اختصاصی و سوابق.
+7. تست نمایش responsive و حالت‌های اطلاعات ناقص.
+
+A-23 presentation-only است و هیچ مجوزی برای حذف/مهاجرت داده، تغییر schema، ساخت Store/Repository موازی یا تغییر semantics Reminder/Follow-up ایجاد نمی‌کند.

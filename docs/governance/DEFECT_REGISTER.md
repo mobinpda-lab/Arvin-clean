@@ -753,3 +753,45 @@ These are historical exact-SHA executions, not final evidence for the later cand
 - Broader relational data-graph parity, restore rollback/repeatability, and signed release provenance remain acceptance gates.
 
 **Promotion remains BLOCKED / NO-GO. No merge, release, signing or distribution has been performed.**
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-15 — Home Task Card decision registration and exact-SHA audit
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`.  
+**Parent tested code SHA:** `686d1f6b3d0250578eb91b17d4d2212f5af7979d`.  
+**Main SHA:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR state at audit:** OPEN / DRAFT / UNMERGED.
+
+### Product decision registered
+- New canonical specification: `docs/governance/HOME_TASK_CARD_DESIGN.md`.
+- Decision ID: DEC-019; approved by Product Owner.
+- This is a presentation-only contract. No source implementation, build, test acceptance or data-model change is implied by registration.
+- The decision log and acceptance matrix are updated to reference DEC-019 / A-23.
+
+### Exact-SHA workflow evidence on parent code SHA 686d1f6
+- Build PR run `49352047320`: FAILURE.
+  - Analyze, independent SQLite Backup/Restore test, Debug APK, unsigned Release APK, font packaging audit, APK verification, async-runner regression and canonical path guard: PASS.
+  - Test shards 0, 1, 2 and 5: PASS.
+  - Test shard 3: FAILURE. The exact failing test is `test/ci_concurrency_contract_test.dart: parallel-wave duplicate CI path is retired`; it still expects `cancel-in-progress: true`, while the approved exact-SHA continuity contract in the live workflow sets it to `false`. Correct the stale test expectation, not the workflow safety setting. Trace extraction separately fails on malformed JSONL at source log line 1056; do not skip malformed records or weaken trace validation.
+  - Test shard 4: FAILURE / 30-minute Test-step timeout. The captured test failure in `test/canonical_calendar_launcher_test.dart:636` expects occurrence key `reminder-card-task-due:repeat-task:2026-12-21T12:00:00.000`, but finds no matching widget. This is an unresolved recurrence projection/test-fixture failure. Keep the assertion; inspect date-range, selected-day and recurrence projection inputs before changing code. A `FormatException` was also recorded during Home TaskStore load, but current logs do not prove it caused the timeout.
+- Device Smoke `49352047300`: SUCCESS.
+- Follow-up File Persistence `49352047251`: SUCCESS.
+- Governance Validation `49352047192`: SUCCESS.
+- Calendar Provider Acceptance `49352047193`: FAILURE at Gradle dependency resolution; Maven Central returned HTTP 429 while resolving Kotlin artifacts. Treat as an external dependency-resolution failure, not as proof of a Calendar product defect.
+- COMMAND 20-E `49352047169`: CANCELLED during complete-evidence collection. Its storage-persistence job passed, including Flutter Analyze, file-backed ProjectStore and SharedPreferences fresh-process read. The complete-evidence job was cancelled while collecting exact-SHA regression evidence; overall COMMAND 20-E is NOT PASS.
+
+### Next actions — anti-duplication order
+1. Finish DEC-019 registration in the Decision Log and A-23 in the Unified Acceptance Matrix; keep implementation status NOT ACCEPTED.
+2. Inspect the exact recurrence test fixture and production projection code for the missing 2026-12-21 card. Do not change recurrence engine or loosen the assertion without source evidence.
+3. Correct the stale `cancel-in-progress` test contract to match the approved no-cancel exact-SHA workflow policy; preserve the policy.
+4. Diagnose the trace JSONL extraction failure separately; retain strict record validation.
+5. Retry Calendar Provider dependency resolution only through an authorized exact-SHA run after checking dependency/network availability; do not change app code for an HTTP 429.
+6. Reconcile COMMAND 20-E complete evidence without rerunning successful phases unnecessarily; require a complete Overall=PASS result on one frozen candidate SHA.
+7. Implement DEC-019 only after auditing existing Home Task card widgets, canonical Task/Follow-up/Next Action sources, Eisenhower state/color tokens and Task Details/history. Reuse existing implementations; no parallel store/model/repository.
+8. Add the six DEC-019 scenarios and responsive/incomplete-data checks, then run exact-SHA CI and physical-device visual acceptance.
+
+**Continuity:** Existing workflows for the prior candidate were observed completed before documentation registration. Do not cancel, supersede or relabel any run. New documentation commits require their own exact-SHA governance/CI evidence. Preserve all existing artifacts and historical results.
+
+**Promotion:** NOT ACCEPTED / RELEASE BLOCKED — NO-GO. Owner authorization for merge/release remains recorded in DEC-018 and the 2026-12-14 PR authorization note; technical acceptance gates remain mandatory.
