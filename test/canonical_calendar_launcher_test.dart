@@ -621,8 +621,12 @@ void main() {
       find.byKey(const ValueKey('calendar-period-next')),
     );
     expect(nextPeriodButton.onPressed, isNotNull);
-    await tester.tap(find.byKey(const ValueKey('calendar-period-next')));
+    final nextPeriodControl = find.byKey(const ValueKey('calendar-period-next'));
+    await tester.ensureVisible(nextPeriodControl);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(nextPeriodControl);
     await _pumpRouteTransition(tester);
+    expect(find.textContaining('۱۴۰۵'), findsWidgets);
     final nextWeekDate = anchor.add(const Duration(days: 7));
     final nextWeekId =
         'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
