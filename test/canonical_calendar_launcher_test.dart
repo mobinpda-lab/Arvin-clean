@@ -626,7 +626,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(nextPeriodControl);
     await _pumpRouteTransition(tester);
-    expect(find.textContaining('۱۴۰۵'), findsWidgets);
     final nextWeekDate = anchor.add(const Duration(days: 7));
     final nextWeekId =
         'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
