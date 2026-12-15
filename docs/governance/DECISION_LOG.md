@@ -98,3 +98,33 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - روش رنگ‌بندی معنایی با پس‌زمینه ملایم و متن تیره تأیید شد: مهم/فوری `#FCE8E6`، مهم/غیرفوری `#E8EAFB`، غیرمهم/فوری `#FFF1D6`، غیرمهم/غیرفوری `#ECEEF3`.
 - تأیید ظاهر و پالت به معنی تأیید نگاشت داده‌ای TaskPriority خطی به چهار ربع نیست. منطق اهمیت و فوریت و ذخیره‌سازی لازم همچنان نیازمند تصمیم مستقل مالک محصول است؛ تا آن زمان رنگ در کد حدس زده نشود.
 - تمام قواعد قبلی UI/UX آروین معتبر می‌مانند؛ هیچ تصمیم قبلی بدون تأیید صریح جایگزین نمی‌شود.
+
+## DEC-020 — Arvin comprehensive subject-management capability — 2026-12-15
+
+**Authority:** Explicit Product Owner acceptance in the 2026-12-15 conversation.  
+**Status:** APPROVED — product direction; architecture selection, implementation and verification remain separate.  
+**Scope:** Arvin only. YadNegar remains a separate product and is not merged into Arvin.
+
+### Approved product decisions
+
+1. **Architecture investigation:** perform a source-backed comparison of evolving the existing Task-centered model versus introducing a distinct Subject entity. Select the least-complex durable architecture only after auditing current models, repositories, SQLite schema, migrations, relations, UI entry points, tests and backup/restore behavior. This approval does not preselect either architecture.
+2. **Independent subjects:** a Subject must be creatable and maintainable without any Task, Note or Follow-up. It may contain only its own descriptive information/history and may remain without executable work indefinitely. Tasks and follow-ups may be associated later. Do not create artificial Tasks to represent empty subjects.
+3. **Hybrid information architecture:** provide distinct user-facing sections for Tasks and Subjects, while keeping dashboard, global search and navigation/context links shared. A Subject detail experience should bring together its summary, notes, history, follow-ups, next action and related Tasks where supported by the selected architecture.
+
+### Non-negotiable constraints
+
+- Preserve the canonical Local-First / offline product direction and the single SQLite data core.
+- No parallel database, shadow repository, second Task engine, duplicate Follow-up/History system or competing persistence owner.
+- Preserve existing Task, Notebook, Checklist, Follow-up, Reminder, Project, Center, Category, Tag, IDs, NULL-vs-missing semantics, unknown fields and historical records.
+- Do not begin schema changes or destructive migration until the architecture audit identifies canonical ownership, cardinality, migration path, rollback and acceptance tests.
+- Existing approved product/UI decisions remain in force unless the Product Owner explicitly supersedes them.
+- Decision approval is not implementation, verification or product acceptance.
+
+### Required architecture audit outputs
+
+- Current-state inventory of Task/Notebook/Follow-up/History and all related UI/storage paths.
+- Comparison of Task evolution versus independent Subject, including data ownership, relationships, lifecycle, search/dashboard projections and migration/backup implications.
+- Recommended canonical model with cardinality and single-writer/read-path definitions.
+- Migration and rollback strategy preserving existing user data.
+- Acceptance matrix covering subject-only lifecycle, adding/removing related Tasks, history/follow-up continuity, search/dashboard behavior, offline use and backup/restore.
+
