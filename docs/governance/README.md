@@ -49,3 +49,11 @@
 - Exact-SHA runs for 9635f45: Push Build 49473574392 and PR Build 49473581359 QUEUED; Push/PR Governance 49473574353 QUEUED / 49473581373 SUCCESS; Follow-up Persistence 49473574397 / 49473581375 QUEUED; COMMAND 20-E 49473574305 / 49473581365 QUEUED; Device Smoke 49473574427 / 49473581334 QUEUED; Calendar Provider 49473581450 QUEUED; Zero Dollar 49473574344 PENDING; all-test-files diagnostic 49473574332 PENDING.
 - Previous-SHA evidence is diagnostic only and cannot satisfy the current exact-SHA gate. Some earlier workflow/provider runs were reported CANCELLED; this agent did not issue cancellation requests.
 - Release remains BLOCKED / NO-GO. Do not merge, sign, distribute or deploy until all required gates pass on one final SHA and product/device acceptance is complete.
+
+
+## معماری موضوع و خط زمانی — 2026-12-15
+- DEC-021 تصمیم قبلی DEC-020 را در انتخاب معماری تکمیل می‌کند: Project موجود، ظرف canonical مدیریت موضوعات است؛ Subject موازی ساخته نمی‌شود.
+- Center↔Project همچنان M2M و مطابق DEC-005 است.
+- خط زمانی پروژه/مرکز/آروین projection از داده canonical است؛ Report Center مالک تاریخچه نیست.
+- انتساب تاریخی Follow-up هنگام جابه‌جایی Task، رویداد مستقل Project، تفکیک رویداد واقعی از برنامه آینده و deduplication هنوز گیت طراحی‌اند.
+- جزئیات و وضعیت این تصمیم در DECISION_LOG، ARCHITECTURE، ACCEPTANCE_MATRIX و DEFECT_REGISTER ثبت شده است.
