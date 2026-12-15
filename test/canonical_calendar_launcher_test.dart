@@ -655,6 +655,29 @@ void main() {
     for (var i = 0; i < 30 && nextWeekCard.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+
+    // Separate a period-control failure from a recurrence-projection failure:
+    // first prove the visible range advanced, then prove that the canonical
+    // recurrence supplied the expected occurrence for that range.
+    final nextWeekStart = DateTime(
+      nextWeekDate.year,
+      nextWeekDate.month,
+      nextWeekDate.day,
+    ).subtract(Duration(days: (nextWeekDate.weekday + 1) % 7));
+    final expectedVisibleRange =
+        '${nextWeekStart.toIso8601String()}..'
+        '${nextWeekStart.add(const Duration(days: 7)).toIso8601String()}';
+    expect(projection.visibleRanges, isNotEmpty);
+    expect(
+      projection.visibleRanges.last,
+      expectedVisibleRange,
+      reason: 'The next-period control must advance the Calendar projection range.',
+    );
+    expect(
+      projection.visibleIds,
+      contains(nextWeekId),
+      reason: 'The recurrence projection must include the next-week occurrence.',
+    );
     expect(nextWeekCard, findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('calendar-period-previous')));

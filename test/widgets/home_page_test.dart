@@ -789,12 +789,8 @@ void main() {
     // is content, while the whole card is the supported navigation target.
     await tester.ensureVisible(card);
     await _pumpStableFrames(tester);
-    final cardInkWell = find.descendant(
-      of: card,
-      matching: find.byType(InkWell),
-    );
-    expect(cardInkWell, findsOneWidget);
-    expect(tester.widget<InkWell>(cardInkWell).onTap, isNotNull);
+    // Exercise the user's real navigation target without coupling this
+    // contract to the number of internal InkWell widgets in the card subtree.
     await tester.tap(card);
 
     // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
