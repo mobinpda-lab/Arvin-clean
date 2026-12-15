@@ -785,13 +785,11 @@ void main() {
     expect(saved.followUps.single.note, 'شرح تماس');
     expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
 
-    // Open details through the task card's real InkWell surface. The title
-    // is content, while the whole card is the supported navigation target.
-    await tester.ensureVisible(card);
+    // Tap the title content so the hit target bubbles to the card's
+    // navigation InkWell instead of landing on the nested status IconButton.
+    await tester.ensureVisible(title);
     await _pumpStableFrames(tester);
-    // Exercise the user's real navigation target without coupling this
-    // contract to the number of internal InkWell widgets in the card subtree.
-    await tester.tap(card);
+    await tester.tap(title);
 
     // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
     // the detail route itself before trying to scroll its lazy sections.

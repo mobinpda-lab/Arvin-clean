@@ -598,7 +598,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('تقویم'));
+    // CanonicalCalendarLauncher already hosts the Calendar as its home
+    // content; tapping the already-selected bottom-nav item is redundant and
+    // can leave a route/semantics transition in the test hit-test path.
     await tester.pump();
     await _pumpRouteTransition(tester);
 
