@@ -958,3 +958,65 @@ The same candidate reduces Home card vertical padding, removes the excess gap be
 3. یافتن هرگونه event/activity model موجود؛ عدم وجود آن باید با جست‌وجوی کامل کد و Schema اثبات شود.
 4. ارائه طراحی canonical Project Event و Timeline projection، با تست‌های attribution/deduplication.
 5. ثبت تأیید جداگانه برای قرارداد رویداد مستقل Project؛ سپس طراحی Migration/Rollback و پیاده‌سازی روی همان PR واحد.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-15 — DEC-019 Task Details lazy-list assertion correction
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR:** OPEN / DRAFT / UNMERGED.  
+**Code correction commit:** `79ede34579d98d3a77736d617add71749847482e`.
+
+### Verified root cause
+
+- On parent SHA `6b10c54a5c71e1d5f346f39f2d65e12d92d38e61`, Build run `49620512499` failed Shard 5 at `test/widgets/home_page_test.dart:872`.
+- Exact failure: expected text containing `برچسب خصوصی`, but found no widgets. The same test also checked category and priority after scrolling to the checklist.
+- The canonical Task was independently reloaded from TaskStore and the test had already verified that its category, tag, checklist, reminder and priority data were persisted.
+- Source inspection confirmed TaskDetailPage renders tags/category/priority inside the summary card, while the checklist is a later section in a lazy scrollable detail list. The test scrolled to the checklist before asserting summary-card content. The summary subtree may legitimately be evicted from the widget tree after scrolling.
+- This is a **test sequencing defect**, not evidence that Task tags were lost or should be displayed on the Home card. DEC-019's rule hiding tags from Home remains intact.
+
+### Minimal correction
+
+Commit `79ede34579d98d3a77736d617add71749847482e` changes only `test/widgets/home_page_test.dart`:
+- Assert tag, category and priority while the Task Details summary card is visible.
+- Then scroll to and assert the checklist card.
+- Keep all data-preservation assertions strict; no product behavior, schema, persistence code or test expectations were weakened.
+
+### Exact-SHA validation runs
+
+For code-fix SHA `79ede34579d98d3a77736d617add71749847482e`:
+- Push Build `49623899609`: QUEUED at last observation.
+- PR Build `49623913962`: IN_PROGRESS at last observation.
+- Push COMMAND 20-E `49623899836`: storage-persistence IN_PROGRESS.
+- PR COMMAND 20-E `49623914013`: storage-persistence IN_PROGRESS.
+- Push Device Smoke `49623899703`: scenario jobs QUEUED.
+- Push Governance `49623899721`: IN_PROGRESS.
+- Push Follow-up Persistence `49623899605`: IN_PROGRESS.
+- Push Zero Dollar `49623899814`: PENDING.
+- Push all-test-files diagnostic `49623899817`: IN_PROGRESS.
+- PR Calendar Provider `49623914236`: QUEUED.
+No result is promoted to PASS while queued or running.
+
+### Prior-SHA workflow continuity — DO NOT CANCEL
+
+Runs on parent SHA `6b10c54a5c71e1d5f346f39f2d65e12d92d38e61` were still active at the last inspection and must be allowed to finish:
+- Build `49620512499`: Shard 4 IN_PROGRESS; Shard 5 FAILED; Analyze, APKs, Async Runner and shards 0–3 passed. Trace JSONL evidence job failed because the Home test aggregate exit code was 1; the dedicated 202-R JSONL itself was extracted and validated successfully.
+- Device Smoke `49620512299`: Home, SQL persistence, SQL migration and Quick Capture passed; People and Backup/Restore were IN_PROGRESS; Reminder Window and Calendar were QUEUED.
+- COMMAND 20-E `49620512867`: storage-persistence passed; complete-evidence IN_PROGRESS.
+- Zero Dollar Smoke `49620512882`: IN_PROGRESS.
+These runs were not manually cancelled. Preserve their eventual results and artifacts as parent-SHA evidence only.
+
+### Remaining defects and acceptance gates
+
+1. Allow Shard 4 and all parent-SHA workflows to finish; inspect their final logs and retain the evidence.
+2. Validate the lazy-list assertion correction on the new exact SHA; inspect all six shards and both APKs.
+3. Re-evaluate Trace JSONL and COMMAND 20-E on one exact candidate; require complete overall PASS.
+4. Finish all Device Smoke scenarios and Backup/Restore, migration, Calendar, Reminder and People checks.
+5. Keep DEC-019 A-23 PARTIAL until all required scenarios, responsive behavior and physical-device visual acceptance pass.
+6. DEC-021 Project/subject/timeline acceptance additions A-31 through A-37 remain unimplemented or blocked as stated in the Acceptance Matrix; do not silently expand the current defect fix into that separate scope.
+7. Do not merge or release until the unified acceptance matrix, data safety, signing/provenance and final owner approval gates are satisfied. Owner authorization exists; it does not waive technical gates.
+
+**Promotion:** BLOCKED / NO-GO.  
+**Continuity rule:** all existing runs remain untouched. Every new documentation commit requires exact-SHA validation; prior SHA results do not transfer.
