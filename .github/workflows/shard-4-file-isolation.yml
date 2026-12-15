@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: arvin-shard4-file-isolation
+  group: arvin-shard4-file-isolation-${{ github.ref }}-${{ inputs.target_sha || github.sha }}
   cancel-in-progress: false
 
 jobs:

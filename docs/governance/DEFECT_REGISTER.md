@@ -1020,3 +1020,67 @@ These runs were not manually cancelled. Preserve their eventual results and arti
 
 **Promotion:** BLOCKED / NO-GO.  
 **Continuity rule:** all existing runs remain untouched. Every new documentation commit requires exact-SHA validation; prior SHA results do not transfer.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-15 — Gradle HTTP 429 remediation and per-SHA test continuity
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`, base `main`.  
+**Code remediation SHA:** `d7fc7b131b1a7650b8106aef04a825e4b6447582`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR:** OPEN / DRAFT / UNMERGED.  
+**Promotion:** BLOCKED / NO-GO; exact-SHA validation and product acceptance remain outstanding.
+
+### Root cause established from exact-SHA artifact
+
+- COMMAND 20-E run [49624048376](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49624048376) checked out exact SHA `51c2cd089dad10de939b0c6b93a5f4595d6c840c`.
+- Analyze and file-backed ProjectStore persistence both passed.
+- KVM, emulator boot and API 35 device verification passed.
+- The Calendar process-restart phase failed before installing or launching the fixture APK. The fixture build log proves Gradle could not resolve Kotlin plugin dependencies because Maven Central returned HTTP 429 Too Many Requests for the Kotlin Gradle plugin BOM. Flutter's own retry also received HTTP 429.
+- Therefore this run does **not** establish a Calendar/SharedPreferences product defect. The Calendar process-restart test remains NOT ACCEPTED because its APK was not built and the restart scenario never ran.
+- Phase artifact: [16921105369](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49624048376). The evidence file records `PROJECT_STORE_FILE_PERSISTENCE=PASS`, `CALENDAR_LINK_PROCESS_RESTART=FAILURE`, `CLEANUP=NOT TESTED`.
+
+### Corrective change on the canonical branch
+
+Commit `d7fc7b131b1a7650b8106aef04a825e4b6447582`:
+1. Adds `.github/scripts/flutter-gradle-build-retry.sh`, retrying only explicit transient repository/network failures (HTTP 429/5xx, connection reset and timeout) with bounded attempts and backoff.
+2. Permanent compiler/source failures are returned immediately; retry exhaustion remains a failure.
+3. Adds `.github/scripts/test-flutter-gradle-build-retry.sh` covering transient-then-success, permanent compile failure without retry, and transient retry exhaustion.
+4. Applies the helper to the normal Debug/Release APK Build, COMMAND 20-E fixture APK build, and final-head manual APK validation.
+5. Does not change application code, dependencies, lockfiles, tests' assertions, database schema or user data.
+
+### Test continuity and concurrency audit
+
+- The Build workflow already keys concurrency by exact SHA and has `cancel-in-progress: false`; Device Smoke and Follow-up persistence also use exact-SHA groups.
+- A queued all-test-files diagnostic run [49624029979](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49624029979) ended as `cancelled` before any job was created. No job ran and no test result was produced. It was not manually cancelled by this execution. The workflow used a branch-wide static concurrency group; a newer pending run can replace an older pending run even when `cancel-in-progress: false`.
+- To prevent this queue-slot replacement on later commits, the governance, historical migration, shard-isolation and zero-dollar smoke workflows now include the exact target SHA in their concurrency group. This preserves independent queued runs for distinct revisions while retaining no-cancel behavior for active runs.
+- Existing runs were not manually cancelled, stopped, skipped or weakened. Runs on parent SHA remain evidence for that SHA only.
+
+### Exact-SHA validation state at checkpoint
+
+For remediation SHA `d7fc7b131b1a7650b8106aef04a825e4b6447582`, new Push and PR runs were created:
+- PR Build: [49626769911](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626769911) — QUEUED at last observation.
+- PR COMMAND 20-E: [49626769936](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626769936) — QUEUED.
+- PR Device Smoke: [49626769951](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626769951) — QUEUED.
+- PR Governance: [49626770104](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626770104) — QUEUED.
+- Push Build: [49626755329](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755329) — QUEUED.
+- Push COMMAND 20-E: [49626755436](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755436) — QUEUED.
+- Push Device Smoke: [49626755272](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755272) — QUEUED.
+- Push Zero Dollar Smoke: [49626755238](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755238) — PENDING.
+- Push COMMAND 50-R: [49626755255](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755255) — IN_PROGRESS.
+- Push COMMAND 49-R: [49626755674](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755674) — QUEUED.
+
+These are not PASS results. The new retry contract test must pass in the Build Analyze lane, and COMMAND 20-E must complete the real emulator process-stop/fresh-process-read flow before Calendar persistence is accepted.
+
+### Remaining product and release gates
+
+1. Confirm the retry contract test passes and observe the exact-SHA APK builds.
+2. Re-run/complete COMMAND 20-E on the candidate SHA; require all evidence and `COMMAND_20E_OVERALL=PASS`.
+3. Inspect all six Build shards, Analyze, Trace JSONL, Debug/Release unsigned APKs and all Device Smoke scenarios on one exact SHA.
+4. Complete SQLite sequential migration, M2M parity, independent A→B Backup/Restore, repeat restore, rollback, encryption and file/provider tests.
+5. Complete DEC-019 Home card acceptance and physical-device responsive/RTL checks.
+6. Continue DEC-021 with the approved Project-as-subject direction: Project remains the canonical container, independent of Tasks; no parallel Subject entity, Project Follow-up engine or duplicate timeline records. Historical attribution, event identity and independent Project event persistence remain subject to the recorded design/approval gates.
+7. Do not merge or release until the unified acceptance matrix, data safety, signing/provenance and final owner approval gates are satisfied.
+
+**Continuity rule:** allow all existing runs to finish; do not cancel, re-run over, or replace active/queued tests merely to accelerate the work. Any rerun must preserve original run/artifacts and be limited to a diagnosed failed job.

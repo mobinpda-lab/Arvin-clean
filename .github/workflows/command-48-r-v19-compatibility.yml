@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: command-48-r-v19-${{ github.ref }}
+  group: command-48-r-v19-${{ github.ref }}-${{ inputs.target_sha || github.sha }}
   cancel-in-progress: false
 
 env:

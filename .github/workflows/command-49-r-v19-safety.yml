@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: command-49-r-v19-safety
+  group: command-49-r-v19-safety-${{ inputs.target_sha || github.sha }}
   cancel-in-progress: false
 
 env:

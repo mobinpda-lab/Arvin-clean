@@ -9,7 +9,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: zero-dollar-environment-smoke-${{ github.ref }}
+  group: zero-dollar-environment-smoke-${{ github.ref }}-${{ inputs.target_sha || github.sha }}
   cancel-in-progress: false
 
 jobs:

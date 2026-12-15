@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: command-50-r-occurrence-forensic
+  group: command-50-r-occurrence-forensic-${{ inputs.target_sha || github.sha }}
   cancel-in-progress: false
 
 env:
