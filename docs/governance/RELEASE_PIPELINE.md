@@ -56,3 +56,16 @@ Canonical branch در حال حاضر ۱۴ فایل Workflow دارد؛ Main ت�
 - Zero Dollar Environment Smoke: Pending.
 
 Commit مستندات SHA را تغییر می‌دهد؛ هیچ‌یک از این نتایج به SHA جدید منتقل نمی‌شود.
+
+
+## Live pipeline checkpoint — 2026-12-15
+
+- Code candidate before this checkpoint documentation commit: 9635f451bf45bef4a22b0058f818a51e31baf839.
+- Main: 45e4202b03a434459e4c021a04efa7e8396359db; PR #3495 OPEN / DRAFT / UNMERGED.
+- Current exact-SHA Build Push 49473574392 and PR 49473581359 are QUEUED. Governance PR 49473581373 is SUCCESS; Push 49473574353 is QUEUED. All other current Push/PR technical gates remain QUEUED or PENDING.
+- Older SHA 524ac79: Analyze, APK Debug/Release, Async Runner, test shards 0–3 and all-test-files diagnostic passed; test shard 5 failed, shard 4 remained in progress, Trace failed. Follow-up Persistence, Governance and Calendar Provider passed. Device Smoke and COMMAND 20-E remained incomplete.
+- Older SHA b24c09d: ProjectStore file persistence itself passed in COMMAND 20-E evidence, but Calendar Link Process Restart failed and cleanup was not tested because the runner could not reliably install/start Android SDK/NDK/emulator/adb components.
+- The Home Details and Calendar interaction test harnesses have been refined on the current branch; their result is pending.
+- All previous-SHA evidence is diagnostic only. This documentation commit creates a new HEAD and requires a complete exact-SHA rerun.
+- **Promotion: BLOCKED / NO-GO.** No merge, signing, distribution or deployment.
+

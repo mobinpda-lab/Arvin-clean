@@ -133,3 +133,51 @@ The latest permanent requirement registration is recorded on the canonical branc
 - Candidate UI refinement removes the due-date-to-latest-follow-up gap and reduces card vertical padding/other row gaps; no divider introduced.
 - Next: inspect new SHA and CI; validate the detail reminder regression, all test shards, trace parser, Calendar retry, Device Smoke and complete COMMAND 20-E. Preserve all in-progress workflows; do not manually cancel. Do not merge/release until every acceptance gate and physical-device visual check passes.
 - Release remains NO-GO. No merge, signing, distribution or production-data operation.
+
+
+## Live continuation checkpoint — 2026-12-15 — exact candidate 9635f45
+
+### Repository state
+- Repository: mobinpda-lab/Arvin-clean
+- Canonical branch: recovery-02/main-based-integration
+- Code SHA before this checkpoint documentation commit: 9635f451bf45bef4a22b0058f818a51e31baf839
+- Main SHA: 45e4202b03a434459e4c021a04efa7e8396359db
+- Only official PR: #3495 — OPEN / DRAFT / UNMERGED.
+- Main is unchanged. No merge, release, signing, distribution or production-data operation.
+
+### Product decisions still in force
+- DEC-019 five-row Home card order remains authoritative; compact vertical spacing and no divider between due date and latest follow-up remain the current candidate.
+- All previously approved Arvin UI/UX rules remain in force.
+- Approved soft Eisenhower palette does not define the missing data mapping. Do not infer importance/urgency from linear TaskPriority or due date.
+- The candidate _openTaskDetail canonical Task reload from e422cef is not yet validated.
+
+### Latest test-harness refinements
+- Home DEC-019 test now uses a direct HomePage fixture, opens details through the whole card's InkWell surface, waits for the detail summary, and scopes scrolling to the Task Details list.
+- Calendar launcher test resets SharedPreferences, verifies the period control is laid out/on-screen/not offstage, taps the actual IconButton, and checks the next-week recurrence card.
+- These are test changes only; they do not prove product acceptance.
+
+### Current exact-SHA runs on 9635f45
+- Governance PR 49473581373: SUCCESS; Governance Push 49473574353: QUEUED.
+- Build Push 49473574392 / PR 49473581359: QUEUED.
+- Follow-up Persistence Push 49473574397 / PR 49473581375: QUEUED.
+- COMMAND 20-E Push 49473574305 / PR 49473581365: QUEUED.
+- Device Smoke Push 49473574427 / PR 49473581334: QUEUED.
+- Calendar Provider PR 49473581450: QUEUED.
+- Zero Dollar Push 49473574344: PENDING.
+- All-test-files diagnostic 49473574332: PENDING.
+
+### Evidence from previous SHAs — diagnostic only
+- On 524ac79, Build Analyze, Debug/Release APK, Async Runner and test shards 0–3 passed; test shard 5 failed and shard 4 was still running; Trace failed because the Home test had not opened the detail route. The all-test-files diagnostic passed; Follow-up Persistence, Governance and Calendar Provider passed.
+- On 524ac79, the Calendar period control was 48×48 and visible, but the test's hitTestable() finder returned no match. The test now performs a real tap and verifies the resulting week.
+- On 82c6d14, the Home test still failed to find the detail summary after waiting; the current test now isolates app startup and taps the complete card.
+- On b24c09d, ProjectStore file persistence passed; Calendar Link Process Restart failed during Android SDK/NDK/emulator/adb setup and cleanup was not tested. This is an environment failure until reproduced on a clean runner.
+- Earlier provider/workflow runs marked CANCELLED were not manually cancelled by this agent and are not PASS evidence.
+
+### Immediate continuation
+1. Preserve active/queued workflows; do not cancel.
+2. Wait for the exact current-SHA Build and inspect every shard, Trace, Async and both APKs.
+3. Verify the Task Details page actually opens and preserves checklist, tag/category and reminder data.
+4. Verify the calendar period tap changes week and recurrence projection.
+5. Complete all remaining current-SHA gates, including Device Smoke, COMMAND 20-E cleanup and Calendar Provider.
+6. Update this checkpoint again with the resulting exact SHA and actual conclusions. A documentation commit changes HEAD and requires fresh exact-SHA validation.
+7. Keep PR #3495 Draft and Release NO-GO until every required gate and physical-device/product acceptance is complete.

@@ -5,7 +5,7 @@
 - Canonical Development: `recovery-02/main-based-integration`
 - تنها PR رسمی برای ادغام در Main: [#3495](https://github.com/mobinpda-lab/Arvin-clean/pull/3495)
 - Main فقط‌خواندنی تا تأیید صریح مالک محصول است.
-- SHA نامزد پیش از ثبت این اسناد: `d3608e11040aeb2f1db7181b94e696e8be25433a`. این Commit مستندات، SHA نامزد را تغییر می‌دهد؛ تمام گیت‌ها باید روی SHA جدید دوباره اجرا شوند.
+- SHA نامزد کد پیش از ثبت این Checkpoint: `9635f451bf45bef4a22b0058f818a51e31baf839`. این Commit مستندات، HEAD را تغییر می‌دهد؛ تمام گیت‌های فنی باید روی SHA جدید دوباره اجرا شوند.
 - هیچ PR موازی، شاخه جایگزین، زنجیره stacked یا مسیر انتشار دوم مجاز نیست.
 
 ## شش مرجع فعال و یکتا
@@ -38,3 +38,14 @@
 
 ## روش ادامه در هر گفت‌وگو یا حساب
 ابتدا این شش سند را بخوان؛ سپس HEAD زنده #3495، SHA شاخه Main، PRها، Issueها و CI را از GitHub دوباره دریافت کن. فقط در شاخه Canonical ادامه بده. نتیجه و شواهد را در همین مراجع یکتا ثبت کن. حافظه ChatGPT مرجع پروژه نیست؛ GitHub مرجع پایدار است.
+
+
+## Live checkpoint — 2026-12-15
+- Code candidate before this documentation update: 9635f451bf45bef4a22b0058f818a51e31baf839.
+- Main: 45e4202b03a434459e4c021a04efa7e8396359db.
+- PR #3495: OPEN / DRAFT / UNMERGED. Main remains unchanged.
+- Candidate source change from e422cef: reload the canonical Task from TaskStore before opening Task Details, plus compact Home-card spacing. The reminder-display fix remains unverified.
+- Later commits through 9635f45 are test-harness refinements only: Home Details navigation is exercised through the full card surface on a direct HomePage fixture; calendar period navigation uses a real tap on the visible keyed IconButton and verifies the next-week occurrence. These tests have not yet completed on the current exact SHA.
+- Exact-SHA runs for 9635f45: Push Build 49473574392 and PR Build 49473581359 QUEUED; Push/PR Governance 49473574353 QUEUED / 49473581373 SUCCESS; Follow-up Persistence 49473574397 / 49473581375 QUEUED; COMMAND 20-E 49473574305 / 49473581365 QUEUED; Device Smoke 49473574427 / 49473581334 QUEUED; Calendar Provider 49473581450 QUEUED; Zero Dollar 49473574344 PENDING; all-test-files diagnostic 49473574332 PENDING.
+- Previous-SHA evidence is diagnostic only and cannot satisfy the current exact-SHA gate. Some earlier workflow/provider runs were reported CANCELLED; this agent did not issue cancellation requests.
+- Release remains BLOCKED / NO-GO. Do not merge, sign, distribute or deploy until all required gates pass on one final SHA and product/device acceptance is complete.

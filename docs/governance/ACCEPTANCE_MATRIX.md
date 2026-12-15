@@ -68,3 +68,21 @@ A-23 presentation-only است و هیچ مجوزی برای حذف/مهاجرت 
 - نگاشت رنگ پس‌زمینه به چهار ربع آیزنهاور هنوز انجام نشده است: مدل فعلی فقط TaskPriority خطی دارد و نگاشت تأییدشده‌ای برای فوریت/اهمیت در مخزن پیدا نشد.
 - ردیف اقدام بعدی از زمان‌بندی موجود FollowUp.nextFollowUp استفاده می‌کند؛ متن آزاد جداگانه‌ای برای اقدام بعدی در مدل فعلی وجود ندارد.
 - وضعیت A-23 همچنان PARTIAL / NOT ACCEPTED تا تعیین نگاشت رنگ، CI دقیق SHA و تست فیزیکی دستگاه.
+
+
+## Live exact-SHA checkpoint — 2026-12-15
+
+Code candidate before this documentation update: 9635f451bf45bef4a22b0058f818a51e31baf839. Main remains 45e4202b03a434459e4c021a04efa7e8396359db; PR #3495 is OPEN / DRAFT / UNMERGED.
+
+| Acceptance area | Current evidence | Status |
+|---|---|---|
+| A-03 Build/Quality | Current Push/PR Build queued. Previous 524ac79 Build had test-5 failure, test-4 still running, Trace failure; Analyze, APK Debug/Release and test shards 0–3 passed on that older SHA. | NOT ACCEPTED |
+| A-04 Async/Trace | Async Runner passed on earlier SHA; Trace failed downstream of Home widget test failure. Current SHA queued. | PARTIAL |
+| A-10 Reminder | Canonical Task reload candidate exists; detail reminder regression not yet proven on current SHA. | NOT ACCEPTED |
+| A-11 Calendar | Provider passed on earlier SHAs; b24 COMMAND 20-E calendar restart failed during emulator/SDK/adb environment setup; current Provider run queued. | PARTIAL |
+| A-14 Device Smoke | Prior runs incomplete/queued; current Push/PR smoke queued. | PARTIAL |
+| A-23 Home Task Card | Compact layout and five-row presentation candidate exists; data-preservation/detail navigation tests refined, but current exact-SHA tests and physical-device review remain pending. Eisenhower mapping remains unresolved. | PARTIAL |
+
+The current SHA 9635f45 runs are: Build Push 49473574392 and PR 49473581359 QUEUED; Governance PR 49473581373 SUCCESS and Push 49473574353 QUEUED; Follow-up, COMMAND 20-E and Device Smoke Push/PR QUEUED; Calendar Provider PR 49473581450 QUEUED; Zero Dollar and all-test-files diagnostic PENDING.
+
+This documentation commit changes HEAD. Every required gate must be rerun on the resulting documentation SHA; none of the 9635f45 results can be promoted to the new SHA.
