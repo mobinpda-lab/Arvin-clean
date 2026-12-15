@@ -14,6 +14,7 @@ import 'package:arvin/services/iran_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/widgets/arvin_primary_navigation.dart';
 import 'support/canonical_sqlite_fixture.dart';
 
@@ -198,6 +199,7 @@ Future<List<Task>> _seedConflictTasks(WidgetTester tester, {
 void main() {
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_calendarChannel, null);
+    SharedPreferences.setMockInitialValues({});
   });
 
 
@@ -620,15 +622,32 @@ void main() {
     // CalendarPage starts in Week mode. Verify recurrence projection while
     // the Calendar route is the active page, before opening any action sheet.
     expect(find.byKey(const ValueKey('calendar-week-view')), findsOneWidget);
-    // The period control is already in the visible calendar header. Use its
-    // hit-testable instance; ensureVisible on this non-scrollable app-bar control
-    // can target an offstage route retained by the widget test harness.
-    final nextPeriodControl = find
-        .byKey(const ValueKey('calendar-period-next'))
-        .hitTestable();
+    // Verify the active page really lays out the period control before
+    // interacting. SharedPreferences is reset per test above so a stale
+    // calendar-link snapshot cannot leave background reconciliation running.
+    final nextPeriodControl = find.byKey(
+      const ValueKey('calendar-period-next'),
+    );
     expect(nextPeriodControl, findsOneWidget);
-    expect(tester.widget<IconButton>(nextPeriodControl).onPressed, isNotNull);
-    await tester.tap(nextPeriodControl);
+    final periodSize = tester.getSize(nextPeriodControl);
+    final periodRect = tester.getRect(nextPeriodControl);
+    final offstageAncestors = find
+        .ancestor(of: nextPeriodControl, matching: find.byType(Offstage))
+        .evaluate()
+        .map((element) => (element.widget as Offstage).offstage)
+        .toList(growable: false);
+    debugPrint(
+      'CALENDAR_PERIOD_CONTROL_DIAG: size=$periodSize rect=$periodRect '
+      'offstageAncestors=$offstageAncestors',
+    );
+    expect(periodSize.isEmpty, isFalse);
+    expect(offstageAncestors.every((value) => !value), isTrue);
+    await tester.ensureVisible(nextPeriodControl);
+    await tester.pump();
+    final hitTestablePeriodControl = nextPeriodControl.hitTestable();
+    expect(hitTestablePeriodControl, findsOneWidget);
+    expect(tester.widget<IconButton>(hitTestablePeriodControl).onPressed, isNotNull);
+    await tester.tap(hitTestablePeriodControl);
     await _pumpRouteTransition(tester);
     final nextWeekDate = anchor.add(const Duration(days: 7));
     final nextWeekId =

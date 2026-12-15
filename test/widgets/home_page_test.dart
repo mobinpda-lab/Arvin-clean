@@ -772,6 +772,7 @@ void main() {
     expect(saved.category, 'دسته خصوصی');
     expect(saved.tags, contains('برچسب خصوصی'));
     expect(saved.checklist, contains('[ ] مورد خصوصی'));
+    expect(saved.checklistEnabled, isTrue);
     expect(saved.taskReminders.single.title, 'یادآور خصوصی');
     expect(saved.priority, TaskPriority.high);
     expect(saved.followUps.single.title, 'تماس با مشتری');
@@ -780,11 +781,31 @@ void main() {
 
     await tester.tap(title);
     await _pumpStableFrames(tester, frames: 16);
-    expect(find.byKey(const ValueKey('task-detail-checklist')), findsOneWidget);
+
+    // Task Details uses a lazy ListView. Scroll each preserved-data section
+    // into the viewport before asserting its widget exists; otherwise an
+    // off-screen child may not have been built yet.
+    final detailScrollable = find.byType(Scrollable).last;
+    final checklistCard = find.byKey(const ValueKey('task-detail-checklist'));
+    await tester.scrollUntilVisible(
+      checklistCard,
+      300,
+      scrollable: detailScrollable,
+    );
+    await _pumpStableFrames(tester);
+    expect(checklistCard, findsOneWidget);
     expect(find.textContaining('برچسب خصوصی'), findsWidgets);
     expect(find.text('دسته خصوصی'), findsWidgets);
     expect(find.text('اهمیت زیاد'), findsOneWidget);
-    expect(find.byKey(const ValueKey('task-detail-reminders')), findsOneWidget);
+
+    final remindersCard = find.byKey(const ValueKey('task-detail-reminders'));
+    await tester.scrollUntilVisible(
+      remindersCard,
+      300,
+      scrollable: detailScrollable,
+    );
+    await _pumpStableFrames(tester);
+    expect(remindersCard, findsOneWidget);
     expect(find.text('یادآور خصوصی'), findsOneWidget);
   });
 
