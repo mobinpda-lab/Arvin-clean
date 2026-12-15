@@ -921,3 +921,40 @@ The same candidate reduces Home card vertical padding, removes the excess gap be
 6. Only then perform the remaining physical-device and product acceptance. Keep PR #3495 Draft and Release NO-GO until all gates pass.
 
 **Checkpoint status:** source candidate under validation; no merge, release, signing, distribution or production-data operation.
+
+
+---
+
+## معماری موضوع، پروژه و خط زمانی — Checkpoint 2026-12-15
+
+**تصمیم مرجع:** DEC-021 در Decision Log.  
+**مبنای بررسی:** PR #3495، شاخه `recovery-02/main-based-integration`؛ Main برابر `45e4202b03a434459e4c021a04efa7e8396359db` و بدون تغییر. PR همچنان OPEN / DRAFT / UNMERGED؛ انتشار NO-GO.
+
+### نتیجه چکش‌کاری
+- Project موجود، ظرف canonical مدیریت موضوعات در محدوده فعلی آروین است؛ موجودیت Subject موازی ساخته نمی‌شود.
+- استقلال Project از وجود Task حفظ می‌شود.
+- Center↔Project همچنان M2M است؛ Center والد اجباری Project نیست.
+- یادداشت‌ها از Notebook canonical موجود استفاده می‌کنند.
+- Follow-up همچنان متعلق به Task است؛ Follow-up engine جدید برای Project ساخته نمی‌شود.
+- Timelineهای Project/Center/Arvin باید projection خواندنی از منابع canonical باشند.
+- Report Center ابزار تحلیل/فیلتر/خروجی باقی می‌ماند؛ منبع تاریخچه نیست.
+
+### ریسک‌های معماری که پیش از کدنویسی باید حل شوند
+1. انتساب تاریخی: جابه‌جایی Task بین Projectها نباید Follow-upهای قدیمی را از Project قبلی به Project جدید منتقل کند.
+2. رویداد مستقل Project: قرارداد ذخیره‌سازی هنوز تأیید نشده؛ ابتدا وجود یا عدم وجود مکانیزم canonical فعلی بررسی شود. در صورت نبود، طراحی append-only SQLite با ID پایدار، زمان، و سیاست ویرایش/حذف، Backup/Restore و Rollback برای تأیید مالک ارائه شود.
+3. تفکیک زمان: رویداد انجام‌شده با Due Date، Reminder و Next Action آینده یکسان نمایش داده نشود.
+4. مرکزهای چندگانه: رویداد واحد در timeline چند مرکز می‌تواند دیده شود، اما با همان identity و بدون رکورد تکراری.
+5. گزارشات: اشتراک query/projection مجاز است؛ وابسته‌کردن Timeline به خروجی Report Center مجاز نیست.
+
+### وضعیت اجرا
+- این Checkpoint صرفاً تصمیم و الزامات معماری را ثبت می‌کند.
+- هیچ کد، Schema، Migration، UI یا تست محصولی در این به‌روزرسانی تغییر نکرده است.
+- تست‌ها در این مرحله اجرا نشده‌اند؛ هیچ قابلیت Timeline یا Project-as-subject به‌عنوان Implemented/Verified/Accepted اعلام نمی‌شود.
+- گیت‌های قبلی Build/Device/COMMAND 20-E همچنان مستقل و لازم‌اند؛ این تصمیمات آن‌ها را سبز یا Release را مجاز نمی‌کنند.
+
+### مسیر بعدی
+1. ممیزی دقیق source برای Task→Project reassignment، Follow-up identity/history و Notebook membership.
+2. ممیزی Backup/Restore و حذف/بایگانی Project.
+3. یافتن هرگونه event/activity model موجود؛ عدم وجود آن باید با جست‌وجوی کامل کد و Schema اثبات شود.
+4. ارائه طراحی canonical Project Event و Timeline projection، با تست‌های attribution/deduplication.
+5. ثبت تأیید جداگانه برای قرارداد رویداد مستقل Project؛ سپس طراحی Migration/Rollback و پیاده‌سازی روی همان PR واحد.
