@@ -1084,3 +1084,48 @@ These are not PASS results. The new retry contract test must pass in the Build A
 7. Do not merge or release until the unified acceptance matrix, data safety, signing/provenance and final owner approval gates are satisfied.
 
 **Continuity rule:** allow all existing runs to finish; do not cancel, re-run over, or replace active/queued tests merely to accelerate the work. Any rerun must preserve original run/artifacts and be limited to a diagnosed failed job.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-15 — queued Zero Dollar SHA ancestry guard
+
+**Candidate before this correction:** `35bed32d8783c6668461a06d466ecf9c379bfc77`.
+
+### Additional CI defect diagnosed
+
+Zero Dollar run [49626755238](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49626755238), targeting `d7fc7b131b1a7650b8106aef04a825e4b6447582`, failed in the immutable-ref preflight before runner/SDK/emulator setup or product integration tests. Its log shows the guard required the current PR head SHA to equal the historical run's target SHA. The branch had advanced, so a valid queued historical run failed before tests. This is a CI orchestration defect, not an app/test failure.
+
+### Correction
+
+The Zero Dollar workflow now:
+- Validates both target and current PR head as full SHA values.
+- Uses GitHub's compare endpoint to require the exact run target SHA to be an ancestor of the current canonical PR head (`ahead` or `identical`, with merge base equal to target SHA).
+- Continues to verify PR #3495, open canonical branch, main base SHA, required label, and exact checkout of `github.sha`.
+- Does not silently retarget an old run to the latest code; the checkout remains the original run SHA.
+
+This allows queued historical runs to complete against their own immutable source while rejecting unrelated/diverged commits.
+
+### Results observed on prior candidate SHA 35bed32
+
+- Governance Validation: PASS (push and PR).
+- Calendar Provider Acceptance: PASS.
+- Follow-up File Persistence: PASS (push and PR).
+- COMMAND 48-R historical V7→V19 compatibility: PASS.
+- COMMAND 49-R retry/rollback/recovery: PASS.
+- COMMAND 50-R occurrence migration forensics: PASS.
+- All-test-files diagnostic: PASS.
+- COMMAND 20-E push [49627140264] and PR [49627157532]: storage-persistence PASS; complete-evidence still running at last observation.
+- Zero Dollar [49627140376]: IN_PROGRESS at last observation.
+- Build push [49627140271] and PR [49627157588]: queued.
+- Device Smoke push [49627140419] and PR [49627157624]: queued.
+
+These statuses belong to SHA `35bed32`; they do not prove the next correction SHA.
+
+### Separate known failure
+
+Build run [49623899609] on older SHA `79ede34579d98d3a77736d617add71749847482e` failed in shard 4 because the Flutter test step hit its 30-minute timeout. Its trace artifact was marked MISSING. This is a timeout, not a proven assertion/product failure. The later all-test-files diagnostic on `35bed32` completed successfully; compare the exact shard logs before changing timeout policy or test code.
+
+### Continuity
+
+All currently running/queued workflows are to remain untouched. No cancellation, test skipping, assertion weakening, or rerun-over is authorized. New SHA workflows must be allowed to execute independently.
