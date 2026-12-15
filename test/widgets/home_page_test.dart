@@ -779,8 +779,23 @@ void main() {
     expect(saved.followUps.single.note, 'شرح تماس');
     expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
 
-    await tester.tap(title);
-    await _pumpStableFrames(tester, frames: 16);
+    // The Home task list is also lazy. Bring the title into the viewport
+    // and prove the tap target is active before opening Task Details.
+    await tester.ensureVisible(title);
+    await _pumpStableFrames(tester);
+    final tappableTitle = title.hitTestable();
+    expect(tappableTitle, findsOneWidget);
+    await tester.tap(tappableTitle);
+
+    // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
+    // the detail route itself before trying to scroll its lazy sections.
+    final detailSummary = find.byKey(
+      const ValueKey('task-detail-summary-card'),
+    );
+    for (var attempt = 0; attempt < 30 && detailSummary.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(detailSummary, findsOneWidget);
 
     // Task Details uses a lazy ListView. Scroll each preserved-data section
     // into the viewport before asserting its widget exists; otherwise an
