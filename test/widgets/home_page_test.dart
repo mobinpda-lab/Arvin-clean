@@ -728,7 +728,13 @@ void main() {
       'arvin.tasks': jsonEncode([task.toJson()]),
     });
 
-    await _pumpArvinApp(tester);
+    await _pumpDirectHomePage(
+      tester,
+      const AppSettings(
+        themeMode: ThemeMode.light,
+        usePersianDate: true,
+      ),
+    );
 
     final card = find.byKey(ValueKey(task.id));
     final title = find.byKey(ValueKey('task-card-title-${task.id}'));
