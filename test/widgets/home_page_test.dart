@@ -852,9 +852,15 @@ void main() {
     }
     expect(detailSummary, findsOneWidget);
 
-    // Task Details uses a lazy ListView. Scroll each preserved-data section
-    // into the viewport before asserting its widget exists; otherwise an
-    // off-screen child may not have been built yet.
+    // Taxonomy, category and priority belong to the summary card. Assert
+    // them while that card is in view; scrolling the lazy detail list to the
+    // checklist can legitimately evict the summary subtree from the tree.
+    expect(find.textContaining('برچسب خصوصی'), findsWidgets);
+    expect(find.text('دسته خصوصی'), findsWidgets);
+    expect(find.text('اهمیت زیاد'), findsOneWidget);
+
+    // Task Details uses a lazy ListView. Scroll preserved-data sections into
+    // view before asserting their widgets exist.
     final detailPage = find.byKey(const ValueKey('task-detail-page'));
     expect(detailPage, findsOneWidget);
     final detailScrollable = find.descendant(
@@ -869,9 +875,6 @@ void main() {
     );
     await _pumpStableFrames(tester);
     expect(checklistCard, findsOneWidget);
-    expect(find.textContaining('برچسب خصوصی'), findsWidgets);
-    expect(find.text('دسته خصوصی'), findsWidgets);
-    expect(find.text('اهمیت زیاد'), findsOneWidget);
 
     final remindersCard = find.byKey(const ValueKey('task-detail-reminders'));
     await tester.scrollUntilVisible(
