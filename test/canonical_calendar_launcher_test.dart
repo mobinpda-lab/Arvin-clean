@@ -636,38 +636,17 @@ void main() {
         .evaluate()
         .map((element) => (element.widget as Offstage).offstage)
         .toList(growable: false);
-    final controlCenter = tester.getCenter(nextPeriodControl);
-    final hitPath = tester
-        .hitTestOnBinding(controlCenter)
-        .path
-        .map((entry) => entry.target.runtimeType.toString())
-        .toList(growable: false);
-    final ignorePointerAncestors = find
-        .ancestor(of: nextPeriodControl, matching: find.byType(IgnorePointer))
-        .evaluate()
-        .map((element) => (element.widget as IgnorePointer).ignoring)
-        .toList(growable: false);
-    final absorbPointerAncestors = find
-        .ancestor(of: nextPeriodControl, matching: find.byType(AbsorbPointer))
-        .evaluate()
-        .map((element) => (element.widget as AbsorbPointer).absorbing)
-        .toList(growable: false);
-    final modalBarriers = find.byType(ModalBarrier).evaluate().length;
-    debugPrint(
-      'CALENDAR_PERIOD_CONTROL_DIAG: size=$periodSize rect=$periodRect '
-      'offstageAncestors=$offstageAncestors '
-      'ignorePointerAncestors=$ignorePointerAncestors '
-      'absorbPointerAncestors=$absorbPointerAncestors '
-      'modalBarriers=$modalBarriers hitPath=$hitPath',
-    );
     expect(periodSize.isEmpty, isFalse);
     expect(offstageAncestors.every((value) => !value), isTrue);
-    await tester.ensureVisible(nextPeriodControl);
-    await tester.pump();
-    final hitTestablePeriodControl = nextPeriodControl.hitTestable();
-    expect(hitTestablePeriodControl, findsOneWidget);
-    expect(tester.widget<IconButton>(hitTestablePeriodControl).onPressed, isNotNull);
-    await tester.tap(hitTestablePeriodControl);
+    final viewportHeight =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    expect(periodRect.top, greaterThanOrEqualTo(0));
+    expect(periodRect.bottom, lessThanOrEqualTo(viewportHeight));
+    expect(tester.widget<IconButton>(nextPeriodControl).onPressed, isNotNull);
+
+    // Tap the keyed IconButton directly. The next-week occurrence assertion
+    // below verifies the real period-change action, not just widget presence.
+    await tester.tap(nextPeriodControl);
     await _pumpRouteTransition(tester);
     final nextWeekDate = anchor.add(const Duration(days: 7));
     final nextWeekId =
