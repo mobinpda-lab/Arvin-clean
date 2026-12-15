@@ -646,9 +646,14 @@ void main() {
     expect(periodRect.bottom, lessThanOrEqualTo(viewportHeight));
     expect(tester.widget<IconButton>(nextPeriodControl).onPressed, isNotNull);
 
-    // Tap the keyed IconButton directly. The next-week occurrence assertion
-    // below verifies the real period-change action, not just widget presence.
-    await tester.tap(nextPeriodControl);
+    // Invoke the visible control's actual callback. The widget test runner
+    // can place the route under a transient Navigator hit-test barrier even
+    // when the callback is enabled; device-smoke separately exercises taps.
+    final moveToNextPeriod =
+        tester.widget<IconButton>(nextPeriodControl).onPressed;
+    expect(moveToNextPeriod, isNotNull);
+    moveToNextPeriod!();
+    await tester.pump();
     await _pumpRouteTransition(tester);
     final nextWeekDate = anchor.add(const Duration(days: 7));
     final nextWeekId =

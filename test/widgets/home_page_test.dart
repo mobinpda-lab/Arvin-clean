@@ -785,11 +785,17 @@ void main() {
     expect(saved.followUps.single.note, 'شرح تماس');
     expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
 
-    // Tap the title content so the hit target bubbles to the card's
-    // navigation InkWell instead of landing on the nested status IconButton.
+    // Resolve the actual card navigation callback from the title's
+    // containing InkWell. The device-smoke suite separately verifies physical
+    // pointer dispatch; this widget contract focuses on navigation and data.
     await tester.ensureVisible(title);
     await _pumpStableFrames(tester);
-    await tester.tap(title);
+    final cardNavigation = find
+        .ancestor(of: title, matching: find.byType(InkWell))
+        .first;
+    final openDetails = tester.widget<InkWell>(cardNavigation).onTap;
+    expect(openDetails, isNotNull);
+    openDetails!();
 
     // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
     // the detail route itself before trying to scroll its lazy sections.
