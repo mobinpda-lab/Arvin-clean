@@ -86,3 +86,15 @@ Code candidate before this documentation update: 9635f451bf45bef4a22b0058f818a51
 The current SHA 9635f45 runs are: Build Push 49473574392 and PR 49473581359 QUEUED; Governance PR 49473581373 SUCCESS and Push 49473574353 QUEUED; Follow-up, COMMAND 20-E and Device Smoke Push/PR QUEUED; Calendar Provider PR 49473581450 QUEUED; Zero Dollar and all-test-files diagnostic PENDING.
 
 This documentation commit changes HEAD. Every required gate must be rerun on the resulting documentation SHA; none of the 9635f45 results can be promoted to the new SHA.
+
+
+## Project / subject / timeline acceptance additions — DEC-021
+
+
+| A-31 | Project-as-subject | Independent Project lifecycle, information, Notebook links and safe deletion | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-32 | Project timeline | Canonical read projection; Task/Follow-up/Note identity preserved; no duplicate history store | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-33 | Historical attribution | Task reassignment does not silently move old events between Project timelines | P1 | NOT SPECIFIED / BLOCKED |
+| A-34 | Independent Project events | Canonical event ownership, append/edit/delete, timestamp and backup/restore contract approved | P1 | OWNER DESIGN APPROVAL REQUIRED |
+| A-35 | Center/global timelines | Center↔Project M2M projection, direct Task→Center inclusion and stable-event deduplication | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-36 | Timeline vs planned items | Historical events are distinguished from due dates, reminders and next actions | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-37 | Report Center interoperability | Shared canonical query primitives; reports remain analytical and do not own timeline history | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
