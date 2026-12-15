@@ -820,14 +820,21 @@ void main() {
     expect(cardNavigation.onTap, isNotNull);
     cardNavigation.onTap!();
 
-    // Verify that the actual Home callback pushed a new route before waiting
-    // for its summary widget. This distinguishes callback selection from a
-    // detail-page build or rendering failure.
-    for (var attempt = 0;
-        attempt < 30 && navigatorObserver.pushedRoutes.length < 2;
-        attempt++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    // The Home callback first reloads the canonical Task through the
+    // serialized storage Runner, then pushes the detail route. Pumping only
+    // FakeAsync frames can outrun that real I/O and assert before navigation
+    // completes. Wait cooperatively so storage work and widget continuations
+    // both get a chance to finish; keep the route-push assertion strict.
+    await waitForRealAsync(
+      tester,
+      Future<void>(() async {
+        while (navigatorObserver.pushedRoutes.length < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }),
+      timeout: const Duration(seconds: 20),
+      operation: 'Home card did not push TaskDetailPage after canonical Task reload',
+    );
     expect(
       navigatorObserver.pushedRoutes.length,
       greaterThan(1),
