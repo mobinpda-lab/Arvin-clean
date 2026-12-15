@@ -128,3 +128,46 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - Migration and rollback strategy preserving existing user data.
 - Acceptance matrix covering subject-only lifecycle, adding/removing related Tasks, history/follow-up continuity, search/dashboard behavior, offline use and backup/restore.
 
+
+
+## DEC-021 — Project as Arvin's canonical subject-management container — 2026-12-15
+
+**Authority:** Product Owner's explicit acceptance in the 2026-12-15 continuation.  
+**Status:** APPROVED — product/architecture direction; detailed schema, implementation and acceptance remain separate.  
+**Supersedes:** DEC-020's open architecture-selection question only. DEC-020's approved subject capabilities and safety constraints remain in force.
+
+### Decision
+1. For the current Arvin scope, evolve the existing canonical **Project** into the user-facing subject-management container. Do not introduce a parallel Subject entity/table/store merely to represent the same concept.
+2. “Subject” remains the product concept/use case; “Project” remains the current canonical entity and UI term unless a separate naming decision is approved.
+3. A Project must be independently creatable and maintainable without Tasks, Notes or Follow-ups. It must support its own descriptive information and a detail experience; it must not require a synthetic Task.
+4. Preserve DEC-005 cardinalities: Center↔Project is many-to-many; Project↔Category is many-to-many; Task→Center/Project/Category are each optional 0..1; Task↔Tag is 0..many. Center is not a mandatory parent of Project.
+5. Reuse the existing canonical Notebook/Task data and relation ownership for project notes. Do not create a parallel notebook or note database.
+6. Project Follow-up is not a second Follow-up engine. Existing Follow-up records remain Task-owned and may be projected into the Project timeline through their associated Task.
+7. Project, Center and global timelines are read projections over canonical source records. They must not duplicate Task, Follow-up, Note, Reminder or Calendar records.
+8. The Report Center remains an analysis/filter/export experience. Timeline and Report Center may share canonical source queries/projection primitives, but neither is the persistence owner or the other's source of truth.
+
+### Timeline semantics and safety constraints
+- A timeline must distinguish completed/historical events from future planned items (due dates, reminders and next actions); a planned item must never be presented as an event that already happened.
+- Historical Task/Follow-up attribution must not silently move between Project timelines when a Task's current Project assignment changes. Before implementation, define and test event-time attribution (e.g. immutable event context or canonical assignment history); do not infer historical ownership from today's mutable assignment.
+- Project-created independent events are a required design question for a truly independent subject timeline, but their persistence contract is **NOT YET APPROVED**. First audit for an existing canonical event mechanism. If none exists, propose the smallest append-only SQLite design, including edit/delete semantics, IDs, timestamps, backup/restore, migration and rollback, for explicit owner approval.
+- A Note may appear in a timeline using its canonical identity and timestamp; do not copy its content into a second event record.
+- A Project may be linked to multiple Centers. Center timeline projections must deduplicate the same canonical event by stable event identity while allowing it to be visible in each relevant Center context.
+
+### Explicit non-decisions
+- No new Subject entity/table/store.
+- No new Project-specific Follow-up system.
+- No Report Center conversion into a Timeline.
+- No implementation/schema migration until canonical event ownership, historical attribution, cardinality, backup/restore and acceptance tests are specified.
+- This decision does not claim any of these capabilities are implemented or accepted.
+
+### Required acceptance
+- Project-only lifecycle with zero Tasks/Notes/Follow-ups.
+- Create/edit/archive/restore and safe deletion behavior preserving related canonical data.
+- Project detail with description/information and canonical Notebook notes.
+- Timeline ordering, event-type distinction, stable identity and deduplication.
+- Task moved between Projects without historical Follow-up attribution silently changing.
+- Center M2M and direct Task→Center projection without duplicate events.
+- Planned due dates/reminders/next actions visibly distinguished from historical events.
+- Search, Home/dashboard, Report Center and Backup/Restore parity.
+- Offline use, sequential migration, rollback and file-backed persistence tests.
+
