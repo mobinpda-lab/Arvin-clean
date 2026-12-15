@@ -30,6 +30,16 @@ class _RecordingTraceWriter implements ArvinJsonlTraceWriter {
   Future<void> close() async {}
 }
 
+class _RecordingNavigatorObserver extends NavigatorObserver {
+  final List<Route<dynamic>> pushedRoutes = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushedRoutes.add(route);
+    super.didPush(route, previousRoute);
+  }
+}
+
 final _storageTraceWriter = _RecordingTraceWriter();
 final _storageTrace = ArvinAsyncTrace(writer: _storageTraceWriter);
 
@@ -110,11 +120,15 @@ Future<void> _pumpArvinApp(WidgetTester tester) async {
 
 Future<void> _pumpDirectHomePage(
   WidgetTester tester,
-  AppSettings settings,
-) async {
+  AppSettings settings, {
+  NavigatorObserver? navigatorObserver,
+}) async {
   final loaded = Completer<void>();
   await tester.pumpWidget(
     MaterialApp(
+      navigatorObservers: navigatorObserver == null
+          ? const <NavigatorObserver>[]
+          : <NavigatorObserver>[navigatorObserver],
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: HomePage(
@@ -728,12 +742,14 @@ void main() {
       'arvin.tasks': jsonEncode([task.toJson()]),
     });
 
+    final navigatorObserver = _RecordingNavigatorObserver();
     await _pumpDirectHomePage(
       tester,
       const AppSettings(
         themeMode: ThemeMode.light,
         usePersianDate: true,
       ),
+      navigatorObserver: navigatorObserver,
     );
 
     final card = find.byKey(ValueKey(task.id));
@@ -785,17 +801,39 @@ void main() {
     expect(saved.followUps.single.note, 'شرح تماس');
     expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
 
-    // Resolve the actual card navigation callback from the title's
-    // containing InkWell. The device-smoke suite separately verifies physical
-    // pointer dispatch; this widget contract focuses on navigation and data.
+    // Identify the outer Task-card InkWell by its long-press selection
+    // handler; nested InkWells belong to independent card controls.
     await tester.ensureVisible(title);
     await _pumpStableFrames(tester);
-    final cardNavigation = find
-        .ancestor(of: title, matching: find.byType(InkWell))
-        .first;
-    final openDetails = tester.widget<InkWell>(cardNavigation).onTap;
-    expect(openDetails, isNotNull);
-    openDetails!();
+    expect(
+      find.byKey(ValueKey('task-card-toggle-${task.id}')),
+      findsOneWidget,
+      reason: 'The Home card must still be in normal (not selection) mode.',
+    );
+    final cardInkWells = find.descendant(
+      of: card,
+      matching: find.byType(InkWell),
+    ).evaluate().map((element) => element.widget).whereType<InkWell>();
+    final cardNavigation = cardInkWells.firstWhere(
+      (inkWell) => inkWell.onLongPress != null,
+    );
+    expect(cardNavigation.onTap, isNotNull);
+    cardNavigation.onTap!();
+
+    // Verify that the actual Home callback pushed a new route before waiting
+    // for its summary widget. This distinguishes callback selection from a
+    // detail-page build or rendering failure.
+    for (var attempt = 0;
+        attempt < 30 && navigatorObserver.pushedRoutes.length < 2;
+        attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      navigatorObserver.pushedRoutes.length,
+      greaterThan(1),
+      reason: 'Home card navigation must push TaskDetailPage onto its Navigator.',
+    );
+    expect(navigatorObserver.pushedRoutes.last.isCurrent, isTrue);
 
     // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
     // the detail route itself before trying to scroll its lazy sections.
