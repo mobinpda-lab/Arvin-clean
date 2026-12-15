@@ -61,3 +61,17 @@
 - RTL، ترکیب فارسی/لاتین، اعداد فارسی/لاتین، نمایشگر کوچک/بزرگ و دسترس‌پذیری باید روی دستگاه پذیرفته شوند.
 
 هر تغییر باید مالک داده، Cardinality، سازگاری، Migration/Rollback و ردیف‌های پذیرش مرتبط را مشخص کند. ساخت Store/DB/Scheduler/Calendar Engine یا مسیر توسعه دوم ممنوع است مگر با تصمیم صریح و جدید مبین.
+
+
+## Project-based subject management and timeline — target contract (DEC-021)
+
+- The existing Project is the canonical container for the subject-management use case; do not add a competing Subject entity/store.
+- Project remains independent of Task existence. Project detail/information and canonical Notebook links belong to the existing SQLite data core.
+- Preserve DEC-005 cardinalities exactly: Center↔Project M2M; Project↔Category M2M; Task→Center/Project/Category each optional 0..1; Task↔Tag 0..many.
+- Follow-up remains Task-owned and append-only. Project timeline aggregates its related Task/Follow-up history; no Project-specific Follow-up engine.
+- Project, Center and global timelines are projections, not separate history stores. Report Center remains analytical/filter/export UI; it may share source-query primitives with timeline projections but is not a timeline backend.
+- Timeline item types must distinguish actual historical events from future plans/reminders. Never label a future due date, reminder or next action as completed history.
+- Task reassignment must not silently reattribute old Follow-ups to a new Project. Define event-time Project attribution or canonical assignment history before implementation.
+- Independent Project event persistence remains pending owner approval after auditing for an existing canonical event mechanism. Any proposal must specify stable IDs, append/edit/delete semantics, timestamp/timezone behavior, Backup/Restore, migration and rollback.
+- Timeline projections must deduplicate by stable canonical event identity, including when one Project is linked to multiple Centers.
+- These are target contracts, not claims of implementation or acceptance.
