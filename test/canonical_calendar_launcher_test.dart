@@ -636,9 +636,29 @@ void main() {
         .evaluate()
         .map((element) => (element.widget as Offstage).offstage)
         .toList(growable: false);
+    final controlCenter = tester.getCenter(nextPeriodControl);
+    final hitPath = tester
+        .hitTestOnBinding(controlCenter)
+        .path
+        .map((entry) => entry.target.runtimeType.toString())
+        .toList(growable: false);
+    final ignorePointerAncestors = find
+        .ancestor(of: nextPeriodControl, matching: find.byType(IgnorePointer))
+        .evaluate()
+        .map((element) => (element.widget as IgnorePointer).ignoring)
+        .toList(growable: false);
+    final absorbPointerAncestors = find
+        .ancestor(of: nextPeriodControl, matching: find.byType(AbsorbPointer))
+        .evaluate()
+        .map((element) => (element.widget as AbsorbPointer).absorbing)
+        .toList(growable: false);
+    final modalBarriers = find.byType(ModalBarrier).evaluate().length;
     debugPrint(
       'CALENDAR_PERIOD_CONTROL_DIAG: size=$periodSize rect=$periodRect '
-      'offstageAncestors=$offstageAncestors',
+      'offstageAncestors=$offstageAncestors '
+      'ignorePointerAncestors=$ignorePointerAncestors '
+      'absorbPointerAncestors=$absorbPointerAncestors '
+      'modalBarriers=$modalBarriers hitPath=$hitPath',
     );
     expect(periodSize.isEmpty, isFalse);
     expect(offstageAncestors.every((value) => !value), isTrue);
