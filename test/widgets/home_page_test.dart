@@ -779,13 +779,17 @@ void main() {
     expect(saved.followUps.single.note, 'شرح تماس');
     expect(saved.followUps.single.nextFollowUp, nextFollowUpAt);
 
-    // The Home task list is also lazy. Bring the title into the viewport
-    // and prove the tap target is active before opening Task Details.
-    await tester.ensureVisible(title);
+    // Open details through the task card's real InkWell surface. The title
+    // is content, while the whole card is the supported navigation target.
+    await tester.ensureVisible(card);
     await _pumpStableFrames(tester);
-    final tappableTitle = title.hitTestable();
-    expect(tappableTitle, findsOneWidget);
-    await tester.tap(tappableTitle);
+    final cardInkWell = find.descendant(
+      of: card,
+      matching: find.byType(InkWell),
+    );
+    expect(cardInkWell, findsOneWidget);
+    expect(tester.widget<InkWell>(cardInkWell).onTap, isNotNull);
+    await tester.tap(card);
 
     // _openTaskDetail reloads the canonical SQL Task asynchronously. Wait for
     // the detail route itself before trying to scroll its lazy sections.
@@ -800,7 +804,12 @@ void main() {
     // Task Details uses a lazy ListView. Scroll each preserved-data section
     // into the viewport before asserting its widget exists; otherwise an
     // off-screen child may not have been built yet.
-    final detailScrollable = find.byType(Scrollable).last;
+    final detailPage = find.byKey(const ValueKey('task-detail-page'));
+    expect(detailPage, findsOneWidget);
+    final detailScrollable = find.descendant(
+      of: detailPage,
+      matching: find.byType(Scrollable),
+    ).first;
     final checklistCard = find.byKey(const ValueKey('task-detail-checklist'));
     await tester.scrollUntilVisible(
       checklistCard,
