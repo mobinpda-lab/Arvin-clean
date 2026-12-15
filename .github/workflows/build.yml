@@ -150,6 +150,9 @@ jobs:
       - name: Trace JSONL extractor unit tests
         if: matrix.lane == 'analyze'
         run: python3 -m unittest scripts/test_extract_arvin_trace_jsonl.py
+      - name: Test transient Gradle retry contract
+        if: matrix.lane == 'analyze'
+        run: bash .github/scripts/test-flutter-gradle-build-retry.sh
       - name: Isolate Shard 4 Snooze widget test (diagnostic only)
         if: matrix.lane == 'test-4'
         continue-on-error: true
@@ -377,7 +380,7 @@ jobs:
           echo "ANDROID_NDK_INSTALL=PASS version=$ndk_version"
 
       - name: Build APK
-        run: flutter build apk --${{ matrix.variant }} -t lib/main.dart
+        run: bash .github/scripts/flutter-gradle-build-retry.sh flutter build apk --${{ matrix.variant }} -t lib/main.dart
       - name: Font packaging audit
         shell: bash
         run: |

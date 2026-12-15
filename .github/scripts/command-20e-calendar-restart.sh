@@ -41,7 +41,7 @@ fi
 } > "$EVIDENCE/calendar-restart-environment.txt"
 
 stage="build test fixture APK"
-flutter build apk --debug --target="$TEST_ENTRYPOINT" 2>&1 | tee "$EVIDENCE/fixture-apk-build.log"
+bash .github/scripts/flutter-gradle-build-retry.sh flutter build apk --debug --target="$TEST_ENTRYPOINT" 2>&1 | tee "$EVIDENCE/fixture-apk-build.log"
 test -s "$APK"
 echo "FIXTURE_APK_BUILD=PASS" | tee "$EVIDENCE/calendar_restart_stage_a.log"
 

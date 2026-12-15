@@ -138,7 +138,7 @@ jobs:
 
       - name: Build release APK for manual validation
         if: github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release -t lib/main.dart
+        run: bash .github/scripts/flutter-gradle-build-retry.sh flutter build apk --release -t lib/main.dart
 
       - name: Record internal build artifact for manual validation
         if: github.event_name == 'workflow_dispatch'
