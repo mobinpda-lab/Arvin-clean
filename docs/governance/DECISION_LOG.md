@@ -171,3 +171,33 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - Search, Home/dashboard, Report Center and Backup/Restore parity.
 - Offline use, sequential migration, rollback and file-backed persistence tests.
 
+
+
+
+## DEC-022 — Task Timeline and Follow-up History are one concept — 2026-12-16
+
+**Authority:** Explicit Product Owner clarification in the 2026-12-16 continuation.  
+**Scope:** Arvin only.  
+**Status:** APPROVED — product/domain/UI semantics. Existing persistence ownership and implementation must be verified separately.
+
+### Decision
+
+1. **“Task Timeline” and “Task Follow-up History” are two names for the same concept.** They must not be modeled, implemented, documented or presented as two separate features or histories.
+2. The chronological history shown for a Task is its follow-up history; the follow-up history of that Task is its timeline. In Persian product language, «خط زمانی کار» و «سوابق پیگیری کار» مترادف و یک مفهوم‌اند.
+3. Each follow-up is an individual historical event/entry associated with its owning Task. A Task may have multiple entries, ordered chronologically and shown together in that Task's one timeline/history.
+4. A follow-up entry is not automatically a new Task. Recording a call, action, outcome, status update or waiting result adds to the original Task's history; it must not create a duplicate Task or a parallel history.
+5. Do not create a separate TaskTimeline entity/table/store, a second Follow-up history, or duplicate event records solely to support the timeline UI. Reuse the canonical Follow-up records and their existing single persistence owner. A timeline is the chronological presentation/reading of that history, not another persistence owner.
+6. Keep Task Due Date, Task Reminder, Recurrence/Occurrence and historical Follow-up entries semantically distinct. Future due dates/reminders are not historical follow-up events and must not be shown as actions that already happened.
+7. Preserve append-only follow-up history: adding a new entry must not overwrite prior entries. Any correction/edit/delete behavior must follow existing approved data-integrity rules and must not silently erase history.
+
+### Required verification before claiming implementation
+
+- Audit current Task and Follow-up models, SQLite tables/migrations, repositories, services, forms, detail screens, Home, Calendar, reports and Backup/Restore.
+- Prove one canonical persistence owner and one record identity per follow-up; no duplicate timeline/history store or duplicated writes.
+- Verify multiple follow-ups remain attached to the correct Task and display in chronological order.
+- Verify recording a follow-up does not create another Task.
+- Verify due date, reminder, recurrence and future plans remain distinct from historical entries.
+- Verify persistence across app restart and Backup/Restore, including stable IDs and no duplication.
+- Update product terminology and acceptance tests so “Task Timeline” and “Follow-up History” are treated as synonyms, not independent acceptance features.
+
+**Non-claim:** This decision does not assert that the current code already satisfies the contract. Source audit and exact-SHA tests are required.
