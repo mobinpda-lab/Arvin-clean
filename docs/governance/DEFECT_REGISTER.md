@@ -1326,7 +1326,7 @@ No currently active test job was stopped by this continuation; the listed runs w
 
 **Priority:** P1 / High — explicit Product Owner decision, 2026-12-16.  
 **Canonical route:** PR #3495 / `recovery-02/main-based-integration`.  
-**Status:** DECISION APPROVED; SOURCE MISMATCH CONFIRMED; IMPLEMENTATION / ACCEPTANCE NOT COMPLETE.
+**Status:** ROOT-CAUSE FIX COMMITTED ON CANONICAL BRANCH; EXACT-HEAD VALIDATION AND FULL ACCEPTANCE PENDING.
 
 ### Required product behavior
 - A Task has one canonical FollowUp history. Task Timeline is exactly that history; the two labels are synonyms, not separate capabilities or data stores.
@@ -1355,3 +1355,12 @@ No currently active test job was stopped by this continuation; the listed runs w
 6. Run focused tests and all required exact-SHA CI/device/COMMAND 20-E gates. A docs-only commit or previous-SHA PASS is not acceptance.
 
 **No destructive migration, new table/entity/store, new repository, test deletion, assertion weakening, timeout increase or Main write is authorized by this issue.**
+
+
+### Implementation checkpoint — 2026-12-16 — candidate change after exact-SHA baseline
+
+The prior exact-SHA baseline `cd043aa0f7961c64116c6a382fe39a234d678729` completed these validation runs successfully: Build [49852116430], Device Smoke [49852116311], Calendar Provider [49852116429], Follow-up File Persistence [49852116314], Governance [49852116444] and COMMAND 20-E [49852116528] (latest attempt 2; both jobs and the run conclusion SUCCESS). These results validate the parent SHA only and do not transfer to the implementation commit below.
+
+Implementation now uses one Task-level deterministic ordering (date descending, stable ID descending), with `Task.orderedFollowUps` shared by latest projection, Detail and Timeline. Task Timeline projects only canonical FollowUp records. Task timestamps, due dates, reminders, recurrence and legacy followUpDate no longer synthesize historical entries. The dedicated page and Task Detail labels identify the same concept. Service and widget regressions now assert newest-first, stable IDs/ties, empty history despite schedule metadata, and no fabricated event kinds.
+
+**Candidate commit and validation status:** see the latest Issue #3877 checkpoint comment. Do not mark A-38 accepted until focused tests, all required exact-SHA CI/device/COMMAND gates, persistence/reopen and Backup/Restore parity pass on the same resulting SHA.
