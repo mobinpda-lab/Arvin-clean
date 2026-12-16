@@ -1,3 +1,5 @@
+> **CURRENT POINTER — 2026-12-16:** This file's 2026-08-25 snapshot is historical and must not be used as live project status. For every continuation, use `docs/AI_HANDOFF_CURRENT_FA.md`, `docs/governance/README.md`, and live GitHub state. The highest-priority current owner decision is DEC-022: Task Timeline = Task Follow-up History; execution is tracked in [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877) on PR #3495. Current code is not yet accepted against this decision. Preserve the historical snapshot below; do not treat its old branch/SHA/PR data as current.
+
 # Arvin AI Continuation State
 
 Last updated: 2026-08-25

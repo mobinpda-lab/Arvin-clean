@@ -290,6 +290,9 @@ Handoff sequence:
 
 If knowledge exists only in conversation, it is not operationally safe.
 
+### Current high-priority owner decision — DEC-022 (2026-12-16)
+The Task-level product rule is permanent and must be loaded in every continuation: **Task Timeline = Task Follow-up History**. One Task owns one canonical `Task.followUps[]` history; each FollowUp is a historical entry under that Task, never a new Task by itself. The latest-follow-up card is derived from the same newest-first list. Due Date, Task Reminder, Recurrence/Occurrence, `FollowUp.nextFollowUp` and `FollowUp.reminderDate` are future scheduling concepts, not completed history. No parallel timeline store/entity/repository is allowed. The approved decision is recorded in `docs/governance/DECISION_LOG.md`; execution and acceptance are tracked by [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877) on PR #3495. Always distinguish approved semantics from source implementation and exact-SHA acceptance.
+
 ## 19. Evidence, Traceability and Reporting
 Every meaningful change must leave a trace:
 `Requirement → Change → Commit → Validation → Evidence → Documentation → Integration`
