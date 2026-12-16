@@ -1268,3 +1268,53 @@ No currently active test job was stopped by this continuation; the listed runs w
 4. Continue the P0/P1 defects listed above. Prior-SHA PASS results are diagnostic only and do not transfer to the new candidate.
 
 **Merge:** not performed. **Release:** NO-GO. **Main:** untouched. No production data operation, signing, distribution or deployment was performed.
+
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-16 — exact SHA 1ed1e984
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`, base `main`.  
+**Exact candidate SHA inspected:** `1ed1e984f0846cb4e335afd76836d8845e71d0c7`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**PR #3495:** OPEN / DRAFT / UNMERGED.  
+**Promotion:** BLOCKED / NO-GO.
+
+### Exact-SHA workflow outcomes
+
+- PR Build [49722514519]: FAILURE. Analyze passed; Shards 0, 1, 2, 3 and 5 passed; Debug APK, async-runner regression, canonical-path guard and JSONL trace-validation job passed. Shard 4 failed after its Test step reached the existing 30-minute cap; trace artifact correctly reports MISSING. Release APK failed after three attempts because Maven Central returned HTTP 429 while resolving Kotlin Gradle plugin artifacts. This is confirmed repository-rate-limit/network evidence, not a source compilation error.
+- Device Smoke PR [49722514577]: SUCCESS; all selected scenarios completed, including Home, Quick Capture, Calendar, People, SQL migration, Backup/Restore and Reminder Window.
+- Calendar Provider Acceptance [49722514536]: SUCCESS.
+- Follow-up File Persistence [49722514497]: SUCCESS.
+- Governance Validation [49722514991]: SUCCESS.
+- COMMAND 20-E [49722514569]: storage-persistence passed; complete-evidence collected its package, but `regression_summary.json` did not report `overall == PASS`; the gate correctly returned NO-GO. Artifact [16967066374] preserved. No evidence is promoted to PASS.
+- Push all-test-files diagnostic [49722507621]: SUCCESS. It ran the discovered test files independently; this remains diagnostic evidence only and does not satisfy the six-shard Build gate.
+- Push Zero Dollar environment diagnostic [49722507692]: CANCELLED by workflow/provider state; no cancellation was issued during this continuation. Environment gate remains unaccepted.
+- All inspected runs for this candidate were completed at observation time. No active job was cancelled, replaced or interrupted by this continuation.
+
+### Shard 4 forensic narrowing
+
+- The per-file Shard 4 runner completed files 1–81 of 288, then started `test/home/home_filter_contract_test.dart` (file 82). No Flutter test loading line or test-case result followed before the 30-minute Test-step timeout.
+- The same test file is included in the independent all-test-files diagnostic, which completed successfully on the same SHA. Therefore the current evidence does **not** prove a product-code defect or a failing assertion in Home filtering.
+- The failure is narrowed to the Shard-4-specific invocation/execution of this file (including native `--total-shards 6 --shard-index 4` selection) or an interaction between that invocation and the runner. The exact cause remains unproven. Do not edit Home filtering product code or alter assertions based on this evidence alone.
+- Next diagnostic must compare the exact command for this one file with and without native shard flags, preserving the same Flutter version, environment, timeout and trace collection. If the shard-filtered command is hanging before test discovery, correct the CI invocation/selection semantics while preserving the complete six-way test inventory and coverage. If an individual test is then identified, reproduce and fix its actual lifecycle issue.
+- Files previously emitted exit code 79 with “No tests ran / No tests were found” when their native shard partition contained no selected tests. This is an observed behavior requiring careful review of the per-file sharding contract; do not count those as test failures or silently count them as passes without validating the complete six-shard union.
+
+### Release build diagnosis
+
+- Debug APK built and font packaging audit passed.
+- Release APK failed during dependency resolution: Maven Central returned HTTP 429 for `org.jetbrains.kotlin:kotlin-gradle-plugins-bom:2.2.20` and related Kotlin artifacts. The configured transient retry exhausted three attempts.
+- No source-level Release compilation failure is established. Preserve the lockfiles and dependency versions; do not upgrade dependencies or weaken the build. Retry the failed Release job only when no equivalent attempt is active, or correct a proven repository mirror/cache/rate-limit configuration without changing dependency identity.
+
+### Required continuation
+
+1. Preserve the exact-SHA artifacts and completed runs above.
+2. Inspect the Shard 4 command construction and diagnose the no-tests/native-shard behavior before making a code or workflow change.
+3. Run a focused exact-command reproduction for `home_filter_contract_test.dart`, then rerun the full Build on the resulting new exact SHA.
+4. Resolve the Release dependency-fetch failure without changing dependency versions; prove Debug and Release APKs on the same final candidate SHA.
+5. Inspect COMMAND 20-E artifact [16967066374] and identify every non-PASS/missing evidence input; do not relax the final gate.
+6. Re-run required exact-SHA acceptance gates after any source/workflow change. Prior-SHA PASS results remain diagnostic only.
+7. Continue P0/P1 acceptance, migration and data-safety review. No test may be removed, weakened or hidden; no timeout may be enlarged to mask a hang.
+
+**Merge:** not performed. **Release:** NO-GO. **Main:** untouched. No production data operation, signing, distribution or deployment was performed.
