@@ -518,7 +518,10 @@ void main() {
     await _pumpRouteTransition(tester);
 
     expect(find.byType(TaskTimelinePage), findsOneWidget);
-    expect(find.text('ایجاد کار'), findsOneWidget);
+    expect(
+      find.text('هنوز رویدادی برای «کار دوم» ثبت نشده است'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('empty task list reports that timeline is unavailable',
