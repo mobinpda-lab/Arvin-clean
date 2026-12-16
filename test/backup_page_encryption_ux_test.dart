@@ -22,6 +22,8 @@ class _FixedDirectoryBackupManager extends ArvinBackupManager {
 
 class _FakeBackupService extends ArvinBackupService {
   int writeCount = 0;
+  int writeAttemptCount = 0;
+  Object? writeError;
   int readCount = 0;
   String? lastEncryptionPassphrase;
   String? lastReadPassphrase;
@@ -40,6 +42,9 @@ class _FakeBackupService extends ArvinBackupService {
     bool uploadToCloud = true,
     String? encryptionPassphrase,
   }) async {
+    writeAttemptCount += 1;
+    final error = writeError;
+    if (error != null) throw error;
     writeCount += 1;
     lastPayload = payload;
     lastEncryptionPassphrase = encryptionPassphrase;
@@ -742,4 +747,100 @@ void main() {
     expect(prefs.getKeys(), <String>{ArvinBackupManager.directoryKey});
     expect(service.lastEncryptionPassphrase, 'memory-only-secret');
   });
+  testWidgets(
+      'encrypted backup write failure releases busy state and permits retry',
+      (tester) async {
+    _installStorageRunner(tester);
+    final service = _FakeBackupService()
+      ..writeError = StateError('simulated encrypted backup write failure');
+    var completion = Completer<void>();
+    final directoryLoaded = Completer<void>();
+
+    await tester.pumpWidget(_app(
+      service: service,
+      onBackupComplete: () {
+        if (!completion.isCompleted) completion.complete();
+      },
+      onDirectoryLoadComplete: () {
+        if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+      },
+    ));
+    await _pumpUntilComplete(
+      tester,
+      directoryLoaded,
+      operation: 'Backup directory load',
+    );
+    await _pumpStableFrames(tester);
+
+    final encryptionTile = find.byKey(const Key('backup_encryption_toggle'));
+    await tester.ensureVisible(encryptionTile);
+    await tester.tap(
+      find.descendant(of: encryptionTile, matching: find.byType(Switch)),
+    );
+    await _pumpStableFrames(tester);
+
+    final createBackupButton = find.byKey(const Key('create_backup_button'));
+    Future<void> submitEncryptedBackup() async {
+      await tester.ensureVisible(createBackupButton);
+      await _pumpStableFrames(tester);
+      expect(createBackupButton.hitTestable(), findsOneWidget);
+      await tester.tap(createBackupButton);
+      await waitForRealAsync(
+        tester,
+        Zone.root.run(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        ),
+        timeout: const Duration(seconds: 2),
+        operation: 'Encrypted backup passphrase dialog',
+      );
+      await _pumpStableFrames(tester);
+      await tester.enterText(
+        find.byKey(const Key('backup_passphrase_field')),
+        'retry-secret',
+      );
+      await tester.enterText(
+        find.byKey(const Key('backup_passphrase_confirm_field')),
+        'retry-secret',
+      );
+      await tester.tap(find.byKey(const Key('backup_passphrase_confirm')));
+      await tester.pump();
+    }
+
+    await submitEncryptedBackup();
+    await _pumpUntilComplete(
+      tester,
+      completion,
+      operation: 'Encrypted backup failure recovery',
+    );
+    await _pumpStableFrames(tester);
+
+    expect(service.writeAttemptCount, 1);
+    expect(service.writeCount, 0);
+    expect(
+      find.textContaining('ساخت پشتیبان رمزگذاری‌شده انجام نشد'),
+      findsOneWidget,
+    );
+    expect(tester.widget<FilledButton>(createBackupButton).onPressed, isNotNull);
+    expect(tester.widget<SwitchListTile>(encryptionTile).onChanged, isNotNull);
+    expect(tester.takeException(), isNull);
+
+    // Retry the same operation after the transient write failure. The UI
+    // must have released its busy state and must still perform one real write.
+    service.writeError = null;
+    completion = Completer<void>();
+    await submitEncryptedBackup();
+    await _pumpUntilComplete(
+      tester,
+      completion,
+      operation: 'Encrypted backup retry',
+    );
+    await _pumpStableFrames(tester);
+
+    expect(service.writeAttemptCount, 2);
+    expect(service.writeCount, 1);
+    expect(service.lastEncryptionPassphrase, 'retry-secret');
+    expect(find.textContaining('پشتیبان رمزگذاری‌شده ساخته شد'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
