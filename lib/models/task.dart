@@ -32,6 +32,13 @@ class FollowUp {
     this.extensionData = const <String, dynamic>{},
   });
 
+  /// Newest first; stable ID descending breaks equal-timestamp ties.
+  static int compareNewestFirst(FollowUp a, FollowUp b) {
+    final byDate = b.dateTime.compareTo(a.dateTime);
+    if (byDate != 0) return byDate;
+    return b.id.compareTo(a.id);
+  }
+
   Map<String, dynamic> toJson() => {
         ...extensionData,
         'id': id,
@@ -84,13 +91,6 @@ class FollowUp {
 /// Temporary compatibility alias for the legacy Home load-only boundary.
 /// Remove when HomePage stops using the legacy view model.
 extension FollowUpLegacyDate on FollowUp {
-  /// Newest first; stable ID descending breaks equal-timestamp ties.
-  static int compareNewestFirst(FollowUp a, FollowUp b) {
-    final byDate = b.dateTime.compareTo(a.dateTime);
-    if (byDate != 0) return byDate;
-    return b.id.compareTo(a.id);
-  }
-
   DateTime get date => dateTime;
 }
 
