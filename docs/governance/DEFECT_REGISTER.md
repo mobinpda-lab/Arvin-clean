@@ -1180,3 +1180,47 @@ No active run was manually cancelled. Build, Device Smoke and Zero Dollar use `c
 8. Update this register again after the retries finish. A later source fix must be validated on its own exact SHA; no prior-SHA PASS may be transferred.
 
 **Release:** NO-GO. **Merge:** not performed. **Main:** untouched. No production data operation, signing, distribution or release was performed.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-16 — Shard 4 serialized-suite mitigation
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`, base `main`.  
+**Previous validated code SHA:** `c6c878a882a7893e6237c7d12aa0ad42df40a40a`.  
+**PR HEAD before this CI-only correction:** `0c25a13d7654cd43d64e7526ec5a871825a60739`.  
+**PR state at inspection:** OPEN / DRAFT / UNMERGED; mergeability metadata was true, but acceptance gates remain incomplete.  
+**Promotion:** BLOCKED / NO-GO.
+
+### New evidence from completed attempts
+
+- Build run [49633093204](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093204): Shard 4 failed because the Test step hit its 30-minute timeout. Its last completed tests include Home, Task Dialog and Work Agenda PDF coverage; no assertion failure is shown before timeout.
+- Build run [49684913922](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49684913922): the same Shard 4 timeout reproduced on the documentation-only HEAD. Other five shards, Analyze, Debug APK, unsigned Release APK, async-runner regression and trace JSONL evidence passed.
+- The separate 289-file diagnostic on the same product code SHA previously passed all files when each file was invoked in a separate Flutter test process.
+- Snooze's isolated widget test passed in both Shard 4 diagnostic steps. Therefore Snooze is not established as the cause.
+- In both failing shard logs, Home initialization and storage traces completed successfully; TaskStorageLock traces do not prove a deadlock. No product-code root cause is established.
+- The repeated contrast between successful per-file processes and the failing combined shard points to test-suite lifecycle/resource interference inside a shared Flutter test process. This is a narrowed diagnosis, not proof of a specific leaking test or lock.
+
+### CI correction applied
+
+- `.github/workflows/build.yml` now passes Flutter's `--concurrency=1` only to Shard 4.
+- The six-shard assignment, complete discovered test-file set, assertions, per-test timeout, and all other shard configurations remain unchanged.
+- This serializes test-suite execution within Shard 4 without dropping tests or changing product behavior.
+- No application source, database schema, dependencies, lockfiles, or user data were changed.
+
+### Exact-SHA validation required
+
+The correction is a mitigation for the proven execution-mode difference; it is not yet a PASS. Wait for the new Build workflow on the resulting exact SHA. Require Shard 4 to finish successfully and all other gates to remain green on that same SHA. If Shard 4 still times out, inspect per-suite progress and move to deterministic per-file subprocess execution while preserving the exact six-way partition and full test coverage.
+
+### Other observed outcomes
+
+- Device Smoke PR run [49684913924]: all eight scenarios passed, including SQL Persistence, SQL Migration and Backup/Restore, on the exact code-equivalent SHA.
+- Device Smoke Push run [49633079374]: SQL Persistence was cancelled in that historical attempt; do not treat it as PASS. The separate PR run above is the successful exact-candidate evidence.
+- COMMAND 20-E complete-evidence and Zero Dollar environment diagnostic jobs in the earlier runs ended cancelled before final evidence. Their overall gates remain NOT ACCEPTED.
+- Build and Device Smoke results belong to the SHA shown by their workflow run; documentation-only SHA equivalence does not waive exact-SHA final validation.
+
+### Continuity and release rules
+
+No currently active test job was stopped by this continuation; the listed runs were already completed when inspected. Do not cancel, replace, or overlap active/queued tests. Preserve every original run and artifact. Retry only diagnosed failed jobs when no equivalent run is already active.
+
+**Merge:** not performed. **Release:** NO-GO. **Main:** untouched. Do not promote until all required gates, evidence completeness, signing/provenance and final owner acceptance are proven on one exact candidate SHA.
