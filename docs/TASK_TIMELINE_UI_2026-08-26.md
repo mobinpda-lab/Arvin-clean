@@ -1,5 +1,7 @@
 # Task Timeline UI — 2026-08-26
 
+> **HISTORICAL / SUPERSEDED BY DEC-022 (2026-12-16):** The earlier UI mixed Task creation, reminder and update events with FollowUps. The current Task Timeline is exactly the Task's canonical FollowUp history; due dates, reminders and recurrence are separate. Retain this file as historical evidence; do not implement conflicting semantics.
+
 ## Scope
 This slice advances roadmap feature #3 `Timeline کامل هر موضوع` from the existing canonical projection toward a real user-facing UI.
 

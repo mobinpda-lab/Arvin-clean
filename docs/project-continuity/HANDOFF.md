@@ -1,5 +1,7 @@
 # HANDOFF — 2026-11-28
 
+> **SUPERSEDED HANDOFF — 2026-12-16:** This 2026-11-28 checkpoint is historical evidence, not the live next-action source. Read `docs/AI_HANDOFF_CURRENT_FA.md` and `docs/governance/README.md`, then fetch current GitHub state. Current high-priority owner decision: DEC-022 (Task Timeline = Follow-up History), tracked by Issue #3877 on PR #3495. The current code audit found the timeline service still mixes Task timestamps/reminder with FollowUps; do not claim completion until the code and exact-SHA tests are corrected.
+
 - Repository: mobinpda-lab/Arvin-clean
 - Branch: recovery-02/main-based-integration
 - Candidate SHA at checkpoint: c51411fcb2019ad733c6fdcf700d94bfdee17a13
