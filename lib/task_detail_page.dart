@@ -565,7 +565,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('مسیر پیگیری', Icons.timeline_outlined),
+          _sectionTitle('خط زمانی کار', Icons.timeline_outlined),
           const SizedBox(height: 12),
           for (var index = 0; index < history.length; index++)
             _timelineItem(
@@ -647,8 +647,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   @override
   Widget build(BuildContext context) {
     final latest = _task.lastFollowUp;
-    final history = List<FollowUp>.of(_task.followUps)
-      ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    final history = _task.orderedFollowUps;
     final now = widget.now ?? DateTime.now();
 
     return Directionality(
