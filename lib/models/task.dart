@@ -84,6 +84,13 @@ class FollowUp {
 /// Temporary compatibility alias for the legacy Home load-only boundary.
 /// Remove when HomePage stops using the legacy view model.
 extension FollowUpLegacyDate on FollowUp {
+  /// Newest first; stable ID descending breaks equal-timestamp ties.
+  static int compareNewestFirst(FollowUp a, FollowUp b) {
+    final byDate = b.dateTime.compareTo(a.dateTime);
+    if (byDate != 0) return byDate;
+    return b.id.compareTo(a.id);
+  }
+
   DateTime get date => dateTime;
 }
 
@@ -582,14 +589,16 @@ class Task {
     );
   }
 
-  FollowUp? get lastFollowUp {
-    if (followUps.isEmpty) return null;
-    return followUps.reduce(
-      (latest, candidate) => candidate.dateTime.isAfter(latest.dateTime)
-          ? candidate
-          : latest,
-    );
+  /// Canonical deterministic ordering shared by every Task history surface.
+  /// A copy is sorted so callers cannot mutate the persisted source list.
+  List<FollowUp> get orderedFollowUps {
+    final ordered = List<FollowUp>.of(followUps)
+      ..sort(FollowUp.compareNewestFirst);
+    return List<FollowUp>.unmodifiable(ordered);
   }
+
+  FollowUp? get lastFollowUp =>
+      orderedFollowUps.isEmpty ? null : orderedFollowUps.first;
 
   DateTime? get lastFollowUpDate => lastFollowUp?.dateTime;
 
