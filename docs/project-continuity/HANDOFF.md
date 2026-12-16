@@ -505,3 +505,39 @@ Build run 47562909519:
 - The ordinary non-WidgetTest independent SQLite A→file→B test had passed on predecessor SHA 4b841a4. The production BackupPage WidgetTest had timed out there after TaskStorageLock diagnostics showed the queue drained; this exact-head test now targets the persistent animation wait.
 - Exact-SHA validation for eeda1f33 is pending. No predecessor PASS is assigned to this new test extension.
 - Issue #2254 remains OPEN. Its remaining acceptance is production BackupPage restore of occurrence history, repeated restore idempotence, and rollback preservation. Do not rebuild occurrence independence or checklist UI.
+
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-16 — shard-4 isolation correction
+
+### Exact repository state
+- Repository: `mobinpda-lab/Arvin-clean`.
+- Canonical branch: `recovery-02/main-based-integration`.
+- Canonical PR: #3495 → `main`; OPEN / DRAFT / UNMERGED. Main remains `45e4202b03a434459e4c021a04efa7e8396359db` and was not modified.
+- Latest code/workflow commit at checkpoint: `3d295c252145533b211c4f11e8a249aaa940dc79`.
+- This commit changes only `.github/workflows/build.yml`; no application source or test assertions were changed.
+
+### Exact-SHA findings on preceding candidate `1ed1e984f0846cb4e335afd76836d8845e71d0c7`
+- Build run `49722514519`: Analyze SUCCESS; Debug APK SUCCESS; Trace JSONL SUCCESS; async-runner regression SUCCESS; test shards 0,1,2,3,5 SUCCESS; test-4 FAILURE; Release APK FAILURE.
+- Device Smoke `49722514577`: SUCCESS across Home, Quick Capture, SQL persistence, SQL migration, Reminder Window, Backup/Restore, People and Calendar emulator scenarios.
+- Follow-up File Persistence `49722514497`: SUCCESS.
+- Governance Validation `49722514577`/related run: SUCCESS (exact run inventory also includes `49722514577` device; governance run `49722514577` is not claimed; see canonical workflow run list).
+- COMMAND 20-E `49722514569`: NO-GO because the aggregated Build was FAILURE and test-4 was FAILURE. Storage persistence, ProjectStore file persistence, Calendar process restart and cleanup were PASS. The evidence collector correctly failed closed; it was not a product data failure.
+
+### Root-cause correction applied
+- Build job `apk (release)` failed after three Gradle attempts because Maven Central returned HTTP 429 while resolving Kotlin plugin BOM `org.jetbrains.kotlin:kotlin-gradle-plugins-bom:2.2.20` / Kotlin stdlib artifacts. This is an upstream repository rate-limit, not a source compile error. Existing bounded retry behavior was exercised; no dependency downgrade or test weakening was made.
+- Test-4 had per-file process isolation but still passed `--total-shards 6 --shard-index 4` to each one-file Flutter invocation. That re-applied suite sharding independently per file, producing legitimate empty-file shard results (exit 79 / “No tests were found”) and non-equivalent execution. The same candidate's separate all-files diagnostic `49722507621` completed successfully, and its test file inventory includes the Home filter suite; this supports a harness/shard-composition defect rather than a proven Home production defect.
+- Corrected `.github/workflows/build.yml` in `3d295c252145533b211c4f11e8a249aaa940dc79`: test-4 still runs every discovered test file in its own process with the existing per-test timeout, but no longer applies the native shard filter to each individual file. The other five lanes retain the native six-way suite sharding. This deliberately adds duplicate coverage on test-4 rather than dropping any tests; no assertion was removed and no timeout was inflated.
+- The exact preceding test-4 log reached file `test/home/home_filter_contract_test.dart` at index 82/288 and then hit the 30-minute step timeout. The new invocation strategy is intended to eliminate the per-file re-sharding defect; the next exact-SHA result must prove it.
+
+### Workflow safety and current validation
+- All runs for the preceding candidate were terminal before the workflow correction was committed. No active run was cancelled by this work.
+- A Zero Dollar Environment Smoke run on the preceding candidate is recorded as cancelled in GitHub; it was not cancelled by this continuation.
+- After commit `3d295c2...`, the immediate workflow-run lookups returned no push or pull_request runs yet. Therefore the correction is COMMITTED / EXACT-SHA VALIDATION PENDING, not PASS. Re-fetch both event types and the branch head before further code changes.
+- Do not cancel, rerun, or supersede any new active runs. If the release job again fails only with HTTP 429, retain it as infrastructure failure and use the repository's bounded retry policy only after the run is terminal.
+
+### Remaining release/product gates
+- Production signing and signed-artifact verification remain required; debug-key or unsigned release APK is not production release evidence.
+- Continue data migration, canonical relationship ownership, independent Backup/Restore and rollback, Reminder Window OS/device acceptance, full UI/RTL acceptance, and historical PR/branch provenance review from existing continuity issues. Do not create parallel stores, repositories, migration runners, or duplicate issues.
+- No merge, tag, GitHub Release, deployment, Main write, force-push, history rewrite, destructive cleanup, timeout inflation, or test weakening.
+
+**Current status:** product acceptance NOT ACCEPTED; release NO-GO. The workflow correction is awaiting fresh exact-SHA Build, Device Smoke, Follow-up Persistence, Governance and COMMAND 20-E evidence.
