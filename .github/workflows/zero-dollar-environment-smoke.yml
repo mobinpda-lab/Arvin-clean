@@ -16,7 +16,8 @@ jobs:
   environment-smoke:
     name: Zero-dollar Android environment diagnostic
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Prior TCG-only API 35 run spent ~11m30s booting; reserve time for build, install and full integration assertions.
+    timeout-minutes: 45
     env:
       EXPECTED_MAIN_SHA: 45e4202b03a434459e4c021a04efa7e8396359db
       TARGET_SHA: ${{ github.sha }}
@@ -242,15 +243,20 @@ jobs:
             "platform-tools" \
             "platforms;android-35" \
             "emulator" \
-            "system-images;android-35;google_apis;x86_64" \
+            "ndk;28.2.13676358" \
+            "system-images;android-35;default;x86_64" \
             2>&1 | tee "$RUNNER_TEMP/android-sdk-install.txt"
           test -d "$sdk_root/platforms/android-35"
-          test -d "$sdk_root/system-images/android-35/google_apis/x86_64"
+          test -d "$sdk_root/ndk/28.2.13676358"
+          test -s "$sdk_root/ndk/28.2.13676358/source.properties"
+          grep -Fq 'Pkg.Revision = 28.2.13676358' "$sdk_root/ndk/28.2.13676358/source.properties"
+          test -d "$sdk_root/system-images/android-35/default/x86_64"
           "$sdkmanager" --list_installed 2>&1 | tee "$RUNNER_TEMP/android-sdk-installed.txt"
           {
             echo "Android SDK root: $sdk_root"
             echo "Android platform: android-35 — PASS"
-            echo "Emulator system image: android-35;google_apis;x86_64 — PASS"
+            echo "Android NDK: 28.2.13676358 — PASS"
+            echo "Emulator system image: android-35;default;x86_64 — PASS"
           } >> "$GITHUB_STEP_SUMMARY"
 
           stage="software emulator acceleration"
@@ -270,14 +276,14 @@ jobs:
           stage="AVD creation and emulator boot"
           printf 'no\n' | "$avdmanager" create avd \
             --force --name "$avd_name" \
-            --package "system-images;android-35;google_apis;x86_64" \
+            --package "system-images;android-35;default;x86_64" \
             --device pixel_2 2>&1 | tee "$RUNNER_TEMP/avdmanager-create.log"
           "$avdmanager" list avd 2>&1 | tee "$RUNNER_TEMP/avdmanager-list.log"
           avd_ini="$ANDROID_AVD_HOME/$avd_name.ini"
           avd_config="$ANDROID_AVD_HOME/$avd_name.avd/config.ini"
           test -s "$avd_ini"
           test -s "$avd_config"
-          grep -Fq "image.sysdir.1=system-images/android-35/google_apis/x86_64/" "$avd_config"
+          grep -Fq "image.sysdir.1=system-images/android-35/default/x86_64/" "$avd_config"
           {
             echo "AVD_HOME=$ANDROID_AVD_HOME"
             echo "AVD_INI=$avd_ini"
