@@ -279,8 +279,15 @@ class _BackupPageState extends State<BackupPage> {
     };
   }
 
-  Future<void> _backup() {
-    return arvinTraceOperation<void>('backup.page', _backupTraced);
+  Future<void> _backup() async {
+    try {
+      await arvinTraceOperation<void>('backup.page', _backupTraced);
+    } catch (_) {
+      // _backupTraced has already emitted the error trace and shown the
+      // user-facing failure message. Consume the exception at the UI action
+      // boundary so an expected write failure does not escape as an
+      // unhandled asynchronous error; its finally block still releases busy.
+    }
   }
 
   Future<void> _backupTraced() async {
