@@ -31,8 +31,19 @@
 ## قانون پذیرش واحد
 تمام شواهد لازم باید روی دقیقاً یک SHA نهایی باشند. با هر Commit جدید، Gateهای لازم باید دوباره اجرا شوند؛ PASS از SHA قبلی منتقل نمی‌شود.
 
+## A-38 — سناریوهای اجباری DEC-022
+1. Task با createdAt/updatedAt/Due Date/Reminder و بدون FollowUp، خط زمانی خالی دارد.
+2. Task با چند FollowUp دقیقاً همان رکوردها و IDها را، جدیدترین ابتدا و با tie-break قطعی، نشان می‌دهد.
+3. افزودن FollowUp فقط همان Task را تغییر می‌دهد؛ Task جدید یا event/history دوم ساخته نمی‌شود و سوابق قبلی باقی می‌مانند.
+4. ویرایش FollowUp، ID همان رکورد را حفظ می‌کند و رکورد تکراری ایجاد نمی‌کند.
+5. کارت آخرین پیگیری با اولین رکورد همان تاریخچه یکسان است.
+6. Due Date، Task Reminder، Reminderهای مستقل، Recurrence/Occurrence و FollowUp.nextFollowUp/reminderDate رویداد تاریخی جعلی تولید نمی‌کنند.
+7. legacy followUpDate به‌تنهایی خط زمانی/آخرین پیگیری واقعی تولید نمی‌کند.
+8. ذخیره، بستن/بازکردن پایگاه داده و Backup/Restore تمام FollowUpها، IDها و ترتیب را بدون حذف یا Duplicate حفظ می‌کنند.
+9. Detail و صفحه مستقل سوابق پیگیری از همان منبع و ترتیب استفاده می‌کنند؛ تفاوت صفحه/عنوان به معنی دو قابلیت یا دو منبع نیست.
+
 ## قانون Promotion
-فقط PR #3495 مجاز به ادغام مسیر Canonical در Main است. تا بسته‌شدن A-01 تا A-22 یا Waiver صریح و ثبت‌شده مبین، Merge و Release ممنوع است. تأیید ضمنی وجود ندارد.
+فقط PR #3495 مجاز به ادغام مسیر Canonical در Main است. تمام ردیف‌های لازم، از جمله A-38، باید روی دقیقاً یک SHA نهایی پذیرفته شوند؛ هیچ PASS از SHA قبلی منتقل نمی‌شود. Waiver فقط با تصمیم صریح و ثبت‌شده مبین معتبر است. تأیید ضمنی وجود ندارد.
 
 
 ## LIVE OWNER/ACTION CHECKPOINT — 2026-12-07
@@ -98,3 +109,4 @@ This documentation commit changes HEAD. Every required gate must be rerun on the
 | A-35 | Center/global timelines | Center↔Project M2M projection, direct Task→Center inclusion and stable-event deduplication | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-36 | Timeline vs planned items | Historical events are distinguished from due dates, reminders and next actions | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-37 | Report Center interoperability | Shared canonical query primitives; reports remain analytical and do not own timeline history | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-38 | Task Timeline = Follow-up History (DEC-022) | One canonical Task.followUps[] source; timeline contains only actual FollowUp records; newest-first deterministic order; latest summary derives from same list; no new Task/history/store; Due Date/Reminder/Recurrence/nextFollowUp excluded; stable IDs and history preserved across add/edit/reopen/Backup-Restore | P1 | NOT ACCEPTED — current TaskTimelineService still mixes Task timestamps/reminder with FollowUps; existing tests assert the superseded mixed timeline |

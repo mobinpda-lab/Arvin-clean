@@ -22,6 +22,7 @@
 | DEC-015 | 2026-12-06 | فقط یک شاخه Canonical Development و یک PR رسمی برای Main. | APPROVED — دستور فعلی مالک | فقط #3495 و recovery-02/main-based-integration مجازند. |
 | DEC-016 | REV10 | بدون تأیید صریح مالک: Main merge، Release، Deploy و تغییر DB واقعی ممنوع. | APPROVED | وضعیت فعلی NO-GO است. |
 | DEC-017 | REV10 | NIRA از آروین مستقل است و در این مأموریت تغییر نمی‌کند. | APPROVED | محدوده فقط Arvin-clean. |
+| DEC-022 | 2026-12-16 / Issue #3877 | خط زمانی هر کار دقیقاً همان سوابق پیگیری همان کار است؛ یک مفهوم و یک منبع. | APPROVED | P1؛ پیاده‌سازی/پذیرش هنوز باید با CI و تست اثبات شود. |
 
 ## تصمیمات جایگزین‌شده
 - P2P فاز۱/Cloud فاز۲: با DEC-002 جایگزین شد.
@@ -199,5 +200,19 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - Verify due date, reminder, recurrence and future plans remain distinct from historical entries.
 - Verify persistence across app restart and Backup/Restore, including stable IDs and no duplication.
 - Update product terminology and acceptance tests so “Task Timeline” and “Follow-up History” are treated as synonyms, not independent acceptance features.
+
+### Owner clarification and operational interpretation — 2026-12-16
+
+- **One Task, one history:** «تعمیر کولر خانه» یک Task است؛ تماس شنبه، مراجعه دوشنبه، سفارش قطعه سه‌شنبه و تعمیر پنجشنبه چهار FollowUp مستقل زیر همان Task هستند. هیچ‌کدام به‌خودی‌خود Task جدید نیستند.
+- **Task Timeline = Follow-up History:** این دو نام به یک تاریخچه اشاره می‌کنند؛ نه دو قابلیت، نه دو فهرست مستقل و نه دو persistence path.
+- **Latest Follow-up:** کارت «آخرین پیگیری» فقط خلاصه رکورد اول از همان تاریخچه مرتب‌شده است؛ منبع داده یا تاریخچه جداگانه نیست.
+- **Canonical ordering:** همه نماهای Task از ترتیب یکسان استفاده می‌کنند: جدیدترین FollowUp ابتدا؛ در timestamp مساوی، شناسه پایدار به ترتیب نزولی برای نتیجه قطعی.
+- **Append/edit semantics:** افزودن، یک FollowUp تازه به همان Task اضافه می‌کند و سابقه‌های قبلی را نگه می‌دارد. ویرایش مجاز سابقه موجود همان ID را حفظ می‌کند؛ append-only به معنی ممنوعیت ویرایش مصوب نیست.
+- **Future is not history:** Task Due Date، Task Reminder، Recurrence/Occurrence، FollowUp.nextFollowUp و FollowUp.reminderDate برنامه/زمان‌بندی آینده‌اند و نباید به‌عنوان اقدام انجام‌شده وارد Task Timeline شوند. خود FollowUp.dateTime زمان اقدام تاریخی ثبت‌شده است.
+- **Legacy:** فیلد قدیمی followUpDate به‌تنهایی سابقه واقعی نمی‌سازد و نباید به‌عنوان آخرین پیگیری یا خط زمانی جعل شود.
+- **Scope boundary:** DEC-022 درباره تاریخچه یک Task است. Project/Center/global timelineها همچنان projectionهای تجمیعی تحت DEC-021 هستند و نباید با Task Timeline یا ذخیره‌سازی جدید اشتباه شوند.
+- **No duplication:** از TaskTimeline table/entity/store، تاریخچه موازی، event copy یا repository دوم خودداری شود؛ منبع canonical همان Task.followUps[] و مالک persistence موجود است.
+
+**Execution tracking:** [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877), P1 / High, only through PR #3495 on `recovery-02/main-based-integration`.
 
 **Non-claim:** This decision does not assert that the current code already satisfies the contract. Source audit and exact-SHA tests are required.

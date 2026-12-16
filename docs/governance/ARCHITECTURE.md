@@ -23,7 +23,10 @@
 ## Task، Follow-up، Reminder و Calendar
 - Due Date کار، Task Reminder، Recurrence/Occurrence و تاریخچه Follow-up مفاهیم جدا هستند.
 - Reminder مستقل از Due Date است؛ از Follow-up تاریخی Reminder مصنوعی ساخته نشود.
-- Follow-up تاریخچه عملیاتی Append-only است؛ ثبت جدید نباید سوابق قبلی را جایگزین کند.
+- Follow-up تاریخچه عملیاتی Task است؛ **Task Timeline دقیقاً همان Follow-up History** است، نه قابلیت یا منبع داده دوم.
+- هر FollowUp یک رویداد تاریخی متعلق به همان Task است؛ ثبت پیگیری Task جدید نمی‌سازد. افزودن، سابقه جدید را به همان Task اضافه می‌کند؛ ویرایش مجاز همان ID را حفظ می‌کند.
+- تمام نماهای تاریخچه Task از فهرست canonical یکسان با ترتیب newest-first و tie-break قطعی بر اساس ID نزولی استفاده می‌کنند؛ «آخرین پیگیری» خلاصه همان رکورد اول است.
+- Due Date، Task Reminder، Recurrence/Occurrence و FollowUp.nextFollowUp/reminderDate زمان‌بندی آینده‌اند و در Task Timeline به‌عنوان رویداد گذشته نمایش داده نمی‌شوند.
 - فیلدهای Legacy Follow-up تا تصمیم و Migration جداگانه حفظ شوند.
 - reminderDate قدیمی Follow-up به‌تنهایی نباید کارت مستقل Calendar ایجاد کند.
 - Calendar از Due Date و Reminder مستقل استفاده می‌کند؛ لینک تقویم خارجی باید ID پایدار داشته باشد و با Edit/Retry/Restore رویداد تکراری نسازد.
@@ -85,6 +88,9 @@
 - Each follow-up is one historical entry/event owned by its original Task. Multiple entries may belong to one Task and are ordered chronologically.
 - Recording a follow-up (for example, a call, action, result, waiting update or status update) does not create a new Task unless the user explicitly creates a separate Task.
 - Do not add a separate TaskTimeline table/entity/store, duplicate event records, second Follow-up engine, or parallel history UI/data owner. Reuse the existing canonical Follow-up persistence owner and stable record IDs.
-- Preserve all earlier entries when adding a new follow-up. Follow-up history remains append-only under the existing approved data-integrity contract.
+- Preserve all earlier entries when adding a new follow-up. Follow-up history remains append-only under the existing approved data-integrity contract; supported in-place edits retain the stable FollowUp ID.
+- Use deterministic newest-first ordering in Task Detail and the dedicated Task history page. The latest-follow-up summary must be derived from the first item of that same ordered list.
+- A Task with no canonical FollowUp records has an empty Task Timeline even if createdAt, updatedAt, dueDate, reminderDate, recurrence or legacy followUpDate is populated.
+- Keep the project/center/global aggregation semantics under DEC-021; DEC-022 does not redefine those broader projections.
 - Task Due Date, Task Reminder, Recurrence/Occurrence and future planned actions remain separate concepts. They must not be misrepresented as past follow-up events.
 - This is the required target contract, not proof of current implementation. Audit model, repository, SQL/migrations, UI, reports and Backup/Restore and verify exact-SHA tests before claiming completion.

@@ -1318,3 +1318,40 @@ No currently active test job was stopped by this continuation; the listed runs w
 7. Continue P0/P1 acceptance, migration and data-safety review. No test may be removed, weakened or hidden; no timeout may be enlarged to mask a hang.
 
 **Merge:** not performed. **Release:** NO-GO. **Main:** untouched. No production data operation, signing, distribution or deployment was performed.
+
+
+---
+
+## P1-08 — DEC-022: Task Timeline = Follow-up History (Issue #3877)
+
+**Priority:** P1 / High — explicit Product Owner decision, 2026-12-16.  
+**Canonical route:** PR #3495 / `recovery-02/main-based-integration`.  
+**Status:** DECISION APPROVED; SOURCE MISMATCH CONFIRMED; IMPLEMENTATION / ACCEPTANCE NOT COMPLETE.
+
+### Required product behavior
+- A Task has one canonical FollowUp history. Task Timeline is exactly that history; the two labels are synonyms, not separate capabilities or data stores.
+- Each recorded call/action/result is a FollowUp attached to the original Task. Adding it does not create a new Task.
+- Latest Follow-up is a derived summary of the newest entry in the same history.
+- Task Due Date, Task Reminder, Recurrence/Occurrence, FollowUp.nextFollowUp and FollowUp.reminderDate are scheduling/future values, not completed historical actions.
+- All Task history surfaces use deterministic newest-first ordering (date descending, stable ID descending for ties). Supported edits retain the same FollowUp ID.
+- Project/Center/global timeline projections remain governed separately by DEC-021.
+
+### Source audit evidence at parent SHA `bb17012db65e36f31bfe1557da4f15555c7a1f99`
+- `lib/follow_up_repository.dart` writes FollowUps inside the original Task via the canonical TaskStore; this is aligned with the required single owner.
+- `lib/services/task_timeline_service.dart` currently adds Task.createdAt, Task.reminderDate, FollowUps and Task.updatedAt to one timeline. This is a confirmed semantic mismatch.
+- `lib/task_timeline_page.dart` renders the mixed event kinds and calls the page «خط زمانی».
+- `lib/task_detail_page.dart` already renders the FollowUp list and derives the latest item from Task.lastFollowUp, but its separate heading «مسیر پیگیری» obscures that this is the same Task history. Its list sort currently lacks a deterministic equal-timestamp tie-break.
+- `lib/models/task.dart` exposes Task.lastFollowUp from the same FollowUps collection; its equal-timestamp choice is not explicitly deterministic.
+- `test/task_timeline_service_test.dart` and `test/task_timeline_page_test.dart` currently assert the old mixed timeline (created/reminder/updated) and chronological oldest-first order. They must be rewritten to assert DEC-022; do not remove valid coverage or weaken assertions.
+- The existing FollowUp owner contract allows in-place edits retaining the stable ID. Append-only means new entries do not overwrite prior entries; it does not prohibit this approved edit behavior.
+- `docs/CANONICAL_TASK_TIMELINE_2026-08-26.md` and `docs/TASK_TIMELINE_UI_2026-08-26.md` describe the superseded broad timeline and must be clearly marked historical/superseded, not deleted.
+
+### Required remediation and closure evidence
+1. Change TaskTimelineService to project only canonical FollowUps; exclude Task timestamps, Due Date, reminders and recurrence.
+2. Make Task Detail, TaskTimelinePage and Task.lastFollowUp share deterministic newest-first semantics.
+3. Clarify the UI labels: Task Detail may say «خط زمانی کار» and the dedicated page «سوابق پیگیری کار»; both are the same source and behavior. Latest summary is a projection, not a second history.
+4. Rewrite service/widget regression tests for empty history despite other timestamps, exact FollowUp membership/IDs, newest-first, deterministic ties, legacy followUpDate exclusion, and no Task duplication.
+5. Verify append/edit ID behavior, SQL persistence after reopen, Backup/Restore parity and no duplicate history.
+6. Run focused tests and all required exact-SHA CI/device/COMMAND 20-E gates. A docs-only commit or previous-SHA PASS is not acceptance.
+
+**No destructive migration, new table/entity/store, new repository, test deletion, assertion weakening, timeout increase or Main write is authorized by this issue.**
