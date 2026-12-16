@@ -26,19 +26,9 @@ class TaskTimelinePage extends StatelessWidget {
     return '$date • $time';
   }
 
-  String _label(TaskTimelineEntryKind kind) => switch (kind) {
-        TaskTimelineEntryKind.created => 'ایجاد کار',
-        TaskTimelineEntryKind.reminder => 'یادآور',
-        TaskTimelineEntryKind.followUp => 'پیگیری',
-        TaskTimelineEntryKind.updated => 'آخرین ویرایش',
-      };
+  String _label(TaskTimelineEntryKind kind) => 'پیگیری';
 
-  IconData _icon(TaskTimelineEntryKind kind) => switch (kind) {
-        TaskTimelineEntryKind.created => Icons.add_task_outlined,
-        TaskTimelineEntryKind.reminder => Icons.notifications_none,
-        TaskTimelineEntryKind.followUp => Icons.history,
-        TaskTimelineEntryKind.updated => Icons.edit_outlined,
-      };
+  IconData _icon(TaskTimelineEntryKind kind) => Icons.history;
 
   Future<void> _openPeople(BuildContext context) async {
     await Navigator.of(context).push<void>(
@@ -64,7 +54,7 @@ class TaskTimelinePage extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('خط زمانی'),
+          title: const Text('سوابق پیگیری کار'),
           actions: [
             IconButton(
               key: const ValueKey('timeline-open-people'),
