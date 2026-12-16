@@ -824,6 +824,13 @@ void main() {
     expect(tester.widget<SwitchListTile>(encryptionTile).onChanged, isNotNull);
     expect(tester.takeException(), isNull);
 
+    // Dismiss the failure snackbar before asserting the retry's success
+    // snackbar; ScaffoldMessenger queues messages rather than replacing an
+    // active snackbar immediately.
+    ScaffoldMessenger.of(tester.element(createBackupButton)).hideCurrentSnackBar();
+    await tester.pump(const Duration(milliseconds: 250));
+    await _pumpStableFrames(tester);
+
     // Retry the same operation after the transient write failure. The UI
     // must have released its busy state and must still perform one real write.
     service.writeError = null;
