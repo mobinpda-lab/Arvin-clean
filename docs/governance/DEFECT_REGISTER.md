@@ -1129,3 +1129,54 @@ Build run [49623899609] on older SHA `79ede34579d98d3a77736d617add71749847482e` 
 ### Continuity
 
 All currently running/queued workflows are to remain untouched. No cancellation, test skipping, assertion weakening, or rerun-over is authorized. New SHA workflows must be allowed to execute independently.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-16 — exact candidate c6c878a
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`, base `main`.  
+**Code SHA under validation:** `c6c878a882a7893e6237c7d12aa0ad42df40a40a`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).  
+**PR:** OPEN / DRAFT / UNMERGED.  
+**Promotion:** BLOCKED / NO-GO.  
+**Checkpoint update commit:** this documentation update; it does not change application code or acceptance results.
+
+### Exact-SHA evidence observed before targeted retries
+
+- Build PR run [49633093204](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093204), attempt 1: Analyze, shards 0, 1, 2, 3 and 5, Trace JSONL, Debug APK and unsigned Release APK succeeded. Shard 4 timed out after its 30-minute Test-step limit. No assertion failure was reported before timeout.
+- All-test-files diagnostic [49633079380](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633079380): **289/289 files PASS**, zero failures, zero timeouts, zero infrastructure errors. Each file was invoked in a separate Flutter test process. This does not replace the required sharded Build gate.
+- Device Smoke PR run [49633093154](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093154): all eight scenarios PASS on this exact SHA (Home, Quick Capture, People, SQL Persistence, Reminder Window, Backup/Restore, Calendar and SQL Migration).
+- Device Smoke Push run [49633079374](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633079374), attempt 1: seven scenario jobs passed; Reminder Window failed during Android Emulator SDK setup with `Premature EOF`; SQL Persistence was cancelled by the runner/workflow state. This is not a product assertion failure.
+- Zero Dollar run [49633079397](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633079397), attempt 1: environment diagnostic failed while Gradle attempted to resolve Kotlin Gradle plugin BOM from Maven Central (HTTP 429); Emulator setup also reported `Premature EOF`. The real Android environment validation did not complete.
+- Governance [49633093185](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093185), Follow-up Persistence [49633093395](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093395), and Calendar Provider [49633093284](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093284): PASS.
+- COMMAND 20-E attempt 1: storage-persistence PASS, but complete-evidence was cancelled before final collection/upload/enforcement. Overall acceptance is NOT established.
+
+### Root-cause assessment
+
+1. **Shard 4 — unresolved aggregation/concurrency interaction.** The exact SHA passes every one of the 289 test files when run separately, while the combined shard hangs until the 30-minute timeout. The last visible test completions are in Home/Task Dialog/Work Agenda coverage; the log does not prove which pending test or shared resource is responsible. This strongly narrows the search to multi-file execution, test-runner lifecycle, or shared-resource contention, but is not yet a proven root cause. Do not weaken assertions or merely increase the timeout.
+2. **Android environment — infrastructure failure.** Emulator SDK installation ended with `Premature EOF`; Gradle dependency resolution received HTTP 429. Do not misclassify either as a product defect or accept the affected scenarios.
+3. **COMMAND 20-E — incomplete evidence.** The persistence phase passed, but the complete-evidence phase did not finish. Do not convert cancellation or missing artifacts into PASS.
+
+### Targeted retries requested — preserve all
+
+The following retries were started against the same immutable code SHA; they must be allowed to finish:
+- Build [49633093204](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093204), attempt 2 — IN_PROGRESS at checkpoint time.
+- COMMAND 20-E [49633093288](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633093288), attempt 2 — IN_PROGRESS at checkpoint time.
+- Zero Dollar [49633079397](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633079397), attempt 2 — IN_PROGRESS at checkpoint time.
+- Device Smoke [49633079374](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49633079374), attempt 2 — IN_PROGRESS at checkpoint time.
+
+No active run was manually cancelled. Build, Device Smoke and Zero Dollar use `cancel-in-progress: false`; keep every active attempt and artifact intact.
+
+### Immediate continuation order
+
+1. Poll the four targeted retries to completion and record exact job-level outcomes; do not start duplicate full workflows while these attempts are active.
+2. If Shard 4 times out again, use the completed 289-file isolation evidence and the full shard log to isolate multi-file/concurrency interference. Test a targeted serial execution strategy for Shard 4 only, without reducing coverage or changing product assertions; require fresh exact-SHA validation.
+3. Resolve the Android environment setup deterministically. Retry only diagnosed transient SDK/network download failures with bounded attempts; never turn setup failure into a smoke-test PASS.
+4. Complete COMMAND 20-E evidence collection, upload and all enforcement gates on one exact candidate SHA.
+5. Continue migration v7→v9, M2M parity, independent SQLite A→B Backup/Restore, repeat restore, rollback, encryption, Person exclusions, and final data-integrity acceptance.
+6. Continue DEC-021 within its approved scope: Project remains the canonical subject container independent of Tasks; do not add a parallel Subject entity or a duplicate Project Follow-up engine. Independent Project-event persistence still requires its own approved contract before implementation.
+7. Preserve the compact Home-card spacing decision; the mandatory one-pixel spacing rule is removed. Maintain all other approved UI/UX decisions.
+8. Update this register again after the retries finish. A later source fix must be validated on its own exact SHA; no prior-SHA PASS may be transferred.
+
+**Release:** NO-GO. **Merge:** not performed. **Main:** untouched. No production data operation, signing, distribution or release was performed.
