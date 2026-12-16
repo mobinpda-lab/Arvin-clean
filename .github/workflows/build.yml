@@ -201,7 +201,13 @@ jobs:
               file_log="$RUNNER_TEMP/test-${SHARD_INDEX}-${file_index}.flutter-test.log"
               echo "SHARD4_FILE_START index=${file_index}/${total_files} file=$test_file"
               set +e
-              bash scripts/run_flutter_test_with_retry.sh flutter test --no-pub --reporter expanded --timeout 5m --total-shards 6 --shard-index "$SHARD_INDEX" "$test_file" > "$file_log" 2>&1
+              # This lane is already isolated per file. Do not apply Flutter's
+              # native shard filter a second time to a one-file suite: shard
+              # assignment is defined over the complete suite, so re-sharding
+              # each file independently can produce empty suites (exit 79) and
+              # non-equivalent scheduling/hangs. Run every discovered file in
+              # full here; the other five lanes retain the native 6-way shard.
+              bash scripts/run_flutter_test_with_retry.sh flutter test --no-pub --reporter expanded --timeout 5m "$test_file" > "$file_log" 2>&1
               file_exit_code=$?
               set -e
               cat "$file_log" | tee -a "$test_log"
