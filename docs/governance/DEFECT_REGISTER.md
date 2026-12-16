@@ -1224,3 +1224,47 @@ The correction is a mitigation for the proven execution-mode difference; it is n
 No currently active test job was stopped by this continuation; the listed runs were already completed when inspected. Do not cancel, replace, or overlap active/queued tests. Preserve every original run and artifact. Retry only diagnosed failed jobs when no equivalent run is already active.
 
 **Merge:** not performed. **Release:** NO-GO. **Main:** untouched. Do not promote until all required gates, evidence completeness, signing/provenance and final owner acceptance are proven on one exact candidate SHA.
+
+
+---
+
+## LIVE CONTINUATION CHECKPOINT — 2026-12-16 — exact SHA ce86d252
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`, base `main`.  
+**Inspected branch HEAD before this checkpoint:** `ce86d252c4f9daf753d7ee5c0b3d015fd5cafd87`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**PR #3495:** OPEN / DRAFT / UNMERGED.  
+**Promotion:** BLOCKED / NO-GO.
+
+### Exact-SHA evidence observed
+
+- PR Build run [49691608331](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49691608331), attempt 1: Analyze, five test shards, async-runner regression, Debug APK, unsigned Release APK, canonical-path guard and trace-evidence job succeeded. Only `quality (test-4)` failed after its Test step reached the 30-minute timeout. Its JSONL trace artifact is missing; do not mark the shard accepted.
+- The Shard 4 diagnostic-only Snooze test passed. The separate `task_reminder_window_test.dart` suite was skipped after the preceding Test step failed; it is not counted as a passing Build step in this attempt.
+- Independent all-test-files diagnostic [49691603900](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49691603900) completed **289/289 PASS, 0 FAIL, 0 TIMEOUT, 0 infrastructure errors**, invoking every file in its own Flutter process. This includes the Task Reminder Window test file.
+- Device Smoke [49691608328](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/49691608328), Calendar Provider Acceptance [49691608301], Follow-up File Persistence [49691608382] and Governance Validation [49691608292] succeeded on the same exact SHA.
+- COMMAND 20-E run [49691608369], attempt 1: `storage-persistence` passed; `complete-evidence` was cancelled before final evidence upload and acceptance. Overall COMMAND 20-E remains NOT ACCEPTED. The cancellation cause is not inferred from the available evidence.
+- Targeted retry attempt 2 was started for only the failed Build job and the cancelled COMMAND 20-E `complete-evidence` job. At checkpoint time, Build job `153168457203` and COMMAND 20-E job `153168460599` were **IN_PROGRESS**. The successful Build jobs and successful storage-persistence job were not rerun. These active attempts must be preserved and allowed to finish.
+
+### Root-cause assessment
+
+- No individual test file failed in the 289-file isolated diagnostic. Snooze also passed independently.
+- The failing Build lane invokes the entire assigned suite set through one Flutter test process; the independent diagnostic invokes each file in a separate process.
+- The evidence narrows the failure to shared-process test-suite lifecycle/resource interference or another interaction in the combined runner. It does **not** identify a particular leaking test, prove a product-code deadlock, or justify weakening any assertion.
+- The previous `--concurrency=1` mitigation serialized suites inside one process but did not eliminate the timeout. It is therefore insufficient.
+
+### CI harness correction committed after this checkpoint
+
+- Shard 4 now invokes each discovered general test file in a separate Flutter process, while retaining Flutter's native `--total-shards 6 --shard-index 4` selection for every invocation.
+- All test files remain in the same sorted discovery list; Task Reminder Window remains covered by its existing separate full-file step. No test, assertion, fixture, timeout, or product behavior is removed or weakened.
+- The existing retry wrapper, per-test five-minute timeout, JSONL extraction and artifact metadata remain in place. Shards 0–3 and 5 retain their previous execution path.
+- The redundant one-test Snooze diagnostic step is removed because the full Task Reminder Window suite is already run separately and the 289-file diagnostic has established its independent result.
+- This is a test-harness isolation correction, not a claimed product-code root fix. It must pass on its own resulting exact SHA before the Build gate is accepted.
+
+### Required continuation
+
+1. Preserve and observe Build attempt 2 and COMMAND 20-E attempt 2 on SHA `ce86d252...`; do not cancel or replace them.
+2. Validate the new per-file Shard 4 implementation on the resulting new exact SHA. Confirm the six-way partition, complete test inventory, trace artifact and all test outcomes.
+3. Recheck Device Smoke, Calendar, Governance, Follow-up Persistence, COMMAND 20-E, Zero Dollar, migration, backup/restore, signing/provenance and the unified acceptance matrix on one final candidate SHA.
+4. Continue the P0/P1 defects listed above. Prior-SHA PASS results are diagnostic only and do not transfer to the new candidate.
+
+**Merge:** not performed. **Release:** NO-GO. **Main:** untouched. No production data operation, signing, distribution or deployment was performed.

@@ -57,3 +57,13 @@
 - خط زمانی پروژه/مرکز/آروین projection از داده canonical است؛ Report Center مالک تاریخچه نیست.
 - انتساب تاریخی Follow-up هنگام جابه‌جایی Task، رویداد مستقل Project، تفکیک رویداد واقعی از برنامه آینده و deduplication هنوز گیت طراحی‌اند.
 - جزئیات و وضعیت این تصمیم در DECISION_LOG، ARCHITECTURE، ACCEPTANCE_MATRIX و DEFECT_REGISTER ثبت شده است.
+
+
+## Live continuation — 2026-12-16
+
+- Canonical PR: #3495, branch `recovery-02/main-based-integration`; Main remains read-only and unchanged.
+- At inspected SHA `ce86d252c4f9daf753d7ee5c0b3d015fd5cafd87`, the independent diagnostic completed all 289 test files individually: 289 PASS, zero failures/timeouts/infrastructure errors. The combined Build Shard 4 nevertheless timed out after 30 minutes; no specific product-code defect is proven.
+- Build attempt 2 retries only the failed Shard 4 job; COMMAND 20-E attempt 2 retries only the cancelled complete-evidence job. Both were IN_PROGRESS at the checkpoint update and must be preserved.
+- CI harness correction: Shard 4 now runs each general test file in a separate Flutter process while retaining Flutter's native six-shard selection, complete test inventory, assertions, retry wrapper and trace extraction. The separate Task Reminder Window suite remains covered.
+- The correction requires fresh exact-SHA CI. Do not transfer prior-SHA PASS results. Continue to preserve all active experiments.
+- Release remains **BLOCKED / NO-GO**. No merge, signing, distribution, deployment or Main write is authorized by a green partial gate.

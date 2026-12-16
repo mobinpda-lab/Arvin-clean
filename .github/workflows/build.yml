@@ -153,15 +153,6 @@ jobs:
       - name: Test transient Gradle retry contract
         if: matrix.lane == 'analyze'
         run: bash .github/scripts/test-flutter-gradle-build-retry.sh
-      - name: Isolate Shard 4 Snooze widget test (diagnostic only)
-        if: matrix.lane == 'test-4'
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          echo "ARVIN_SHARD4_DIAGNOSTIC=START test=task_reminder_window_snooze"
-          flutter test --no-pub --reporter expanded --timeout 90s --plain-name "Snooze action updates the same Reminder through the picker flow" test/widgets/task_reminder_window_test.dart
-          echo "ARVIN_SHARD4_DIAGNOSTIC=PASS test=task_reminder_window_snooze"
       - name: Analyze
         if: matrix.lane == 'analyze'
         run: flutter analyze
@@ -194,19 +185,38 @@ jobs:
           echo "GENERAL_TEST_FILE_COUNT=${#test_files[@]}"
           echo "HISTORICAL_HARNESS_EXCLUSION=PASS"
           test_log="$RUNNER_TEMP/test-${SHARD_INDEX}.flutter-test.log"
-          set +e
-          # Shard 4 repeatedly times out only when multiple test suites share one
-          # Flutter test process; the same full file set passes in isolated processes.
-          # Keep identical shard assignment and assertions, but serialize suite execution
-          # on this lane to avoid cross-suite lifecycle/resource interference.
-          shard_concurrency=()
           if [[ "$SHARD_INDEX" == "4" ]]; then
-            shard_concurrency=(--concurrency=1)
-            echo "SHARD4_SERIAL_SUITE_EXECUTION=ENABLED"
+            # The exact same 289-file diagnostic passed when each suite ran in its
+            # own Flutter process. Keep Flutter's native six-way suite assignment,
+            # but isolate each candidate file in its own process on this lane.
+            # This avoids shared-process lifecycle interference without dropping
+            # tests, changing assertions, or changing the shard partition.
+            echo "SHARD4_PER_FILE_PROCESS_ISOLATION=ENABLED"
+            : > "$test_log"
+            shard_exit_code=0
+            file_index=0
+            total_files="${#test_files[@]}"
+            for test_file in "${test_files[@]}"; do
+              file_index=$((file_index + 1))
+              file_log="$RUNNER_TEMP/test-${SHARD_INDEX}-${file_index}.flutter-test.log"
+              echo "SHARD4_FILE_START index=${file_index}/${total_files} file=$test_file"
+              set +e
+              bash scripts/run_flutter_test_with_retry.sh flutter test --no-pub --reporter expanded --timeout 5m --total-shards 6 --shard-index "$SHARD_INDEX" "$test_file" > "$file_log" 2>&1
+              file_exit_code=$?
+              set -e
+              cat "$file_log" | tee -a "$test_log"
+              echo "SHARD4_FILE_RESULT index=${file_index}/${total_files} file=$test_file exit_code=$file_exit_code"
+              if [[ "$file_exit_code" -ne 0 ]]; then
+                shard_exit_code=1
+              fi
+            done
+            test_exit_code="$shard_exit_code"
+          else
+            set +e
+            bash scripts/run_flutter_test_with_retry.sh flutter test --timeout 5m --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
+            test_exit_code="${PIPESTATUS[0]}"
+            set -e
           fi
-          bash scripts/run_flutter_test_with_retry.sh flutter test --timeout 5m "${shard_concurrency[@]}" --total-shards 6 --shard-index "$SHARD_INDEX" "${test_files[@]}" 2>&1 | tee "$test_log"
-          test_exit_code="${PIPESTATUS[0]}"
-          set -e
           python3 scripts/extract_arvin_trace_jsonl.py "$test_log" "$TRACE_ARTIFACT_OUTPUT" "${ARVIN_MISSION_ID:-178-R}"
           exit "$test_exit_code"
       # Isolate the last-known active widget-test file from test-4's long shard.
