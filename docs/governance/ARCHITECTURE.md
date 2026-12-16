@@ -75,3 +75,16 @@
 - Independent Project event persistence remains pending owner approval after auditing for an existing canonical event mechanism. Any proposal must specify stable IDs, append/edit/delete semantics, timestamp/timezone behavior, Backup/Restore, migration and rollback.
 - Timeline projections must deduplicate by stable canonical event identity, including when one Project is linked to multiple Centers.
 - These are target contracts, not claims of implementation or acceptance.
+
+
+
+## Task Timeline = Follow-up History (DEC-022)
+
+- In Arvin, **Task Timeline and Task Follow-up History are one and the same product/domain concept**, not two features or two histories.
+- The timeline displayed inside a Task is the chronological presentation of that Task's canonical Follow-up entries. The Follow-up History is that same timeline.
+- Each follow-up is one historical entry/event owned by its original Task. Multiple entries may belong to one Task and are ordered chronologically.
+- Recording a follow-up (for example, a call, action, result, waiting update or status update) does not create a new Task unless the user explicitly creates a separate Task.
+- Do not add a separate TaskTimeline table/entity/store, duplicate event records, second Follow-up engine, or parallel history UI/data owner. Reuse the existing canonical Follow-up persistence owner and stable record IDs.
+- Preserve all earlier entries when adding a new follow-up. Follow-up history remains append-only under the existing approved data-integrity contract.
+- Task Due Date, Task Reminder, Recurrence/Occurrence and future planned actions remain separate concepts. They must not be misrepresented as past follow-up events.
+- This is the required target contract, not proof of current implementation. Audit model, repository, SQL/migrations, UI, reports and Backup/Restore and verify exact-SHA tests before claiming completion.
