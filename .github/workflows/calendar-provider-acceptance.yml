@@ -13,6 +13,8 @@ on:
       - 'integration_test/android_calendar_provider_acceptance_test.dart'
       - 'android/calendarProvisioner/**'
       - '.github/workflows/calendar-provider-acceptance.yml'
+      - '.github/scripts/ensure-android-emulator-image.sh'
+      - '.github/scripts/test-ensure-android-emulator-image.sh'
       - 'lib/services/calendar_provider_sync_executor.dart'
       - 'lib/services/calendar_sync_plan_service.dart'
       - 'lib/services/system_calendar_bridge.dart'

@@ -45,7 +45,9 @@ void main() {
       // once in the full history list; both are backed by the same stable ID.
       expect(find.text('تماس جدیدتر'), findsNWidgets(2));
       expect(find.text('تماس قدیمی‌تر'), findsOneWidget);
-      expect(find.text('نتیجه: پاسخ مثبت'), findsOneWidget);
+      // The latest result is presented in the latest-follow-up summary badge;
+      // the same FollowUp's note and date also appear in the full history.
+      expect(find.text('پاسخ مثبت'), findsOneWidget);
 
       final newest = find.byKey(const ValueKey('task-detail-followup-newer'));
       final older = find.byKey(const ValueKey('task-detail-followup-older'));

@@ -29,7 +29,9 @@ fi
 image_dir="$ANDROID_SDK_ROOT/system-images/android-35/default/x86_64"
 mkdir -p "$image_dir"
 cat > "$image_dir/source.properties" <<'PROPERTIES'
-Pkg.Path=system-images;android-35;default;x86_64
+AndroidVersion.ApiLevel=35
+SystemImage.Abi=x86_64
+SystemImage.TagId=default
 Pkg.Revision=2
 PROPERTIES
 printf 'verified-image' > "$image_dir/system.img"
@@ -42,10 +44,27 @@ bash "$helper"
 [[ "$(cat "$SDKMANAGER_CALLS_FILE")" == "2" ]]
 
 image_dir="$ANDROID_SDK_ROOT/system-images/android-35/default/x86_64"
-sed -i 's/^Pkg.Revision=2$/Pkg.Revision=1/' "$image_dir/source.properties"
+# Each wrong metadata field must be rejected and repaired by sdkmanager.
+sed -i 's/^AndroidVersion.ApiLevel=35$/AndroidVersion.ApiLevel=34/' "$image_dir/source.properties"
 bash "$helper"
 [[ "$(cat "$SDKMANAGER_CALLS_FILE")" == "3" ]]
+
+sed -i 's/^SystemImage.Abi=x86_64$/SystemImage.Abi=arm64-v8a/' "$image_dir/source.properties"
+bash "$helper"
+[[ "$(cat "$SDKMANAGER_CALLS_FILE")" == "4" ]]
+
+sed -i 's/^SystemImage.TagId=default$/SystemImage.TagId=google_apis/' "$image_dir/source.properties"
+bash "$helper"
+[[ "$(cat "$SDKMANAGER_CALLS_FILE")" == "5" ]]
+
+sed -i 's/^Pkg.Revision=2$/Pkg.Revision=1/' "$image_dir/source.properties"
+bash "$helper"
+[[ "$(cat "$SDKMANAGER_CALLS_FILE")" == "6" ]]
+
+grep -Fxq 'AndroidVersion.ApiLevel=35' "$image_dir/source.properties"
+grep -Fxq 'SystemImage.Abi=x86_64' "$image_dir/source.properties"
+grep -Fxq 'SystemImage.TagId=default' "$image_dir/source.properties"
 grep -Fxq 'Pkg.Revision=2' "$image_dir/source.properties"
 test -s "$image_dir/system.img"
 
-echo "ANDROID_EMULATOR_IMAGE_RETRY_CONTRACT=PASS"
+echo "ANDROID_EMULATOR_IMAGE_METADATA_AND_RETRY_CONTRACT=PASS"

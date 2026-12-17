@@ -238,7 +238,12 @@ void main() {
       final sourceTasks = await storeA.load();
       expect(sourceTasks, hasLength(1));
       expect(sourceTasks.single.id, taskId);
-      expect(sourceTasks.single.followUps.single.id, followUpId);
+      expect(sourceTasks.single.followUps, hasLength(2));
+      expect(
+        sourceTasks.single.orderedFollowUps.map((item) => item.id).toList(),
+        <String>[followUpId, olderFollowUpId],
+        reason: 'The source snapshot must contain both canonical FollowUps before backup.',
+      );
 
       final backupService = _FileBackedBackupService(backupFile);
       final manager = ArvinBackupManager(service: backupService);

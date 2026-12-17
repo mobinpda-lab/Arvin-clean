@@ -15,14 +15,19 @@ if [[ ! -x "$sdkmanager_bin" ]]; then
   exit 1
 fi
 
+# source.properties describes the Android system image using the API, ABI,
+# tag, and package revision fields. Pkg.Path is not a standard property.
 valid_image() {
-  [[ -s "$image_dir/system.img" && -s "$image_dir/source.properties" ]] &&
-    grep -Fxq "Pkg.Path=$package" "$image_dir/source.properties" &&
-    grep -Fxq 'Pkg.Revision=2' "$image_dir/source.properties"
+  local properties="$image_dir/source.properties"
+  [[ -s "$image_dir/system.img" && -s "$properties" ]] &&
+    grep -Fxq 'AndroidVersion.ApiLevel=35' "$properties" &&
+    grep -Fxq 'SystemImage.Abi=x86_64' "$properties" &&
+    grep -Fxq 'SystemImage.TagId=default' "$properties" &&
+    grep -Fxq 'Pkg.Revision=2' "$properties"
 }
 
 if valid_image; then
-  echo "ANDROID_EMULATOR_IMAGE=PASS package=$package revision=2 source=preinstalled"
+  echo "ANDROID_EMULATOR_IMAGE=PASS package=$package api=35 abi=x86_64 tag=default revision=2 source=preinstalled"
   exit 0
 fi
 
@@ -32,7 +37,7 @@ for attempt in 1 2 3; do
   "$sdkmanager_bin" --install "$package" --channel=0 || install_rc=$?
 
   if valid_image; then
-    echo "ANDROID_EMULATOR_IMAGE=PASS package=$package revision=2 attempt=$attempt"
+    echo "ANDROID_EMULATOR_IMAGE=PASS package=$package api=35 abi=x86_64 tag=default revision=2 attempt=$attempt"
     exit 0
   fi
 
@@ -45,5 +50,5 @@ for attempt in 1 2 3; do
   fi
 done
 
-echo "ANDROID_EMULATOR_IMAGE=FAIL package=$package expected_revision=2 attempts=3" >&2
+echo "ANDROID_EMULATOR_IMAGE=FAIL package=$package expected_api=35 expected_abi=x86_64 expected_tag=default expected_revision=2 attempts=3" >&2
 exit 1
