@@ -91,11 +91,16 @@ void main() {
         title: 'حفظ داده آینده',
         followUps: [
           FollowUp(
-            id: 'extension-followup',
+            id: 'extension-followup-newer',
             dateTime: DateTime(2026, 11, 18, 10),
             extensionData: const <String, dynamic>{
               'futureFollowUpField': {'retained': true, 'revision': 3},
             },
+          ),
+          FollowUp(
+            id: 'extension-followup-older',
+            dateTime: DateTime(2026, 11, 17, 10),
+            note: 'سابقه قدیمی‌تر',
           ),
         ],
       ),
@@ -105,10 +110,16 @@ void main() {
     final reopenedDatabase = NativeDatabase(file);
     try {
       final loaded = (await TaskStore(executor: reopenedDatabase).load()).single;
-      expect(loaded.followUps.single.extensionData['futureFollowUpField'], {
-        'retained': true,
-        'revision': 3,
-      });
+      expect(loaded.followUps, hasLength(2));
+      expect(
+        loaded.orderedFollowUps.map((item) => item.id).toList(),
+        <String>['extension-followup-newer', 'extension-followup-older'],
+      );
+      expect(loaded.orderedFollowUps.last.note, 'سابقه قدیمی‌تر');
+      expect(
+        loaded.orderedFollowUps.first.extensionData['futureFollowUpField'],
+        {'retained': true, 'revision': 3},
+      );
     } finally {
       await reopenedDatabase.close();
       await directory.delete(recursive: true);

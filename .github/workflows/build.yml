@@ -150,9 +150,11 @@ jobs:
       - name: Trace JSONL extractor unit tests
         if: matrix.lane == 'analyze'
         run: python3 -m unittest scripts/test_extract_arvin_trace_jsonl.py
-      - name: Test transient Gradle retry contract
+      - name: Test transient Gradle and Android SDK retry contracts
         if: matrix.lane == 'analyze'
-        run: bash .github/scripts/test-flutter-gradle-build-retry.sh
+        run: |
+          bash .github/scripts/test-flutter-gradle-build-retry.sh
+          bash .github/scripts/test-ensure-android-emulator-image.sh
       - name: Analyze
         if: matrix.lane == 'analyze'
         run: flutter analyze

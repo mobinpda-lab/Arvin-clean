@@ -146,6 +146,7 @@ void main() {
       );
       const personId = 'independent-backup-person';
       const followUpId = 'independent-backup-follow-up';
+      const olderFollowUpId = 'independent-backup-follow-up-older';
       final task = Task.fromJson(<String, dynamic>{
         'id': taskId,
         'centerId': 'independent-backup-center',
@@ -190,12 +191,20 @@ void main() {
           <String, dynamic>{
             'id': followUpId,
             'dateTime': '2026-11-20T07:00:00.000',
-            'title': 'پیگیری ثبت‌شده',
+            'title': 'پیگیری جدیدتر',
             'note': 'تاریخچه و رابطه شخص',
             'completed': false,
             'waitingForResponse': true,
             'futureFollowUpField': <String, dynamic>{'retained': true, 'revision': 3},
             'personIds': <String>[personId],
+          },
+          <String, dynamic>{
+            'id': olderFollowUpId,
+            'dateTime': '2026-11-19T07:00:00.000',
+            'title': 'پیگیری قدیمی‌تر',
+            'note': 'سابقه قبلی باید حفظ شود',
+            'completed': true,
+            'waitingForResponse': false,
           },
         ],
       });
@@ -330,10 +339,18 @@ void main() {
         expect(restored.title, expectedTask.title);
         expect(restored.description, expectedTask.description);
         expect(restored.checklist, <String>['مرحله اول', 'مرحله دوم']);
-        expect(restored.followUps, hasLength(1));
-        expect(restored.followUps.single.id, followUpId);
-        expect(restored.followUps.single.personIds, <String>[personId]);
-        expect(restored.followUps.single.extensionData['futureFollowUpField'], {'retained': true, 'revision': 3});
+        expect(restored.followUps, hasLength(2));
+        expect(
+          restored.orderedFollowUps.map((item) => item.id).toList(),
+          <String>[followUpId, olderFollowUpId],
+          reason: 'Backup/Restore must preserve every FollowUp and canonical newest-first order',
+        );
+        expect(restored.orderedFollowUps.last.note, 'سابقه قبلی باید حفظ شود');
+        final restoredLatestFollowUp = restored.followUps.singleWhere(
+          (item) => item.id == followUpId,
+        );
+        expect(restoredLatestFollowUp.personIds, <String>[personId]);
+        expect(restoredLatestFollowUp.extensionData['futureFollowUpField'], {'retained': true, 'revision': 3});
         expect(restored.taskReminders.single.extensionData['futureReminderField'], {'retained': true, 'revision': 2});
         expect(restored.extensionData['futureTaskField'], {'retained': true, 'revision': 4});
         expect(restored.people.map((person) => person.id), <String>[personId]);
@@ -538,7 +555,7 @@ void main() {
         const [],
       );
       expect((taskCount.single['count'] as num).toInt(), 1);
-      expect((followUpCount.single['count'] as num).toInt(), 1);
+      expect((followUpCount.single['count'] as num).toInt(), 2);
       final taskPersonCount = await databaseB.runSelect(
         'SELECT COUNT(*) AS count FROM task_people',
         const [],
