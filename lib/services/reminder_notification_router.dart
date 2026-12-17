@@ -16,7 +16,7 @@ abstract final class ReminderNotificationRouter {
   static Future<void> initialize() async {
     if (_initialized) return;
     await FollowUpReminderNotificationService.initializeForApp(
-      onResponse: (response) => _open(response.payload),
+      onResponse: (response) => handleNotificationPayload(response.payload),
     );
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
@@ -24,6 +24,10 @@ abstract final class ReminderNotificationRouter {
     }
     _initialized = true;
   }
+
+  /// Routes a notification payload through the same validated handler used by
+  /// Android notification taps. This is not proof of OS-origin launch behavior.
+  static void handleNotificationPayload(String? payload) => _open(payload);
 
   static void openPending() {
     final payload = _pending;

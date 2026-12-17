@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:arvin/main.dart' as app;
 import 'package:arvin/models/task.dart';
@@ -14,7 +15,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Android opens the canonical Task Reminder window and stops native alarm audio without changing Task data',
+    'Android notification payload routes to the canonical Task Reminder window and Stop preserves Task data',
     (tester) async {
       final store = TaskStore();
       final suffix = DateTime.now().microsecondsSinceEpoch;
@@ -60,31 +61,21 @@ void main() {
 
       await waitFor(find.byKey(const ValueKey('home-canonical-add')));
 
-      final candidate = FollowUpReminderCandidate.task(
-        taskId: taskId,
-        taskTitle: taskTitle,
-        taskReminderId: reminderId,
-        label: 'یادآور آزمایشی',
-        scheduledAt: scheduledAt,
-      );
+      final payload = jsonEncode(<String, Object?>{
+        'taskId': taskId,
+        'taskTitle': taskTitle,
+        'taskReminderId': reminderId,
+        'followUpId': null,
+        'label': 'یادآور آزمایشی',
+        'scheduledAt': scheduledAt.toIso8601String(),
+      });
 
-      // The notification router opens this exact DialogRoute after validating
-      // its payload. Drive the destination through the same canonical navigator
-      // so the Android smoke can verify the native alarm bridge deterministically.
-      final navigatorKey = ReminderNotificationRouter.navigatorKey;
-      final navigator = navigatorKey.currentState;
-      final context = navigatorKey.currentContext;
-      expect(navigator, isNotNull);
-      expect(context, isNotNull);
-      unawaited(
-        navigator!.push<void>(
-          DialogRoute<void>(
-            context: context!,
-            barrierDismissible: false,
-            builder: (_) => TaskReminderWindow(candidate: candidate),
-          ),
-        ),
-      );
+      // Exercise the same payload validator/route handler registered for
+      // Android notification taps. The test intentionally does not claim to
+      // simulate Android's system notification shade or cold-start delivery.
+      expect(ReminderNotificationRouter.navigatorKey.currentState, isNotNull);
+      expect(ReminderNotificationRouter.navigatorKey.currentContext, isNotNull);
+      ReminderNotificationRouter.handleNotificationPayload(payload);
 
       final stopButton =
           find.byKey(const ValueKey('reminder-window-stop'));
