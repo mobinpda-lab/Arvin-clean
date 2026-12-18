@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:arvin/main.dart' as app;
 import 'package:arvin/models/task.dart';
-import 'package:arvin/services/follow_up_reminder_projection.dart';
 import 'package:arvin/services/reminder_notification_router.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/widgets/task_reminder_window.dart';
