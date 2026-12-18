@@ -38,8 +38,8 @@ void main() {
         File('.github/workflows/pr-ci-recovery-dispatcher.yml').readAsStringSync();
     final build = File('.github/workflows/build.yml').readAsStringSync();
 
-    expect(dispatcher, contains("workflow_id: 'build.yml'"));
-    expect(dispatcher, contains("event: 'pull_request'"));
+    expect(dispatcher, contains("const workflowId = 'build.yml';"));
+    expect(dispatcher, contains(".filter(run => run.event === 'pull_request')"));
     expect(dispatcher, contains('.filter(run => run.head_sha === sha)'));
     expect(dispatcher, contains("['queued', 'in_progress', 'requested', 'waiting', 'pending']"));
     expect(dispatcher, contains('SKIP_EXACT_HEAD_BUILD_ACTIVE'));
