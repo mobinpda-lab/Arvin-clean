@@ -85,3 +85,15 @@
 - CI is no longer the main blocker for this candidate. Product/data acceptance remains open across migration/M2M, Backup/Restore/encryption, reminders, People, Home filters, Checklist/Recurrence, RTL/device UX, Task Form, Report Center and release provenance.
 - Recent scheduled orchestrator/task-queue successes reference Main SHA `45e4202b03a434459e4c021a04efa7e8396359db`, not the PR candidate; do not count them as candidate validation.
 - PR #3495 remains OPEN / DRAFT / UNMERGED; Main unchanged; release NO-GO. See the latest appended section in DEFECT_REGISTER for the operational sequence and exact run IDs.
+
+
+## Live continuation checkpoint — 2026-12-19 — workflow and evidence root causes
+
+- Exact candidate `a94473fb9c58b9d1d3e156c7366b1e282deb8549`: PR Build, Device Smoke, Calendar Provider, COMMAND 20-E, Follow-up Persistence and Governance all SUCCESS. COMMAND 20-E final artifact 17272867633 records Overall PASS.
+- Migration audit correction: explicit Main v7→v8 marker-based migration exists and is followed by v8→v9; physical fixture rollback/retry/reopen tests passed. The v7→v20 path remains unsupported.
+- Backup A→B now PASS on this exact SHA: independent DB A/B, two physical backup files, repeated restore, B close/reopen, full Task JSON/relationship checks, FK/integrity and injected rollback passed.
+- Root cause of redundant work: Push and PR both ran the same candidate workflows. Root cause of false recovery failures: Dispatcher missed active PR runs because it depended on `pull_requests` payload, then used Main's stale workflow definition and compiled the retired `command50_occurrence_forensic_test.dart` (missing `occurrence_sql_codec.dart`). Five shards failed for that harness reason while candidate PR Build passed all six.
+- Root cause of the stuck duplicate Build: `apk` matrix job had no job-level timeout. A 45-minute timeout is now applied to future runs; current run 50398464232 is preserved.
+- Workflow event policy is being consolidated: candidate PR events validate candidate SHA once; push events are retained for Main; Recovery dispatch uses candidate branch workflow and exact head-SHA active-run detection.
+- Do not interpret workflow_dispatch `head_sha=Main` alone as proof that the tested source is Main; inspect `display_title`, `target_sha`, checkout assertion and workflow definition.
+- New HEAD from this checkpoint requires fresh exact-SHA validation. No active run is cancelled. PR #3495 remains open/draft/unmerged; Main unchanged; release NO-GO.

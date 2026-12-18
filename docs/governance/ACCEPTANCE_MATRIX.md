@@ -6,20 +6,20 @@
 | ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
 |---|---|---|---|---|
 | A-01 | مسیر توسعه واحد | فقط شاخه Canonical و PR #3495؛ تعیین تکلیف ۱۴۳ PR دیگر | P0 | BLOCKED |
-| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL؛ این Commit باید CI تازه بگیرد |
-| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA adb178dc — documentation HEAD requires fresh rerun |
-| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA adb178dc — documentation HEAD requires fresh rerun |
+| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL — Governance روی a94473fb موفق؛ HEAD جدید نیازمند تکرار است |
+| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
+| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
 | A-05 | SQL-only | یک SQLite canonical و یک مالک برای هر داده/رابطه | P0 | NOT ACCEPTED؛ بدهی Legacy باقی است |
-| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | NOT ACCEPTED |
-| A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | NOT ACCEPTED |
+| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | PASS ON EXACT SHA a94473fb برای Main v7→canonical v9-B؛ مسیر v7→v20 خارج از مسیر مصوب و هنوز پشتیبانی‌نشده است |
+| A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | PARTIAL — migration و A→B backup parity روی a94473fb شواهد مثبت دارند؛ ممیزی کامل ownership/cardinality هنوز باز است |
 | A-08 | Task persistence | فیلدها، زمان تکمیل، لینک‌ها، Tag، Checklist، NULL و metadata حفظ شوند | P0 | PARTIAL |
-| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL |
-| A-10 | Reminder | Reminder مستقل، چندگانه، Alarm، Edit/Delete و Restart | P0 | NOT ACCEPTED |
-| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PARTIAL |
-| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | NOT ACCEPTED |
-| A-13 | Backup رمزگذاری | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، recovery و Busy release | P0 | NOT ACCEPTED |
-| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PARTIAL |
-| A-15 | Home | پنج فیلتر Time/Center/Project/Category/Tag؛ OR داخل و AND بین ابعاد؛ اولویت overdue | P1 | PARTIAL |
+| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL — file-backed persistence روی a94473fb PASS؛ پذیرش کامل DEC-022 همچنان جداست |
+| A-10 | Reminder | Reminder مستقل، چندگانه، Alarm، Edit/Delete و Restart | P0 | PARTIAL — Reminder-window Device Smoke روی a94473fb PASS؛ ماتریس کامل edit/delete/restart هنوز باز است |
+| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PASS ON EXACT SHA a94473fb — Provider، Device Calendar و COMMAND 20-E restart موفق؛ HEAD جدید نیازمند تکرار است |
+| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | PASS ON EXACT SHA a94473fb — independent A→B، دو فایل، reopen، repeated restore، parity، FK/Integrity و rollback موفق؛ HEAD جدید نیازمند تکرار است |
+| A-13 | Backup رمزگذاری | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، recovery و Busy release | P0 | PARTIAL — wrong-passphrase no-mutation، cancel/no-write و Busy recovery روی a94473fb PASS؛ exactly-one-write موفقیت هنوز صریحاً اثبات نشده |
+| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PASS ON EXACT SHA a94473fb — هر ۸ سناریوی CI Device Smoke موفق؛ پذیرش UX گسترده‌تر همچنان جداست؛ HEAD جدید نیازمند تکرار است |
+| A-15 | Home | پنج فیلتر Time/Center/Project/Category/Tag؛ OR داخل و AND بین ابعاد؛ اولویت overdue | P1 | PARTIAL — تصویر دستگاه فقط Project/Center/Time را آشکارا نشان می‌دهد؛ نمایش/عملکرد Category و Tag هنوز باید اثبات شود |
 | A-16 | People | UI مدیریت، exclusion/tombstone، ارتباط Task/Follow-up و Backup | P1 | PARTIAL |
 | A-17 | Checklist/Recurrence | چک‌لیست روزانه/تکراری، فعال‌بودن، Occurrence و تاریخچه | P1 | PARTIAL |
 | A-18 | RTL/Typography | Vazirmatn 300/400/500/600/700، بدون VazirHarf/System fallback و Device visual | P1 | PARTIAL |
@@ -117,3 +117,18 @@ This documentation commit changes HEAD. Every required gate must be rerun on the
 On exact candidate `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`, PR Build 50199798345 completed SUCCESS with Analyze, all six quality shards, Debug/Release APK, async-runner regression and trace JSONL evidence. Device Smoke 50199798326, Calendar Provider 50199798319 (attempt 2), COMMAND 20-E 50199798488, Follow-up Persistence 50199798369, Governance 50199798365 and Zero Dollar 50199790156 also completed SUCCESS. The older statement that Calendar was still running is superseded by the completed attempt-2 result.
 
 This is exact-SHA CI evidence only. A-05 through A-22 and A-38 retain their independent product/data-safety acceptance criteria; no row is implicitly closed by a green workflow. This checkpoint documentation commit creates a new HEAD, so A-03/A-04 require fresh validation on that new SHA before promotion.
+
+
+## Exact-SHA acceptance reconciliation — 2026-12-19
+
+Candidate `a94473fb9c58b9d1d3e156c7366b1e282deb8549` has the following confirmed evidence:
+
+- A-03: PR Build 50398475493 SUCCESS — Analyze, six shards, Debug/Release APK, Async Runner and Trace.
+- A-04: Async Runner and Trace JSONL evidence both SUCCESS.
+- A-06: explicit `G1MainV7ToV8Migration` followed by v8→v9 hierarchy migration; physical Main v7 fixture rollback/retry/reopen/preservation/integrity/FK tests passed in the full exact-SHA matrix.
+- A-11: Calendar Provider 50398475492, Device Calendar scenario 155494626302, and COMMAND 20-E process-restart evidence all PASS.
+- A-12: `test/independent_sqlite_backup_restore_test.dart` passed, including independent A→B, reopen, a second distinct backup file, repeated restore, parity, FK/integrity and injected rollback; Device backup-restore scenario also passed.
+- A-13: wrong passphrase never mutates local Tasks, cancel performs no write, encrypted envelope rejects tampering/wrong passphrase, and write failure releases Busy state; the explicit successful exactly-one-write assertion remains open.
+- A-14: all eight Device Smoke scenarios passed: Home, Quick Capture, SQL persistence, SQL migration, Reminder window, Backup/Restore, People and Calendar.
+
+These are PASS records for the exact candidate above only. The workflow-consolidation commit creates a new HEAD; rerun the required exact-SHA gates before carrying these statuses forward. A-05, A-07, A-08, A-09, A-10 and A-15–A-22/A-38 retain their independent open criteria.

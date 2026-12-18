@@ -10,7 +10,7 @@ on:
       - '.github/workflows/arvin-governance-validation.yml'
       - 'test/arvin_primary_blue_contract_test.dart'
   push:
-    branches: [recovery-02/main-based-integration]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

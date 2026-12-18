@@ -40,3 +40,28 @@ test/independent_sqlite_backup_restore_test.dart exists and exercises file-backe
 5. Inject failure at each transactional stage; prove rollback/retry.
 6. Run independent A→B restore, distinct second backup, repeated restore and rollback.
 7. Only then accept v7→v9. No production user database was touched.
+
+---
+
+## Live source reconciliation — 2026-12-19 — exact candidate a94473fb
+
+The earlier finding that the v7→v8 stage was not explicitly versioned is superseded by the current source and passing exact-SHA tests.
+
+### Verified current source
+- `lib/services/g1_drift_schema.dart` defines `G1MainV7ToV8Migration` with source version 7, target version 8, marker `g1_main_v7_to_v8_base_schema`, source-shape validation, transaction, rollback and marker publication.
+- `G1DriftSchema._runMigrations` executes the explicit v7→v8 stage before `G1Rev10HierarchyV9Migration` (v8→v9), then the additive Person Directory and Occurrence migrations.
+- The physical Main v7 fixture test asserts rollback after injected failure, fresh-executor retry, v7→v9 marker/version, preserved original rows, close/reopen, FK check and SQLite integrity.
+- `test/services/g1_drift_schema_v7_migration_test.dart` separately asserts v7→v8 is explicit, atomic, retryable and idempotent.
+- Both tests ran in exact candidate `a94473fb9c58b9d1d3e156c7366b1e282deb8549`; Build PR run 50398475493 and all six test shards completed SUCCESS.
+
+### Corrected assessment
+The specific missing-v7→v8-stage blocker is **CLOSED for Main v7→canonical v9-B on exact SHA a94473fb**. The previous “define and implement v7→v8” action is superseded by the committed implementation and tests.
+
+Still open:
+1. Full application-level reconciliation of `project_items` versus `tasks.project_id`, including every conflicting edge and exception.
+2. `taxonomy_categories` versus canonical `categories` ownership and full catalog/reference parity.
+3. Full M2M cardinality/ownership audit and all legacy/unknown/null metadata cases across the full app.
+4. Any v7→v20/historical v19/v20 migration is **not supported or accepted**; historical v9-A/v19/v20 lineages are deliberately rejected rather than downgraded.
+5. Exact-SHA revalidation after the workflow-only changes in the 2026-12-19 checkpoint.
+
+No destructive DDL or real-user database migration was performed.

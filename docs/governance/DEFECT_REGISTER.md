@@ -1420,3 +1420,48 @@ All listed runs target exact candidate `adb178dc765cd00e7c20cdb59cc3eb441cd0d706
 At the time of this checkpoint, the latest Actions listing showed no queued or in-progress runs; all exact-candidate runs listed above were terminal. The Build workflow explicitly uses `cancel-in-progress: false`. No workflow was cancelled, stopped, replaced or force-rerun during this checkpoint.
 
 **Current decision:** technical CI candidate PASS; product acceptance NOT COMPLETE; PR remains OPEN / DRAFT / UNMERGED; Main untouched; merge/release NO-GO.
+
+
+---
+
+## ROOT-CAUSE / WORKFLOW CONSOLIDATION CHECKPOINT — 2026-12-19 — a94473fb audit
+
+**Canonical route:** PR #3495, branch `recovery-02/main-based-integration`; Main unchanged.  
+**Last validated candidate:** `a94473fb9c58b9d1d3e156c7366b1e282deb8549`.
+
+### Exact candidate evidence
+PR Build 50398475493, Device Smoke 50398475466, Calendar Provider 50398475492, COMMAND 20-E 50398475494, Follow-up Persistence 50398475444 and Governance 50398475474 all completed SUCCESS. COMMAND 20-E artifact 17272867633 records **Evidence collection COMPLETED / Overall PASS**. Device Smoke had all eight scenarios PASS. Debug/unsigned Release artifacts and trace evidence were published with SHA/digests in the artifact.
+
+### Root causes newly proven
+1. Build, Device Smoke, Calendar, COMMAND 20-E and Follow-up workflows had Push triggers on the candidate branch in addition to PR triggers. This caused duplicate exact-SHA execution.
+2. Recovery Dispatcher filtered PR runs through `run.pull_requests`, which was absent in the API result. It therefore failed to detect an already-active PR Build and dispatched another run.
+3. Recovery Dispatcher deliberately ran Main's `build.yml` against candidate source. Main's stale test inventory compiled `test/command50_occurrence_forensic_test.dart`, which imports removed `lib/services/occurrence_sql_codec.dart`. Five dispatcher shards failed on this same harness mismatch while the candidate's own PR Build passed all six shards. This is a workflow-definition mismatch, not a candidate product regression.
+4. The `apk` matrix job in `build.yml` had no job-level timeout. The duplicate Push Build 50398464232 remained IN_PROGRESS at `apk (release) / Build APK` while the PR Build had already passed. Future APK jobs now receive a 45-minute ceiling; the already-running job is not cancelled or modified.
+5. The previous database audit was stale: the current source contains explicit `G1MainV7ToV8Migration`, followed by v8→v9; its physical Main v7 tests passed. The scoped A-06 blocker is closed on exact candidate a94473fb.
+
+### Workflow corrections committed in this checkpoint
+- Candidate-branch Push triggers are restricted to Main for Build, Device Smoke, Calendar Provider, COMMAND 20-E and Follow-up Persistence; PR events are the single candidate validation route. Governance push is likewise Main-only; its PR path filter remains.
+- Follow-up PR trigger is restricted to base Main.
+- APK matrix job now has `timeout-minutes: 45`.
+- Recovery Dispatcher now checks exact PR run `head_sha`, and if recovery is genuinely needed dispatches the workflow on the canonical PR branch, not Main's potentially stale workflow definition.
+- Existing in-flight runs are preserved. No run was cancelled, stopped, replaced or force-rerun. `cancel-in-progress: false` remains in Build, Device Smoke and Follow-up.
+
+### In-flight runs at checkpoint time
+- PR Build 50398475493: SUCCESS.
+- PR Device Smoke 50398475466: SUCCESS.
+- PR Calendar Provider 50398475492: SUCCESS.
+- PR COMMAND 20-E 50398475494: SUCCESS.
+- PR Follow-up 50398475444: SUCCESS.
+- PR Governance 50398475474: SUCCESS.
+- Push Build 50398464232: still IN_PROGRESS at Release APK build; preserve.
+- Recovery-dispatch Build 50398510386: still IN_PROGRESS at test-4; test-0/1/2/3/5 failed compiling the same retired forensic test because Main workflow definition was used. Preserve until terminal; do not treat as a candidate code regression.
+- Old recovery-dispatch run 50398519840 targeted a different historical SHA `6b1a03f...`; it is not evidence for current candidate.
+
+### Next
+1. Verify this new HEAD's PR workflows; preserve the two legacy in-flight runs above.
+2. Confirm Dispatcher no longer dispatches while exact PR Build is active.
+3. Audit all unique relationship mappings and close remaining M2M parity exceptions.
+4. Finish Reminder edit/delete/restart, encrypted exactly-one-write, Home Category/Tag filters, People/Checklist/Recurrence, RTL/device UX, Task Form and Report Center.
+5. Only after every required acceptance row and release provenance passes may PR #3495 be promoted.
+
+**Decision:** no merge/release; Main unchanged; all existing experiments preserved.

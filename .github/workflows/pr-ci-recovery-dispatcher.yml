@@ -26,8 +26,6 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
-            const repository = await github.rest.repos.get({ owner, repo });
-            const defaultBranch = repository.data.default_branch;
             const workflowId = 'build.yml';
             const staleFailureMs = 6 * 60 * 60 * 1000;
             const maxPrAgeMs = 14 * 24 * 60 * 60 * 1000;
@@ -75,9 +73,9 @@ jobs:
               }
 
               const sha = pr.head.sha;
-              // Run the workflow definition from the default branch so every target
-              // branch receives the target_sha input and checkout assertion, even when
-              // its own build.yml is older. The target SHA is checked out explicitly.
+              // Dispatch on the canonical PR branch so the workflow definition and
+              // test harness match the exact candidate. Main's older build.yml can
+              // compile retired forensic tests against a newer candidate and false-fail.
               // A normal pull_request event already validates this exact SHA.
               // Recovery dispatch is only allowed when neither the PR event nor a
               // prior exact-SHA workflow_dispatch is active/recently successful.
@@ -92,7 +90,7 @@ jobs:
                   owner,
                   repo,
                   workflow_id: workflowId,
-                  branch: defaultBranch,
+                  branch: pr.head.ref,
                   event: 'workflow_dispatch',
                   per_page: 100
                 })
@@ -101,11 +99,11 @@ jobs:
               const exactPrRuns = prRunsResponse.data.workflow_runs
                 .filter(run => run.workflow_id === 332566923)
                 .filter(run => run.event === 'pull_request')
-                .filter(run => (run.pull_requests || []).some(item => item.number === pr.number));
+                .filter(run => run.head_sha === sha);
 
               const exactDispatchRuns = dispatchRunsResponse.data.workflow_runs
                 .filter(run => run.event === 'workflow_dispatch')
-                .filter(run => run.head_branch === defaultBranch)
+                .filter(run => run.head_branch === pr.head.ref)
                 .filter(run => run.display_title === `Arvin Build (${sha})`);
 
               const exactRuns = [...exactPrRuns, ...exactDispatchRuns]
@@ -140,10 +138,10 @@ jobs:
                 owner,
                 repo,
                 workflow_id: workflowId,
-                ref: defaultBranch,
+                ref: pr.head.ref,
                 inputs: { target_sha: sha }
               });
-              core.warning(`DISPATCHED_EXACT_HEAD_RECOVERY=PR#${pr.number} WORKFLOW_REF=${defaultBranch} TARGET_REF=${pr.head.ref} REQUESTED_SHA=${sha}`);
+              core.warning(`DISPATCHED_EXACT_HEAD_RECOVERY=PR#${pr.number} WORKFLOW_REF=${pr.head.ref} TARGET_REF=${pr.head.ref} REQUESTED_SHA=${sha}`);
               dispatched++;
             }
 
