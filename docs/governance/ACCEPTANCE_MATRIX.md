@@ -132,3 +132,14 @@ Candidate `a94473fb9c58b9d1d3e156c7366b1e282deb8549` has the following confirmed
 - A-14: all eight Device Smoke scenarios passed: Home, Quick Capture, SQL persistence, SQL migration, Reminder window, Backup/Restore, People and Calendar.
 
 These are PASS records for the exact candidate above only. The workflow-consolidation commit creates a new HEAD; rerun the required exact-SHA gates before carrying these statuses forward. A-05, A-07, A-08, A-09, A-10 and A-15–A-22/A-38 retain their independent open criteria.
+
+
+## New HEAD 50a43c89 — workflow contract regression
+
+- PR Build 50403792229: Analyze, Debug APK, Release APK, Async Runner and Trace PASS; shards 1, 3, 5 PASS; shards 0 and 2 failed only because `ci_concurrency_contract_test.dart` still asserted the retired candidate-Push and Main-default-branch dispatcher policies. Shard 4 was still active at checkpoint time.
+- Device Smoke 50403792103: Home, Quick Capture, SQL persistence and SQL migration PASS; People and Backup/Restore were active; Calendar and Reminder were queued.
+- Calendar Provider 50403792249 and Follow-up Persistence 50403792208: PASS.
+- COMMAND 20-E 50403792231: storage-persistence PASS; evidence collection active.
+- Governance 50403792179, COMMAND 49-R 50403784402 and COMMAND 50-R 50403784388: PASS.
+- Corrective test-only change updates `test/ci_concurrency_contract_test.dart` to enforce the new no-duplicate PR route and exact-head recovery behavior. It does not weaken application tests or remove product coverage.
+- This candidate is not accepted until all fresh runs complete on the resulting HEAD.

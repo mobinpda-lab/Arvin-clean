@@ -1465,3 +1465,17 @@ PR Build 50398475493, Device Smoke 50398475466, Calendar Provider 50398475492, C
 5. Only after every required acceptance row and release provenance passes may PR #3495 be promoted.
 
 **Decision:** no merge/release; Main unchanged; all existing experiments preserved.
+
+
+## New-head CI regression — contract tests updated — 2026-12-19
+
+On candidate `50a43c89fbc24556914d170a646827aa535fb020`, exact Build run 50403792229 exposed two failures in the same file, `test/ci_concurrency_contract_test.dart`:
+
+1. Test 0 still required candidate-branch Push triggers for Build and Device. This assertion contradicted the approved anti-duplication change (candidate PR is the only candidate validation event; Push is Main-only).
+2. Test 2 still required Recovery Dispatcher to use Main's default-branch workflow and to avoid filtering exact `head_sha`. This encoded the old broken implementation that missed active PR runs and ran a stale test inventory.
+
+These are **stale governance assertions**, not application/runtime failures. The failed test groups had 233/1 and 308/1 pass/fail respectively; other shards 1, 3 and 5 passed, Analyze passed, Debug/Release APK passed, Async Runner and Trace passed. Shard 4 remained active when this checkpoint was prepared. Device Smoke continued independently.
+
+Corrective action: rewrite the contract test to assert the intended invariants: candidate Push triggers are Main-only; candidate PR path is retained; canonical path guard and exact SHA checkout remain; `cancel-in-progress: false`; Dispatcher detects active runs by exact `head_sha`, skips active/recently successful runs, and dispatches using `pr.head.ref`. This updates the tests to validate the new intended behavior rather than reverting the workflow fix.
+
+The correction is committed as a new HEAD; all old runs remain untouched and must finish normally. Fresh exact-SHA gates are required on the new HEAD.

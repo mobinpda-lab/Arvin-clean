@@ -97,3 +97,8 @@
 - Workflow event policy is being consolidated: candidate PR events validate candidate SHA once; push events are retained for Main; Recovery dispatch uses candidate branch workflow and exact head-SHA active-run detection.
 - Do not interpret workflow_dispatch `head_sha=Main` alone as proof that the tested source is Main; inspect `display_title`, `target_sha`, checkout assertion and workflow definition.
 - New HEAD from this checkpoint requires fresh exact-SHA validation. No active run is cancelled. PR #3495 remains open/draft/unmerged; Main unchanged; release NO-GO.
+
+
+## 2026-12-19 — contract-test correction on workflow consolidation
+
+Build 50403792229 found two stale assertions in `test/ci_concurrency_contract_test.dart`: one expected duplicate candidate Push triggers, the other expected Recovery Dispatcher to use Main's stale workflow definition. The source change is correct; the contract test is being updated to assert Main-only push + PR-only candidate validation and exact-head recovery using the candidate branch. This is a governance-test alignment correction, not an app-code regression. Fresh SHA validation is required after the correction.
