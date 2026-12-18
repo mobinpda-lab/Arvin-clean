@@ -143,3 +143,8 @@ These are PASS records for the exact candidate above only. The workflow-consolid
 - Governance 50403792179, COMMAND 49-R 50403784402 and COMMAND 50-R 50403784388: PASS.
 - Corrective test-only change updates `test/ci_concurrency_contract_test.dart` to enforce the new no-duplicate PR route and exact-head recovery behavior. It does not weaken application tests or remove product coverage.
 - This candidate is not accepted until all fresh runs complete on the resulting HEAD.
+
+
+## Final contract-test correction — HEAD cd69b652
+
+The two Build shard failures on parent `50a43c89` were stale CI policy assertions in `test/ci_concurrency_contract_test.dart`. The updated test now asserts Main-only Push triggers, PR candidate validation, exact-head recovery, active-run skip, candidate-branch dispatch, and exact target checkout. A literal-template escaping correction was applied in HEAD `cd69b6528973483f8f8f54b477504f3a930b98d7`. Fresh exact-SHA validation is pending; parent runs are not evidence for this HEAD.

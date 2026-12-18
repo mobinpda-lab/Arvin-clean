@@ -102,3 +102,12 @@
 ## 2026-12-19 — contract-test correction on workflow consolidation
 
 Build 50403792229 found two stale assertions in `test/ci_concurrency_contract_test.dart`: one expected duplicate candidate Push triggers, the other expected Recovery Dispatcher to use Main's stale workflow definition. The source change is correct; the contract test is being updated to assert Main-only push + PR-only candidate validation and exact-head recovery using the candidate branch. This is a governance-test alignment correction, not an app-code regression. Fresh SHA validation is required after the correction.
+
+
+## Current continuation — 2026-12-19 — HEAD cd69b652
+
+- Current canonical branch HEAD: `cd69b6528973483f8f8f54b477504f3a930b98d7`.
+- Parent candidate `50a43c89`: Calendar Provider, Follow-up Persistence, Governance, COMMAND 49-R and COMMAND 50-R passed. Build Analyze/Debug/Release/Async/Trace passed, but shards 0 and 2 failed only the stale CI concurrency contract assertions; shard 4 was still active at last observation. Device Smoke had Home, Quick Capture, SQL Persistence and SQL Migration passed; People and Backup/Restore active; Calendar and Reminder queued. COMMAND 20-E storage persistence passed while evidence collection remained active.
+- Corrective test-only changes align the concurrency contract with the no-duplicate PR route and exact-head dispatcher behavior; no product tests were removed.
+- Parent and legacy runs remain untouched. No run cancelled, stopped, replaced or force-rerun.
+- New HEAD has no confirmed fresh Actions run yet; exact-SHA acceptance is pending. Main unchanged; PR #3495 remains OPEN/DRAFT/UNMERGED; merge/release NO-GO.

@@ -1479,3 +1479,10 @@ These are **stale governance assertions**, not application/runtime failures. The
 Corrective action: rewrite the contract test to assert the intended invariants: candidate Push triggers are Main-only; candidate PR path is retained; canonical path guard and exact SHA checkout remain; `cancel-in-progress: false`; Dispatcher detects active runs by exact `head_sha`, skips active/recently successful runs, and dispatches using `pr.head.ref`. This updates the tests to validate the new intended behavior rather than reverting the workflow fix.
 
 The correction is committed as a new HEAD; all old runs remain untouched and must finish normally. Fresh exact-SHA gates are required on the new HEAD.
+
+
+## Latest correction — 2026-12-19 — contract assertions
+
+The initial contract-test update contained an over-escaped literal interpolation assertion. It has been corrected to match the dispatcher source's literal `\${sha}` template. Final test-only correction HEAD: `cd69b6528973483f8f8f54b477504f3a930b98d7`.
+
+This does not change application code or workflows; it only ensures the governance test correctly compares the literal JavaScript template expression. The new HEAD has not yet produced fresh Actions runs in the current GitHub event response; do not transfer the parent SHA's run results. The old runs continue independently and were not cancelled.
