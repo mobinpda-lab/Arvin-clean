@@ -47,7 +47,7 @@ void main() {
     expect(dispatcher, contains('branch: pr.head.ref'));
     expect(dispatcher, contains('ref: pr.head.ref'));
     expect(dispatcher, contains('inputs: { target_sha: sha }'));
-    expect(dispatcher, contains('run.display_title === `Arvin Build (\\${sha})`'));
+    expect(dispatcher, contains('run.display_title === `Arvin Build (\${sha})`'));
     expect(dispatcher, isNot(contains('const defaultBranch = repository.data.default_branch;')));
     expect(dispatcher, isNot(contains('run.pull_requests')));
     expect(build, contains('name: Verify exact requested revision'));
