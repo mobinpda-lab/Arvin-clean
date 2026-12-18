@@ -1364,3 +1364,59 @@ The prior exact-SHA baseline `cd043aa0f7961c64116c6a382fe39a234d678729` complete
 Implementation now uses one Task-level deterministic ordering (date descending, stable ID descending), with `Task.orderedFollowUps` shared by latest projection, Detail and Timeline. Task Timeline projects only canonical FollowUp records. Task timestamps, due dates, reminders, recurrence and legacy followUpDate no longer synthesize historical entries. The dedicated page and Task Detail labels identify the same concept. Service and widget regressions now assert newest-first, stable IDs/ties, empty history despite schedule metadata, and no fabricated event kinds.
 
 **Candidate commit and validation status:** see the latest Issue #3877 checkpoint comment. Do not mark A-38 accepted until focused tests, all required exact-SHA CI/device/COMMAND gates, persistence/reopen and Backup/Restore parity pass on the same resulting SHA.
+
+
+---
+
+## LIVE ROOT-CAUSE / DELIVERY CHECKPOINT — 2026-12-19 — exact candidate adb178dc
+
+**Canonical route:** `mobinpda-lab/Arvin-clean` / `recovery-02/main-based-integration` / PR #3495.  
+**Validated code SHA before this documentation-only checkpoint:** `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**PR #3495:** OPEN / DRAFT / UNMERGED; 1,602 commits and 500 changed files in current GitHub PR metadata.  
+**Promotion:** BLOCKED / NO-GO. Mergeability metadata alone is not acceptance.
+
+### Exact-SHA evidence now reconciled
+
+The prior checkpoint on Issue #3877 described Calendar Provider run 50199798319 as active. A fresh GitHub read on 2026-12-19 corrects that stale status:
+
+- PR Build [50199798345]: SUCCESS, attempt 1; canonical-path guard, async-runner regression, Analyze, all six quality shards (0–5), Debug APK, Release APK and trace JSONL evidence jobs all completed successfully.
+- Push Build [50199790133]: SUCCESS.
+- PR Device Smoke [50199798326]: SUCCESS.
+- PR Calendar Provider [50199798319]: SUCCESS, attempt 2; job 155382939182 completed successfully at 2026-12-18T19:09:16Z.
+- PR COMMAND 20-E [50199798488]: SUCCESS; storage-persistence and complete-evidence both succeeded.
+- PR Follow-up File Persistence [50199798369]: SUCCESS.
+- PR Governance Validation [50199798365]: SUCCESS.
+- Push Zero Dollar Environment Smoke [50199790156]: SUCCESS.
+- Push all-test-files diagnostic [50199790138]: SUCCESS.
+- Push COMMAND 20-E [50199790195]: SUCCESS.
+
+All listed runs target exact candidate `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`. These results close the earlier Shard 4 timeout and Calendar retry blockers for this candidate. They do not prove all product acceptance rows, physical-device UX, data migration, backup/restore safety, signing/provenance or release closure.
+
+### Root-cause conclusion: why the project keeps failing to finish
+
+1. **The CI failure loop is no longer the main blocker on this candidate.** The current exact-SHA Build and key gates are green. Continuing to rerun the same green CI set without a newly identified defect would create churn, not product completion.
+2. **The acceptance backlog is still open.** The Unified Acceptance Matrix still has unresolved P0 data and architecture gates: SQL-only canonical ownership, ordered migration, M2M graph parity, Task/Follow-up persistence, independent Reminder semantics, full A→B Backup/Restore, encrypted restore rejection/recovery, and release artifact provenance. P1 product completion also remains partial/not accepted: Home five filters, People UI, Checklist/Recurrence, RTL/device typography, Task Form and Report Center.
+3. **A passing smoke test is being confused with product completion.** Device Smoke proves its selected CI scenarios only; it does not close the complete product UX or real-device acceptance.
+4. **The test harness still contains a deliberate duplication cost.** Shard 4 runs each general test file in a separate Flutter process while the other five lanes execute their six-way partitions. This is a containment strategy for shared-process interference, not a final performance design. It increases duplicate test work, but it passed on this candidate. Do not optimize it until full test inventory and six-way coverage equivalence are proven.
+5. **The repository's change surface is too large for casual integration.** PR #3495 currently reports 1,602 commits and 500 changed files. That is a review and provenance burden, not a reason to restart or create another branch. Preserve the one canonical route and review unique changes/data ownership before promotion.
+6. **Automation success is not candidate acceptance.** Recent scheduled orchestrator/task-queue runs are attached to Main SHA `45e4202b03a434459e4c021a04efa7e8396359db`, not candidate SHA `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`. Their green result is not evidence for PR #3495 and must not be presented as candidate progress.
+7. **Branch governance is weaker than required.** GitHub's branch endpoint reports the canonical branch as unprotected with required status-check enforcement off. Workflow guards exist, but repository-level protection is not enforcing the acceptance gates.
+
+### Operational plan — one defect class at a time
+
+1. Freeze feature expansion and stop creating parallel PRs/branches. Keep PR #3495 as the only integration path.
+2. Treat `adb178dc765cd00e7c20cdb59cc3eb441cd0d706` as the last fully green CI candidate, not as release-approved.
+3. Next P0 workstream: audit the current SQLite schema and migration path from Main v7 to canonical schema, then prove all M2M edges and rollback with representative file-backed databases. No schema rewrite or legacy-table deletion without parity evidence.
+4. Next P0 workstream: complete independent Backup A→B, repeated restore, encrypted wrong-password/no-write, rollback and integrity/FK checks; inspect artifacts, not just workflow conclusion.
+5. Next P0 workstream: verify Reminder/Calendar restart, edit/delete, duplicate prevention and independent scheduling semantics.
+6. Close P1 Home/People/Checklist/Recurrence/RTL/Task Form/Report Center against the approved product decisions, with screenshots and real-device interaction evidence.
+7. Audit non-canonical PRs/branches and unique commits in batches. Preserve all history/artifacts; do not bulk-close or delete.
+8. Add repository branch protection and required status checks only after confirming the correct exact-SHA gate names and avoiding disruption to existing runs.
+9. After this documentation commit, re-run the required exact-SHA checks on the new HEAD. Do not transfer the PASS results above to the documentation commit SHA.
+
+### Active experiment preservation
+
+At the time of this checkpoint, the latest Actions listing showed no queued or in-progress runs; all exact-candidate runs listed above were terminal. The Build workflow explicitly uses `cancel-in-progress: false`. No workflow was cancelled, stopped, replaced or force-rerun during this checkpoint.
+
+**Current decision:** technical CI candidate PASS; product acceptance NOT COMPLETE; PR remains OPEN / DRAFT / UNMERGED; Main untouched; merge/release NO-GO.

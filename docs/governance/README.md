@@ -5,7 +5,7 @@
 - Canonical Development: `recovery-02/main-based-integration`
 - تنها PR رسمی برای ادغام در Main: [#3495](https://github.com/mobinpda-lab/Arvin-clean/pull/3495)
 - مجوز مالک برای تکمیل مستقل توسعه، مدیریت PR، Merge و Release در DEC-018 ثبت شده است؛ بااین‌حال Main تا عبور از گیت‌های فنی/محصولی و پذیرش exact-SHA دست‌نخورده می‌ماند.
-- SHA نامزد کد پیش از ثبت این Checkpoint: `9635f451bf45bef4a22b0058f818a51e31baf839`. این Commit مستندات، HEAD را تغییر می‌دهد؛ تمام گیت‌های فنی باید روی SHA جدید دوباره اجرا شوند.
+- آخرین نامزد دارای CI کامل سبز پیش از Checkpoint مستنداتی 2026-12-19: `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`. Commit مستندات HEAD را تغییر می‌دهد؛ تمام گیت‌های فنی لازم باید روی SHA جدید دوباره اجرا شوند.
 - هیچ PR موازی، شاخه جایگزین، زنجیره stacked یا مسیر انتشار دوم مجاز نیست.
 
 ## شش مرجع فعال و یکتا
@@ -74,3 +74,14 @@
 - CI harness correction: Shard 4 now runs each general test file in a separate Flutter process while retaining Flutter's native six-shard selection, complete test inventory, assertions, retry wrapper and trace extraction. The separate Task Reminder Window suite remains covered.
 - The correction requires fresh exact-SHA CI. Do not transfer prior-SHA PASS results. Continue to preserve all active experiments.
 - Release remains **BLOCKED / NO-GO**. No merge, signing, distribution, deployment or Main write is authorized by a green partial gate.
+
+
+## Live root-cause checkpoint — 2026-12-19
+
+- Last fully green exact-SHA candidate before this documentation update: `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`.
+- PR Build 50199798345: SUCCESS; Analyze, all six shards, Debug/Release APK, async runner and trace evidence passed.
+- Device Smoke 50199798326, Calendar Provider 50199798319 attempt 2, COMMAND 20-E 50199798488, Follow-up Persistence 50199798369, Governance 50199798365 and Zero Dollar 50199790156: SUCCESS.
+- The previous Calendar-in-progress checkpoint on Issue #3877 is stale; attempt 2 is complete and successful.
+- CI is no longer the main blocker for this candidate. Product/data acceptance remains open across migration/M2M, Backup/Restore/encryption, reminders, People, Home filters, Checklist/Recurrence, RTL/device UX, Task Form, Report Center and release provenance.
+- Recent scheduled orchestrator/task-queue successes reference Main SHA `45e4202b03a434459e4c021a04efa7e8396359db`, not the PR candidate; do not count them as candidate validation.
+- PR #3495 remains OPEN / DRAFT / UNMERGED; Main unchanged; release NO-GO. See the latest appended section in DEFECT_REGISTER for the operational sequence and exact run IDs.

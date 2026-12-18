@@ -7,8 +7,8 @@
 |---|---|---|---|---|
 | A-01 | مسیر توسعه واحد | فقط شاخه Canonical و PR #3495؛ تعیین تکلیف ۱۴۳ PR دیگر | P0 | BLOCKED |
 | A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL؛ این Commit باید CI تازه بگیرد |
-| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | NOT ACCEPTED |
-| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PARTIAL |
+| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA adb178dc — documentation HEAD requires fresh rerun |
+| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA adb178dc — documentation HEAD requires fresh rerun |
 | A-05 | SQL-only | یک SQLite canonical و یک مالک برای هر داده/رابطه | P0 | NOT ACCEPTED؛ بدهی Legacy باقی است |
 | A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | NOT ACCEPTED |
 | A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | NOT ACCEPTED |
@@ -110,3 +110,10 @@ This documentation commit changes HEAD. Every required gate must be rerun on the
 | A-36 | Timeline vs planned items | Historical events are distinguished from due dates, reminders and next actions | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-37 | Report Center interoperability | Shared canonical query primitives; reports remain analytical and do not own timeline history | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-38 | Task Timeline = Follow-up History (DEC-022) | One canonical Task.followUps[] source; timeline contains only actual FollowUp records; newest-first deterministic order; latest summary derives from same list; no new Task/history/store; Due Date/Reminder/Recurrence/nextFollowUp excluded; stable IDs and history preserved across add/edit/reopen/Backup-Restore | P1 | IMPLEMENTATION COMMITTED — exact-SHA focused/full regression, reopen and Backup/Restore evidence pending |
+
+
+## Live evidence correction — 2026-12-19
+
+On exact candidate `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`, PR Build 50199798345 completed SUCCESS with Analyze, all six quality shards, Debug/Release APK, async-runner regression and trace JSONL evidence. Device Smoke 50199798326, Calendar Provider 50199798319 (attempt 2), COMMAND 20-E 50199798488, Follow-up Persistence 50199798369, Governance 50199798365 and Zero Dollar 50199790156 also completed SUCCESS. The older statement that Calendar was still running is superseded by the completed attempt-2 result.
+
+This is exact-SHA CI evidence only. A-05 through A-22 and A-38 retain their independent product/data-safety acceptance criteria; no row is implicitly closed by a green workflow. This checkpoint documentation commit creates a new HEAD, so A-03/A-04 require fresh validation on that new SHA before promotion.
