@@ -148,3 +148,11 @@ These are PASS records for the exact candidate above only. The workflow-consolid
 ## Final contract-test correction — HEAD cd69b652
 
 The two Build shard failures on parent `50a43c89` were stale CI policy assertions in `test/ci_concurrency_contract_test.dart`. The updated test now asserts Main-only Push triggers, PR candidate validation, exact-head recovery, active-run skip, candidate-branch dispatch, and exact target checkout. A literal-template escaping correction was applied in HEAD `cd69b6528973483f8f8f54b477504f3a930b98d7`. Fresh exact-SHA validation is pending; parent runs are not evidence for this HEAD.
+
+
+## 2026-12-19 — exact-SHA validation checkpoint
+
+- Candidate test correction: `729f0a81464e6b90b3e673fe35bb272163737261`.
+- Root cause: two obsolete string assertions in `test/ci_concurrency_contract_test.dart` did not match the existing recovery dispatcher implementation. Both now assert the actual source structure.
+- Parent `848b45b11c5998a5ab81806aba2ef0122a2168bf`: Build guard, async runner, Analyze, Debug APK, Release APK, trace evidence, quality shards 1 and 5 passed; shards 0, 2, 3, 4 still running at last inspection. Device Smoke Home and Quick Capture passed; SQL Persistence was running and other scenarios queued. COMMAND 20-E storage-persistence, Flutter Analyze, parser tests, ProjectStore and fresh-process SharedPreferences verification passed; final evidence/gate job still running. Governance, Follow-up Persistence and Calendar Provider passed on this parent SHA.
+- Do not transfer parent results to the corrected SHA. Main was not changed. PR #3495 remains OPEN/DRAFT/UNMERGED. No active run was cancelled or stopped; merge/release remain NO-GO until all required gates pass on one exact SHA.

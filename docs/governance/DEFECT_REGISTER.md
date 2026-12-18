@@ -1486,3 +1486,8 @@ The correction is committed as a new HEAD; all old runs remain untouched and mus
 The initial contract-test update contained an over-escaped literal interpolation assertion. It has been corrected to match the dispatcher source's literal `\${sha}` template. Final test-only correction HEAD: `cd69b6528973483f8f8f54b477504f3a930b98d7`.
 
 This does not change application code or workflows; it only ensures the governance test correctly compares the literal JavaScript template expression. The new HEAD has not yet produced fresh Actions runs in the current GitHub event response; do not transfer the parent SHA's run results. The old runs continue independently and were not cancelled.
+
+
+## 2026-12-19 — stale dispatcher contract assertions isolated and corrected
+
+Build run `50405823962` on parent `cd69b6528973483f8f8f54b477504f3a930b98d7` failed exactly one test: `test/ci_concurrency_contract_test.dart`, because it expected the obsolete YAML text `workflow_id: 'build.yml'` and `event: 'pull_request'`. The dispatcher source instead defines `const workflowId = 'build.yml'` and filters PR runs with `.filter(run => run.event === 'pull_request')`. This is a stale test-contract mismatch, not an application failure. Updated only those two assertions in commit `729f0a81464e6b90b3e673fe35bb272163737261`; no application code or product test was removed. Exact-SHA validation for the correction is pending.

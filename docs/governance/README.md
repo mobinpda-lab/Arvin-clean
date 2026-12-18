@@ -111,3 +111,12 @@ Build 50403792229 found two stale assertions in `test/ci_concurrency_contract_te
 - Corrective test-only changes align the concurrency contract with the no-duplicate PR route and exact-head dispatcher behavior; no product tests were removed.
 - Parent and legacy runs remain untouched. No run cancelled, stopped, replaced or force-rerun.
 - New HEAD has no confirmed fresh Actions run yet; exact-SHA acceptance is pending. Main unchanged; PR #3495 remains OPEN/DRAFT/UNMERGED; merge/release NO-GO.
+
+
+## 2026-12-19 — checkpoint after CI contract correction
+
+- Exact candidate code commit: `729f0a81464e6b90b3e673fe35bb272163737261`.
+- Confirmed root cause in parent Build run `50405823962`: one failing test, stale assertions for dispatcher configuration. The checklist-flow test passed; its hit-test diagnostic was not a failing test.
+- Updated only the two stale dispatcher assertions; application source and product behavior unchanged.
+- New candidate has no confirmed Actions run in the immediate post-commit query; exact-SHA Build/Device Smoke/COMMAND 20-E evidence remains pending. Parent runs continue untouched and are not cancelled.
+- PR #3495 remains open/draft/unmerged; Main unchanged; no merge or release authorized by incomplete evidence.
