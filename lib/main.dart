@@ -3398,35 +3398,72 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: ArvinColors.background,
       body: SafeArea(
         child: Column(children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, compactHome ? 4 : 8, 16, 5),
-            child: Row(children: [
-              IconButton(key: const ValueKey('home-notifications'), tooltip: 'اعلان‌ها', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اعلان‌ها در بخش اعلان‌های برنامه مدیریت می‌شوند'))), icon: const Icon(Icons.notifications_none_rounded)),
-              Expanded(child: Column(children: const [
-                Text('بسم الله الرحمن الرحیم', key: ValueKey('home-bismillah'), style: TextStyle(color: ArvinColors.primary, fontSize: 17, fontWeight: FontWeight.w700)),
-                SizedBox(height: 2),
-                Text('مدیریت کارها و پیگیری آروین', key: ValueKey('home-title-block'), textAlign: TextAlign.center, style: TextStyle(color: ArvinColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              ])),
-              IconButton(key: const ValueKey('home-menu'), tooltip: 'منو', onPressed: _openPrimaryMore, icon: const Icon(Icons.menu_rounded)),
-            ]),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, compactHome ? 6 : 8),
-            child: TextField(
-              key: const ValueKey('home-canonical-search'),
-              onChanged: (value) => setState(() => query = value),
-              decoration: InputDecoration(
-                hintText: 'جستجو در کارها، پروژه‌ها، دسته‌ها و برچسب‌ها...',
-                hintStyle: const TextStyle(color: ArvinColors.textSecondary, fontSize: 12),
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true, fillColor: ArvinColors.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: ArvinColors.primary, width: 1.2)),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(12, compactHome ? 2 : 8, 12, 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [ArvinColors.homeHeader, ArvinColors.homeHeaderDeep],
               ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  IconButton(
+                    key: const ValueKey('home-notifications'),
+                    tooltip: 'اعلان‌ها',
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('اعلان‌ها در بخش اعلان‌های برنامه مدیریت می‌شوند')),
+                    ),
+                    color: Colors.white,
+                    icon: const Icon(Icons.notifications_none_rounded),
+                  ),
+                  Expanded(child: Column(children: const [
+                    Text(
+                      'بسم الله الرحمن الرحیم',
+                      key: ValueKey('home-bismillah'),
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'مدیریت کارها و پیگیری آروین',
+                      key: ValueKey('home-title-block'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFEAF4FF), fontSize: 11, fontWeight: FontWeight.w500),
+                    ),
+                  ])),
+                  IconButton(
+                    key: const ValueKey('home-menu'),
+                    tooltip: 'منو',
+                    onPressed: _openPrimaryMore,
+                    color: Colors.white,
+                    icon: const Icon(Icons.menu_rounded),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('home-canonical-search'),
+                  onChanged: (value) => setState(() => query = value),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو در کارها، پروژه‌ها، دسته‌ها و برچسب‌ها...',
+                    hintStyle: const TextStyle(color: ArvinColors.textSecondary, fontSize: 12),
+                    prefixIcon: const Icon(Icons.search_rounded, color: ArvinColors.primary),
+                    filled: true,
+                    fillColor: ArvinColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: ArvinColors.primary, width: 1.4)),
+                  ),
+                ),
+              ],
             ),
           ),
+          SizedBox(height: compactHome ? 8 : 12),
           _homeFilterCards(),
           _homeActiveFilterChips(),
           Expanded(child: SizedBox.expand(key: const ValueKey('home-task-list-viewport'), child: loading ? Center(child: CircularProgressIndicator(color: ArvinColors.primary)) : loadFailure != null
