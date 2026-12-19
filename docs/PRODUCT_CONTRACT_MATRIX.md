@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [governance/ACCEPTANCE_MATRIX.md](governance/ACCEPTANCE_MATRIX.md) است. در هر تعارض، Control Plane جدید اولویت دارد. این ماتریس قدیمی است و مرجع پذیرش فعال نیست.
+
+---
+
 # Arvin Product Contract Matrix
 
 ## Canonical ontology — owner decision 2026-10-10

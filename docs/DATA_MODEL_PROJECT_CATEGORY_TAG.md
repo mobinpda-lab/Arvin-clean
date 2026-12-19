@@ -26,9 +26,15 @@
 
 ## Important relationship caveat
 
-The product-level semantic diagram is Project → Category → Task, with Tags describing Tasks across that structure. The current code inspected for this record stores Project membership as Project-to-Task membership (`ProjectPlan.itemIds`) and Category as a separate Task field/catalog. This documentation does not assert that a Project foreign key exists on Category or that Category is currently restricted to a Project.
+The product-level semantic diagram is Project → Category → Task, with Tags describing Tasks across that structure. The product owner approved a shared many-to-many Project↔Category relationship on 2026-11-28:
 
-Whether Category is physically scoped to Project is unresolved and must be examined in Issue #2580 before any schema/query change. No schema change is authorized merely by this documentation update.
+- A Project may have multiple Categories.
+- A Category may be linked to multiple Projects.
+- The canonical Category catalog remains shared; no per-Project Category copies are created.
+- The relationship is stored in the existing schema-v9 `project_categories` table and exposed through the single `ProjectCategoryStore`.
+- `ProjectStore` remains the sole Project owner and `TaskStore` remains the sole Category catalog owner.
+- Link/unlink operations change only relationship rows. They do not delete or regenerate Project, Category or Task identities.
+- This Project↔Category relationship does not silently change the existing Task fields or Task cardinality contract.
 
 ## Backup and restore
 

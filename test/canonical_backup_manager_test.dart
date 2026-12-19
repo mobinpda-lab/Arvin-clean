@@ -3,11 +3,13 @@ import 'package:arvin/backup_service.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,6 +147,72 @@ void main() {
     expect(restored.completedAt, completedAt);
   });
 
+  test('canonical backup round-trips Center identity and Center↔Project links', () async {
+    final service=_FakeBackupService();final manager=ArvinBackupManager(service:service);final created=DateTime.utc(2026,8,20,8);
+    final taskWithCenter = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'portable-center',
+    });
+    await manager.backupCanonicalTasks([taskWithCenter],projects:[ProjectPlan(id:'portable-project',title:'پروژه')],centers:[Center(id:'portable-center',name:'مرکز',createdAt:created,updatedAt:DateTime.utc(2026,8,21),isArchived:true)],centerProjectLinks:const [{'centerId':'portable-center','projectId':'portable-project'}]);
+    service.restoreDocument=service.writtenPayload;
+    final restored=await manager.restoreCanonicalBackup();
+    expect(restored,isNotNull);
+    final candidate=restored!;
+    final centers=candidate.centers!;
+    final links=candidate.centerProjectLinks!;
+    expect(candidate.hasCenters,isTrue);
+    expect(centers.single.id,'portable-center');
+    expect(centers.single.isArchived,isTrue);
+    expect(centers.single.createdAt,created);
+    expect(links.single['projectId'],'portable-project');
+    expect(candidate.tasks.single.centerId, 'portable-center');
+  });
+
+  test('canonical restore rejects Task references to missing Centers when the catalog is present', () async {
+    final task = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'missing-center-id',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [task.toJson()],
+        'centers': <Map<String, dynamic>>[],
+        'projects': <Map<String, dynamic>>[],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('missing-center-id'),
+        ),
+      ),
+    );
+  });
+
+  test('legacy backup without a Center catalog preserves historical Task references', () async {
+    final task = Task.fromJson({
+      ..._completeTask().toJson(),
+      'centerId': 'legacy-center-reference',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [task.toJson()],
+      };
+
+    final candidate = await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate, isNotNull);
+    expect(candidate!.hasCenters, isFalse);
+    expect(candidate.tasks.single.centerId, 'legacy-center-reference');
+  });
+
   test('canonical backup preserves unassigned Category and Tag catalog entries', () async {
     final service = _FakeBackupService();
     final manager = ArvinBackupManager(service: service);
@@ -227,6 +295,33 @@ void main() {
     expect(candidate?.tags, ['مهم', 'مشتری']);
   });
 
+  test('legacy backup reconstructs Category identity from Task.categoryId', () async {
+    final legacyTask = Task.fromJson({
+      ..._completeTask().toJson(),
+      'category': 'دسته فعلی',
+      'categoryId': 'legacy-stable-category-id',
+    });
+    final service = _FakeBackupService()
+      ..restoreDocument = {
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': [legacyTask.toJson()],
+        'categories': ['دسته فعلی', 'دسته بدون کار'],
+      };
+
+    final candidate = await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate?.categoryRecords, hasLength(2));
+    expect(
+      candidate!.categoryRecords!.singleWhere((item) => item.name == 'دسته فعلی').id,
+      'legacy-stable-category-id',
+    );
+    expect(
+      candidate.categoryRecords!.singleWhere((item) => item.name == 'دسته بدون کار').id,
+      startsWith('category-legacy-'),
+    );
+  });
+
   test('canonical restore rejects duplicate Category and Tag catalog entries', () async {
     for (final document in [
       {
@@ -248,6 +343,50 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     }
+  });
+
+  test('canonical backup round-trips stable Category IDs and Project links', () async {
+    final service = _FakeBackupService();
+    final manager = ArvinBackupManager(service: service);
+    const category = TaskCategoryOption(
+      id: 'category-stable-1',
+      name: 'دسته پایدار',
+      legacyName: 'نام اولیه دسته',
+      isArchived: false,
+    );
+    const link = ProjectCategoryLink(
+      projectId: 'project-stable-1',
+      categoryId: 'category-stable-1',
+    );
+
+    await manager.backupCanonicalTasks(
+      [_completeTask()],
+      projects: [
+        ProjectPlan(id: 'project-stable-1', title: 'پروژه پایدار'),
+      ],
+      categoryRecords: const [category],
+      projectCategoryLinks: const [link],
+    );
+
+    expect(service.writtenPayload?['categoryRecords'], [
+      {
+        'id': category.id,
+        'name': category.name,
+        'legacyName': 'نام اولیه دسته',
+        'isArchived': false,
+      },
+    ]);
+    expect(service.writtenPayload?['projectCategoryLinks'], [
+      {'projectId': link.projectId, 'categoryId': link.categoryId},
+    ]);
+
+    service.restoreDocument = service.writtenPayload;
+    final candidate = await manager.restoreCanonicalBackup();
+    expect(candidate?.categoryRecords?.single.id, category.id);
+    expect(candidate?.categoryRecords?.single.name, category.name);
+    expect(candidate?.categoryRecords?.single.legacyName, 'نام اولیه دسته');
+    expect(candidate?.projectCategoryLinks?.single.projectId, link.projectId);
+    expect(candidate?.projectCategoryLinks?.single.categoryId, link.categoryId);
   });
 
   test('canonical backup carries projects in the same document', () async {
@@ -557,7 +696,9 @@ void main() {
     expect(candidate.tasks.single.id, 'golden-flow-task');
 
     await TaskStore.resetTestDatabase();
-    await TaskStore().save(candidate.tasks);
+    final restoredStore = TaskStore();
+    await restoredStore.mergeCategoryRecords(candidate.categoryRecords ?? const []);
+    await restoredStore.save(candidate.tasks);
     final restored = (await TaskStore().load()).single;
 
     expect(restored.title, 'آماده‌سازی جلسه');
@@ -739,7 +880,7 @@ void main() {
           },
           rollback: () async {
             await taskStore.save([oldTask]);
-            await projectStore.save([oldProject]);
+            await projectStore.replaceAll([oldProject]);
             await linkStore.save([oldLink]);
             if (oldSettings == null) {
               await prefs.remove('restore-test.settings');
@@ -804,6 +945,95 @@ void main() {
     expect(candidate?.tasks.single.followUps.single.personIds, ['person-orphan']);
   });
 
+  test('canonical backup restores Person Directory exclusion tombstones A to B', () async {
+    await TaskStore.resetTestDatabase();
+    try {
+      final sourceStore = TaskStore();
+      await sourceStore.savePeopleDirectory([
+        PersonReference(id: 'person-excluded', displayName: 'فرد حذف‌شده'),
+      ]);
+      await sourceStore.savePeopleDirectory(const <PersonReference>[]);
+      final sourceExclusions = await sourceStore.loadPeopleDirectoryExclusions();
+      expect(sourceExclusions, hasLength(1));
+      expect(sourceExclusions.single['personId'], 'person-excluded');
+
+      final service = _FakeBackupService();
+      final manager = ArvinBackupManager(service: service);
+      await manager.backupCanonicalTasks(
+        const <Task>[],
+        people: await sourceStore.loadPeopleDirectory(),
+        personDirectoryExclusions: sourceExclusions,
+      );
+      service.restoreDocument = service.writtenPayload;
+      final candidate = await manager.restoreCanonicalBackup();
+      expect(candidate, isNotNull);
+      expect(candidate!.hasPersonDirectoryExclusions, isTrue);
+      expect(candidate.personDirectoryExclusions, sourceExclusions);
+
+      await TaskStore.resetTestDatabase();
+      final targetStore = TaskStore();
+      await targetStore.savePeopleDirectory(candidate.people!);
+      await targetStore.restorePeopleDirectoryExclusions(
+        candidate.personDirectoryExclusions!,
+      );
+      expect(await targetStore.loadPeopleDirectory(), isEmpty);
+      expect(await targetStore.loadPeopleDirectoryExclusions(), sourceExclusions);
+
+      final reactivated = PersonReference(
+        id: 'person-excluded',
+        displayName: 'فرد فعال‌شده',
+      );
+      final reconciled = ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
+        current: sourceExclusions,
+        backup: sourceExclusions,
+        activePeople: [reactivated],
+      );
+      expect(reconciled, isEmpty);
+    } finally {
+      await TaskStore.resetTestDatabase();
+    }
+  });
+
+  test('Person Directory exclusion timestamps survive failed restore rollback', () async {
+    await TaskStore.resetTestDatabase();
+    try {
+      final store = TaskStore();
+      await store.savePeopleDirectory([
+        PersonReference(id: 'person-rollback', displayName: 'فرد حذف‌شده'),
+      ]);
+      await store.savePeopleDirectory(const <PersonReference>[]);
+      final previousPeople = await store.loadPeopleDirectory();
+      final previousExclusions = await store.loadPeopleDirectoryExclusions();
+      expect(previousExclusions, hasLength(1));
+
+      await expectLater(
+        runRestoreWithRollback<void>(
+          recoveryBackup: 'people-exclusions-emergency.json',
+          apply: () async {
+            await store.restorePeopleDirectoryExclusions(
+              const <Map<String, String>>[],
+            );
+            throw StateError('injected after exclusion snapshot replacement');
+          },
+          rollback: () async {
+            await store.savePeopleDirectory(previousPeople);
+            await store.restorePeopleDirectoryExclusions(previousExclusions);
+          },
+        ),
+        throwsA(isA<RestoreExecutionFailure>().having(
+          (error) => error.rolledBack,
+          'rolledBack',
+          isTrue,
+        )),
+      );
+
+      expect(await store.loadPeopleDirectory(), isEmpty);
+      expect(await store.loadPeopleDirectoryExclusions(), previousExclusions);
+    } finally {
+      await TaskStore.resetTestDatabase();
+    }
+  });
+
   test('TaskStore persists orphan people and follow-up person links', () async {
     await TaskStore.resetTestDatabase();
     try {
@@ -830,27 +1060,40 @@ void main() {
   });
 
 
-  test('restore rejects dangling follow-up person IDs before mutation', () async {
+  test('restore retains historical Follow-up person IDs absent from the active directory', () async {
     final service = _FakeBackupService()
       ..restoreDocument = <String, dynamic>{
         'tasks': [
-          (_completeTask()
+          (Task.fromJson({
+            ..._completeTask().toJson(),
+            'people': [
+              PersonReference(
+                id: 'person-deleted-historically',
+                displayName: 'شخص تاریخی',
+              ).toJson(),
+            ],
+          })
                 ..followUps = [
                   FollowUp(
-                    id: 'fu-dangling',
+                    id: 'fu-historical-orphan',
                     dateTime: DateTime(2026, 10, 15, 9),
-                    personIds: const ['missing-person'],
+                    personIds: const ['person-deleted-historically'],
+                    extensionData: const <String, dynamic>{
+                      'futureFollowUpField': {'retained': true},
+                    },
                   ),
                 ])
               .toJson(),
         ],
         'peopleDirectory': const <Map<String, dynamic>>[],
       };
-    final manager = ArvinBackupManager(service: service);
-
-    await expectLater(
-      manager.restoreCanonicalBackup(),
-      throwsA(isA<FormatException>()),
+    final candidate = await ArvinBackupManager(service: service).restoreCanonicalBackup();
+    expect(candidate, isNotNull);
+    expect(candidate!.people, isEmpty);
+    expect(candidate.tasks.single.followUps.single.personIds, ['person-deleted-historically']);
+    expect(
+      candidate.tasks.single.followUps.single.extensionData['futureFollowUpField'],
+      {'retained': true},
     );
   });
 
@@ -939,7 +1182,12 @@ void main() {
       final candidate = await manager.restoreCanonicalBackup();
       expect(candidate, isNotNull);
       final cleanStore = TaskStore();
-      await cleanStore.save(candidate!.tasks);
+      // Mirror the canonical restore sequence: stable Category identities
+      // must exist before Tasks with explicit categoryId values are saved.
+      await cleanStore.mergeCategoryRecords(
+        candidate!.categoryRecords ?? const <TaskCategoryOption>[],
+      );
+      await cleanStore.save(candidate.tasks);
       await cleanStore.savePeopleDirectory(candidate.people!);
 
       final restoredTask = (await cleanStore.load()).single;
@@ -975,5 +1223,110 @@ void main() {
       await TaskStore.resetTestDatabase();
     }
   });
+
+
+  test('rejects deleted People in the active backup directory before restore', () async {
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+        'peopleDirectory': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'person-deleted-active',
+            'displayName': 'شخص حذف‌شده',
+            'isDeleted': true,
+          },
+        ],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects an identity present in both active People and exclusions', () async {
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+        'peopleDirectory': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'person-conflict',
+            'displayName': 'شخص',
+          },
+        ],
+        'personDirectoryExclusions': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'personId': 'person-conflict',
+            'excludedAt': '2026-12-10T10:00:00.000',
+          },
+        ],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects dangling Follow-up Person IDs without an identity source', () async {
+    final task = _completeTask()
+      ..followUps = [
+        FollowUp(
+          id: 'fu-dangling-person',
+          dateTime: DateTime(2026, 12, 10, 10),
+          personIds: const ['person-missing'],
+        ),
+      ];
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <Map<String, dynamic>>[task.toJson()],
+        'peopleDirectory': <dynamic>[],
+        'personDirectoryExclusions': <dynamic>[],
+      };
+
+    await expectLater(
+      ArvinBackupManager(service: service).restoreCanonicalBackup(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('accepts Follow-up Person IDs backed by an exclusion tombstone', () async {
+    final task = _completeTask()
+      ..followUps = [
+        FollowUp(
+          id: 'fu-tombstone-person',
+          dateTime: DateTime(2026, 12, 10, 10),
+          personIds: const ['person-excluded-history'],
+        ),
+      ];
+    final service = _FakeBackupService()
+      ..restoreDocument = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <Map<String, dynamic>>[task.toJson()],
+        'peopleDirectory': <dynamic>[],
+        'personDirectoryExclusions': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'personId': 'person-excluded-history',
+            'excludedAt': '2026-12-10T09:00:00.000',
+          },
+        ],
+      };
+
+    final candidate =
+        await ArvinBackupManager(service: service).restoreCanonicalBackup();
+
+    expect(candidate, isNotNull);
+    expect(candidate!.personDirectoryExclusions, hasLength(1));
+    expect(candidate.tasks.single.followUps.single.personIds,
+        const ['person-excluded-history']);
+  });
+
 
 }

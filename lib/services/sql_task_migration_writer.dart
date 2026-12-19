@@ -112,8 +112,8 @@ class SqlTaskMigrationWriter {
       await executor.runInsert(
         '''INSERT INTO follow_ups (
           id, task_id, date_time, title, note, result, reminder_date,
-          next_follow_up, completed, waiting_for_response, ordinal
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+          next_follow_up, completed, waiting_for_response, extension_json, ordinal
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         <Object?>[
           followUp.id,
           task.id,
@@ -125,6 +125,7 @@ class SqlTaskMigrationWriter {
           followUp.nextFollowUp?.toIso8601String(),
           _bool(followUp.completed),
           _bool(followUp.waitingForResponse),
+          followUp.extensionData.isEmpty ? null : jsonEncode(followUp.extensionData),
           ordinal,
         ],
       );

@@ -8,6 +8,7 @@ import 'package:arvin/backup_schedule.dart';
 import 'package:arvin/services/app_settings_service.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
@@ -75,6 +76,29 @@ class _FileBackedBackupService extends ArvinBackupService {
   }
 }
 
+Future<void> _pumpUntilVisible(
+  WidgetTester tester,
+  Finder finder, {
+  required String operation,
+}) async {
+  for (var attempt = 0; attempt < 100; attempt += 1) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  fail('Timed out waiting for $operation');
+}
+
+Future<void> _pumpUntilRestoreIdle(WidgetTester tester) async {
+  final restoreButton = find.byKey(const Key('restore_plain_backup_button'));
+  for (var attempt = 0; attempt < 600; attempt += 1) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.widget<OutlinedButton>(restoreButton).onPressed != null) {
+      return;
+    }
+  }
+  fail('Timed out waiting for the restore operation to finish');
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -126,6 +150,8 @@ void main() {
     var failAfterTaskWrite = false;
     var failAfterCalendarLinkWrite = false;
     var failAfterSettingsWrite = false;
+    var failAfterCatalogWrite = false;
+    var failAfterPeopleWrite = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -139,6 +165,14 @@ void main() {
             if (failAfterSettingsWrite && stage == 'settings') {
               failAfterSettingsWrite = false;
               throw StateError('injected failure after settings write');
+            }
+            if (failAfterCatalogWrite && stage == 'catalogs') {
+              failAfterCatalogWrite = false;
+              throw StateError('injected failure after catalog write');
+            }
+            if (failAfterPeopleWrite && stage == 'people-directory') {
+              failAfterPeopleWrite = false;
+              throw StateError('injected failure after people-directory write');
             }
           },
           loadTasks: () async =>
@@ -185,12 +219,28 @@ void main() {
       ],
     };
 
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    expect(find.byKey(const Key('restore_plaintext_warning')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('restore_plaintext_warning')),
+        matching: find.textContaining('Plaintext (متنِ بدون رمزگذاری)'),
+      ),
+      findsOneWidget,
+    );
 
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilRestoreIdle(tester);
 
     final restored = await TaskStore().load();
     expect(restored.single.id, 'legacy-runtime');
@@ -222,11 +272,19 @@ void main() {
       ],
     };
     failAfterTaskWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilRestoreIdle(tester);
 
     final rolledBack = await TaskStore().load();
     expect(rolledBack, hasLength(1));
@@ -280,11 +338,19 @@ void main() {
       ],
     };
     failAfterCalendarLinkWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilRestoreIdle(tester);
 
     final lateRolledBackTasks = await TaskStore().load();
     expect(lateRolledBackTasks, hasLength(1));
@@ -343,11 +409,19 @@ void main() {
       ],
     };
     failAfterSettingsWrite = true;
+    await tester.ensureVisible(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilVisible(
+      tester,
+      find.text('تأیید بازیابی'),
+      operation: 'restore confirmation dialog',
+    );
     expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('restore_confirm_apply')));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilRestoreIdle(tester);
 
     expect((await TaskStore().load()).map((task) => task.id), ['old-late-runtime']);
     expect(
@@ -369,6 +443,101 @@ void main() {
       scheduleAfterFinalFailure.frequency,
       scheduleBeforeFinalFailure.frequency,
     );
+    expect(
+      find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
+      findsOneWidget,
+    );
+
+    // Exercise the taxonomy commit boundary. The incoming catalog is merged
+    // before the hook fails; rollback must remove only imported-only entries
+    // while preserving every catalog value that existed before Restore.
+    await store.createCategory('دسته محلی rollback');
+    await store.createTag('برچسب محلی rollback');
+    final categoriesBeforeCatalogFailure = await store.loadCategories();
+    final tagsBeforeCatalogFailure = await store.loadTags();
+    service.document = <String, dynamic>{
+      'type': ArvinBackupService.backupType,
+      'formatVersion': ArvinBackupService.backupFormatVersion,
+      'categories': <String>['دسته وارداتی rollback'],
+      'tags': <String>['برچسب وارداتی rollback'],
+      'tasks': <Map<String, dynamic>>[
+        Task(id: 'catalog-candidate-task', title: 'کار وارداتی').toJson(),
+      ],
+    };
+    failAfterCatalogWrite = true;
+    await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect((await store.load()).map((task) => task.id), ['old-late-runtime']);
+    expect(await store.loadCategories(), categoriesBeforeCatalogFailure);
+    expect(await store.loadTags(), tagsBeforeCatalogFailure);
+    expect(
+      await store.loadCategories(),
+      isNot(contains('دسته وارداتی rollback')),
+    );
+    expect(
+      await store.loadTags(),
+      isNot(contains('برچسب وارداتی rollback')),
+    );
+    expect(
+      find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
+      findsOneWidget,
+    );
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(BackupPage)),
+    ).clearSnackBars();
+    await tester.pump();
+
+    // Exercise the final Restore stage. An incoming Person with an existing
+    // ID overwrites its label during apply, and a backup-only Person is added.
+    // If the stage then fails, rollback must restore the old label and remove
+    // the imported-only identity without disturbing local Tasks or relations.
+    const localPersonId = 'local-person-rollback';
+    await store.savePeopleDirectory(<PersonReference>[
+      PersonReference(
+        id: localPersonId,
+        displayName: 'شخص محلی پیش از بازیابی',
+      ),
+    ]);
+    final peopleBeforeFailure = await store.loadPeopleDirectory();
+    service.document = <String, dynamic>{
+      'type': ArvinBackupService.backupType,
+      'formatVersion': ArvinBackupService.backupFormatVersion,
+      'peopleDirectory': <Map<String, dynamic>>[
+        PersonReference(
+          id: localPersonId,
+          displayName: 'نام جایگزین از پشتیبان',
+        ).toJson(),
+        PersonReference(
+          id: 'backup-only-person-rollback',
+          displayName: 'شخص فقط در پشتیبان',
+        ).toJson(),
+      ],
+      'tasks': <Map<String, dynamic>>[
+        Task(id: 'people-candidate-task', title: 'کار وارداتی اشخاص').toJson(),
+      ],
+    };
+    failAfterPeopleWrite = true;
+    await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('تأیید بازیابی'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('restore_confirm_apply')));
+    await tester.pump(const Duration(seconds: 1));
+
+    final peopleAfterRollback = await store.loadPeopleDirectory();
+    expect(
+      peopleAfterRollback.map((person) => person.toJson()).toList(),
+      peopleBeforeFailure.map((person) => person.toJson()).toList(),
+    );
+    expect(
+      peopleAfterRollback.map((person) => person.id),
+      isNot(contains('backup-only-person-rollback')),
+    );
+    expect((await store.load()).map((task) => task.id), ['old-late-runtime']);
     expect(
       find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
       findsOneWidget,

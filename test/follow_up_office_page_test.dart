@@ -2,18 +2,26 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/services/task_store.dart';
 
 import 'package:arvin/follow_up_entry_page.dart';
 import 'package:arvin/follow_up_office_page.dart';
 import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/follow_up.dart';
+import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
+
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 void main() {
-  setUp(() async {
-    await TaskStore.resetTestDatabase();
-  });
   Future<void> tapVisible(WidgetTester tester, String label) async {
     final finder = find.text(label);
     await tester.ensureVisible(finder);
@@ -22,11 +30,8 @@ void main() {
   }
 
   testWidgets('shows dedicated follow-up office shell', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await setCanonicalSqliteFixture(<String, Object>{});
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('دفتر پیگیری'), findsOneWidget);
     expect(find.text('ثبت پیگیری'), findsOneWidget);
@@ -34,7 +39,7 @@ void main() {
 
   testWidgets('adds and persists a follow-up for the only task',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -44,19 +49,22 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'تماس با مشتری');
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ دریافت شد');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(FollowUpEntryPage), findsNothing);
+    expect(
+      find.byKey(const ValueKey('follow-up-entry-note')),
+      findsNothing,
+    );
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -71,7 +79,7 @@ void main() {
 
   testWidgets('marks a new follow-up as waiting and persists canonical token',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -81,13 +89,10 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'پیام ارسال شد');
     await tester.tap(find.text('منتظر پاسخ دیگران'));
     await tester.pump();
@@ -99,7 +104,7 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(const ValueKey('follow-up-entry-result'))).enabled, isFalse);
 
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -112,7 +117,7 @@ void main() {
 
   testWidgets('selects one of multiple tasks and persists only to that task',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -127,25 +132,22 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('انتخاب کار'), findsOneWidget);
     expect(find.text('کار اول'), findsOneWidget);
     expect(find.text('کار دوم'), findsOneWidget);
 
     await tester.tap(find.text('کار دوم'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'پیگیری کار دوم');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final first = Map<String, dynamic>.from(tasks[0] as Map);
@@ -162,7 +164,7 @@ void main() {
 
   testWidgets('waiting filter uses only each task latest follow-up result',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 'waiting',
@@ -213,17 +215,14 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('کار منتظر'), findsOneWidget);
     expect(find.text('کار پاسخ‌گرفته'), findsNWidgets(2));
     expect(find.text('کار منتظر فارسی'), findsOneWidget);
 
     await tester.tap(find.byTooltip('فقط منتظر پاسخ'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.text('کار منتظر'), findsOneWidget);
     expect(find.text('کار منتظر فارسی'), findsOneWidget);
@@ -232,7 +231,7 @@ void main() {
   });
 
   testWidgets('legacy Next Follow-up dates never create an automatic due filter', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 'due',
@@ -290,8 +289,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(const MaterialApp(home: FollowUpOfficePage()));
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.byTooltip('فقط پیگیری‌های موعدرسیده'), findsNothing);
     expect(find.text('کار موعدرسیده'), findsOneWidget);
@@ -303,7 +301,7 @@ void main() {
 
   testWidgets('edits an existing follow-up without creating a duplicate',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -321,14 +319,11 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await pumpFollowUpOfficePageAndWait(tester);
 
     expect(find.text('تماس اولیه'), findsOneWidget);
     await tester.tap(find.byTooltip('ویرایش پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(find.byType(FollowUpEntryPage), findsOneWidget);
     expect(find.text('ویرایش پیگیری'), findsOneWidget);
@@ -343,7 +338,10 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'تماس ویرایش‌شده');
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-result')), 'پاسخ نهایی');
     await tapVisible(tester, 'ذخیره تغییرات');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
+    // Let the pushed editor route finish its bounded reverse transition; the
+    // editable field and the saved list row briefly share the same text.
+    await tester.pump(const Duration(milliseconds: 1000));
 
     final tasks = (await TaskStore().load()).map((task) => task.toJson()).toList();
     final task = Map<String, dynamic>.from(tasks.single as Map);
@@ -354,13 +352,20 @@ void main() {
     expect(saved['id'], 'f1');
     expect(saved['note'], 'تماس ویرایش‌شده');
     expect(saved['result'], 'پاسخ نهایی');
-    expect(find.text('تماس ویرایش‌شده'), findsOneWidget);
+    expect(find.byType(FollowUpEntryPage), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(FollowUpOfficePage),
+        matching: find.text('تماس ویرایش‌شده'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('پیگیری «قرارداد مشتری» ویرایش شد'), findsOneWidget);
   });
 
   testWidgets('shows a retry message and keeps data unchanged on write error',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
+    await setCanonicalSqliteFixture({
       'arvin.tasks': jsonEncode([
         {
           'id': 't1',
@@ -370,20 +375,16 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: FollowUpOfficePage(
-          repository: _ThrowingFollowUpRepository(),
-        ),
-      ),
+    await pumpFollowUpOfficePageAndWait(
+      tester,
+      repository: const _ThrowingFollowUpRepository(),
     );
-    await tester.pumpAndSettle();
 
     await tester.tap(find.text('ثبت پیگیری'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
     await tester.enterText(find.byKey(const ValueKey('follow-up-entry-note')), 'نباید ذخیره شود');
     await tapVisible(tester, 'ذخیره پیگیری');
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(
       find.text('ثبت پیگیری انجام نشد؛ دوباره تلاش کنید'),
@@ -402,11 +403,8 @@ void main() {
 
   testWidgets('asks the user to create a task when the list is empty',
       (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpWidget(
-      const MaterialApp(home: FollowUpOfficePage()),
-    );
-    await tester.pumpAndSettle();
+    await setCanonicalSqliteFixture(<String, Object>{});
+    await pumpFollowUpOfficePageAndWait(tester);
 
     await tester.tap(find.text('ثبت پیگیری'));
     await tester.pump();

@@ -1,11 +1,6 @@
 import '../models/task.dart';
 
-enum TaskTimelineEntryKind {
-  created,
-  reminder,
-  followUp,
-  updated,
-}
+enum TaskTimelineEntryKind { followUp }
 
 class TaskTimelineEntry {
   const TaskTimelineEntry({
@@ -23,72 +18,20 @@ class TaskTimelineEntry {
   final String? result;
 }
 
-/// Builds a read-only chronological projection from timestamps that already
-/// exist on the canonical [Task] model.
-///
-/// This service deliberately owns no persistence and does not create a second
-/// history source. It can therefore feed a future Timeline UI while keeping
-/// Task + FollowUps[] as the single source of truth.
+/// A read-only projection of the Task's one canonical FollowUp history.
+/// No timestamps or scheduling fields create synthetic history entries.
 class TaskTimelineService {
   const TaskTimelineService();
 
-  List<TaskTimelineEntry> build(Task task) {
-    final entries = <TaskTimelineEntry>[];
-
-    if (task.createdAt != null) {
-      entries.add(
-        TaskTimelineEntry(
-          id: 'task:${task.id}:created',
-          kind: TaskTimelineEntryKind.created,
-          dateTime: task.createdAt!,
+  List<TaskTimelineEntry> build(Task task) => task.orderedFollowUps
+      .map(
+        (followUp) => TaskTimelineEntry(
+          id: 'followup:${followUp.id}',
+          kind: TaskTimelineEntryKind.followUp,
+          dateTime: followUp.dateTime,
+          note: followUp.note,
+          result: followUp.result,
         ),
-      );
-    }
-
-    if (task.reminderDate != null) {
-      entries.add(
-        TaskTimelineEntry(
-          id: 'task:${task.id}:reminder',
-          kind: TaskTimelineEntryKind.reminder,
-          dateTime: task.reminderDate!,
-        ),
-      );
-    }
-
-    if (task.followUps.isNotEmpty) {
-      for (final followUp in task.followUps) {
-        entries.add(
-          TaskTimelineEntry(
-            id: 'followup:${followUp.id}',
-            kind: TaskTimelineEntryKind.followUp,
-            dateTime: followUp.dateTime,
-            note: followUp.note,
-            result: followUp.result,
-          ),
-        );
-      }
-    }
-
-    if (task.updatedAt != null) {
-      entries.add(
-        TaskTimelineEntry(
-          id: 'task:${task.id}:updated',
-          kind: TaskTimelineEntryKind.updated,
-          dateTime: task.updatedAt!,
-        ),
-      );
-    }
-
-    entries.sort((a, b) {
-      final byDate = a.dateTime.compareTo(b.dateTime);
-      if (byDate != 0) return byDate;
-
-      final byKind = a.kind.index.compareTo(b.kind.index);
-      if (byKind != 0) return byKind;
-
-      return a.id.compareTo(b.id);
-    });
-
-    return entries;
-  }
+      )
+      .toList(growable: false);
 }

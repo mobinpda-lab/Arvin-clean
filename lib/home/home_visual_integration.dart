@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:arvin/arvin_colors.dart';
+
 /// Reusable presentation shell matching the owner-approved Arvin Home contract.
 ///
 /// This widget owns no data or persistence. The real Home route supplies its
@@ -15,12 +17,12 @@ class HomeVisualIntegration extends StatelessWidget {
     this.searchHint = 'جست‌وجو در کارها',
   });
 
-  static const primary = Color(0xFF4A4CAB);
-  static const background = Color(0xFFF8F8FB);
-  static const surface = Color(0xFFFDFDFE);
-  static const border = Color(0xFFE5E7ED);
-  static const textPrimary = Color(0xFF232433);
-  static const textSecondary = Color(0xFF80829C);
+  static const primary = ArvinColors.primary;
+  static const background = ArvinColors.background;
+  static const surface = ArvinColors.surface;
+  static const border = ArvinColors.border;
+  static const textPrimary = ArvinColors.textPrimary;
+  static const textSecondary = ArvinColors.textSecondary;
 
   final Widget body;
   final VoidCallback? onAdd;
@@ -37,6 +39,17 @@ class HomeVisualIntegration extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              decoration: const BoxDecoration(
+                color: ArvinColors.homeHeader,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+                boxShadow: [
+                  BoxShadow(
+                    color: ArvinColors.homeHeaderShadow,
+                    blurRadius: 14,
+                    offset: Offset(0, 5),
+                  ),
+                ],
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -44,6 +57,7 @@ class HomeVisualIntegration extends StatelessWidget {
                     key: const ValueKey('home-notifications'),
                     tooltip: 'اعلان‌ها',
                     onPressed: onNotifications,
+                    color: Colors.white,
                     icon: const Icon(Icons.notifications_none_rounded),
                   ),
                   const Expanded(
@@ -51,7 +65,7 @@ class HomeVisualIntegration extends StatelessWidget {
                       children: [
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Color(0xFFF0F0F6),
+                            color: ArvinColors.primarySoft,
                             borderRadius: BorderRadius.all(Radius.circular(14)),
                           ),
                           child: Padding(
@@ -61,7 +75,7 @@ class HomeVisualIntegration extends StatelessWidget {
                               key: ValueKey('home-bismillah-capsule'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: textSecondary,
+                                color: Colors.white,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w400,
                               ),
@@ -74,7 +88,7 @@ class HomeVisualIntegration extends StatelessWidget {
                           key: ValueKey('home-product-title'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: textPrimary,
+                            color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
@@ -86,6 +100,7 @@ class HomeVisualIntegration extends StatelessWidget {
                     key: const ValueKey('home-menu'),
                     tooltip: 'منو',
                     onPressed: onMenu,
+                    color: Colors.white,
                     icon: const Icon(Icons.menu_rounded),
                   ),
                 ],

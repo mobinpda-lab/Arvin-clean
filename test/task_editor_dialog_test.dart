@@ -1,4 +1,6 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/task_editor_dialog.dart';
@@ -12,6 +14,10 @@ void main() {
     WidgetTester tester, {
     Task? task,
     List<String> knownTags = const [],
+    List<ProjectPlan> projects = const [],
+    List<domain.Center> centers = const [],
+    String? selectedProjectId,
+    ValueChanged<String?>? onProjectChanged,
     ValueChanged<Task?>? onResult,
   }) async {
     tester.view.physicalSize = const Size(1080, 1920);
@@ -29,7 +35,7 @@ void main() {
                 onPressed: () async {
                   final result = await showDialog<Task>(
                     context: context,
-                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags),
+                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, centers: centers, selectedProjectId: selectedProjectId, onProjectChanged: onProjectChanged),
                   );
                   onResult?.call(result);
                 },
@@ -209,6 +215,160 @@ void main() {
     expect(result!.category, 'مشتریان');
     expect(result!.checklist, const ['[ ] ارسال قرارداد']);
   });
+  testWidgets('editing preserves Center, Project, Category and unknown metadata', (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'hierarchy-links',
+      title: 'کار دارای ارتباط',
+      centerId: 'center-a',
+      projectId: 'project-a',
+      categoryId: 'category-a',
+      extensionData: const <String, dynamic>{'futureMetadata': 'preserve-me'},
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.id, 'hierarchy-links');
+    expect(result!.centerId, 'center-a');
+    expect(result!.projectId, 'project-a');
+    expect(result!.categoryId, 'category-a');
+    expect(result!.extensionData['futureMetadata'], 'preserve-me');
+  });
+
+  testWidgets('editing returns the selected Project in the canonical Task payload', (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'project-reassignment',
+      title: 'کار دارای پروژه',
+      projectId: 'project-a',
+    );
+
+    await pumpEditor(
+      tester,
+      task: task,
+      projects: [
+        ProjectPlan(id: 'project-a', title: 'پروژه الف'),
+        ProjectPlan(id: 'project-b', title: 'پروژه ب'),
+      ],
+      selectedProjectId: 'project-b',
+      onResult: (value) => result = value,
+    );
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.projectId, 'project-b');
+  });
+
+
+  testWidgets('changing Center clears an incompatible Project and permits a compatible reassignment', (tester) async {
+    Task? result;
+    String? callbackProjectId = 'project-old';
+    final oldCenter = domain.Center(
+      id: 'center-old',
+      name: 'مرکز قدیمی',
+      createdAt: DateTime(2026, 11, 30),
+      updatedAt: DateTime(2026, 11, 30),
+    );
+    final newCenter = domain.Center(
+      id: 'center-new',
+      name: 'مرکز جدید',
+      createdAt: DateTime(2026, 11, 30),
+      updatedAt: DateTime(2026, 11, 30),
+    );
+    final oldProject = ProjectPlan(
+      id: 'project-old',
+      title: 'پروژه قدیمی',
+      centerIds: const ['center-old'],
+    );
+    final newProject = ProjectPlan(
+      id: 'project-new',
+      title: 'پروژه جدید',
+      centerIds: const ['center-new'],
+    );
+
+    await pumpEditor(
+      tester,
+      task: Task(
+        id: 'simultaneous-hierarchy-change',
+        title: 'کار',
+        centerId: 'center-old',
+        projectId: 'project-old',
+      ),
+      centers: [oldCenter, newCenter],
+      projects: [oldProject, newProject],
+      selectedProjectId: 'project-old',
+      onProjectChanged: (value) => callbackProjectId = value,
+      onResult: (value) => result = value,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-center')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز جدید').last);
+    await tester.pumpAndSettle();
+    expect(callbackProjectId, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-project')));
+    await tester.pumpAndSettle();
+    expect(find.text('پروژه قدیمی'), findsNothing);
+    expect(find.text('پروژه جدید'), findsOneWidget);
+    await tester.tap(find.text('پروژه جدید'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.centerId, 'center-new');
+    expect(result!.projectId, 'project-new');
+    expect(callbackProjectId, 'project-new');
+  });
+
+  testWidgets('editing preserves explicit NULL hierarchy fields', (tester) async {
+    Task? result;
+    final task = Task.fromJson(<String, dynamic>{
+      'id': 'explicit-null-links',
+      'title': 'ارتباط‌های خالی صریح',
+      'centerId': null,
+      'projectId': null,
+      'categoryId': null,
+    });
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    final json = result!.toJson();
+    expect(json.containsKey('centerId'), isTrue);
+    expect(json['centerId'], isNull);
+    expect(json.containsKey('projectId'), isTrue);
+    expect(json['projectId'], isNull);
+    expect(json.containsKey('categoryId'), isTrue);
+    expect(json['categoryId'], isNull);
+  });
+
+  testWidgets('editing preserves absent hierarchy fields as absent', (tester) async {
+    Task? result;
+    final task = Task.fromJson(<String, dynamic>{
+      'id': 'absent-links',
+      'title': 'بدون ارتباط',
+    });
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    final json = result!.toJson();
+    expect(json.containsKey('centerId'), isFalse);
+    expect(json.containsKey('projectId'), isFalse);
+    expect(json.containsKey('categoryId'), isFalse);
+  });
+
   testWidgets('Back-style close prompts and can save Task edits without data loss',
       (tester) async {
     Task? result;
@@ -520,5 +680,170 @@ void main() {
     expect(result!.dueDate, DateTime(2026, 8, 27, 11));
     expect(result!.reminderDate, DateTime(2026, 8, 27, 9));
   });
+  testWidgets('Task Reminder All-Day toggle preserves the original hour and minute',
+      (tester) async {
+    Task? result;
+    final scheduled = DateTime(2026, 11, 18, 14, 35);
+    final task = Task(
+      id: 'all-day-time-preservation',
+      title: 'یادآور زمان‌دار',
+      taskReminders: [
+        TaskReminder(
+          id: 'reminder-clock-preserve',
+          title: 'یادآور',
+          date: scheduled,
+          sequence: 1,
+        ),
+      ],
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final allDayToggle = find.byKey(
+      const ValueKey('task-editor-reminder-all-day-reminder-clock-preserve'),
+    );
+    await tester.ensureVisible(allDayToggle);
+    await tester.tap(allDayToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(allDayToggle).value, isTrue);
+
+    await tester.tap(allDayToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(allDayToggle).value, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.taskReminders.single.isAllDay, isFalse);
+    expect(result!.taskReminders.single.date, scheduled);
+    expect(result!.taskReminders.single.date.hour, 14);
+    expect(result!.taskReminders.single.date.minute, 35);
+  });
+
+  testWidgets('All-Day Reminder to Timed preserves its stored date and clock',
+      (tester) async {
+    Task? result;
+    final scheduled = DateTime(2026, 11, 18, 7, 12);
+    final task = Task(
+      id: 'all-day-existing-clock',
+      title: 'یادآور تمام‌روز',
+      taskReminders: [
+        TaskReminder(
+          id: 'reminder-existing-clock',
+          title: 'یادآور',
+          date: scheduled,
+          isAllDay: true,
+          sequence: 1,
+        ),
+      ],
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final allDayToggle = find.byKey(
+      const ValueKey('task-editor-reminder-all-day-reminder-existing-clock'),
+    );
+    await tester.ensureVisible(allDayToggle);
+    await tester.tap(allDayToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.taskReminders.single.isAllDay, isFalse);
+    expect(result!.taskReminders.single.date, scheduled);
+    expect(result!.taskReminders.single.date.hour, 7);
+    expect(result!.taskReminders.single.date.minute, 12);
+  });
+
+  testWidgets('Task due date Timed to All-Day and back preserves time across save and reopen',
+      (tester) async {
+    Task? allDayResult;
+    Task? timedResult;
+    final scheduled = DateTime(2026, 12, 31, 23, 59);
+    final task = Task(
+      id: 'due-all-day-boundary',
+      title: 'موعد مرزی',
+      dueDate: scheduled,
+      allDay: false,
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => allDayResult = value);
+    final allDayToggle = find.byKey(
+      const ValueKey('task-editor-due-all-day'),
+    );
+    await tester.ensureVisible(allDayToggle);
+    await tester.tap(allDayToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(allDayToggle).value, isTrue);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(allDayResult, isNotNull);
+    expect(allDayResult!.allDay, isTrue);
+    expect(allDayResult!.dueDate, scheduled);
+
+    await pumpEditor(
+      tester,
+      task: allDayResult,
+      onResult: (value) => timedResult = value,
+    );
+    final reopenedToggle = find.byKey(
+      const ValueKey('task-editor-due-all-day'),
+    );
+    await tester.ensureVisible(reopenedToggle);
+    await tester.tap(reopenedToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(reopenedToggle).value, isFalse);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(timedResult, isNotNull);
+    expect(timedResult!.allDay, isFalse);
+    expect(timedResult!.dueDate, scheduled);
+    expect(timedResult!.dueDate!.hour, 23);
+    expect(timedResult!.dueDate!.minute, 59);
+  });
+
+
+  testWidgets('editing Task preserves recurring occurrence checklist and history',
+      (tester) async {
+    Task? result;
+    final first = DateTime(2026, 10, 3, 6);
+    final second = DateTime(2026, 10, 4, 6);
+    final task = Task(
+      id: 'editor-occurrence-preservation',
+      title: 'آماده‌سازی مدرسه',
+      checklist: const ['[ ] کیف', '[ ] خوراکی'],
+      checklistOccurrences: {
+        first.toIso8601String(): const ['[x] کیف', '[ ] خوراکی'],
+      },
+      occurrenceHistory: {
+        first.toIso8601String(): {
+          'scheduledDate': first.toIso8601String(),
+          'status': 'completed',
+          'completionDate': DateTime(2026, 10, 3, 6, 5).toIso8601String(),
+        },
+        second.toIso8601String(): {
+          'scheduledDate': second.toIso8601String(),
+          'status': 'pending',
+        },
+      },
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    await tester.enterText(
+      find.byKey(const ValueKey('task-editor-title')),
+      'آماده‌سازی مدرسه - ویرایش',
+    );
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.id, task.id);
+    expect(result!.title, 'آماده‌سازی مدرسه - ویرایش');
+    expect(result!.checklistOccurrences, task.checklistOccurrences);
+    expect(result!.occurrenceHistory, task.occurrenceHistory);
+  });
+
 
 }

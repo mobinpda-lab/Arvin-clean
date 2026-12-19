@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_colors.dart';
+
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
@@ -265,7 +267,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
 
   Widget _infoChip(String label, String value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: const Color(0xFFE9EAFF), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: const ArvinColors.primarySoft, borderRadius: BorderRadius.circular(14)),
     child: Text('$label: $value'),
   );
 
@@ -283,7 +285,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('وضعیت تکرار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const Text('وضعیت تکرار', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
             const SizedBox(height: 12),
             if (lifecycleTask?.recurrence?.trackingLevel == RecurrenceTrackingLevel.tracking) ...[
               const SizedBox(height: 12),
@@ -321,7 +323,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
               ),
             if (_history.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('سوابق اجرا', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('سوابق اجرا', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               for (final entry in _history.take(10))
                 ListTile(

@@ -1,0 +1,189 @@
+# ARVIN — Unified Acceptance Matrix
+**تنها ماتریس پذیرش | Release: BLOCKED / NO-GO**
+
+وضعیت‌ها: NOT ACCEPTED، PARTIAL، PASS ON EXACT SHA، BLOCKED، OWNER APPROVAL REQUIRED. «Implemented» به معنی «Accepted» نیست.
+
+| ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
+|---|---|---|---|---|
+| A-01 | مسیر توسعه واحد | فقط شاخه Canonical و PR #3495؛ تعیین تکلیف ۱۴۳ PR دیگر | P0 | BLOCKED |
+| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL — Governance روی a94473fb موفق؛ HEAD جدید نیازمند تکرار است |
+| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
+| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
+| A-05 | SQL-only | یک SQLite canonical و یک مالک برای هر داده/رابطه | P0 | NOT ACCEPTED؛ بدهی Legacy باقی است |
+| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | PASS ON EXACT SHA a94473fb برای Main v7→canonical v9-B؛ مسیر v7→v20 خارج از مسیر مصوب و هنوز پشتیبانی‌نشده است |
+| A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | PARTIAL — migration و A→B backup parity روی a94473fb شواهد مثبت دارند؛ ممیزی کامل ownership/cardinality هنوز باز است |
+| A-08 | Task persistence | فیلدها، زمان تکمیل، لینک‌ها، Tag، Checklist، NULL و metadata حفظ شوند | P0 | PARTIAL |
+| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL — file-backed persistence روی a94473fb PASS؛ پذیرش کامل DEC-022 همچنان جداست |
+| A-10 | Reminder | Reminder مستقل، چندگانه، Alarm، Edit/Delete و Restart | P0 | PARTIAL — Reminder-window Device Smoke روی a94473fb PASS؛ ماتریس کامل edit/delete/restart هنوز باز است |
+| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PASS ON EXACT SHA a94473fb — Provider، Device Calendar و COMMAND 20-E restart موفق؛ HEAD جدید نیازمند تکرار است |
+| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | PASS ON EXACT SHA a94473fb — independent A→B، دو فایل، reopen، repeated restore، parity، FK/Integrity و rollback موفق؛ HEAD جدید نیازمند تکرار است |
+| A-13 | Backup رمزگذاری | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، recovery و Busy release | P0 | PARTIAL — wrong-passphrase no-mutation، cancel/no-write و Busy recovery روی a94473fb PASS؛ exactly-one-write موفقیت هنوز صریحاً اثبات نشده |
+| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PASS ON EXACT SHA a94473fb — هر ۸ سناریوی CI Device Smoke موفق؛ پذیرش UX گسترده‌تر همچنان جداست؛ HEAD جدید نیازمند تکرار است |
+| A-15 | Home | پنج فیلتر Time/Center/Project/Category/Tag؛ OR داخل و AND بین ابعاد؛ اولویت overdue | P1 | PARTIAL — تصویر دستگاه فقط Project/Center/Time را آشکارا نشان می‌دهد؛ نمایش/عملکرد Category و Tag هنوز باید اثبات شود |
+| A-16 | People | UI مدیریت، exclusion/tombstone، ارتباط Task/Follow-up و Backup | P1 | PARTIAL |
+| A-17 | Checklist/Recurrence | چک‌لیست روزانه/تکراری، فعال‌بودن، Occurrence و تاریخچه | P1 | PARTIAL |
+| A-18 | RTL/Typography | Vazirmatn 300/400/500/600/700، بدون VazirHarf/System fallback و Device visual | P1 | PARTIAL |
+| A-19 | Task Form | آیکون ساعت و تقویم کنار هم؛ یک Universal Time Picker؛ Keyboard/Scroll | P1 | NOT ACCEPTED |
+| A-20 | Report Center | فیلتر، تاریخچه Follow-up، خروجی فارسی/Jalali، Export/Scroll | P1 | NOT ACCEPTED |
+| A-21 | Security/Artifact | Signing custody، checksum، provenance، نصب/ارتقا/بازیابی و تحویل | P0 | NOT ACCEPTED |
+| A-22 | Release Closure | تمام ردیف‌های لازم روی SHA نهایی و تأیید صریح مبین | P0 | OWNER APPROVAL REQUIRED |
+
+## قانون پذیرش واحد
+تمام شواهد لازم باید روی دقیقاً یک SHA نهایی باشند. با هر Commit جدید، Gateهای لازم باید دوباره اجرا شوند؛ PASS از SHA قبلی منتقل نمی‌شود.
+
+## A-38 — سناریوهای اجباری DEC-022
+1. Task با createdAt/updatedAt/Due Date/Reminder و بدون FollowUp، خط زمانی خالی دارد.
+2. Task با چند FollowUp دقیقاً همان رکوردها و IDها را، جدیدترین ابتدا و با tie-break قطعی، نشان می‌دهد.
+3. افزودن FollowUp فقط همان Task را تغییر می‌دهد؛ Task جدید یا event/history دوم ساخته نمی‌شود و سوابق قبلی باقی می‌مانند.
+4. ویرایش FollowUp، ID همان رکورد را حفظ می‌کند و رکورد تکراری ایجاد نمی‌کند.
+5. کارت آخرین پیگیری با اولین رکورد همان تاریخچه یکسان است.
+6. Due Date، Task Reminder، Reminderهای مستقل، Recurrence/Occurrence و FollowUp.nextFollowUp/reminderDate رویداد تاریخی جعلی تولید نمی‌کنند.
+7. legacy followUpDate به‌تنهایی خط زمانی/آخرین پیگیری واقعی تولید نمی‌کند.
+8. ذخیره، بستن/بازکردن پایگاه داده و Backup/Restore تمام FollowUpها، IDها و ترتیب را بدون حذف یا Duplicate حفظ می‌کنند.
+9. Detail و صفحه مستقل سوابق پیگیری از همان منبع و ترتیب استفاده می‌کنند؛ تفاوت صفحه/عنوان به معنی دو قابلیت یا دو منبع نیست.
+
+## قانون Promotion
+فقط PR #3495 مجاز به ادغام مسیر Canonical در Main است. تمام ردیف‌های لازم، از جمله A-38، باید روی دقیقاً یک SHA نهایی پذیرفته شوند؛ هیچ PASS از SHA قبلی منتقل نمی‌شود. Waiver فقط با تصمیم صریح و ثبت‌شده مبین معتبر است. تأیید ضمنی وجود ندارد.
+
+
+## LIVE OWNER/ACTION CHECKPOINT — 2026-12-07
+
+- Owner authorization for autonomous development, PR management, merge and release has been granted explicitly and recorded as DEC-018. The former missing-owner-permission blocker is cleared.
+- This is not a technical acceptance. The latest inspected product candidate `8903cc5ddf7f966f1cb02457cc7fd1cfc69cc3f3` failed Build because test shard 4 timed out and COMMAND 20-E returned INCOMPLETE / NO-GO. Device Smoke passed on that SHA, but does not replace the failed gates.
+- Documentation commits that record DEC-018 and the exact-SHA checkpoint are not product fixes. All technical gates must be rerun on the latest resulting SHA.
+- A-22 owner authorization component: **SATISFIED**. A-22 final release closure: **NOT SATISFIED** until all required rows and final exact-SHA evidence pass.
+- Current decision: **DO NOT MERGE / DO NOT RELEASE YET**. Continue remediation; do not waive data safety, exact-SHA CI, physical-device, production-signing or rollback requirements.
+
+
+## A-23 — Home Task Card information hierarchy and preservation
+
+| ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
+|---|---|---|---|---|
+| A-23 | Home Task Card | ترتیب پنج‌ردیفی DEC-019؛ موعد عادی/فراموش‌شده؛ آخرین اقدام و زمان ثبت؛ اقدام بعدی؛ رنگ پس‌زمینه چهار حالت آیزنهاور؛ حذف نشان اولویت و فیلدهای ممنوع از کارت؛ مخفی‌سازی ردیف نامعتبر؛ حفظ کامل داده در Task Details/history؛ تست اندازه‌های مختلف | P1 | PARTIAL — چیدمان و مخفی‌سازی نمایشی پیاده‌سازی و تست اولیه شده؛ نگاشت رنگ آیزنهاور، CI دقیق SHA و پذیرش دستگاه معطل است |
+
+سناریوهای اجباری A-23:
+1. Task دارای موعد و بدون Follow-up.
+2. Task دارای آخرین Follow-up و Next Action.
+3. Task بدون موعد و دارای Follow-up.
+4. Task دارای موعد فراموش‌شده.
+5. Task بدون Follow-up و Next Action.
+6. اثبات حفظ Project/Meeting/Tag/Reminder/Checklist/Priority و تاریخچه در صفحه اختصاصی و سوابق.
+7. تست نمایش responsive و حالت‌های اطلاعات ناقص.
+
+A-23 presentation-only است و هیچ مجوزی برای حذف/مهاجرت داده، تغییر schema، ساخت Store/Repository موازی یا تغییر semantics Reminder/Follow-up ایجاد نمی‌کند.
+
+
+### وضعیت اجرایی A-23 — 2026-12-15
+- پیاده‌سازی اولیه پنج ردیف و مخفی‌سازی فیلدهای ممنوع در کارت Home ثبت شده است.
+- داده‌های مخفی‌شده در مدل Task و صفحه اختصاصی حفظ می‌شوند؛ تست‌های widget برای این موضوع اضافه شده‌اند.
+- نگاشت رنگ پس‌زمینه به چهار ربع آیزنهاور هنوز انجام نشده است: مدل فعلی فقط TaskPriority خطی دارد و نگاشت تأییدشده‌ای برای فوریت/اهمیت در مخزن پیدا نشد.
+- ردیف اقدام بعدی از زمان‌بندی موجود FollowUp.nextFollowUp استفاده می‌کند؛ متن آزاد جداگانه‌ای برای اقدام بعدی در مدل فعلی وجود ندارد.
+- وضعیت A-23 همچنان PARTIAL / NOT ACCEPTED تا تعیین نگاشت رنگ، CI دقیق SHA و تست فیزیکی دستگاه.
+
+
+## Live exact-SHA checkpoint — 2026-12-15
+
+Code candidate before this documentation update: 9635f451bf45bef4a22b0058f818a51e31baf839. Main remains 45e4202b03a434459e4c021a04efa7e8396359db; PR #3495 is OPEN / DRAFT / UNMERGED.
+
+| Acceptance area | Current evidence | Status |
+|---|---|---|
+| A-03 Build/Quality | Current Push/PR Build queued. Previous 524ac79 Build had test-5 failure, test-4 still running, Trace failure; Analyze, APK Debug/Release and test shards 0–3 passed on that older SHA. | NOT ACCEPTED |
+| A-04 Async/Trace | Async Runner passed on earlier SHA; Trace failed downstream of Home widget test failure. Current SHA queued. | PARTIAL |
+| A-10 Reminder | Canonical Task reload candidate exists; detail reminder regression not yet proven on current SHA. | NOT ACCEPTED |
+| A-11 Calendar | Provider passed on earlier SHAs; b24 COMMAND 20-E calendar restart failed during emulator/SDK/adb environment setup; current Provider run queued. | PARTIAL |
+| A-14 Device Smoke | Prior runs incomplete/queued; current Push/PR smoke queued. | PARTIAL |
+| A-23 Home Task Card | Compact layout and five-row presentation candidate exists; data-preservation/detail navigation tests refined, but current exact-SHA tests and physical-device review remain pending. Eisenhower mapping remains unresolved. | PARTIAL |
+
+The current SHA 9635f45 runs are: Build Push 49473574392 and PR 49473581359 QUEUED; Governance PR 49473581373 SUCCESS and Push 49473574353 QUEUED; Follow-up, COMMAND 20-E and Device Smoke Push/PR QUEUED; Calendar Provider PR 49473581450 QUEUED; Zero Dollar and all-test-files diagnostic PENDING.
+
+This documentation commit changes HEAD. Every required gate must be rerun on the resulting documentation SHA; none of the 9635f45 results can be promoted to the new SHA.
+
+
+## Project / subject / timeline acceptance additions — DEC-021
+
+
+| A-31 | Project-as-subject | Independent Project lifecycle, information, Notebook links and safe deletion | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-32 | Project timeline | Canonical read projection; Task/Follow-up/Note identity preserved; no duplicate history store | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-33 | Historical attribution | Task reassignment does not silently move old events between Project timelines | P1 | NOT SPECIFIED / BLOCKED |
+| A-34 | Independent Project events | Canonical event ownership, append/edit/delete, timestamp and backup/restore contract approved | P1 | OWNER DESIGN APPROVAL REQUIRED |
+| A-35 | Center/global timelines | Center↔Project M2M projection, direct Task→Center inclusion and stable-event deduplication | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-36 | Timeline vs planned items | Historical events are distinguished from due dates, reminders and next actions | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-37 | Report Center interoperability | Shared canonical query primitives; reports remain analytical and do not own timeline history | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-38 | Task Timeline = Follow-up History (DEC-022) | One canonical Task.followUps[] source; timeline contains only actual FollowUp records; newest-first deterministic order; latest summary derives from same list; no new Task/history/store; Due Date/Reminder/Recurrence/nextFollowUp excluded; stable IDs and history preserved across add/edit/reopen/Backup-Restore | P1 | IMPLEMENTATION COMMITTED — exact-SHA focused/full regression, reopen and Backup/Restore evidence pending |
+
+
+## Live evidence correction — 2026-12-19
+
+On exact candidate `adb178dc765cd00e7c20cdb59cc3eb441cd0d706`, PR Build 50199798345 completed SUCCESS with Analyze, all six quality shards, Debug/Release APK, async-runner regression and trace JSONL evidence. Device Smoke 50199798326, Calendar Provider 50199798319 (attempt 2), COMMAND 20-E 50199798488, Follow-up Persistence 50199798369, Governance 50199798365 and Zero Dollar 50199790156 also completed SUCCESS. The older statement that Calendar was still running is superseded by the completed attempt-2 result.
+
+This is exact-SHA CI evidence only. A-05 through A-22 and A-38 retain their independent product/data-safety acceptance criteria; no row is implicitly closed by a green workflow. This checkpoint documentation commit creates a new HEAD, so A-03/A-04 require fresh validation on that new SHA before promotion.
+
+
+## Exact-SHA acceptance reconciliation — 2026-12-19
+
+Candidate `a94473fb9c58b9d1d3e156c7366b1e282deb8549` has the following confirmed evidence:
+
+- A-03: PR Build 50398475493 SUCCESS — Analyze, six shards, Debug/Release APK, Async Runner and Trace.
+- A-04: Async Runner and Trace JSONL evidence both SUCCESS.
+- A-06: explicit `G1MainV7ToV8Migration` followed by v8→v9 hierarchy migration; physical Main v7 fixture rollback/retry/reopen/preservation/integrity/FK tests passed in the full exact-SHA matrix.
+- A-11: Calendar Provider 50398475492, Device Calendar scenario 155494626302, and COMMAND 20-E process-restart evidence all PASS.
+- A-12: `test/independent_sqlite_backup_restore_test.dart` passed, including independent A→B, reopen, a second distinct backup file, repeated restore, parity, FK/integrity and injected rollback; Device backup-restore scenario also passed.
+- A-13: wrong passphrase never mutates local Tasks, cancel performs no write, encrypted envelope rejects tampering/wrong passphrase, and write failure releases Busy state; the explicit successful exactly-one-write assertion remains open.
+- A-14: all eight Device Smoke scenarios passed: Home, Quick Capture, SQL persistence, SQL migration, Reminder window, Backup/Restore, People and Calendar.
+
+These are PASS records for the exact candidate above only. The workflow-consolidation commit creates a new HEAD; rerun the required exact-SHA gates before carrying these statuses forward. A-05, A-07, A-08, A-09, A-10 and A-15–A-22/A-38 retain their independent open criteria.
+
+
+## New HEAD 50a43c89 — workflow contract regression
+
+- PR Build 50403792229: Analyze, Debug APK, Release APK, Async Runner and Trace PASS; shards 1, 3, 5 PASS; shards 0 and 2 failed only because `ci_concurrency_contract_test.dart` still asserted the retired candidate-Push and Main-default-branch dispatcher policies. Shard 4 was still active at checkpoint time.
+- Device Smoke 50403792103: Home, Quick Capture, SQL persistence and SQL migration PASS; People and Backup/Restore were active; Calendar and Reminder were queued.
+- Calendar Provider 50403792249 and Follow-up Persistence 50403792208: PASS.
+- COMMAND 20-E 50403792231: storage-persistence PASS; evidence collection active.
+- Governance 50403792179, COMMAND 49-R 50403784402 and COMMAND 50-R 50403784388: PASS.
+- Corrective test-only change updates `test/ci_concurrency_contract_test.dart` to enforce the new no-duplicate PR route and exact-head recovery behavior. It does not weaken application tests or remove product coverage.
+- This candidate is not accepted until all fresh runs complete on the resulting HEAD.
+
+
+## Final contract-test correction — HEAD cd69b652
+
+The two Build shard failures on parent `50a43c89` were stale CI policy assertions in `test/ci_concurrency_contract_test.dart`. The updated test now asserts Main-only Push triggers, PR candidate validation, exact-head recovery, active-run skip, candidate-branch dispatch, and exact target checkout. A literal-template escaping correction was applied in HEAD `cd69b6528973483f8f8f54b477504f3a930b98d7`. Fresh exact-SHA validation is pending; parent runs are not evidence for this HEAD.
+
+
+## 2026-12-19 — exact-SHA validation checkpoint
+
+- Candidate test correction: `729f0a81464e6b90b3e673fe35bb272163737261`.
+- Root cause: two obsolete string assertions in `test/ci_concurrency_contract_test.dart` did not match the existing recovery dispatcher implementation. Both now assert the actual source structure.
+- Parent `848b45b11c5998a5ab81806aba2ef0122a2168bf`: Build guard, async runner, Analyze, Debug APK, Release APK, trace evidence, quality shards 1 and 5 passed; shards 0, 2, 3, 4 still running at last inspection. Device Smoke Home and Quick Capture passed; SQL Persistence was running and other scenarios queued. COMMAND 20-E storage-persistence, Flutter Analyze, parser tests, ProjectStore and fresh-process SharedPreferences verification passed; final evidence/gate job still running. Governance, Follow-up Persistence and Calendar Provider passed on this parent SHA.
+- Do not transfer parent results to the corrected SHA. Main was not changed. PR #3495 remains OPEN/DRAFT/UNMERGED. No active run was cancelled or stopped; merge/release remain NO-GO until all required gates pass on one exact SHA.
+
+
+## Exact candidate evidence update — 2026-12-19 — 729f0a8
+
+All six required PR workflows completed SUCCESS on exact code candidate `729f0a81464e6b90b3e673fe35bb272163737261`:
+- Build/Quality run [50409188336](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188336): canonical guard, async-runner regression, trace JSONL, Analyze, all six quality shards, Debug APK and unsigned Release APK all SUCCESS.
+- Device Smoke [50409188441](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188441): all eight scenarios SUCCESS (Home, Quick Capture, Backup/Restore, SQL migration, SQL persistence, Calendar, Reminder window, People).
+- COMMAND 20-E [50409188411](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188411): storage-persistence and final evidence collection SUCCESS; log confirms `EVIDENCE_COLLECTION_STATUS=COMPLETED` and `COMMAND_20E_OVERALL=PASS`.
+- Calendar Provider [50409188405](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188405): SUCCESS.
+- Follow-up file-backed SQLite persistence [50409188291](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188291): SUCCESS.
+- Governance [50409188272](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188272): SUCCESS.
+
+Build artifacts include Debug APK (artifact 17277137367, SHA-256 zip digest `304fb57ebd9ccef25b6a04bcb3f05ca1644d34b047e0365b9011063f3756dbf2`) and unsigned Release APK (artifact 17276572131, digest `476750a356719f2638c680dfddfab3520588b12a97845e2ca920f0b120eef73c`). COMMAND 20-E evidence artifact 17277343854 digest `69c3b1d116b1b47b2f3c5795ef1e93df7d0368ddbcc4c2ef4a54813fef74f2b4`.
+
+These results validate the code candidate only. This documentation checkpoint creates a new HEAD, so required gates must be rerun on the resulting SHA; do not transfer the above PASS statuses. Remaining P0 product acceptance includes canonical SQL ownership/M2M parity, complete Task and Follow-up parity (including DEC-022/A-38), full Reminder lifecycle, encrypted backup exactly-one-write proof, signing/provenance/install/upgrade/recovery and final release closure. P1 Home filters, People, Checklist/Recurrence, RTL/device visuals, Task Form and Report Center remain open. Release remains NO-GO.
+
+
+## A-39 — Reference-led unified visual language (DEC-023)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-39 | Home / Details / Settings / shared pages | Blue Home header and white search; ice-blue page canvas; white rounded cards; canonical #4169A1 remains unchanged; navigation selection uses canonical blue; type filter is reachable only through hamburger as «فیلتر نوع موضوع»; preserve all five DEC-008 filters and every data/action contract; RTL, compact/regular responsive layouts, contrast and device screenshots | P1 | FIRST IMPLEMENTATION SLICE COMMITTED; exact-SHA CI and device visual acceptance PENDING |
+
+A-39 must not infer Eisenhower color mapping or alter TaskPriority semantics. A-39 is presentation-only and cannot remove filters, history, reminder behavior, or persisted fields.
+
+
+## A-39 color-role correction — DEC-024
+
+Home, Task Details and shared page headers must use Primary Blue #4169A1, not sampled #298AEF or #4B52B4. Shared canvas #F0F5FC, Soft Blue #E5EDF8, Light Neutral #F4F6F9, White #FFFFFF, Main Text #27364B. Exact REV7.1 semantic priority and notebook tokens must be covered by palette contract tests. Shadow #403A86EF may be used only in shadow properties. Acceptance remains PENDING exact-SHA CI, responsive RTL/device screenshots and visual contrast review.
+
+- A-39 color test also locks the extracted status accents (#E85B5B, #D99024, #31CE9A, #7976F1), Details pastel surfaces (#E1E4FC, #DDF1EE, #FDF0D5, #F9D7D8) and timeline line (#BCBED0).

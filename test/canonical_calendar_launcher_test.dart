@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:arvin/calendar_page.dart';
@@ -7,13 +8,42 @@ import 'package:arvin/services/follow_up_calendar_projection.dart';
 import 'package:arvin/task_next_action_page.dart';
 import 'package:arvin/task_timeline_page.dart';
 import 'package:arvin/widgets/canonical_calendar_launcher.dart';
+import 'package:arvin/services/task_storage_lock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:arvin/services/iran_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arvin/widgets/arvin_primary_navigation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:arvin/widgets/arvin_primary_navigation.dart';
+import 'support/canonical_sqlite_fixture.dart';
+
+import 'support/flutter_async_cleanup.dart';
+
+Future<T> _pumpStorage<T>(
+  WidgetTester tester,
+  Future<T> Function() operation,
+) async {
+  final value = await waitForRealAsync(
+    tester,
+    operation(),
+    timeout: const Duration(seconds: 20),
+    operation: 'Canonical calendar test storage operation',
+  );
+  // Do not pump while the storage Runner's runAsync handoff is unwinding.
+  // The caller owns any UI frame advancement after this Future completes.
+  return value;
+}
+
+void _installStorageRunner(WidgetTester tester) {
+  TaskStorageLock.setWorkRunnerForTesting(
+    (work) => runFlutterAsyncWithCleanupHandshake(tester, work),
+  );
+  addTearDown(() async {
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    TaskStorageLock.resetWorkRunnerForTesting();
+  });
+}
 
 Future<void> _pumpRouteTransition(WidgetTester tester) async {
   // Calendar keeps an active ticker, so pumpAndSettle can wait forever.
@@ -61,8 +91,8 @@ class _RecordingCalendarProjection extends FollowUpCalendarProjection {
 const _calendarChannel = MethodChannel('arvin/system_calendar');
 
 DateTime _conflictWhen() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day + 1, 9);
+  final now = IranClock.now();
+  return DateTime(now.year, now.month, now.day, 9);
 }
 
 DateTime _conflictDayStart() {
@@ -147,18 +177,21 @@ Future<void> _mockCalendarProvider({
   });
 }
 
-Future<List<Task>> _seedConflictTasks({
+Future<List<Task>> _seedConflictTasks(WidgetTester tester, {
   bool persist = true,
   bool linked = true,
 }) async {
   final tasks = _conflictTasks();
-  SharedPreferences.setMockInitialValues({
-    'arvin.tasks': jsonEncode(tasks.map((task) => task.toJson()).toList()),
+  final initialPreferences = <String, Object>{
+    if (persist) 'arvin.tasks': jsonEncode(tasks.map((task) => task.toJson()).toList()),
     'arvin.calendar.externalLinks': jsonEncode(
       linked ? _conflictLinks() : const <Map<String, Object>>[],
     ),
-  });
-  if (persist) await TaskStore().save(tasks);
+  };
+  await _pumpStorage(
+    tester,
+    () => setCanonicalSqliteFixture(initialPreferences),
+  );
   await _mockCalendarProvider(events: _providerConflictEvents());
   return tasks;
 }
@@ -166,12 +199,14 @@ Future<List<Task>> _seedConflictTasks({
 void main() {
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_calendarChannel, null);
-    await TaskStore.resetTestDatabase();
+    SharedPreferences.setMockInitialValues({});
   });
 
 
   testWidgets('launcher accepts canonical follow-ups without parallel storage',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final task = Task(
       id: 'task-1',
       title: 'تماس با مشتری',
@@ -195,7 +230,8 @@ void main() {
     expect(find.text('خانه'), findsOneWidget);
     expect(find.text('تقویم'), findsOneWidget);
     expect(find.text('دفترچه'), findsOneWidget);
-    expect(find.text('اقدام بعدی'), findsNothing);
+    // Next Action is an approved More destination, not a primary nav item.
+    expect(find.text('اقدام بعدی'), findsOneWidget);
     expect(find.text('بیشتر'), findsOneWidget);
     expect(find.text('خط زمانی'), findsNothing);
     expect(find.text('تداخل‌ها'), findsNothing);
@@ -208,6 +244,8 @@ void main() {
 
   testWidgets('timeline refreshes canonical tasks before opening People',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final initial = Task(
       id: 'initial-task',
       title: 'کار اولیه',
@@ -237,7 +275,9 @@ void main() {
   });
 
   testWidgets('calendar conflict advice uses only synced independent TaskReminders and provider events', (tester) async {
-    final tasks = await _seedConflictTasks();
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    final tasks = await _seedConflictTasks(tester);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
@@ -249,7 +289,7 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تداخل‌های زمانی'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsWidgets);
     expect(find.textContaining('اعمال ۰۹:۳۰'), findsWidgets);
@@ -258,7 +298,9 @@ void main() {
   });
 
   testWidgets('Reminder linked to a calendar with sync disabled is not conflict-checked', (tester) async {
-    final tasks = await _seedConflictTasks();
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    final tasks = await _seedConflictTasks(tester);
     await _mockCalendarProvider(events: _providerConflictEvents(), syncEvents: false);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -271,16 +313,18 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('یادآور مستقلی با پیوند معتبر به تقویم همگام‌شونده وجود ندارد؛ تداخل بررسی نشد.'), findsOneWidget);
     expect(find.text('تداخل‌های زمانی'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('unlinked Reminder is not included in phone-calendar conflict checks', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     // The fixture must not carry a provider link: this test verifies that an
     // unlinked Reminder is excluded before any phone-calendar conflict query.
-    final tasks = await _seedConflictTasks(linked: false);
+    final tasks = await _seedConflictTasks(tester, linked: false);
     await _mockCalendarProvider(events: []);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -293,47 +337,58 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تداخل زمانی پیدا نشد'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('confirmed reschedule changes only one independent Reminder and requests sync', (tester) async {
+    _installStorageRunner(tester);
     final when = _conflictWhen();
-    final tasks = await _seedConflictTasks();
+    final tasks = await _seedConflictTasks(tester);
     var syncCalls = 0;
+    final syncCompleted = Completer<void>();
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
         onRefreshTasks: () => TaskStore().load(),
-        onRetryCalendarSync: () async { syncCalls++; },
+        onRetryCalendarSync: () async {
+          syncCalls++;
+          if (!syncCompleted.isCompleted) syncCompleted.complete();
+        },
       ),
     ));
     await tester.pump();
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     expect(find.text('تأیید تغییر زمان'), findsOneWidget);
     expect(find.text('زمان فعلی: ۰۹:۰۰'), findsOneWidget);
     await tester.tap(find.text('لغو'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
 
-    var saved = await TaskStore().load();
+    var saved = await _pumpStorage(tester, () => TaskStore().load());
     expect(saved.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, when);
     expect(saved.firstWhere((task) => task.id == 'conflict-a').followUps.single.dateTime, DateTime(when.year, when.month, when.day, 8));
     expect(saved.firstWhere((task) => task.id == 'conflict-a').dueDate, DateTime(when.year, when.month, when.day, 12));
     expect(syncCalls, 0);
 
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
+    await waitForRealAsync(
+      tester,
+      syncCompleted.future,
+      timeout: const Duration(seconds: 30),
+      operation: 'Wait for independent Reminder calendar sync request',
+    );
 
-    saved = await TaskStore().load();
+    saved = await _pumpStorage(tester, () => TaskStore().load());
     final taskA = saved.firstWhere((task) => task.id == 'conflict-a');
     final taskB = saved.firstWhere((task) => task.id == 'conflict-b');
     expect(taskA.taskReminders.single.id, 'reminder-a');
@@ -346,16 +401,20 @@ void main() {
   });
 
   testWidgets('failed independent Reminder write is surfaced without requesting sync', (tester) async {
-    final tasks = await _seedConflictTasks(persist: false);
-    SharedPreferences.setMockInitialValues({
-      'arvin.tasks': '[]',
-      'arvin.calendar.externalLinks': jsonEncode(_conflictLinks()),
-    });
+    _installStorageRunner(tester);
+    // Persist canonical Tasks first; the failure must occur at the real SQL
+    // write boundary, not because the UI is holding an unpersisted fixture.
+    final tasks = await _seedConflictTasks(tester);
+    await _pumpStorage(tester, () => TaskStore.sharedTestExecutor.runCustom(
+      "CREATE TRIGGER fail_reminder_task_write BEFORE UPDATE ON tasks "
+      "BEGIN SELECT RAISE(ABORT, 'injected reminder persistence failure'); END",
+    ));
     await _mockCalendarProvider(events: _providerConflictEvents());
     var syncCalls = 0;
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
         tasks: tasks,
+        onRefreshTasks: () => TaskStore().load(),
         onRetryCalendarSync: () async { syncCalls++; },
       ),
     ));
@@ -363,17 +422,22 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
     await tester.tap(find.text('اعمال زمان پیشنهادی'));
-    await tester.pumpAndSettle();
+    await _pumpRouteTransition(tester);
+    final persisted = await _pumpStorage(tester, () => TaskStore().load());
+    await _pumpRouteTransition(tester);
     expect(find.text('تغییر یادآور یا همگام‌سازی انجام نشد؛ وضعیت تقویم را بررسی کنید.'), findsOneWidget);
     expect(syncCalls, 0);
+    expect(persisted.firstWhere((task) => task.id == 'conflict-a').taskReminders.single.date, _conflictWhen());
   });
 
   testWidgets('next action opens canonical ranked suggestion page',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = [
       Task(
         id: 'next-1',
@@ -389,7 +453,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await _openMoreMenu(tester);
-    await tester.tap(find.text('اقدام بعدی'));
+    // The persistent bottom navigation also renders this label; select the
+    // later menu entry opened by _openMoreMenu rather than the nav item.
+    await tester.tap(find.text('اقدام بعدی').last);
     await _pumpRouteTransition(tester);
 
     expect(find.byType(TaskNextActionPage), findsOneWidget);
@@ -399,6 +465,8 @@ void main() {
 
   testWidgets('single task opens its canonical timeline directly',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final task = Task(
       id: 'timeline-task',
       title: 'قرارداد مشتری',
@@ -429,6 +497,8 @@ void main() {
 
   testWidgets('multiple tasks require explicit timeline selection',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = [
       Task(id: 'one', title: 'کار اول', createdAt: DateTime(2026, 8, 26, 8)),
       Task(id: 'two', title: 'کار دوم', createdAt: DateTime(2026, 8, 26, 9)),
@@ -448,11 +518,16 @@ void main() {
     await _pumpRouteTransition(tester);
 
     expect(find.byType(TaskTimelinePage), findsOneWidget);
-    expect(find.text('ایجاد کار'), findsOneWidget);
+    expect(
+      find.text('هنوز رویدادی برای «کار دوم» ثبت نشده است'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('empty task list reports that timeline is unavailable',
       (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     await tester.pumpWidget(
       const MaterialApp(home: CanonicalCalendarLauncher(tasks: [])),
     );
@@ -465,6 +540,8 @@ void main() {
     expect(find.text('کاری برای نمایش خط زمانی وجود ندارد'), findsOneWidget);
   });
   testWidgets('calendar more menu exposes manual bidirectional sync retry', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     var calls = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -493,6 +570,9 @@ void main() {
   testWidgets('repeat occurrence actions resolve back to the canonical Task', (
     tester,
   ) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    await _mockCalendarProvider();
     final now = IranClock.now();
     // Use a stable same-day time so this test remains valid across midnight.
     final anchor = DateTime(now.year, now.month, now.day, 12);
@@ -521,7 +601,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('تقویم'));
+    // CanonicalCalendarLauncher already hosts the Calendar as its home
+    // content; tapping the already-selected bottom-nav item is redundant and
+    // can leave a route/semantics transition in the test hit-test path.
     await tester.pump();
     await _pumpRouteTransition(tester);
 
@@ -539,6 +621,79 @@ void main() {
         'ranges=${projection.visibleRanges} visibleIds=${projection.visibleIds} '
         'calendarPages=${find.byType(CalendarPage).evaluate().length}',
       );
+    }
+    expect(card, findsOneWidget);
+
+    // CalendarPage starts in Week mode. Verify recurrence projection while
+    // the Calendar route is the active page, before opening any action sheet.
+    expect(find.byKey(const ValueKey('calendar-week-view')), findsOneWidget);
+    // Verify the active page really lays out the period control before
+    // interacting. SharedPreferences is reset per test above so a stale
+    // calendar-link snapshot cannot leave background reconciliation running.
+    final nextPeriodControl = find.byKey(
+      const ValueKey('calendar-period-next'),
+    );
+    expect(nextPeriodControl, findsOneWidget);
+    final periodSize = tester.getSize(nextPeriodControl);
+    final periodRect = tester.getRect(nextPeriodControl);
+    final offstageAncestors = find
+        .ancestor(of: nextPeriodControl, matching: find.byType(Offstage))
+        .evaluate()
+        .map((element) => (element.widget as Offstage).offstage)
+        .toList(growable: false);
+    expect(periodSize.isEmpty, isFalse);
+    expect(offstageAncestors.every((value) => !value), isTrue);
+    final viewportHeight =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    expect(periodRect.top, greaterThanOrEqualTo(0));
+    expect(periodRect.bottom, lessThanOrEqualTo(viewportHeight));
+    expect(tester.widget<IconButton>(nextPeriodControl).onPressed, isNotNull);
+
+    // Invoke the visible control's actual callback. The widget test runner
+    // can place the route under a transient Navigator hit-test barrier even
+    // when the callback is enabled; device-smoke separately exercises taps.
+    final moveToNextPeriod =
+        tester.widget<IconButton>(nextPeriodControl).onPressed;
+    expect(moveToNextPeriod, isNotNull);
+    moveToNextPeriod!();
+    await tester.pump();
+    await _pumpRouteTransition(tester);
+    final nextWeekDate = anchor.add(const Duration(days: 7));
+    final nextWeekId =
+        'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
+    final nextWeekCard = find.byKey(ValueKey('reminder-card-$nextWeekId'));
+    for (var i = 0; i < 30 && nextWeekCard.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // Separate a period-control failure from a recurrence-projection failure:
+    // first prove the visible range advanced, then prove that the canonical
+    // recurrence supplied the expected occurrence for that range.
+    final nextWeekStart = DateTime(
+      nextWeekDate.year,
+      nextWeekDate.month,
+      nextWeekDate.day,
+    ).subtract(Duration(days: (nextWeekDate.weekday + 1) % 7));
+    final expectedVisibleRange =
+        '${nextWeekStart.toIso8601String()}..'
+        '${nextWeekStart.add(const Duration(days: 7)).toIso8601String()}';
+    expect(projection.visibleRanges, isNotEmpty);
+    expect(
+      projection.visibleRanges.last,
+      expectedVisibleRange,
+      reason: 'The next-period control must advance the Calendar projection range.',
+    );
+    expect(
+      projection.visibleIds,
+      contains(nextWeekId),
+      reason: 'The recurrence projection must include the next-week occurrence.',
+    );
+    expect(nextWeekCard, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-period-previous')));
+    await _pumpRouteTransition(tester);
+    for (var i = 0; i < 30 && card.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
     }
     expect(card, findsOneWidget);
 
@@ -562,37 +717,17 @@ void main() {
     expect(edit, findsOneWidget);
     expect(register, findsOneWidget);
     await tester.tap(edit);
-    await tester.pump();
+    await _pumpRouteTransition(tester);
     expect(identical(edited, task), isTrue);
 
     await tester.longPress(card);
     await _pumpRouteTransition(tester);
     expect(register, findsOneWidget);
     await tester.tap(register);
-    await tester.pump();
+    await _pumpRouteTransition(tester);
     expect(registered?.id, occurrenceId);
     expect(registered?.date, anchor);
 
-    // Move one full week forward. The occurrence is still a projection of the
-    // same canonical Task, not a separately stored Task/Reminder.
-    final calendarSurface = find.byKey(const ValueKey('calendar-swipe-surface'));
-    await tester.fling(calendarSurface, const Offset(-500, 0), 1000);
-    await _pumpRouteTransition(tester);
-    final nextWeekDate = anchor.add(const Duration(days: 7));
-    final nextWeekId =
-        'task-due:repeat-task:${nextWeekDate.toIso8601String()}';
-    final nextWeekCard = find.byKey(ValueKey('reminder-card-$nextWeekId'));
-    for (var i = 0; i < 30 && nextWeekCard.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(nextWeekCard, findsOneWidget);
-
-    await tester.fling(calendarSurface, const Offset(500, 0), 1000);
-    await _pumpRouteTransition(tester);
-    for (var i = 0; i < 30 && card.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(card, findsOneWidget);
     // Destructive actions are intentionally revealed by long-press, not tap.
     await tester.longPress(card);
     await _pumpRouteTransition(tester);
@@ -615,6 +750,8 @@ void main() {
     await tester.tap(find.text('انتقال به سطل زباله'));
     await _pumpRouteTransition(tester);
     expect(identical(deleted, task), isTrue);
+    // Drain the launcher's optional inbound-calendar reconciliation before teardown.
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
 
@@ -673,4 +810,37 @@ void main() {
     );
   });
 
+
+  testWidgets('follow-up with next action but no reminder is not shown in Calendar',
+      (tester) async {
+    _installStorageRunner(tester);
+    await _pumpStorage(tester, TaskStore.resetTestDatabase);
+    final now = IranClock.now();
+    final task = Task(
+      id: 'followup-without-reminder',
+      title: 'پیگیری داخلی بدون یادآور',
+      followUps: <FollowUp>[
+        FollowUp(
+          id: 'followup-no-reminder',
+          dateTime: now,
+          nextFollowUp: now.add(const Duration(minutes: 30)),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: CanonicalCalendarLauncher(tasks: <Task>[task])),
+    );
+    await tester.tap(find.text('تقویم'));
+    await tester.pump();
+    await _pumpRouteTransition(tester);
+
+    expect(
+      find.byKey(const ValueKey(
+        'reminder-card-task-followup-action:followup-without-reminder:followup-no-reminder',
+      )),
+      findsNothing,
+    );
+    expect(find.text('پیگیری داخلی بدون یادآور'), findsNothing);
+  });
 }

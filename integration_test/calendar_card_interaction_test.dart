@@ -23,9 +23,11 @@ void main() {
 
       final now = IranClock.now();
       final reminderAt = now.add(const Duration(minutes: 10));
+      final followUpReminderAt = now.add(const Duration(minutes: 15));
       const taskId = 'calendar-smoke-task';
       const reminderId = 'calendar-smoke-reminder';
       const secondReminderId = 'calendar-smoke-reminder-2';
+      const followUpId = 'calendar-smoke-follow-up';
       final seed = Task(
         id: taskId,
         title: 'کار آزمون تعامل تقویم',
@@ -38,6 +40,12 @@ void main() {
             dateTime: now,
             title: 'سابقه تاریخی',
             note: 'این سابقه نباید با ویرایش یادآور تغییر کند',
+          ),
+          FollowUp(
+            id: followUpId,
+            dateTime: now,
+            title: 'پیگیری دارای یادآور',
+            reminderDate: followUpReminderAt,
           ),
         ],
         taskReminders: [
@@ -64,6 +72,13 @@ void main() {
       expect(reloadedTasks, hasLength(1));
       expect(reloadedTasks.single.id, taskId);
       expect(reloadedTasks.single.taskReminders, hasLength(2));
+      final persistedFollowUp = reloadedTasks.single.followUps.singleWhere(
+        (item) => item.id == followUpId,
+      );
+      expect(persistedFollowUp.reminderDate, followUpReminderAt);
+      debugPrint(
+        'CALENDAR_DIAG_A: followUpReminderPresent=${persistedFollowUp.reminderDate == reminderAt}',
+      );
       expect(
         reloadedTasks.single.taskReminders.every(
           (item) => !item.isLegacyTaskReminder,
@@ -94,7 +109,9 @@ void main() {
         debugPrint('CALENDAR_DIAG_A: RESULT=TASK_NOT_FOUND_AFTER_LOAD');
       }
 
-      app.main();
+      // main() awaits notification-router initialization before runApp().
+      // Await it so the first widget assertion cannot race app startup.
+      await app.main();
       await tester.pumpAndSettle();
 
       final skipGuide = find.text('رد کردن');
@@ -104,13 +121,51 @@ void main() {
       }
 
       expect(find.byType(ArvinPrimaryNavigation), findsOneWidget);
-      await tester.tap(find.text('تقویم').last);
-      await tester.pumpAndSettle();
-
-      final cardKey = const ValueKey(
-        'reminder-card-task-reminder-item:calendar-smoke-task:calendar-smoke-reminder',
+      await tester.tap(
+        find.byKey(const ValueKey('primary-nav-calendar')),
       );
+      // Route replacement and the official-calendar FutureBuilder can settle
+      // after the first pump; wait for the actual selected-day list surface.
+      for (var attempt = 0; attempt < 40; attempt++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (find.byKey(const ValueKey('calendar-selected-day-list')).evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      expect(find.text('تقویم پیگیری'), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-selected-day-list')), findsOneWidget);
+
+      // A reminder created shortly before Iran midnight can belong to the
+      // following calendar day. Select the reminder's actual day through the
+      // visible week control instead of assuming it shares today's date.
+      final reminderDay = find.byKey(
+        ValueKey(
+          'calendar-week-day-${reminderAt.year}-${reminderAt.month}-${reminderAt.day}',
+        ),
+      );
+      expect(
+        reminderDay,
+        findsOneWidget,
+        reason: 'Calendar smoke must select the day containing its reminder',
+      );
+      await tester.tap(reminderDay);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('calendar-selected-day-list')),
+        findsOneWidget,
+      );
+
+      // The Calendar presentation identity is namespaced by the canonical
+      // Task and Reminder IDs. Keep the raw reminderId for Task-editor keys,
+      // but target the projected Calendar row with its actual stable identity.
+      final calendarReminderId =
+          'task-reminder-item:${Uri.encodeComponent(taskId)}:${Uri.encodeComponent(reminderId)}';
+      // Target the stable visual Card identity, then interact with its
+      // canonical ListTile child. This avoids coupling the Android smoke
+      // finder to an internal ListTile key while keeping the product row strict.
+      final cardKey = ValueKey('reminder-card-$calendarReminderId');
       final card = find.byKey(cardKey);
+      final cardTile = find.descendant(of: card, matching: find.byType(ListTile));
       final calendarList = find.byKey(
         const ValueKey('calendar-selected-day-list'),
       );
@@ -120,17 +175,60 @@ void main() {
       );
       expect(calendarList, findsOneWidget);
       expect(calendarScrollable, findsOneWidget);
+      // Legacy FollowUp.reminderDate is preserved as historical metadata,
+      // but it is not an independent TaskReminder and must not create a
+      // Calendar event. The canonical independent TaskReminder is the target.
+      final legacyFollowUpCard = find.byKey(
+        ValueKey('reminder-card-followup:$taskId:$followUpId'),
+      );
+      expect(legacyFollowUpCard, findsNothing);
+      expect(find.text('پیگیری دارای یادآور'), findsNothing);
+      // The selected-day ListView is lazy. Scroll for the canonical keyed
+      // card itself rather than matching its title globally: the same title can
+      // be rendered by another route/overlay and would otherwise stop scrolling
+      // before this list has built the target child.
+      debugPrint(
+        'CALENDAR_WIDGET_DIAG_BEFORE: listSize=${tester.getSize(calendarList)} '
+        'scrollables=${calendarScrollable.evaluate().length} '
+        'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
+        'targetKey=${cardKey.value}',
+      );
       await tester.scrollUntilVisible(
-        card,
-        200,
+        cardTile,
+        320,
         scrollable: calendarScrollable,
       );
+      // scrollUntilVisible has no alignment parameter in the pinned Flutter
+      // test API. Ensure the actual ListTile is fully visible at the leading
+      // edge so its hit target cannot remain beneath the bottom navigation.
+      await tester.ensureVisible(cardTile);
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
-      expect(find.text('یادآور آزمایشی'), findsOneWidget);
-      expect(Directionality.of(tester.element(card)), TextDirection.rtl);
+      expect(cardTile, findsOneWidget);
+      debugPrint(
+        'CALENDAR_WIDGET_GEOMETRY: card=${tester.getRect(card)} '
+        'tile=${tester.getRect(cardTile)} list=${tester.getRect(calendarList)} '
+        'scrollable=${tester.getRect(calendarScrollable)}',
+      );
+      expect(cardTile.hitTestable(), findsOneWidget);
+      debugPrint(
+        'CALENDAR_WIDGET_DIAG_AFTER: listSize=${tester.getSize(calendarList)} '
+        'scrollables=${calendarScrollable.evaluate().length} '
+        'listTiles=${find.descendant(of: calendarList, matching: find.byType(ListTile)).evaluate().map((e) => e.widget.key).toList()} '
+        'targetFound=${card.evaluate().length}',
+      );
+      // Keep the actual interactive ListTile fully visible before tapping.
+      // Scrolling only the outer Card can leave the tile's center underneath
+      // the bottom navigation overlay on Android, so a tap may miss the tile.
+      expect(card, findsOneWidget);
+      expect(cardTile, findsOneWidget);
       expect(
-        Theme.of(tester.element(card)).textTheme.bodyMedium?.fontFamily,
+        find.descendant(of: cardTile, matching: find.text('یادآور آزمایشی')),
+        findsOneWidget,
+      );
+      expect(Directionality.of(tester.element(cardTile)), TextDirection.rtl);
+      expect(
+        Theme.of(tester.element(cardTile)).textTheme.bodyMedium?.fontFamily,
         AppFonts.vazirmatnFamily,
       );
       expect(tester.takeException(), isNull);
@@ -139,9 +237,10 @@ void main() {
 
       // The independent Reminder opens the canonical Task editor, never a
       // Follow-up editor. Canceling the time picker must not alter its time.
-      await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
-      await tester.tap(card);
+      // The card was already scrolled into view and asserted above. A second
+      // ensureVisible/pump cycle can recycle the lazy-list child on Android;
+      // tap the still-rendered canonical card directly.
+      await tester.tap(cardTile);
       // Calendar editing awaits canonical editor preparation (storage and
       // project metadata). pumpAndSettle alone can return before that Future
       // completes when no frame is scheduled, so use the same bounded wait
@@ -169,8 +268,15 @@ void main() {
       expect(afterCancel.taskReminders.singleWhere((item) => item.id == reminderId).date, reminderAt);
       expect(afterCancel.taskReminders.singleWhere((item) => item.id == secondReminderId).date, now.add(const Duration(hours: 1)));
       expect(afterCancel.dueDate, now.add(const Duration(hours: 2)));
-      expect(afterCancel.followUps.single.dateTime, now);
-      expect(afterCancel.followUps.single.note, 'این سابقه نباید با ویرایش یادآور تغییر کند');
+      final historicalFollowUp = afterCancel.followUps.singleWhere(
+        (item) => item.id == 'calendar-smoke-history',
+      );
+      expect(historicalFollowUp.dateTime, now);
+      expect(historicalFollowUp.note, 'این سابقه نباید با ویرایش یادآور تغییر کند');
+      expect(
+        afterCancel.followUps.singleWhere((item) => item.id == followUpId).reminderDate,
+        followUpReminderAt,
+      );
 
       // Change the date through the actual Jalali date picker.
       final dateButton = find.byKey(const ValueKey('task-editor-reminder-date-calendar-smoke-reminder'));
@@ -236,8 +342,15 @@ void main() {
       expect(savedReminder.date.minute, 47);
       expect(savedTask.taskReminders.singleWhere((item) => item.id == secondReminderId).date, now.add(const Duration(hours: 1)));
       expect(savedTask.dueDate, now.add(const Duration(hours: 2)));
-      expect(savedTask.followUps.single.dateTime, now);
-      expect(savedTask.followUps.single.note, 'این سابقه نباید با ویرایش یادآور تغییر کند');
+      final savedHistoricalFollowUp = savedTask.followUps.singleWhere(
+        (item) => item.id == 'calendar-smoke-history',
+      );
+      expect(savedHistoricalFollowUp.dateTime, now);
+      expect(savedHistoricalFollowUp.note, 'این سابقه نباید با ویرایش یادآور تغییر کند');
+      expect(
+        savedTask.followUps.singleWhere((item) => item.id == followUpId).reminderDate,
+        followUpReminderAt,
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();
       await binding.takeScreenshot('calendar-card-independent-reminder-edit');

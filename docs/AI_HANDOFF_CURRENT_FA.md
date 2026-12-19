@@ -2,13 +2,18 @@
 
 ## Primary Rule
 
-مرجع حاکم فرایند `docs/ARVIN_PROJECT_OPERATING_PACKAGE.md` v49.0 است. GitHub تنها Source of Truth عملیاتی است؛ این فایل فقط checkpoint فشرده برای ادامه سریع است.
+مرجع حاکم فرایند `docs/ARVIN_PROJECT_OPERATING_PACKAGE.md` v49.1 است. GitHub تنها Source of Truth عملیاتی است؛ این فایل فقط checkpoint فشرده برای ادامه سریع است.
+
+## اولویت بالای فعال — DEC-022 / Issue #3877 (2026-12-16)
+
+تصمیم قطعی مالک: **خط زمانی کار و سوابق پیگیری کار یک مفهوم‌اند**. برای هر Task فقط یک تاریخچه از FollowUpهای همان Task وجود دارد؛ ثبت پیگیری کار جدید نمی‌سازد؛ آخرین پیگیری خلاصه همان تاریخچه است؛ Due Date، Reminder، Recurrence/Occurrence و nextFollowUp برنامه آینده‌اند و داخل تاریخچه اقدامات انجام‌شده قرار نمی‌گیرند. منبع رسمی: `docs/governance/DECISION_LOG.md` / DEC-022؛ معماری: `docs/governance/ARCHITECTURE.md`؛ پذیرش: A-38 در `docs/governance/ACCEPTANCE_MATRIX.md`؛ اجرا: [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877)، فقط PR #3495. وضعیت کد در ممیزی فعلی هنوز منطبق/پذیرفته نیست؛ پیش از ادعای تکمیل، کد و تست‌ها باید اصلاح و روی SHA دقیق اجرا شوند.
 
 ## Start Here
 
 در هر گفتگوی جدید یا Trigger «ادامه آروین»:
 
-1. `main`، PRهای باز، Issueهای فعال، Head SHAها و workflowهای همان Head را تازه از GitHub بخوان.
+1. ابتدا DEC-022 و Issue #3877 را در کنار شش مرجع Governance بخوان؛ این تصمیم نباید با تغییر گفتگو یا مدل فراموش شود.
+2. `main`، PRهای باز، Issueهای فعال، Head SHAها و workflowهای همان Head را تازه از GitHub بخوان.
 2. این Handoff و `docs/PROJECT_STATUS.md` و scorecardها را با GitHub تطبیق بده؛ GitHub مقدم است.
 3. قبل از foundation/model/storage جدید، کد canonical موجود را بخوان.
 4. کوچک‌ترین Gap واقعی و مستقل را انتخاب کن؛ Laneهای غیرمسدود را موازی ادامه بده.

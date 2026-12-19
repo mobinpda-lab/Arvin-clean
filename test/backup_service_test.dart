@@ -95,6 +95,40 @@ void main() {
       expect(document['tags'], <String>['مهم', 'پیگیری']);
     });
 
+    test('preserves unknown top-level metadata and people directory through codec round-trip', () {
+      final metadata = <String, dynamic>{
+        'futureFeature': <String, dynamic>{
+          'schema': 3,
+          'enabled': true,
+          'labels': <String>['alpha', 'بتا'],
+        },
+        'vendorExtension': <dynamic>[1, 'two', <String, dynamic>{'three': 3}],
+      };
+      final peopleDirectory = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'person-opaque-1',
+          'displayName': 'شخص آزمایشی',
+          'futurePersonField': <String, dynamic>{'preserve': true},
+        },
+      ];
+      final payload = <String, dynamic>{
+        'tasks': <dynamic>[],
+        ...metadata,
+        'peopleDirectory': peopleDirectory,
+      };
+
+      final encoded = ArvinBackupService.encodeBackupDocument(payload);
+      final decoded = ArvinBackupService.validateBackupDocument(
+        jsonDecode(utf8.decode(encoded)),
+      );
+
+      expect(decoded['futureFeature'], metadata['futureFeature']);
+      expect(decoded['vendorExtension'], metadata['vendorExtension']);
+      expect(decoded['peopleDirectory'], peopleDirectory);
+      expect(decoded['type'], ArvinBackupService.backupType);
+      expect(decoded['formatVersion'], ArvinBackupService.backupFormatVersion);
+    });
+
     test('rejects malformed optional Calendar link and taxonomy containers', () {
       for (final key in ['calendarLinks', 'categories', 'tags']) {
         expect(
@@ -114,6 +148,58 @@ void main() {
           throwsA(isA<FormatException>()),
         );
       }
+    });
+
+    test('rejects deleted active People and contradictory Person exclusions', () {
+      final base = <String, dynamic>{
+        'type': ArvinBackupService.backupType,
+        'formatVersion': ArvinBackupService.backupFormatVersion,
+        'tasks': <dynamic>[],
+      };
+      final deletedPerson = <String, dynamic>{
+        'id': 'person-deleted',
+        'displayName': 'شخص حذف‌شده',
+        'isDeleted': true,
+      };
+      final overlapping = <String, dynamic>{
+        'id': 'person-overlap',
+        'displayName': 'شخص',
+      };
+      final exclusion = <String, dynamic>{
+        'personId': 'person-overlap',
+        'excludedAt': '2026-12-10T10:00:00.000',
+      };
+
+      expect(
+        () => ArvinBackupService.encodeBackupDocument({
+          'tasks': <dynamic>[],
+          'peopleDirectory': [deletedPerson],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.validateBackupDocument({
+          ...base,
+          'peopleDirectory': [deletedPerson],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.encodeBackupDocument({
+          'tasks': <dynamic>[],
+          'peopleDirectory': [overlapping],
+          'personDirectoryExclusions': [exclusion],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ArvinBackupService.validateBackupDocument({
+          ...base,
+          'peopleDirectory': [overlapping],
+          'personDirectoryExclusions': [exclusion],
+        }),
+        throwsA(isA<FormatException>()),
+      );
     });
 
     test('rejects invalid settings payload without creating a new format', () {

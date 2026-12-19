@@ -8,6 +8,9 @@ enum ReportStatusFilter { all, open, completed, archived }
 
 enum ReportNoteDateField { created, updated }
 
+/// Reserved option representing Tasks that have no direct Center assignment.
+const String reportNoCenterFilterOption = '__report_no_center__';
+
 class TaskReportFilter {
   const TaskReportFilter({
     this.timePreset = ReportTimePreset.all,
@@ -21,6 +24,7 @@ class TaskReportFilter {
     this.projectIds = const <String>{},
     this.categories = const <String>{},
     this.tags = const <String>{},
+    this.centerIds = const <String>{},
     this.personIds = const <String>{},
     this.waitingForResponse,
     this.showExternalCalendarEvents = false,
@@ -49,6 +53,8 @@ class TaskReportFilter {
   final Set<String> projectIds;
   final Set<String> categories;
   final Set<String> tags;
+  /// Selected Center IDs; [reportNoCenterFilterOption] means unassigned Tasks.
+  final Set<String> centerIds;
   final Set<String> personIds;
   /// Null means no waiting-state constraint; true/false filter active waiting follow-ups.
   final bool? waitingForResponse;
@@ -79,6 +85,7 @@ class TaskReportFilter {
       projectIds.isNotEmpty ||
       categories.isNotEmpty ||
       tags.isNotEmpty ||
+      centerIds.isNotEmpty ||
       personIds.isNotEmpty ||
       waitingForResponse != null ||
       showExternalCalendarEvents ||
@@ -115,6 +122,7 @@ class TaskReportFilter {
     Set<String>? projectIds,
     Set<String>? categories,
     Set<String>? tags,
+    Set<String>? centerIds,
     Set<String>? personIds,
     bool? waitingForResponse,
     bool clearWaitingForResponse = false,
@@ -151,6 +159,7 @@ class TaskReportFilter {
         projectIds: projectIds ?? this.projectIds,
         categories: categories ?? this.categories,
         tags: tags ?? this.tags,
+        centerIds: centerIds ?? this.centerIds,
         personIds: personIds ?? this.personIds,
         waitingForResponse: clearWaitingForResponse
             ? null
@@ -190,6 +199,7 @@ class TaskReportFilter {
       ...tags,
       if (tag != null) tag!,
     };
+    final selectedCenterIds = centerIds;
     final selectedProjects = projects
         .where((item) => selectedProjectIds.contains(item.id))
         .toList(growable: false);
@@ -232,6 +242,12 @@ class TaskReportFilter {
       if (selectedTags.isNotEmpty &&
           !task.tags.any((value) => selectedTags.contains(value.trim()))) {
         return false;
+      }
+      if (selectedCenterIds.isNotEmpty) {
+        final matchesCenter = task.centerId != null
+            ? selectedCenterIds.contains(task.centerId)
+            : selectedCenterIds.contains(reportNoCenterFilterOption);
+        if (!matchesCenter) return false;
       }
       if (selectedProjectIds.isNotEmpty &&
           !selectedProjects.any((project) => project.itemIds.contains(task.id))) {

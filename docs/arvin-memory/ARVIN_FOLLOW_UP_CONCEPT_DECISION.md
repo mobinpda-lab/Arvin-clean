@@ -73,3 +73,11 @@ The owner explicitly reconfirms:
 - Next Follow-up remains a distinct next-action value, not the whole Follow-up history and not a reminder. Setting it does not automatically create a reminder.
 - If the user explicitly chooses to create a reminder for a Next Follow-up, prefill the reminder title from the Task title and its initial date/time from Next Follow-up; these are initial values only.
 - Data model, UI, persistence, backup/restore, Calendar projection and tests must support multiple entries without overwriting, collapsing or duplicating them. Preserve canonical Task ownership and stable reminder/calendar identities; no parallel Task store.
+
+
+## Owner clarification — Task Timeline = Follow-up History (DEC-022 / 2026-12-16)
+- Task Timeline and Task Follow-up History are one concept: the timeline is the chronological presentation of the canonical FollowUp records owned by that Task.
+- One Task may have multiple FollowUp records; adding one appends to the same Task and never creates a new Task or a second history.
+- Latest Follow-up is a derived summary of the newest record in the same history, not another data source.
+- Recorded FollowUp.dateTime is historical. FollowUp.nextFollowUp and FollowUp.reminderDate remain separate future scheduling values; Task Due Date, Task Reminder and Recurrence/Occurrence are also not past events.
+- This clarification does not change the earlier distinction between nextFollowUp and reminderDate. See `docs/governance/DECISION_LOG.md` DEC-022 and Issue #3877.
