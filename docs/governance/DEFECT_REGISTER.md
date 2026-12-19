@@ -1503,3 +1503,12 @@ Artifact provenance:
 - COMMAND 20-E evidence artifact 17277343854, digest `69c3b1d116b1b47b2f3c5795ef1e93df7d0368ddbcc4c2ef4a54813fef74f2b4`; final evidence gate asserted `regression_summary.json.overall == PASS`.
 
 Important scope: this closes the CI/test-contract issue and validates the listed acceptance workflows only. It does not close the remaining product-level P0/P1 acceptance rows. No signed production APK or release was created. A new docs-only HEAD requires its own exact-SHA validation. No run was cancelled or stopped.
+
+
+## P1-08 — Reference-led unified Home / Details / Settings visual system — 2026-12-19
+
+- Owner-approved reference direction recorded as DEC-023. The first implementation slice adds a bright-blue Home header, white search surface, ice-blue shared canvas, white shared surfaces, canonical-blue bottom navigation, and blue headers / white cards on Task Details and Settings.
+- The owner-locked Primary Blue remains #4169A1; the bright Home header is a separate semantic token.
+- The existing five Home filter dimensions are preserved. The existing type choices (پیگیری‌دار / بدون پیگیری) are exposed through the hamburger menu with the explicit label «فیلتر نوع موضوع»; no duplicate type control is introduced into Home content.
+- Code changes are committed on the canonical branch. Exact-SHA Build, six-shard test suite, Device Smoke, contrast/RTL and device visual review are still required; no visual acceptance is inferred from source changes.
+- Remaining work: extend the same semantic surface/header/card language to the rest of the product pages without overriding page-specific semantic colors; review responsive overflow and accessibility.
