@@ -2879,8 +2879,8 @@ class _HomePageState extends State<HomePage> {
               ListTile(
                 key: const ValueKey('home-more-task-filters'),
                 leading: const Icon(Icons.filter_list_outlined),
-                title: const Text('فیلتر کارها'),
-                subtitle: const Text('امروز، پیگیری، وضعیت و دسته‌ها'),
+                title: const Text('فیلتر نوع موضوع'),
+                subtitle: const Text('همه موضوع‌ها، پیگیری‌دار، بدون پیگیری و دسته‌ها'),
                 onTap: () => Navigator.of(sheetContext).pop(_HomeMoreAction.myTasks),
               ),
               ListTile(
