@@ -171,3 +171,12 @@ All six required PR workflows completed SUCCESS on exact code candidate `729f0a8
 Build artifacts include Debug APK (artifact 17277137367, SHA-256 zip digest `304fb57ebd9ccef25b6a04bcb3f05ca1644d34b047e0365b9011063f3756dbf2`) and unsigned Release APK (artifact 17276572131, digest `476750a356719f2638c680dfddfab3520588b12a97845e2ca920f0b120eef73c`). COMMAND 20-E evidence artifact 17277343854 digest `69c3b1d116b1b47b2f3c5795ef1e93df7d0368ddbcc4c2ef4a54813fef74f2b4`.
 
 These results validate the code candidate only. This documentation checkpoint creates a new HEAD, so required gates must be rerun on the resulting SHA; do not transfer the above PASS statuses. Remaining P0 product acceptance includes canonical SQL ownership/M2M parity, complete Task and Follow-up parity (including DEC-022/A-38), full Reminder lifecycle, encrypted backup exactly-one-write proof, signing/provenance/install/upgrade/recovery and final release closure. P1 Home filters, People, Checklist/Recurrence, RTL/device visuals, Task Form and Report Center remain open. Release remains NO-GO.
+
+
+## A-39 — Reference-led unified visual language (DEC-023)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-39 | Home / Details / Settings / shared pages | Blue Home header and white search; ice-blue page canvas; white rounded cards; canonical #4169A1 remains unchanged; navigation selection uses canonical blue; type filter is reachable only through hamburger as «فیلتر نوع موضوع»; preserve all five DEC-008 filters and every data/action contract; RTL, compact/regular responsive layouts, contrast and device screenshots | P1 | FIRST IMPLEMENTATION SLICE COMMITTED; exact-SHA CI and device visual acceptance PENDING |
+
+A-39 must not infer Eisenhower color mapping or alter TaskPriority semantics. A-39 is presentation-only and cannot remove filters, history, reminder behavior, or persisted fields.
