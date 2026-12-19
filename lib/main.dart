@@ -3399,6 +3399,7 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(
         child: Column(children: [
           Container(
+            key: const ValueKey('home-reference-header'),
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(12, compactHome ? 2 : 8, 12, 16),
             decoration: const BoxDecoration(
