@@ -64,6 +64,7 @@ void main() {
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(const ValueKey('home-reference-header')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-bismillah')), findsOneWidget);
     expect(find.text('بسم الله الرحمن الرحیم'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-title-block')), findsOneWidget);
