@@ -7,10 +7,15 @@ abstract final class ArvinColors {
   static const String primaryName = 'Primary Blue';
   static const primary = Color(0xFF4169A1);
   static const primaryDark = Color(0xFF25286F);
-  static const primarySoft = Color(0xFFE9EAFF);
+  static const primarySoft = Color(0xFFE2F0FF);
 
-  static const background = Color(0xFFF8F8FB);
-  static const surface = Color(0xFFFDFDFE);
+  // Reference-inspired light surfaces. The locked Primary Blue token above
+  // remains unchanged; the brighter Home header is a separate visual role.
+  static const homeHeader = Color(0xFF2688E8);
+  static const homeHeaderDeep = Color(0xFF1976D2);
+  static const homeSummary = Color(0xFFE5F1FF);
+  static const background = Color(0xFFF3F8FF);
+  static const surface = Color(0xFFFFFFFF);
   static const textPrimary = Color(0xFF232433);
   static const textSecondary = Color(0xFF80829C);
   static const border = Color(0xFFE5E7ED);
