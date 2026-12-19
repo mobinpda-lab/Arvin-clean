@@ -279,9 +279,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       key: key,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDFDFE),
+        color: ArvinColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE6E7EE)),
+        border: Border.all(color: ArvinColors.border),
       ),
       child: child,
     );
