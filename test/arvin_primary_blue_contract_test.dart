@@ -11,5 +11,11 @@ void main() {
     test('uses the exact owner-approved HEX value', () {
       expect(ArvinColors.primary, const Color(0xFF4169A1));
     });
+
+    test('keeps the reference header and ice-blue surfaces as separate roles', () {
+      expect(ArvinColors.homeHeader, const Color(0xFF2688E8));
+      expect(ArvinColors.background, const Color(0xFFF3F8FF));
+      expect(ArvinColors.surface, const Color(0xFFFFFFFF));
+    });
   });
 }
