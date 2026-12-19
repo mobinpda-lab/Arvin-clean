@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_colors.dart';
+
 import 'backup_schedule_page.dart';
 import 'calendar_integration_settings_page.dart';
 import 'center_management_page.dart';
@@ -66,7 +68,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _showBackupHelp() => showContextualHelp(context, title: 'راهنمای پشتیبان‌گیری', steps: _backupHelpSteps);
   @override Widget build(BuildContext context) {
     final current = settings;
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(appBar: AppBar(backgroundColor: const Color(0xFF2688E8), foregroundColor: Colors.white, elevation: 0, title: const Text('تنظیمات')), body: current == null ? const Center(child: CircularProgressIndicator()) : ListView(key: const ValueKey('settings-page-scroll'), padding: const EdgeInsets.all(16), children: [
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(appBar: AppBar(backgroundColor: ArvinColors.homeHeader, foregroundColor: Colors.white, elevation: 0, title: const Text('تنظیمات')), body: current == null ? const Center(child: CircularProgressIndicator()) : ListView(key: const ValueKey('settings-page-scroll'), padding: const EdgeInsets.all(16), children: [
       const Text('ظاهر و نمایش', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
       SegmentedButton<ThemeMode>(segments: const [ButtonSegment(value: ThemeMode.system, label: Text('سیستم'), icon: Icon(Icons.settings_suggest_outlined)), ButtonSegment(value: ThemeMode.light, label: Text('روشن'), icon: Icon(Icons.light_mode_outlined)), ButtonSegment(value: ThemeMode.dark, label: Text('تیره'), icon: Icon(Icons.dark_mode_outlined))], selected: {current.themeMode}, onSelectionChanged: (selection) => _setTheme(selection.first)),
       const SizedBox(height: 16), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('نمایش تاریخ فارسی'), subtitle: const Text('تاریخ فارسی پیش‌فرض آروین است؛ انتخاب تاریخ پیگیری همیشه با تقویم شمسی انجام می‌شود.'), value: current.usePersianDate, onChanged: _setPersianDate),
