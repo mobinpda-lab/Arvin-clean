@@ -120,3 +120,10 @@ Build 50403792229 found two stale assertions in `test/ci_concurrency_contract_te
 - Updated only the two stale dispatcher assertions; application source and product behavior unchanged.
 - New candidate has no confirmed Actions run in the immediate post-commit query; exact-SHA Build/Device Smoke/COMMAND 20-E evidence remains pending. Parent runs continue untouched and are not cancelled.
 - PR #3495 remains open/draft/unmerged; Main unchanged; no merge or release authorized by incomplete evidence.
+
+
+## 2026-12-19 — exact-candidate validation completed
+
+Code candidate `729f0a81464e6b90b3e673fe35bb272163737261` is now green across Build/Quality, all six shards, Analyze, Debug and unsigned Release APK, async-runner, Trace, all eight Device Smoke scenarios, COMMAND 20-E final evidence, Calendar Provider, Follow-up SQLite persistence and Governance. COMMAND 20-E log explicitly records evidence collection COMPLETED and overall PASS. APK/evidence artifact digests and run links are recorded in ACCEPTANCE_MATRIX.md and DEFECT_REGISTER.md.
+
+The stale dispatcher assertions are fixed; no product test was deleted. Remaining product acceptance P0/P1 work remains open. This documentation-only checkpoint advances HEAD, so its own required CI must run; results from 729f0a8 are not silently transferred. Main unchanged; PR #3495 remains OPEN/DRAFT/UNMERGED; no run cancelled/stopped; merge/release NO-GO.

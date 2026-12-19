@@ -1491,3 +1491,15 @@ This does not change application code or workflows; it only ensures the governan
 ## 2026-12-19 — stale dispatcher contract assertions isolated and corrected
 
 Build run `50405823962` on parent `cd69b6528973483f8f8f54b477504f3a930b98d7` failed exactly one test: `test/ci_concurrency_contract_test.dart`, because it expected the obsolete YAML text `workflow_id: 'build.yml'` and `event: 'pull_request'`. The dispatcher source instead defines `const workflowId = 'build.yml'` and filters PR runs with `.filter(run => run.event === 'pull_request')`. This is a stale test-contract mismatch, not an application failure. Updated only those two assertions in commit `729f0a81464e6b90b3e673fe35bb272163737261`; no application code or product test was removed. Exact-SHA validation for the correction is pending.
+
+
+## Confirmed CI resolution — 2026-12-19 — candidate 729f0a8
+
+The dispatcher contract test root cause is resolved. The corrected test-only commit `729f0a81464e6b90b3e673fe35bb272163737261` completed all six exact-candidate PR workflows successfully: Build/Quality (all six shards, Analyze, Debug and unsigned Release APK, async-runner and trace), eight-scenario Device Smoke, COMMAND 20-E (final evidence COMPLETED / Overall PASS), Calendar Provider, Follow-up SQLite persistence and Governance. The Build log confirms all 12 jobs passed; no quality shard failed. The earlier stale assertion failure is closed for this candidate.
+
+Artifact provenance:
+- Debug APK artifact 17277137367, SHA-256 archive digest `304fb57ebd9ccef25b6a04bcb3f05ca1644d34b047e0365b9011063f3756dbf2`.
+- Unsigned Release APK artifact 17276572131, digest `476750a356719f2638c680dfddfab3520588b12a97845e2ca920f0b120eef73c`.
+- COMMAND 20-E evidence artifact 17277343854, digest `69c3b1d116b1b47b2f3c5795ef1e93df7d0368ddbcc4c2ef4a54813fef74f2b4`; final evidence gate asserted `regression_summary.json.overall == PASS`.
+
+Important scope: this closes the CI/test-contract issue and validates the listed acceptance workflows only. It does not close the remaining product-level P0/P1 acceptance rows. No signed production APK or release was created. A new docs-only HEAD requires its own exact-SHA validation. No run was cancelled or stopped.

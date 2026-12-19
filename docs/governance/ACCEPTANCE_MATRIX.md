@@ -156,3 +156,18 @@ The two Build shard failures on parent `50a43c89` were stale CI policy assertion
 - Root cause: two obsolete string assertions in `test/ci_concurrency_contract_test.dart` did not match the existing recovery dispatcher implementation. Both now assert the actual source structure.
 - Parent `848b45b11c5998a5ab81806aba2ef0122a2168bf`: Build guard, async runner, Analyze, Debug APK, Release APK, trace evidence, quality shards 1 and 5 passed; shards 0, 2, 3, 4 still running at last inspection. Device Smoke Home and Quick Capture passed; SQL Persistence was running and other scenarios queued. COMMAND 20-E storage-persistence, Flutter Analyze, parser tests, ProjectStore and fresh-process SharedPreferences verification passed; final evidence/gate job still running. Governance, Follow-up Persistence and Calendar Provider passed on this parent SHA.
 - Do not transfer parent results to the corrected SHA. Main was not changed. PR #3495 remains OPEN/DRAFT/UNMERGED. No active run was cancelled or stopped; merge/release remain NO-GO until all required gates pass on one exact SHA.
+
+
+## Exact candidate evidence update — 2026-12-19 — 729f0a8
+
+All six required PR workflows completed SUCCESS on exact code candidate `729f0a81464e6b90b3e673fe35bb272163737261`:
+- Build/Quality run [50409188336](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188336): canonical guard, async-runner regression, trace JSONL, Analyze, all six quality shards, Debug APK and unsigned Release APK all SUCCESS.
+- Device Smoke [50409188441](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188441): all eight scenarios SUCCESS (Home, Quick Capture, Backup/Restore, SQL migration, SQL persistence, Calendar, Reminder window, People).
+- COMMAND 20-E [50409188411](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188411): storage-persistence and final evidence collection SUCCESS; log confirms `EVIDENCE_COLLECTION_STATUS=COMPLETED` and `COMMAND_20E_OVERALL=PASS`.
+- Calendar Provider [50409188405](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188405): SUCCESS.
+- Follow-up file-backed SQLite persistence [50409188291](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188291): SUCCESS.
+- Governance [50409188272](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/50409188272): SUCCESS.
+
+Build artifacts include Debug APK (artifact 17277137367, SHA-256 zip digest `304fb57ebd9ccef25b6a04bcb3f05ca1644d34b047e0365b9011063f3756dbf2`) and unsigned Release APK (artifact 17276572131, digest `476750a356719f2638c680dfddfab3520588b12a97845e2ca920f0b120eef73c`). COMMAND 20-E evidence artifact 17277343854 digest `69c3b1d116b1b47b2f3c5795ef1e93df7d0368ddbcc4c2ef4a54813fef74f2b4`.
+
+These results validate the code candidate only. This documentation checkpoint creates a new HEAD, so required gates must be rerun on the resulting SHA; do not transfer the above PASS statuses. Remaining P0 product acceptance includes canonical SQL ownership/M2M parity, complete Task and Follow-up parity (including DEC-022/A-38), full Reminder lifecycle, encrypted backup exactly-one-write proof, signing/provenance/install/upgrade/recovery and final release closure. P1 Home filters, People, Checklist/Recurrence, RTL/device visuals, Task Form and Report Center remain open. Release remains NO-GO.
