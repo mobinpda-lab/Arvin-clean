@@ -281,6 +281,7 @@ void main() {
     await _pumpStableFrames(tester);
     await tester.tap(find.byKey(const ValueKey('home-more-task-filters')));
     await _pumpStableFrames(tester);
+    expect(find.text('فیلتر نوع موضوع'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-my-tasks-completed')));
     await _pumpStableFrames(tester);
 
