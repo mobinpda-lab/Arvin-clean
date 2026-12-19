@@ -1517,3 +1517,5 @@ Important scope: this closes the CI/test-contract issue and validates the listed
 ## P1-08 palette correction — DEC-024 — 2026-12-19
 
 The first visual slice used a brighter sampled blue as the Home header. Product Owner clarified that the official REV7.1 Primary Blue #4169A1 must be the actual primary on Home and Details. Corrective source update replaces the header with #4169A1 and aligns shared background, card, text, priority and accent tokens to the exact palette. Sampled #298AEF/#4B52B4 are not primary colors; #403A86EF is shadow-only. Existing in-flight runs on parent SHA remain untouched; this new correction requires exact-SHA validation.
+
+- Follow-up implementation centralized the extracted status colors and applied the Details timeline connector token; exact-SHA palette contract test now locks all extracted semantic accents and pastel surfaces.

@@ -596,7 +596,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               if (!isLast)
-                Container(width: 2, height: 65, color: color.withValues(alpha: .18)),
+                Container(width: 2, height: 65, color: ArvinColors.timelineLine),
             ],
           ),
         ),

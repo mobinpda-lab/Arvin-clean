@@ -39,6 +39,17 @@ class HomeVisualIntegration extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              decoration: const BoxDecoration(
+                color: ArvinColors.homeHeader,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+                boxShadow: [
+                  BoxShadow(
+                    color: ArvinColors.homeHeaderShadow,
+                    blurRadius: 14,
+                    offset: Offset(0, 5),
+                  ),
+                ],
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -46,6 +57,7 @@ class HomeVisualIntegration extends StatelessWidget {
                     key: const ValueKey('home-notifications'),
                     tooltip: 'اعلان‌ها',
                     onPressed: onNotifications,
+                    color: Colors.white,
                     icon: const Icon(Icons.notifications_none_rounded),
                   ),
                   const Expanded(
@@ -63,7 +75,7 @@ class HomeVisualIntegration extends StatelessWidget {
                               key: ValueKey('home-bismillah-capsule'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: textSecondary,
+                                color: Colors.white,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w400,
                               ),
@@ -76,7 +88,7 @@ class HomeVisualIntegration extends StatelessWidget {
                           key: ValueKey('home-product-title'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: textPrimary,
+                            color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
@@ -88,6 +100,7 @@ class HomeVisualIntegration extends StatelessWidget {
                     key: const ValueKey('home-menu'),
                     tooltip: 'منو',
                     onPressed: onMenu,
+                    color: Colors.white,
                     icon: const Icon(Icons.menu_rounded),
                   ),
                 ],

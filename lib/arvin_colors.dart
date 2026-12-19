@@ -29,6 +29,10 @@ abstract final class ArvinColors {
   static const priorityP2 = Color(0xFFD97706);
   static const priorityP3 = Color(0xFF2563EB);
   static const priorityP4 = Color(0xFF80829C);
+  static const statusRed = Color(0xFFE85B5B);
+  static const statusAmber = Color(0xFFD99024);
+  static const statusGreen = Color(0xFF31CE9A);
+  static const statusViolet = Color(0xFF7976F1);
   static const detailVioletSoft = Color(0xFFE1E4FC);
   static const detailTealSoft = Color(0xFFDDF1EE);
   static const detailAmberSoft = Color(0xFFFDF0D5);
@@ -52,32 +56,32 @@ abstract final class ArvinColors {
   static const groupingTomorrowSoft = Color(0xFFEAF9F4);
   static const groupingFutureSoft = Color(0xFFF0EEFF);
   static const groupingNoDateSoft = Color(0xFFF3F4F7);
-  static const taskStatusGreen = Color(0xFF31CE9A);
-  static const taskStatusAmber = Color(0xFFD99024);
+  static const taskStatusGreen = statusGreen;
+  static const taskStatusAmber = statusAmber;
 
-  static const time = Color(0xFF008C74);
-  static const timeDark = Color(0xFF006653);
-  static const timeSoft = Color(0xFFD8F5EC);
+  static const time = statusGreen;
+  static const timeDark = Color(0xFF188D69);
+  static const timeSoft = detailTealSoft;
 
-  static const reminder = Color(0xFFB96A00);
-  static const reminderDark = Color(0xFF794400);
-  static const reminderSoft = Color(0xFFFFE9C2);
+  static const reminder = statusAmber;
+  static const reminderDark = Color(0xFF9B620F);
+  static const reminderSoft = detailAmberSoft;
 
   static const project = priorityP3;
   static const projectDark = Color(0xFF154596);
-  static const projectSoft = Color(0xFFDDEAFF);
+  static const projectSoft = Color(0xFFE5EDF8);
 
-  static const category = Color(0xFFD84D0C);
-  static const categoryDark = Color(0xFF9E3505);
+  static const category = notebookOrange;
+  static const categoryDark = Color(0xFF9A4F12);
   static const categorySoft = Color(0xFFFFE5D8);
 
-  static const tag = Color(0xFF7133C6);
-  static const tagDark = Color(0xFF542296);
-  static const tagSoft = Color(0xFFEBDDFF);
+  static const tag = statusViolet;
+  static const tagDark = Color(0xFF5149B5);
+  static const tagSoft = detailVioletSoft;
 
   static const error = priorityP1;
   static const errorDark = Color(0xFF922020);
-  static const errorSoft = Color(0xFFFFE0E2);
+  static const errorSoft = detailRedSoft;
 
   static const neutral = Color(0xFF454D63);
   static const neutralDark = Color(0xFF30374B);

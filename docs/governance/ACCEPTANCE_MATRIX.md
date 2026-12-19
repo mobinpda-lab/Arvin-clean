@@ -185,3 +185,5 @@ A-39 must not infer Eisenhower color mapping or alter TaskPriority semantics. A-
 ## A-39 color-role correction — DEC-024
 
 Home, Task Details and shared page headers must use Primary Blue #4169A1, not sampled #298AEF or #4B52B4. Shared canvas #F0F5FC, Soft Blue #E5EDF8, Light Neutral #F4F6F9, White #FFFFFF, Main Text #27364B. Exact REV7.1 semantic priority and notebook tokens must be covered by palette contract tests. Shadow #403A86EF may be used only in shadow properties. Acceptance remains PENDING exact-SHA CI, responsive RTL/device screenshots and visual contrast review.
+
+- A-39 color test also locks the extracted status accents (#E85B5B, #D99024, #31CE9A, #7976F1), Details pastel surfaces (#E1E4FC, #DDF1EE, #FDF0D5, #F9D7D8) and timeline line (#BCBED0).

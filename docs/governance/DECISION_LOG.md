@@ -254,3 +254,5 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - Reference shadow sample #403A86EF is a shadow color, never a fill or brand color.
 - The existing type filter remains reachable from the three-line menu only; five independent Home filter dimensions remain intact.
 - Apply the shared tokens across Home, Task Details, Settings and other product pages. Preserve data, navigation, follow-up timeline, reminder and RTL behavior.
+
+- **Implementation detail:** semantic Home/Details accents are centralized as statusRed #E85B5B, statusAmber #D99024, statusGreen #31CE9A and statusViolet #7976F1. The Details timeline connector uses #BCBED0; its pastel status surfaces use the approved violet/teal/amber/red values.
