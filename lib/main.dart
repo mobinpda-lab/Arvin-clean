@@ -237,8 +237,9 @@ class _ArvinAppState extends State<ArvinApp> {
         iconTheme: const IconThemeData(color: ArvinColors.neutral, size: 24),
         dividerTheme: const DividerThemeData(color: ArvinColors.border, thickness: 1),
         appBarTheme: const AppBarTheme(
-          backgroundColor: ArvinColors.background,
-          foregroundColor: ArvinColors.textPrimary,
+          backgroundColor: ArvinColors.homeHeader,
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
