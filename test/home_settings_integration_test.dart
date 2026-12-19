@@ -91,6 +91,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu_rounded));
     await _pumpStableFrames(tester);
     expect(find.byKey(const ValueKey('home-more-task-filters')), findsOneWidget);
+    expect(find.text('فیلتر نوع موضوع'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('تنظیمات'),
