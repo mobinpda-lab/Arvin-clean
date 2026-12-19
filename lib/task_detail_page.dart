@@ -655,6 +655,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       child: Scaffold(
         key: const ValueKey('task-detail-page'),
         appBar: AppBar(
+          backgroundColor: ArvinColors.homeHeader,
+          foregroundColor: Colors.white,
+          elevation: 0,
           title: const Text('جزئیات کار'),
           actions: [
             IconButton(
