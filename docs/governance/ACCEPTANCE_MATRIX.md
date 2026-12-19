@@ -180,3 +180,8 @@ These results validate the code candidate only. This documentation checkpoint cr
 | A-39 | Home / Details / Settings / shared pages | Blue Home header and white search; ice-blue page canvas; white rounded cards; canonical #4169A1 remains unchanged; navigation selection uses canonical blue; type filter is reachable only through hamburger as «فیلتر نوع موضوع»; preserve all five DEC-008 filters and every data/action contract; RTL, compact/regular responsive layouts, contrast and device screenshots | P1 | FIRST IMPLEMENTATION SLICE COMMITTED; exact-SHA CI and device visual acceptance PENDING |
 
 A-39 must not infer Eisenhower color mapping or alter TaskPriority semantics. A-39 is presentation-only and cannot remove filters, history, reminder behavior, or persisted fields.
+
+
+## A-39 color-role correction — DEC-024
+
+Home, Task Details and shared page headers must use Primary Blue #4169A1, not sampled #298AEF or #4B52B4. Shared canvas #F0F5FC, Soft Blue #E5EDF8, Light Neutral #F4F6F9, White #FFFFFF, Main Text #27364B. Exact REV7.1 semantic priority and notebook tokens must be covered by palette contract tests. Shadow #403A86EF may be used only in shadow properties. Acceptance remains PENDING exact-SHA CI, responsive RTL/device screenshots and visual contrast review.

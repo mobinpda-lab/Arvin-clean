@@ -3195,8 +3195,8 @@ class _HomePageState extends State<HomePage> {
         // DEC-019: do not infer Eisenhower quadrants from linear TaskPriority.
         // The approved quadrant-to-color mapping is still awaiting owner definition.
         color: ArvinColors.surface,
-        elevation: 0,
-        shadowColor: Colors.transparent,
+        elevation: 2,
+        shadowColor: ArvinColors.shadowSoft,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide.none,
@@ -3404,11 +3404,14 @@ class _HomePageState extends State<HomePage> {
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(12, compactHome ? 2 : 8, 12, 16),
             decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [ArvinColors.homeHeader, ArvinColors.homeHeaderDeep],
-              ),
+              color: ArvinColors.homeHeader,
+              boxShadow: [
+                BoxShadow(
+                  color: ArvinColors.homeHeaderShadow,
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
             ),
             child: Column(

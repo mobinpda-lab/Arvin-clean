@@ -212,8 +212,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     return Scaffold(
       backgroundColor: ArvinColors.background,
       appBar: AppBar(
-        backgroundColor: ArvinColors.surface,
-        foregroundColor: ArvinColors.textPrimary,
+        backgroundColor: ArvinColors.homeHeader,
+        foregroundColor: Colors.white,
         title: const Text('دفتر پیگیری'),
         actions: [
           IconButton(

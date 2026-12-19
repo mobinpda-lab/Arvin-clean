@@ -240,3 +240,17 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - Visual-only changes must not change Task, Follow-up, Reminder, Due Date, Project, Category, Tag, SQLite or Backup/Restore semantics.
 - Verify Home at compact and regular screen sizes, menu access and filter behavior, Task Details, Settings, bottom navigation, contrast, RTL and all existing UI regression tests.
 - DEC-019's unresolved Eisenhower mapping remains separate; do not infer a mapping from the screenshot or linear TaskPriority.
+
+
+## DEC-024 — REV7.1 exact palette precedence — 2026-12-19
+
+**Authority:** Explicit Product Owner correction with the supplied Home reference and extracted palette values.  
+**Status:** APPROVED — supersedes only the conflicting color-role wording in DEC-023.
+
+- The Home header, Task Details header and shared primary actions use the official **Primary Blue #4169A1**. Sampled image colors #298AEF and #4B52B4 are not primary brand replacements.
+- Shared canvas: Ice Blue #F0F5FC; card/surface: White #FFFFFF; Soft Blue #E5EDF8; Light Neutral #F4F6F9; Main Text #27364B.
+- Notebook Orange: #C76B16. Eisenhower semantic tokens: P1 #DC2626, P2 #D97706, P3 #2563EB, P4 #80829C. Do not infer quadrant mapping from linear TaskPriority; DEC-019 still applies.
+- Reference-only accents may be used only for their semantic status roles: red #E85B5B, amber #D99024, green #31CE9A, violet #7976F1. Details reference surfaces: violet #E1E4FC, teal #DDF1EE, amber #FDF0D5, red #F9D7D8, timeline #BCBED0.
+- Reference shadow sample #403A86EF is a shadow color, never a fill or brand color.
+- The existing type filter remains reachable from the three-line menu only; five independent Home filter dimensions remain intact.
+- Apply the shared tokens across Home, Task Details, Settings and other product pages. Preserve data, navigation, follow-up timeline, reminder and RTL behavior.

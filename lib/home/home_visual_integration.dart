@@ -18,11 +18,11 @@ class HomeVisualIntegration extends StatelessWidget {
   });
 
   static const primary = ArvinColors.primary;
-  static const background = Color(0xFFF8F8FB);
-  static const surface = Color(0xFFFDFDFE);
-  static const border = Color(0xFFE5E7ED);
-  static const textPrimary = Color(0xFF232433);
-  static const textSecondary = Color(0xFF80829C);
+  static const background = ArvinColors.background;
+  static const surface = ArvinColors.surface;
+  static const border = ArvinColors.border;
+  static const textPrimary = ArvinColors.textPrimary;
+  static const textSecondary = ArvinColors.textSecondary;
 
   final Widget body;
   final VoidCallback? onAdd;
@@ -53,7 +53,7 @@ class HomeVisualIntegration extends StatelessWidget {
                       children: [
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Color(0xFFF0F0F6),
+                            color: ArvinColors.primarySoft,
                             borderRadius: BorderRadius.all(Radius.circular(14)),
                           ),
                           child: Padding(

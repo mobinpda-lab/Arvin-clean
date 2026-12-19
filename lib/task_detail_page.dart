@@ -282,6 +282,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         color: ArvinColors.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: ArvinColors.border),
+        boxShadow: const [BoxShadow(color: ArvinColors.shadowSoft, blurRadius: 12, offset: Offset(0, 4))],
       ),
       child: child,
     );
@@ -654,6 +655,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         key: const ValueKey('task-detail-page'),
+        backgroundColor: ArvinColors.background,
         appBar: AppBar(
           backgroundColor: ArvinColors.homeHeader,
           foregroundColor: Colors.white,

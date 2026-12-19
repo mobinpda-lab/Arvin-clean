@@ -1512,3 +1512,8 @@ Important scope: this closes the CI/test-contract issue and validates the listed
 - The existing five Home filter dimensions are preserved. The existing type choices (پیگیری‌دار / بدون پیگیری) are exposed through the hamburger menu with the explicit label «فیلتر نوع موضوع»; no duplicate type control is introduced into Home content.
 - Code changes are committed on the canonical branch. Exact-SHA Build, six-shard test suite, Device Smoke, contrast/RTL and device visual review are still required; no visual acceptance is inferred from source changes.
 - Remaining work: extend the same semantic surface/header/card language to the rest of the product pages without overriding page-specific semantic colors; review responsive overflow and accessibility.
+
+
+## P1-08 palette correction — DEC-024 — 2026-12-19
+
+The first visual slice used a brighter sampled blue as the Home header. Product Owner clarified that the official REV7.1 Primary Blue #4169A1 must be the actual primary on Home and Details. Corrective source update replaces the header with #4169A1 and aligns shared background, card, text, priority and accent tokens to the exact palette. Sampled #298AEF/#4B52B4 are not primary colors; #403A86EF is shadow-only. Existing in-flight runs on parent SHA remain untouched; this new correction requires exact-SHA validation.

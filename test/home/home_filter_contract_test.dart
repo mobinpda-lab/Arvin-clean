@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/main.dart';
+import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/center_store.dart';
@@ -73,8 +74,8 @@ void main() {
               dimension: HomeFilterDimension.time,
               title: 'زمان',
               value: 'امروز',
-              accent: const Color(0xFF4A4CAB),
-              soft: const Color(0xFFE9EAFF),
+              accent: ArvinColors.primary,
+              soft: ArvinColors.primarySoft,
               icon: Icons.schedule_rounded,
               onTap: () {},
             ),

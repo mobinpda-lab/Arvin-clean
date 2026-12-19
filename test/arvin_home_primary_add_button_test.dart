@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Home primary add action is compact circular indigo plus',
+  testWidgets('Home primary add action is compact circular Primary Blue plus',
       (tester) async {
     var pressed = false;
     await tester.pumpWidget(
