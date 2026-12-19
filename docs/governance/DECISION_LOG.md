@@ -216,3 +216,27 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 **Execution tracking:** [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877), P1 / High, only through PR #3495 on `recovery-02/main-based-integration`.
 
 **Non-claim:** This decision does not assert that the current code already satisfies the contract. Source audit and exact-SHA tests are required.
+
+
+## DEC-023 — Reference-led unified visual language — 2026-12-19
+
+**Authority:** Explicit Product Owner instruction and supplied Home reference image in the 2026-12-19 continuation.  
+**Status:** APPROVED — visual direction; implementation and exact-SHA/device verification are separate.
+
+### Approved visual contract
+- Home uses a bright blue header treatment with white title/actions and a white rounded search surface.
+- Shared page canvas moves to a very light ice-blue surface; content cards use clean white surfaces, restrained borders and soft elevation.
+- The Home reference's color roles, rounded geometry, compact spacing, icon treatment and bottom-navigation selection treatment should be reused consistently across Task Details, Settings/profile-like pages and the remaining product sections.
+- The official brand token remains **Primary Blue #4169A1** under DEC-010. A brighter Home/header blue is a separately named presentation role and must not redefine or replace the locked Primary Blue token.
+- Meaningful semantic colors for task state, follow-up, reminder, project, category and tag remain distinct; no random or monochrome color application.
+- Official Vazirmatn typography and existing data/behavior contracts remain unchanged.
+
+### Subject-type filter placement
+- The subject/task-type choice (including پیگیری‌دار / بدون پیگیری) is accessed from the three-line Home menu, under the explicit label «فیلتر نوع موضوع».
+- Do not add a duplicate subject-type control to the Home content area.
+- Existing approved Home filter dimensions Time, Center, Project, Category and Tag remain governed by DEC-008; this decision does not remove or redefine those filters.
+
+### Safety and acceptance
+- Visual-only changes must not change Task, Follow-up, Reminder, Due Date, Project, Category, Tag, SQLite or Backup/Restore semantics.
+- Verify Home at compact and regular screen sizes, menu access and filter behavior, Task Details, Settings, bottom navigation, contrast, RTL and all existing UI regression tests.
+- DEC-019's unresolved Eisenhower mapping remains separate; do not infer a mapping from the screenshot or linear TaskPriority.
