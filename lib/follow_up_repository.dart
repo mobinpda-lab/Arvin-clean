@@ -41,7 +41,11 @@ class FollowUpRepository {
     await _store.mutate<void>((tasks) {
       final task = _requiredTask(tasks, taskId);
       validate?.call(task);
-      task.followUps = [..._decodeFollowUps(task), followUp];
+      final existing = _decodeFollowUps(task);
+      if (existing.any((item) => item.id == followUp.id)) {
+        throw StateError('Duplicate FollowUp id for Task $taskId: ${followUp.id}');
+      }
+      task.followUps = [...existing, followUp];
       task.updatedAt = DateTime.now();
     });
   }

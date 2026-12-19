@@ -49,6 +49,41 @@ void main() {
     expect(followUps.last.result, 'پاسخ دریافت شد');
   });
 
+  test('rejects appending a duplicate FollowUp id without changing history', () async {
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': jsonEncode([
+        {
+          'id': 't1',
+          'title': 'کار',
+          'followUps': [
+            {
+              'id': 'f1',
+              'dateTime': '2026-08-15T10:15:00.000',
+              'note': 'سابقه اصلی',
+            },
+          ],
+        },
+      ]),
+    });
+
+    const repository = FollowUpRepository();
+    final duplicate = FollowUp(
+      id: 'f1',
+      dateTime: DateTime(2026, 8, 16, 9),
+      note: 'نباید جایگزین یا تکرار شود',
+    );
+
+    await expectLater(
+      repository.add('t1', duplicate),
+      throwsA(isA<StateError>()),
+    );
+
+    final history = await repository.loadForTask('t1');
+    expect(history, hasLength(1));
+    expect(history.single.id, 'f1');
+    expect(history.single.note, 'سابقه اصلی');
+  });
+
   test('updates one FollowUp without changing siblings or task envelope',
       () async {
     SharedPreferences.setMockInitialValues({
