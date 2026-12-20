@@ -1212,6 +1212,7 @@ void main() {
       service.sourceFileName = 'failure-source.json';
       service.nextWriteName = 'emergency-2.json';
       Future<void> verifyRollbackState(String stage) async {
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=verify_all_state:$stage');
         debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
         final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
         final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
