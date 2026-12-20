@@ -829,7 +829,7 @@ void main() {
         'Link destination local Project and Category',
       );
 
-      var failAfterPeopleDirectory = false;
+      String? failAfterStage;
       var completion = Completer<void>();
       final pipelineStages = <String>[];
       final directoryLoaded = Completer<void>();
@@ -854,9 +854,9 @@ void main() {
             restoreStageHook: (stage) async {
               pipelineStages.add(stage);
               debugPrint('ARVIN_BACKUP_RESTORE_STAGE=$stage');
-              if (failAfterPeopleDirectory && stage == 'people-directory') {
-                failAfterPeopleDirectory = false;
-                throw StateError('injected failure after every production restore mutation');
+              if (failAfterStage == stage) {
+                failAfterStage = null;
+                throw StateError('injected failure after restore mutation stage: $stage');
               }
             },
             onRestoreComplete: () {
@@ -1211,29 +1211,72 @@ void main() {
       );
       service.sourceFileName = 'failure-source.json';
       service.nextWriteName = 'emergency-2.json';
-      failAfterPeopleDirectory = true;
-      completion = Completer<void>();
+      // Inject one failure immediately after each real restore mutation.
+      // Every iteration must complete rollback before the next stage is tried.
+      const failureStages = <String>[
+        'centers',
+        'category-records',
+        'project-records',
+        'project-category-links',
+        'center-project-links',
+        'projects',
+        'tasks',
+        'project-membership',
+        'calendar-links',
+        'settings',
+        'catalogs',
+        'people-directory-exclusions',
+        'people-directory',
+      ];
+      for (final injectedStage in failureStages) {
+        pipelineStages.clear();
+        failAfterStage = injectedStage;
+        completion = Completer<void>();
 
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_before_button_tap');
-      await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_button_tap');
-      await _pumpStableFrames(tester);
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_dialog_frames');
-      final rollbackConfirm = find.byKey(const Key('restore_confirm_apply'));
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_confirm_count=${rollbackConfirm.evaluate().length} hit_testable=${rollbackConfirm.hitTestable().evaluate().length}');
-      await tester.tap(rollbackConfirm);
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_after_confirm_tap');
-      await tester.pump();
-      await _pumpStableFrames(tester);
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_before_completion_wait');
-      await waitForRealAsync(
-        tester,
-        completion.future,
-        timeout: const Duration(seconds: 45),
-        operation: 'Production restore rollback after injected Project-membership-stage failure',
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_completion_received');
-      await _pumpStableFrames(tester);
+        debugPrint('ARVIN_BACKUP_RESTORE_TEST=rollback_stage_start:$injectedStage');
+        await tester.tap(find.byKey(const Key('restore_plain_backup_button')));
+        await _pumpStableFrames(tester);
+        final rollbackConfirm = find.byKey(const Key('restore_confirm_apply'));
+        expect(rollbackConfirm, findsOneWidget);
+        await tester.ensureVisible(rollbackConfirm);
+        await tester.tap(rollbackConfirm);
+        await tester.pump();
+        await _pumpStableFrames(tester);
+        await waitForRealAsync(
+          tester,
+          completion.future,
+          timeout: const Duration(seconds: 45),
+          operation: 'Production restore rollback after injected $injectedStage failure',
+        );
+        await _pumpStableFrames(tester);
+
+        expect(
+          pipelineStages,
+          contains(injectedStage),
+          reason: 'The restore pipeline must reach the injected mutation boundary.',
+        );
+        expect(
+          find.text('بازیابی کامل نشد؛ اطلاعات قبلی به حالت پیشین بازگردانده شد.'),
+          findsOneWidget,
+          reason: 'Failure at $injectedStage must report a completed rollback.',
+        );
+        final stageTasks = await storage(taskB.load(), 'Verify Task rollback after $injectedStage');
+        expect(
+          stageTasks.singleWhere((task) => task.id == sourceTask.id).title,
+          sourceTask.title,
+          reason: 'Task state must be restored after failure at $injectedStage.',
+        );
+        expect(
+          (await databaseB.runSelect('PRAGMA integrity_check', const [])).single.values.single,
+          'ok',
+        );
+        expect(
+          await databaseB.runSelect('PRAGMA foreign_key_check', const []),
+          isEmpty,
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=stage_verified:$injectedStage');
+      }
+      debugPrint('ARVIN_BACKUP_RESTORE_TEST=all_mutation_stage_failures_rolled_back');
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
       final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
       final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
