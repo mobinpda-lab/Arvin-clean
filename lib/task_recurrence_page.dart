@@ -267,7 +267,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
 
   Widget _infoChip(String label, String value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: const ArvinColors.primarySoft, borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: ArvinColors.primarySoft, borderRadius: BorderRadius.circular(14)),
     child: Text('$label: $value'),
   );
 
