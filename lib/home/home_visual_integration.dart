@@ -37,8 +37,7 @@ class HomeVisualIntegration extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            Container(
               decoration: const BoxDecoration(
                 color: ArvinColors.homeHeader,
                 borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
@@ -50,7 +49,9 @@ class HomeVisualIntegration extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Row(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   IconButton(
@@ -104,6 +105,7 @@ class HomeVisualIntegration extends StatelessWidget {
                     icon: const Icon(Icons.menu_rounded),
                   ),
                 ],
+                ),
               ),
             ),
             Padding(
