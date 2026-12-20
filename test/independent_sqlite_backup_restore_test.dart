@@ -1211,6 +1211,115 @@ void main() {
       );
       service.sourceFileName = 'failure-source.json';
       service.nextWriteName = 'emergency-2.json';
+      Future<void> verifyRollbackState(String stage) async {
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
+        final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
+        final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
+        expect(rolledBackTask.title, sourceTask.title);
+        expect(rolledBackTask.occurrenceHistory[occurrenceKey], sourceOccurrenceState);
+        expect(rolledBackTask.checklistOccurrences[occurrenceKey], sourceChecklistOccurrence);
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=occurrence_state_query');
+        expect(
+          jsonDecode((await databaseB.runSelect(
+            'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
+            <Object?>[sourceTask.id, occurrenceKey],
+          )).single['state_json'] as String),
+          sourceOccurrenceState,
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=checklist_query');
+        expect(
+          (await databaseB.runSelect(
+            'SELECT value FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal',
+            <Object?>[sourceTask.id, occurrenceKey],
+          )).map((row) => row['value']).toList(),
+          sourceChecklistOccurrence,
+        );
+        expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=project_load');
+        final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
+        expect(
+          projectsAfterRollback.singleWhere((project) => project.id == sourceProject.id).title,
+          sourceProject.title,
+        );
+        expect(
+          projectsAfterRollback.map((project) => project.id),
+          contains('restore-local-project'),
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_load');
+        expect(
+          (await storage(centerB.load(), 'Verify Center rollback')).single.name,
+          'مرکز نسخه پشتیبان',
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_links');
+        expect(
+          await storage(
+            centerB.projectIdsForCenter(center.id),
+            'Verify Center link rollback',
+          ),
+          ['restore-project-a'],
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=source_category_links');
+        expect(
+          await storage(
+            categoryLinksB.categoryIdsForProject(sourceProject.id),
+            'Verify imported Project↔Category link rollback',
+          ),
+          [sourceCategory.id],
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
+        expect(
+          await storage(
+            categoryLinksB.categoryIdsForProject('restore-local-project'),
+            'Verify local Project↔Category link rollback',
+          ),
+          [localCategory.id],
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=category_catalog');
+        expect(
+          (await storage(
+            taskB.loadCategoryOptions(includeArchived: true),
+            'Verify Category catalog rollback',
+          )).map((category) => category.id),
+          unorderedEquals([sourceCategory.id, localCategory.id]),
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=tags');
+        expect(
+          await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
+          unorderedEquals([
+            'برچسب پشتیبان',
+            'برچسب مستقل بدون کار',
+            'برچسب فقط محلی',
+          ]),
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=people_directory');
+        expect(
+          (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
+              .map((person) => person.id),
+          unorderedEquals(['restore-local-person', 'restore-person-a']),
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=calendar_links');
+        expect(
+          (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
+              .map((link) => link.reminderId),
+          unorderedEquals(['restore-local-reminder', 'restore-source-reminder']),
+        );
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_b_exists');
+        expect(fileB.existsSync(), isTrue);
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
+        expect(fileA.existsSync(), isTrue);
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=integrity_check');
+        final rollbackIntegrity = await databaseB.runSelect(
+          'PRAGMA integrity_check',
+          const [],
+        );
+        expect(rollbackIntegrity.single.values.single, 'ok');
+        debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=foreign_key_check');
+        expect(
+          await databaseB.runSelect('PRAGMA foreign_key_check', const []),
+          isEmpty,
+        );
+      }
+
       // Inject one failure immediately after each real restore mutation.
       // Every iteration must complete rollback before the next stage is tried.
       const failureStages = <String>[
@@ -1260,129 +1369,10 @@ void main() {
           findsOneWidget,
           reason: 'Failure at $injectedStage must report a completed rollback.',
         );
-        final stageTasks = await storage(taskB.load(), 'Verify Task rollback after $injectedStage');
-        expect(
-          stageTasks.singleWhere((task) => task.id == sourceTask.id).title,
-          sourceTask.title,
-          reason: 'Task state must be restored after failure at $injectedStage.',
-        );
-        expect(
-          (await databaseB.runSelect('PRAGMA integrity_check', const [])).single.values.single,
-          'ok',
-        );
-        expect(
-          await databaseB.runSelect('PRAGMA foreign_key_check', const []),
-          isEmpty,
-        );
+        await verifyRollbackState(injectedStage);
         debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=stage_verified:$injectedStage');
       }
       debugPrint('ARVIN_BACKUP_RESTORE_TEST=all_mutation_stage_failures_rolled_back');
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=task_load');
-      final afterRollback = await storage(taskB.load(), 'Verify Task rollback');
-      final rolledBackTask = afterRollback.singleWhere((task) => task.id == sourceTask.id);
-      expect(rolledBackTask.title, sourceTask.title);
-      expect(rolledBackTask.occurrenceHistory[occurrenceKey], sourceOccurrenceState);
-      expect(rolledBackTask.checklistOccurrences[occurrenceKey], sourceChecklistOccurrence);
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=occurrence_state_query');
-      expect(
-        jsonDecode((await databaseB.runSelect(
-          'SELECT state_json FROM task_occurrences WHERE task_id = ? AND occurrence_key = ?',
-          <Object?>[sourceTask.id, occurrenceKey],
-        )).single['state_json'] as String),
-        sourceOccurrenceState,
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=checklist_query');
-      expect(
-        (await databaseB.runSelect(
-          'SELECT value FROM task_occurrence_checklist_items WHERE task_id = ? AND occurrence_key = ? ORDER BY item_ordinal',
-          <Object?>[sourceTask.id, occurrenceKey],
-        )).map((row) => row['value']).toList(),
-        sourceChecklistOccurrence,
-      );
-      expect(afterRollback.map((task) => task.id), contains('restore-local-task'));
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=project_load');
-      final projectsAfterRollback = await storage(projectB.load(), 'Verify Project rollback');
-      expect(
-        projectsAfterRollback.singleWhere((project) => project.id == sourceProject.id).title,
-        sourceProject.title,
-      );
-      expect(
-        projectsAfterRollback.map((project) => project.id),
-        contains('restore-local-project'),
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_load');
-      expect(
-        (await storage(centerB.load(), 'Verify Center rollback')).single.name,
-        'مرکز نسخه پشتیبان',
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=center_links');
-      expect(
-        await storage(
-          centerB.projectIdsForCenter(center.id),
-          'Verify Center link rollback',
-        ),
-        ['restore-project-a'],
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=source_category_links');
-      expect(
-        await storage(
-          categoryLinksB.categoryIdsForProject(sourceProject.id),
-          'Verify imported Project↔Category link rollback',
-        ),
-        [sourceCategory.id],
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=local_category_links');
-      expect(
-        await storage(
-          categoryLinksB.categoryIdsForProject('restore-local-project'),
-          'Verify local Project↔Category link rollback',
-        ),
-        [localCategory.id],
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=category_catalog');
-      expect(
-        (await storage(
-          taskB.loadCategoryOptions(includeArchived: true),
-          'Verify Category catalog rollback',
-        )).map((category) => category.id),
-        unorderedEquals([sourceCategory.id, localCategory.id]),
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=tags');
-      expect(
-        await storage(taskB.loadTags(), 'Verify Tag catalog rollback'),
-        unorderedEquals([
-          'برچسب پشتیبان',
-          'برچسب مستقل بدون کار',
-          'برچسب فقط محلی',
-        ]),
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=people_directory');
-      expect(
-        (await storage(taskB.loadPeopleDirectory(), 'Verify People directory rollback'))
-            .map((person) => person.id),
-        unorderedEquals(['restore-local-person', 'restore-person-a']),
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=calendar_links');
-      expect(
-        (await storage(calendarLinksB.load(), 'Verify Calendar link rollback'))
-            .map((link) => link.reminderId),
-        unorderedEquals(['restore-local-reminder', 'restore-source-reminder']),
-      );
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_b_exists');
-      expect(fileB.existsSync(), isTrue);
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=file_a_exists');
-      expect(fileA.existsSync(), isTrue);
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=integrity_check');
-      final rollbackIntegrity = await databaseB.runSelect(
-        'PRAGMA integrity_check',
-        const [],
-      );
-      expect(rollbackIntegrity.single.values.single, 'ok');
-      debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=foreign_key_check');
-      expect(
-        await databaseB.runSelect('PRAGMA foreign_key_check', const []),
-        isEmpty,
-      );
     } finally {
       debugPrint('ARVIN_BACKUP_RESTORE_ROLLBACK=database_a_close');
       await databaseA.close();
