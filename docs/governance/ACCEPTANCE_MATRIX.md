@@ -201,3 +201,25 @@ All evidence below belongs to this exact SHA; no result is carried forward from 
 - Zero Dollar Environment Smoke 50611339239: succeeded; Android environment and smoke tests completed.
 
 These results update A-02/A-03/A-04/A-06/A-11/A-12/A-14 only for the candidate above. A-05/A-07/A-08/A-10/A-13/A-15 through A-23/A-38/A-39 and A-21/A-22 retain independent open criteria. This documentation update changes HEAD; the results above do not transfer to the new documentation SHA and must be rechecked there.
+
+
+## Exact-SHA acceptance update — 2026-12-20 — candidate 75cd348b189c5c237c26fa187494c88ebc201168
+
+This update records completed evidence on the exact candidate SHA only. It does not claim full product acceptance.
+
+- Build/Quality 50623145305: completed SUCCESS; all 12 jobs passed, including Analyze, six quality shards, Debug APK, unsigned Release APK, Async Runner and Trace JSONL.
+- Device Smoke 50623145389: completed SUCCESS; all eight scenarios passed.
+- Calendar Provider 50623145322: completed SUCCESS.
+- Follow-up File Persistence 50623145332: completed SUCCESS; the broader DEC-022/A-38 acceptance remains independently open.
+- Governance Validation 50623145333: completed SUCCESS.
+- All-test-files diagnostic 50623141177: completed SUCCESS.
+- Zero Dollar Environment Smoke 50623141178: completed SUCCESS.
+- COMMAND 20-E 50623145330, attempt 2: both jobs completed SUCCESS. The storage-persistence job passed file-backed ProjectStore persistence and fresh-process SharedPreferences read; the complete-evidence job reported `EVIDENCE_COLLECTION_STATUS=COMPLETED` and `COMMAND_20E_OVERALL=PASS`, and asserted `regression_summary.json.overall == PASS`.
+- COMMAND 20-E phase artifact 17366746700: SHA-256 `588f27f8d8c81cc114aca222a6d8a5190741d85bb6775c7485af68387c1edd11`.
+- COMMAND 20-E final evidence artifact 17366248935: SHA-256 `4692d94f1a5db01f12144ba925f283edf025e88cd9f2d7768cb0e80de0a95cc7`.
+
+The first COMMAND 20-E attempt encountered Maven HTTP 429 while resolving a Kotlin dependency. Only the failed portion was rerun; the second attempt completed successfully. No active or successful workflow was cancelled.
+
+For this candidate, the above evidence supports exact-SHA PASS for the listed CI/device/provider/persistence/governance checks. It does not close SQL-only ownership, full M2M parity, complete Task and Follow-up semantics, full Reminder lifecycle, encrypted Backup exactly-one-write, full UI acceptance, signing/provenance, installation/upgrade/recovery, PR audit or final release approval. In particular A-09/A-38 remain open despite the focused file-persistence run.
+
+The evidence is bound to candidate `75cd348b189c5c237c26fa187494c88ebc201168`. This documentation commit changes branch HEAD; none of these results transfers to the new documentation SHA. Required exact-SHA gates must be rerun on that new HEAD before promoting its status.
