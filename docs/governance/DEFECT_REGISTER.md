@@ -1598,3 +1598,53 @@ P0 remains open for canonical SQL-only ownership, complete M2M parity, complete 
 - Main: untouched.
 - Merge/Release: NO-GO.
 - This checkpoint is documentation-only and changes HEAD. The evidence above remains attached only to `75cd348b189c5c237c26fa187494c88ebc201168`; it must not be transferred to the resulting documentation SHA. Run required gates again on the new HEAD.
+
+
+---
+
+## LIVE CHECKPOINT — 2026-12-21 — exact-SHA validation completed on 6e5183e
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**Candidate SHA validated:** `6e5183e98de20abcc33882b3c8dd5738359a72c5`  
+**PR #3495:** OPEN / DRAFT / UNMERGED  
+**Main:** unchanged at `45e4202b03a434459e4c021a04efa7e8396359db`.
+
+### Previously incomplete runs — final exact-SHA outcomes
+
+The prior checkpoint observed three jobs as in progress / cancelled in an earlier attempt. The latest attempt (attempt 2) has now completed successfully; the original attempts were not treated as passing.
+
+- Device Smoke run 50643534655, attempt 2: SUCCESS; all eight scenarios passed, including Reminder Window. Reminder job 156305790137 reports “All tests passed” and uploaded screenshot artifact 17378460189.
+- COMMAND 20-E run 50643534644, attempt 2: SUCCESS. Both storage-persistence and complete-evidence jobs passed. Final collector explicitly reported `EVIDENCE_COLLECTION_STATUS=COMPLETED` and `COMMAND_20E_OVERALL=PASS`; `regression_summary.json.overall == PASS` was asserted. Final evidence artifact 17377354715; archive SHA-256 `084851931129543a92d1193a46b244f8fc1d07daaa7620861d10fa1d9d415086`.
+- Zero Dollar Environment Smoke run 50643531629, attempt 2: SUCCESS. Android environment and calendar smoke completed. Log confirms independent reminder edit/save did not change Task due date or Follow-up history; all tests passed. Artifact 17378612313; archive SHA-256 `8fc4d95797835222069641ba68c508c16a0fba63ca3fefe354753b341d78d51c`.
+
+### Full exact-SHA workflow set
+
+- Build 50643534653: SUCCESS, all 12 jobs, including all six quality shards, Analyze, Debug APK, unsigned Release APK, async-runner regression and Trace JSONL.
+- Device Smoke 50643534655: SUCCESS, all eight scenarios.
+- COMMAND 20-E 50643534644: SUCCESS, final evidence PASS.
+- Calendar Provider 50643534656: SUCCESS.
+- Follow-up File Persistence 50643534682: SUCCESS.
+- Governance Validation 50643534716: SUCCESS.
+- All-test-files diagnostic 50643531602: SUCCESS.
+- Zero Dollar Environment Smoke 50643531629: SUCCESS.
+
+All listed runs report the same exact `head_sha=6e5183e98de20abcc33882b3c8dd5738359a72c5`. No test was removed or weakened. The earlier cancelled attempts are not counted as evidence; their successful later attempts are the evidence above.
+
+### Root-cause accounting and code-change decision
+
+The prior three incomplete executions are now resolved by successful reruns of only the relevant incomplete jobs / attempts. The reminder-window run produced passing test output and a screenshot artifact; COMMAND 20-E completed artifact collection and its explicit PASS assertion; Zero Dollar completed the Android environment and calendar smoke. These logs do not establish a new application-code defect. Therefore no speculative application-code edit was made in this cycle. This is newly verified same-SHA evidence, not a claim of a new source-code fix.
+
+### Acceptance boundary
+
+This closes the exact-SHA CI / smoke evidence for the workflows listed above only. It does **not** close the remaining independent product acceptance items: SQL-only canonical ownership; complete M2M ownership/cardinality parity; full Task persistence parity; complete DEC-022/A-38 canonical Task Timeline = Follow-up History behavior including reopen and Backup/Restore; full Reminder lifecycle including edit/delete/restart and duplicate prevention beyond the scoped smoke; encrypted backup exactly-one-write and recovery; remaining Home/People/Checklist/Recurrence/RTL/Task Form/Report Center acceptance; signing custody, provenance, install/upgrade/recovery; noncanonical PR disposition; and final product-owner acceptance.
+
+### Current decision
+
+- Candidate `6e5183e98de20abcc33882b3c8dd5738359a72c5`: listed exact-SHA workflows **PASS**.
+- Product acceptance: **NOT COMPLETE**.
+- PR #3495: **OPEN / DRAFT / UNMERGED**.
+- Main: **UNCHANGED**.
+- Merge / Release: **BLOCKED / NO-GO**.
+- No active experiment was cancelled or stopped in this checkpoint.
+
+This checkpoint is a documentation-only commit and changes the branch HEAD. The exact-SHA evidence above remains bound to `6e5183e98de20abcc33882b3c8dd5738359a72c5`; it does not transfer to the documentation commit SHA. Required PR gates must complete on the new HEAD before that new HEAD can be called CI-green.
