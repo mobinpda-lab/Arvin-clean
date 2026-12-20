@@ -1295,22 +1295,60 @@ class _HomePageState extends State<HomePage> {
         .where((group) => group.items.isNotEmpty || (!_homeFilterActive && !compactHome))
         .toList(growable: false);
     if (groups.isEmpty || groups.every((group) => group.items.isEmpty)) {
-      return Center(child: Padding(
-        padding: EdgeInsets.all(compactHome ? 16 : 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.search_off_rounded, size: compactHome ? 32 : 38, color: ArvinColors.neutral),
-          SizedBox(height: compactHome ? 6 : 10),
-          Text(
-            (filter == 'سطل زباله' || filter == 'بایگانی')
-                ? _emptyVisibleLabel
-                : (_timeFilter == 'today' && filter == 'فعال'
-                    ? 'کاری برای امروز وجود ندارد'
-                    : (_homeFilterActive ? 'کاری با این فیلترها پیدا نشد' : 'کاری برای نمایش وجود ندارد')),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          if (_homeFilterActive) TextButton(onPressed: _clearHomeFilters, child: const Text('پاک کردن فیلترها')),
-        ]),
-      ));
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // The available Home viewport can be much shorter than the full
+          // screen (for example with the persistent bottom navigation).
+          // Size the empty state from its actual constraints to avoid a
+          // RenderFlex overflow on compact layouts.
+          final compactEmptyState =
+              compactHome || constraints.maxHeight < 140;
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compactEmptyState ? 12 : 24,
+                vertical: compactEmptyState ? 6 : 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    size: compactEmptyState ? 26 : 38,
+                    color: ArvinColors.neutral,
+                  ),
+                  SizedBox(height: compactEmptyState ? 4 : 10),
+                  Text(
+                    (filter == 'سطل زباله' || filter == 'بایگانی')
+                        ? _emptyVisibleLabel
+                        : (_timeFilter == 'today' && filter == 'فعال'
+                            ? 'کاری برای امروز وجود ندارد'
+                            : (_homeFilterActive
+                                ? 'کاری با این فیلترها پیدا نشد'
+                                : 'کاری برای نمایش وجود ندارد')),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (_homeFilterActive)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 28),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _clearHomeFilters,
+                      child: const Text('پاک کردن فیلترها'),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
     }
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, 5, 16, MediaQuery.sizeOf(context).height < 700 ? 12 : 96),
