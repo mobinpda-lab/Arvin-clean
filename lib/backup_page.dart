@@ -572,11 +572,13 @@ class _BackupPageState extends State<BackupPage> {
           if (candidate.hasCenters) {
             await _centerStore.upsert(reconciledCenters);
           }
+          await widget.restoreStageHook?.call('centers');
           // Restore graph endpoints and edges before Tasks: TaskStore validates
           // Center↔Project↔Category paths and SQL enforces their foreign keys.
           await _taskStore.mergeCategoryRecords(
             candidate.categoryRecords ?? const <TaskCategoryOption>[],
           );
+          await widget.restoreStageHook?.call('category-records');
           if (candidate.hasProjects) {
             await _projectStore.upsert(
               reconciledProjects.map(
@@ -584,12 +586,15 @@ class _BackupPageState extends State<BackupPage> {
               ),
             );
           }
+          await widget.restoreStageHook?.call('project-records');
           if (candidate.projectCategoryLinks != null) {
             await _projectCategoryStore.mergeLinks(candidate.projectCategoryLinks!);
           }
+          await widget.restoreStageHook?.call('project-category-links');
           if (candidate.centerProjectLinks != null) {
             await _centerStore.mergeProjectLinks(candidate.centerProjectLinks!);
           }
+          await widget.restoreStageHook?.call('center-project-links');
           await widget.restoreStageHook?.call('projects');
           await widget.replaceTasks(
             reconciledTasks.map((task) => task.toJson()).toList(growable: false),
@@ -644,6 +649,7 @@ class _BackupPageState extends State<BackupPage> {
               reconciledPeopleExclusions,
             );
           }
+          await widget.restoreStageHook?.call('people-directory-exclusions');
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
