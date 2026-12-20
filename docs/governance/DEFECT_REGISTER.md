@@ -1556,3 +1556,45 @@ Still open: SQL-only canonical ownership and complete M2M audit; full Task/Follo
 - Merge/Release: BLOCKED / NO-GO until all independent criteria and final acceptance are satisfied.
 - No active experiment was cancelled or stopped; every observed run reached terminal SUCCESS.
 - This checkpoint documentation commit changes HEAD. Candidate evidence above does not transfer to the new documentation SHA; required gates must be rerun on that SHA.
+
+
+---
+
+## LIVE CHECKPOINT — 2026-12-20 — COMMAND 20-E completed on exact SHA 75cd348b189c5c237c26fa187494c88ebc201168
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**PR #3495:** OPEN / DRAFT / UNMERGED  
+**Main:** unchanged  
+**Validated candidate before this documentation commit:** `75cd348b189c5c237c26fa187494c88ebc201168`  
+**Merge / Release:** BLOCKED / NO-GO.
+
+### New verified evidence
+
+- Build 50623145305: SUCCESS, all 12 jobs.
+- Device Smoke 50623145389: SUCCESS, all eight scenarios.
+- Calendar Provider 50623145322: SUCCESS.
+- Follow-up File Persistence 50623145332: SUCCESS; not sufficient alone to close DEC-022/A-38.
+- Governance 50623145333: SUCCESS.
+- All-test-files diagnostic 50623141177 and Zero Dollar Environment Smoke 50623141178: SUCCESS.
+- COMMAND 20-E 50623145330, attempt 2: both jobs SUCCESS. The final evidence collector explicitly reported `EVIDENCE_COLLECTION_STATUS=COMPLETED` and `COMMAND_20E_OVERALL=PASS`; the acceptance step verified the regression summary overall value is PASS.
+- Phase artifact 17366746700 digest: `588f27f8d8c81cc114aca222a6d8a5190741d85bb6775c7485af68387c1edd11`.
+- Final evidence artifact 17366248935 digest: `4692d94f1a5db01f12144ba925f283edf025e88cd9f2d7768cb0e80de0a95cc7`.
+
+The initial COMMAND 20-E attempt was blocked by a transient Maven HTTP 429 dependency-resolution response. The failed portion alone was rerun; attempt 2 passed. No active/successful run was cancelled or stopped.
+
+### Root-cause and progress accounting
+
+This cycle did not identify a new application-code defect after the Home empty-state overflow correction. The remaining COMMAND 20-E failure was infrastructure rate limiting, not a product-code regression; it was resolved by rerunning only the failed stage. Therefore this cycle adds verified evidence, not a claim of a new source-code fix. No tests were removed or weakened.
+
+### Open acceptance work
+
+P0 remains open for canonical SQL-only ownership, complete M2M parity, complete Task persistence, DEC-022/A-38 timeline/history acceptance, full Reminder lifecycle, encrypted Backup exactly-one-write, signing/provenance/install-upgrade-recovery, noncanonical PR disposition and final release closure. P1 remains open/partial for Home filters, People, Checklist/Recurrence, RTL/Vazirmatn device review, Task Form, Report Center, Home card and unified visual acceptance.
+
+### Decision and SHA boundary
+
+- Candidate `75cd348b189c5c237c26fa187494c88ebc201168`: the listed exact-SHA workflows and scenarios are PASS.
+- Product complete: NOT ACCEPTED.
+- PR #3495: OPEN / DRAFT / UNMERGED.
+- Main: untouched.
+- Merge/Release: NO-GO.
+- This checkpoint is documentation-only and changes HEAD. The evidence above remains attached only to `75cd348b189c5c237c26fa187494c88ebc201168`; it must not be transferred to the resulting documentation SHA. Run required gates again on the new HEAD.
