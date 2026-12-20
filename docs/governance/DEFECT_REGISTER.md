@@ -1519,3 +1519,40 @@ Important scope: this closes the CI/test-contract issue and validates the listed
 The first visual slice used a brighter sampled blue as the Home header. Product Owner clarified that the official REV7.1 Primary Blue #4169A1 must be the actual primary on Home and Details. Corrective source update replaces the header with #4169A1 and aligns shared background, card, text, priority and accent tokens to the exact palette. Sampled #298AEF/#4B52B4 are not primary colors; #403A86EF is shadow-only. Existing in-flight runs on parent SHA remain untouched; this new correction requires exact-SHA validation.
 
 - Follow-up implementation centralized the extracted status colors and applied the Details timeline connector token; exact-SHA palette contract test now locks all extracted semantic accents and pastel surfaces.
+
+
+---
+
+## LIVE EXECUTION CHECKPOINT — 2026-12-20 — exact code SHA 0deda0603abb588be42e8184120dd4f80663055d
+
+Canonical branch: recovery-02/main-based-integration  
+PR: #3495 — OPEN / DRAFT / UNMERGED  
+Main: untouched  
+Candidate code SHA validated: 0deda0603abb588be42e8184120dd4f80663055d
+
+### Code correction and exact-SHA acceptance
+
+- Prior actual source correction in lib/main.dart: Home Empty State now sizes itself against the available viewport; the one-pixel bottom overflow was fixed. Filter-clear behavior and valid tests were retained.
+- Build 50611347249: all 12 jobs succeeded, including Analyze, all six shards, Debug APK, unsigned Release APK, Async Runner and Trace JSONL.
+- Device Smoke 50611347340: all eight scenarios succeeded.
+- COMMAND 20-E 50611347206: both jobs succeeded; final log reported EVIDENCE_COLLECTION_STATUS=COMPLETED and COMMAND_20E_OVERALL=PASS. Artifact ID 17361130808; archive SHA-256 4462cb1e1eab6a7c97425151bed5d4d8bd4969ab2b3ee33edbbfbce7cf959bbc.
+- Calendar Provider 50611347165: succeeded; create, no-op update without duplicate, update and delete in the provider were confirmed.
+- Follow-up File Persistence 50611347157: succeeded.
+- Governance Validation 50611347168: succeeded.
+- All-test-files diagnostic 50611339242: PASS_FILES=290, FAIL_FILES=0, INFRA_ERROR_FILES=0.
+- Zero Dollar Environment Smoke 50611339239: succeeded; Android environment and smoke tests completed.
+
+### Result and acceptance boundaries
+
+This is a complete same-version evidence set for the candidate in this cycle. The Home correction is verified by Build, all six shards and the device Home scenario. The Main v7→v8→canonical v9-B path also passed the real/file-backed migration tests in this Build; this does not add support for the historical v7→v20 path.
+
+Still open: SQL-only canonical ownership and complete M2M audit; full Task/Follow-up parity and DEC-022/A-38; complete Reminder lifecycle; encrypted Backup and exactly-one-write proof; Home filters, People, Checklist/Recurrence, RTL and device visual review, Task Form and Report Center; signing custody, provenance and install/upgrade/recovery; PR audit and final product approval.
+
+### Execution decision
+
+- Candidate 0deda0603abb588be42e8184120dd4f80663055d: the specified CI and scenarios are PASS ON EXACT SHA.
+- Complete product: NOT ACCEPTED.
+- PR #3495: OPEN / DRAFT / UNMERGED.
+- Merge/Release: BLOCKED / NO-GO until all independent criteria and final acceptance are satisfied.
+- No active experiment was cancelled or stopped; every observed run reached terminal SUCCESS.
+- This checkpoint documentation commit changes HEAD. Candidate evidence above does not transfer to the new documentation SHA; required gates must be rerun on that SHA.

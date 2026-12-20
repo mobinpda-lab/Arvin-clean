@@ -6,19 +6,19 @@
 | ID | دامنه | شرط پذیرش | اولویت | وضعیت فعلی |
 |---|---|---|---|---|
 | A-01 | مسیر توسعه واحد | فقط شاخه Canonical و PR #3495؛ تعیین تکلیف ۱۴۳ PR دیگر | P0 | BLOCKED |
-| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PARTIAL — Governance روی a94473fb موفق؛ HEAD جدید نیازمند تکرار است |
-| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
-| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA a94473fb — HEAD جدید پس از اصلاح Workflow نیازمند تکرار است |
+| A-02 | حاکمیت | شش مرجع یکتا و شواهد دقیق SHA | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — Governance Validation 50611347168 موفق |
+| A-03 | Build/Quality | Analyze، شش Shard، Debug و Release روی SHA واحد | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — Build 50611347249؛ همه ۱۲ Job موفق |
+| A-04 | Async/Trace | Async regression و Trace واقعی؛ بدون Hang پنهان | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — Async regression و Trace JSONL در Build 50611347249 موفق |
 | A-05 | SQL-only | یک SQLite canonical و یک مالک برای هر داده/رابطه | P0 | NOT ACCEPTED؛ بدهی Legacy باقی است |
-| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | PASS ON EXACT SHA a94473fb برای Main v7→canonical v9-B؛ مسیر v7→v20 خارج از مسیر مصوب و هنوز پشتیبانی‌نشده است |
+| A-06 | Migration | Migration ترتیبی، فایل‌محور، Idempotent، Transactional، parity و rollback | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d برای Main v7→canonical v9-B؛ آزمون fixture واقعی v7 و مهاجرت فایل‌محور v8→v9 در Build موفق؛ مسیر v7→v20 همچنان خارج از مسیر مصوب و پشتیبانی‌نشده است |
 | A-07 | M2M graph | Center↔Project، Project↔Category، Task optional links و Task↔Tag حفظ شوند | P0 | PARTIAL — migration و A→B backup parity روی a94473fb شواهد مثبت دارند؛ ممیزی کامل ownership/cardinality هنوز باز است |
 | A-08 | Task persistence | فیلدها، زمان تکمیل، لینک‌ها، Tag، Checklist، NULL و metadata حفظ شوند | P0 | PARTIAL |
-| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL — file-backed persistence روی a94473fb PASS؛ پذیرش کامل DEC-022 همچنان جداست |
+| A-09 | Follow-up | تاریخچه Append-only، ID، waiting state و unknown fields حفظ شوند | P0 | PARTIAL — Follow-up File Persistence 50611347157 روی SHA فعلی PASS؛ پذیرش کامل DEC-022/A-38 همچنان جداست |
 | A-10 | Reminder | Reminder مستقل، چندگانه، Alarm، Edit/Delete و Restart | P0 | PARTIAL — Reminder-window Device Smoke روی a94473fb PASS؛ ماتریس کامل edit/delete/restart هنوز باز است |
-| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PASS ON EXACT SHA a94473fb — Provider، Device Calendar و COMMAND 20-E restart موفق؛ HEAD جدید نیازمند تکرار است |
-| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | PASS ON EXACT SHA a94473fb — independent A→B، دو فایل، reopen، repeated restore، parity، FK/Integrity و rollback موفق؛ HEAD جدید نیازمند تکرار است |
+| A-11 | Calendar | Due Date/Reminder، ویرایش همان رویداد، لینک پایدار، مجوز، Restart، عدم Duplicate | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — Provider 50611347165، سناریوی Device Calendar و شواهد Restart در COMMAND 20-E موفق |
+| A-12 | Backup A→B | دو فایل مستقل، parity کامل، reopen، Restore تکراری، FK/Integrity و rollback | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — آزمون مستقل SQLite A→B و سناریوی Device Backup/Restore در Build 50611347249 و Device 50611347340 موفق؛ رمزگذاری/Exactly-one-write در A-13 جداست |
 | A-13 | Backup رمزگذاری | رمز اشتباه بدون Write، موفقیت دقیقاً یک Write، recovery و Busy release | P0 | PARTIAL — wrong-passphrase no-mutation، cancel/no-write و Busy recovery روی a94473fb PASS؛ exactly-one-write موفقیت هنوز صریحاً اثبات نشده |
-| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PASS ON EXACT SHA a94473fb — هر ۸ سناریوی CI Device Smoke موفق؛ پذیرش UX گسترده‌تر همچنان جداست؛ HEAD جدید نیازمند تکرار است |
+| A-14 | Device Smoke | Home، People، Quick Capture، Backup، SQL persistence/migration، Calendar، Reminder | P0 | PASS ON EXACT SHA 0deda0603abb588be42e8184120dd4f80663055d — هر ۸ سناریو در Device Smoke 50611347340 موفق؛ پذیرش UX گسترده‌تر همچنان جداست |
 | A-15 | Home | پنج فیلتر Time/Center/Project/Category/Tag؛ OR داخل و AND بین ابعاد؛ اولویت overdue | P1 | PARTIAL — تصویر دستگاه فقط Project/Center/Time را آشکارا نشان می‌دهد؛ نمایش/عملکرد Category و Tag هنوز باید اثبات شود |
 | A-16 | People | UI مدیریت، exclusion/tombstone، ارتباط Task/Follow-up و Backup | P1 | PARTIAL |
 | A-17 | Checklist/Recurrence | چک‌لیست روزانه/تکراری، فعال‌بودن، Occurrence و تاریخچه | P1 | PARTIAL |
@@ -187,3 +187,17 @@ A-39 must not infer Eisenhower color mapping or alter TaskPriority semantics. A-
 Home, Task Details and shared page headers must use Primary Blue #4169A1, not sampled #298AEF or #4B52B4. Shared canvas #F0F5FC, Soft Blue #E5EDF8, Light Neutral #F4F6F9, White #FFFFFF, Main Text #27364B. Exact REV7.1 semantic priority and notebook tokens must be covered by palette contract tests. Shadow #403A86EF may be used only in shadow properties. Acceptance remains PENDING exact-SHA CI, responsive RTL/device screenshots and visual contrast review.
 
 - A-39 color test also locks the extracted status accents (#E85B5B, #D99024, #31CE9A, #7976F1), Details pastel surfaces (#E1E4FC, #DDF1EE, #FDF0D5, #F9D7D8) and timeline line (#BCBED0).
+
+
+## Exact-SHA reconciliation — 2026-12-20 — candidate 0deda0603abb588be42e8184120dd4f80663055d
+
+All evidence below belongs to this exact SHA; no result is carried forward from an earlier version:
+
+- Build/Quality 50611347249: all 12 jobs succeeded; Analyze, all six shards, Debug APK, unsigned Release APK, Async Runner and Trace JSONL.
+- Device Smoke 50611347340: all eight scenarios succeeded (Home, Quick Capture, Reminder window, SQL migration, People, Calendar, Backup/Restore and SQL persistence).
+- COMMAND 20-E 50611347206: both jobs succeeded; final log reported EVIDENCE_COLLECTION_STATUS=COMPLETED and COMMAND_20E_OVERALL=PASS; artifact ID 17361130808.
+- Calendar Provider 50611347165, Follow-up File Persistence 50611347157 and Governance 50611347168: succeeded.
+- All-test-files diagnostic 50611339242: 290 files passed, zero failures and zero infrastructure errors.
+- Zero Dollar Environment Smoke 50611339239: succeeded; Android environment and smoke tests completed.
+
+These results update A-02/A-03/A-04/A-06/A-11/A-12/A-14 only for the candidate above. A-05/A-07/A-08/A-10/A-13/A-15 through A-23/A-38/A-39 and A-21/A-22 retain independent open criteria. This documentation update changes HEAD; the results above do not transfer to the new documentation SHA and must be rechecked there.
