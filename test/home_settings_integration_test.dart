@@ -130,7 +130,7 @@ void main() {
     await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('کار شمسی اجباری'), findsOneWidget);
-    expect(find.textContaining('۱۴۰۵/۰۶/۰۴'), findsWidgets);
+    expect(find.textContaining('چهارشنبه ۴ شهریور ۱۴۰۵ _ ۱۲:۰۰'), findsOneWidget);
     expect(find.textContaining('2026/08/26'), findsNothing);
   });
 
