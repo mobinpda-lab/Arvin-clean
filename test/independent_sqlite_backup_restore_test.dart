@@ -1339,6 +1339,13 @@ void main() {
         'people-directory',
       ];
       for (final injectedStage in failureStages) {
+        // The preceding successful restore may still have its SnackBar visible.
+        // Flutter queues the next SnackBar until that one leaves; clear it so
+        // this iteration verifies its own rollback message, not the old queue.
+        ScaffoldMessenger.of(
+          tester.element(find.byKey(const Key('restore_plain_backup_button'))),
+        ).clearSnackBars();
+        await _pumpStableFrames(tester);
         pipelineStages.clear();
         failAfterStage = injectedStage;
         completion = Completer<void>();
