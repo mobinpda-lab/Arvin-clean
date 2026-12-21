@@ -159,10 +159,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
 
   String _date(DateTime value) => _formatter.format(value, usePersianDate: true);
 
-  String _time(DateTime value) => _formatter.toPersianDigits(
-        '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-      );
-
   String _dateTime(DateTime value) => _formatter.formatDateTime(value);
 
   String _statusLabel() {
