@@ -21,12 +21,8 @@ import 'task_report_page.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
-String _reportDateTimeLabel(DateTime value) {
-  const formatter = PersianDateFormatter();
-  final date = formatter.format(value, usePersianDate: true);
-  final time = formatter.formatTime(value.hour, value.minute);
-  return '$date $time';
-}
+String _reportDateTimeLabel(DateTime value) =>
+    const PersianDateFormatter().formatDateTime(value);
 
 class ReportCenterPage extends StatefulWidget {
   const ReportCenterPage({

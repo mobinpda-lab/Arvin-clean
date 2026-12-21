@@ -60,6 +60,11 @@ void main() {
     expect(find.text('۰۳:۰۰'), findsOneWidget);
     expect(find.text('03:00'), findsNothing);
     expect(find.text('روزانه'), findsOneWidget);
+    final nextRunLabel = tester.widget<Text>(
+      find.textContaining('اجرای بعدی:'),
+    ).data!;
+    expect(nextRunLabel, contains(' _ '));
+    expect(nextRunLabel, isNot(contains(' ساعت ')));
     expect(find.text('هفتگی'), findsNothing);
     expect(find.text('ماهانه'), findsNothing);
   });

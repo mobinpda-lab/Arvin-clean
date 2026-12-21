@@ -27,13 +27,7 @@ class TaskNextActionPage extends StatelessWidget {
 
   static const _dateFormatter = PersianDateFormatter();
 
-  String _dateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.toPersianDigits(
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-    );
-    return '$date • $time';
-  }
+  String _dateTime(DateTime value) => _dateFormatter.formatDateTime(value);
 
   Future<void> _openReports(BuildContext context) async {
     await Navigator.of(context).push<void>(

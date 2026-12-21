@@ -253,7 +253,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   }
 
   String _date(DateTime value) => _dateFormatter.format(value, usePersianDate: true);
-  String _dateTime(DateTime value) => '${_date(value)} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  String _dateTime(DateTime value) => _dateFormatter.formatDateTime(value);
 
   String _statusLabel(String? status) {
     switch (status) {

@@ -451,6 +451,7 @@ void main() {
     await tester.tap(find.text('امروز'));
     await tester.pumpAndSettle();
     expect(find.textContaining('۱۴:۳۵'), findsNWidgets(2));
+    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۴:۳۵'), findsNWidgets(2));
 
     final reminderRollBox = find.byKey(const ValueKey('quick-capture-reminder-rollbox'));
     await tester.ensureVisible(reminderRollBox);

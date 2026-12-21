@@ -7,7 +7,7 @@ void main() {
   test('report date/time is Jalali with Persian digits', () {
     expect(
       TaskReportPdfRenderer.formatDateTime(DateTime(2026, 8, 26, 10, 35)),
-      '۱۴۰۵/۰۶/۰۴ ۱۰:۳۵',
+      'چهارشنبه ۴ شهریور ۱۴۰۵ _ ۱۰:۳۵',
     );
   });
 

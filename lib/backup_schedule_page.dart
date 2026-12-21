@@ -195,9 +195,6 @@ class _BackupSchedulePageState extends State<BackupSchedulePage> {
   String _formatTime(TimeOfDay value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
 
-  String _formatDateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.formatTime(value.hour, value.minute);
-    return '$date ساعت $time';
-  }
+  String _formatDateTime(DateTime value) =>
+      _dateFormatter.formatDateTime(value);
 }
