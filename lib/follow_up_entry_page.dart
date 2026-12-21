@@ -194,6 +194,9 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
       // Preserve legacy fields during edits without exposing retired scheduling UI.
       reminderDate: widget.initialFollowUp?.reminderDate,
       nextFollowUp: widget.initialFollowUp?.nextFollowUp,
+      // Preserve forward-compatible fields when editing an existing history entry.
+      extensionData: widget.initialFollowUp?.extensionData ??
+          const <String, dynamic>{},
     );
     widget.onSaved?.call(followUp);
     Navigator.of(context).pop(followUp);
