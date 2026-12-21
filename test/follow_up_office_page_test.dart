@@ -401,6 +401,53 @@ void main() {
     expect(button.onPressed, isNotNull);
   });
 
+  testWidgets(
+      'uses canonical stable ID order for equal-time office and waiting projections',
+      (tester) async {
+    const timestamp = '2026-08-26T12:00:00.000';
+    await setCanonicalSqliteFixture({
+      'arvin.tasks': jsonEncode([
+        {
+          'id': 'same-time',
+          'title': 'کار با پیگیری هم‌زمان',
+          // Deliberately reverse canonical ID order to expose dependence on
+          // persisted list order when timestamps are equal.
+          'followUps': [
+            {
+              'id': 'a',
+              'dateTime': timestamp,
+              'note': 'پیگیری با شناسه کوچک‌تر',
+              'result': 'waiting_for_response',
+            },
+            {
+              'id': 'z',
+              'dateTime': timestamp,
+              'note': 'پیگیری با شناسه بزرگ‌تر',
+              'result': 'resolved',
+            },
+          ],
+        },
+      ]),
+    });
+
+    await pumpFollowUpOfficePageAndWait(tester);
+
+    final latest = find.text('پیگیری با شناسه بزرگ‌تر');
+    final earlier = find.text('پیگیری با شناسه کوچک‌تر');
+    expect(latest, findsOneWidget);
+    expect(earlier, findsOneWidget);
+    expect(
+      tester.getTopLeft(latest).dy,
+      lessThan(tester.getTopLeft(earlier).dy),
+    );
+
+    // Stable ID descending makes "z" the latest record. Its resolved state
+    // must win over the older waiting record regardless of stored list order.
+    await tester.tap(find.byTooltip('فقط منتظر پاسخ'));
+    await _pumpStableFrames(tester);
+    expect(find.text('کار با پیگیری هم‌زمان'), findsNothing);
+  });
+
   testWidgets('asks the user to create a task when the list is empty',
       (tester) async {
     await setCanonicalSqliteFixture(<String, Object>{});
