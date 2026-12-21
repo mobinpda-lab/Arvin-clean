@@ -11,6 +11,8 @@ Future<DateTime?> showPersianDatePicker({
   String helpText = 'انتخاب تاریخ',
   String cancelText = 'لغو',
   String confirmText = 'تأیید',
+  VoidCallback? onClear,
+  String clearText = 'حذف تاریخ و ساعت',
 }) {
   final first = DateUtils.dateOnly(firstDate);
   final last = DateUtils.dateOnly(lastDate);
@@ -31,6 +33,8 @@ Future<DateTime?> showPersianDatePicker({
         helpText: helpText,
         cancelText: cancelText,
         confirmText: confirmText,
+        onClear: onClear,
+        clearText: clearText,
       ),
     ),
   );
@@ -44,6 +48,8 @@ class _PersianDatePickerDialog extends StatefulWidget {
     required this.helpText,
     required this.cancelText,
     required this.confirmText,
+    this.onClear,
+    required this.clearText,
   });
 
   final DateTime initialDate;
@@ -52,6 +58,8 @@ class _PersianDatePickerDialog extends StatefulWidget {
   final String helpText;
   final String cancelText;
   final String confirmText;
+  final VoidCallback? onClear;
+  final String clearText;
 
   @override
   State<_PersianDatePickerDialog> createState() =>
@@ -316,6 +324,21 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   ),
               ],
             ),
+            if (widget.onClear != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.center,
+                child: TextButton.icon(
+                  key: const ValueKey('persian-date-clear'),
+                  onPressed: () {
+                    widget.onClear?.call();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.event_busy_outlined),
+                  label: Text(widget.clearText),
+                ),
+              ),
+            ],
           ],
         ),
       ),

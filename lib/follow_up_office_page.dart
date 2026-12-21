@@ -173,13 +173,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _dateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.toPersianDigits(
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-    );
-    return '$date • ساعت $time';
-  }
+  String _dateTime(DateTime value) => _dateFormatter.formatDateTime(value);
 
   String _resultLabel(String? result) {
     if (_waitingService.isWaitingResult(result)) return 'منتظر پاسخ';

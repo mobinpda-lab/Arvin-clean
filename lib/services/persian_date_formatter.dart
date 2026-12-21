@@ -1,6 +1,10 @@
 class PersianDateFormatter {
   const PersianDateFormatter();
 
+  static const _weekdays = <String>[
+    'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه',
+  ];
+
   static const _monthNames = <String>[
     'فروردین',
     'اردیبهشت',
@@ -25,6 +29,17 @@ class PersianDateFormatter {
     return toPersianDigits(
       '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}',
     );
+  }
+
+  /// Formats a date and time in the approved single-line Persian/Jalali form.
+  /// Date-only and time-only callers keep using [format] and [formatTime].
+  String formatDateTime(DateTime value) {
+    final jalali = toJalali(value);
+    final weekday = _weekdays[value.weekday - 1];
+    final day = toPersianDigits('${jalali.day}');
+    final year = toPersianDigits('${jalali.year}');
+    return '$weekday $day ${monthName(jalali.month)} $year _ '
+        '${formatTime(value.hour, value.minute)}';
   }
 
   /// Formats a 24-hour clock value with two digits and Persian numerals.

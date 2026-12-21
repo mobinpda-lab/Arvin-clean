@@ -21,6 +21,42 @@ void main() {
     expect(gregorian, DateTime(2026, 8, 27));
   });
 
+  testWidgets('clear action is below the calendar and invokes its clear callback', (tester) async {
+    var cleared = false;
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  onClear: () => cleared = true,
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    final grid = find.byType(Table);
+    final clear = find.byKey(const ValueKey('persian-date-clear'));
+    expect(grid, findsOneWidget);
+    expect(clear, findsOneWidget);
+    expect(tester.getTopLeft(clear).dy, greaterThan(tester.getBottomLeft(grid).dy));
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(cleared, isTrue);
+    expect(selected, isNull);
+  });
+
   testWidgets('picker is Persian Jalali and returns selected Gregorian value',
       (tester) async {
     DateTime? selected;

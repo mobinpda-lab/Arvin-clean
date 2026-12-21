@@ -3216,7 +3216,7 @@ class _HomePageState extends State<HomePage> {
         ? ''
         : task.allDay
             ? '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)}'
-            : '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)} • ${_time(dueDate)}';
+            : '${late ? "موعد گذشته:" : "موعد:"} ${persianDateFormatter.formatDateTime(dueDate)}';
     return Dismissible(
       key: ValueKey(task.id),
       direction: selectionMode

@@ -208,6 +208,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   Future<DateTime?> _chooseDate(
     DateTime? current, {
     required String helpText,
+    VoidCallback? onClear,
   }) async {
     final base = _baseDateTime(current);
     final picked = await showPersianDatePicker(
@@ -218,6 +219,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
       helpText: helpText,
       cancelText: 'لغو',
       confirmText: 'تأیید',
+      onClear: onClear,
     );
     if (picked == null) return null;
     // A new Task with a date but no explicit time is a true All-Day
@@ -436,6 +438,7 @@ Future<void> _pickDueDate() async {
     final value = await _chooseDate(
       _dueDateTime,
       helpText: 'انتخاب تاریخ انجام کار',
+      onClear: _clearDueTime,
     );
     if (value != null && mounted) {
       setState(() {
@@ -466,6 +469,7 @@ Future<void> _pickDueDate() async {
     final value = await _chooseDate(
       _reminderDateTime,
       helpText: 'انتخاب تاریخ یادآوری',
+      onClear: _clearReminderTime,
     );
     if (value != null && mounted) {
       setState(() {

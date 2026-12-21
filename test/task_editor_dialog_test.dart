@@ -618,6 +618,58 @@ void main() {
     expect(result!.recurrence!.active, isFalse);
   });
 
+  testWidgets('clearing due date and time preserves independent reminders and follow-up history', (tester) async {
+    Task? result;
+    final due = DateTime(2026, 8, 27, 10, 30);
+    final independentReminder = DateTime(2026, 8, 27, 9, 0);
+    final task = Task(
+      id: 'clear-date-preserves-data',
+      title: 'کار دارای سوابق',
+      dueDate: due,
+      reminderDate: independentReminder,
+      allDay: false,
+      taskReminders: [
+        TaskReminder(
+          id: 'independent-reminder-1',
+          title: 'یادآور مستقل',
+          date: DateTime(2026, 8, 28, 8, 15),
+          sequence: 1,
+        ),
+      ],
+      followUps: [
+        FollowUp(
+          id: 'history-1',
+          dateTime: DateTime(2026, 8, 26, 16, 20),
+          note: 'سابقه باید باقی بماند',
+        ),
+      ],
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final dueDateRollBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
+    await tester.ensureVisible(dueDateRollBox);
+    await tester.tap(dueDateRollBox);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تاریخ سفارشی'));
+    await tester.pumpAndSettle();
+
+    final clear = find.byKey(const ValueKey('persian-date-clear'));
+    expect(clear, findsOneWidget);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.dueDate, isNull);
+    expect(result!.reminderDate, independentReminder);
+    expect(result!.taskReminders, hasLength(1));
+    expect(result!.taskReminders.single.id, 'independent-reminder-1');
+    expect(result!.followUps, hasLength(1));
+    expect(result!.followUps.single.id, 'history-1');
+  });
+
   testWidgets('timed task automatically gets one reminder at the same time',
       (tester) async {
     Task? result;

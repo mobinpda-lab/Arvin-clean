@@ -18,13 +18,7 @@ class TaskTimelinePage extends StatelessWidget {
 
   static const _formatter = PersianDateFormatter();
 
-  String _formatDateTime(DateTime value) {
-    final date = _formatter.format(value, usePersianDate: true);
-    final time = _formatter.toPersianDigits(
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-    );
-    return '$date • $time';
-  }
+  String _formatDateTime(DateTime value) => _formatter.formatDateTime(value);
 
   String _label(TaskTimelineEntryKind kind) => 'پیگیری';
 
