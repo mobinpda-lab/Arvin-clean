@@ -14,7 +14,7 @@ void main() {
 
     expect(
       TaskReportPdfRenderer.agendaEventLabel(event),
-      'یادآوری کار: ۱۴۰۵/۰۶/۰۷ ۰۹:۱۵',
+      'یادآوری کار: شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۱۵',
     );
   });
 
@@ -28,7 +28,7 @@ void main() {
 
     expect(
       TaskReportPdfRenderer.agendaEventLabel(event),
-      'ارسال نسخه نهایی: ۱۴۰۵/۰۶/۰۷ ۰۹:۱۵',
+      'ارسال نسخه نهایی: شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۱۵',
     );
   });
 
