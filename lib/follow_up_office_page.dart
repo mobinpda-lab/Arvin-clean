@@ -73,7 +73,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
         }
       }
     }
-    rows.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    rows.sort((a, b) =>
+        FollowUp.compareNewestFirst(a.followUp, b.followUp));
     if (!mounted) return;
     setState(() {
       _tasks = tasks;
@@ -190,7 +191,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     for (final row in _rows) {
       if (row.taskId.isEmpty) continue;
       final current = latestByTask[row.taskId];
-      if (current == null || row.dateTime.isAfter(current.dateTime)) {
+      if (current == null ||
+          FollowUp.compareNewestFirst(row.followUp, current.followUp) < 0) {
         latestByTask[row.taskId] = row;
       }
     }
@@ -198,7 +200,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     final waiting = latestByTask.values
         .where((row) => _waitingService.isWaitingResult(row.result))
         .toList();
-    waiting.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    waiting.sort((a, b) =>
+        FollowUp.compareNewestFirst(a.followUp, b.followUp));
     return waiting;
   }
 
