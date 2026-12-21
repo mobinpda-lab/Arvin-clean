@@ -320,4 +320,55 @@ void main() {
     },
   );
 
+
+  testWidgets('editing preserves nested unknown FollowUp metadata', (tester) async {
+    FollowUp? result;
+    final initial = FollowUp(
+      id: 'future-metadata',
+      dateTime: DateTime(2026, 9, 8, 9, 15),
+      note: 'متن اولیه',
+      extensionData: const <String, dynamic>{
+        'futureFollowUpField': {
+          'revision': 7,
+          'flags': ['kept', 'after-edit'],
+          'nested': {'enabled': true, 'nullable': null},
+        },
+        'integrationPayload': {'source': 'calendar-sync', 'tokenVersion': 2},
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<FollowUp>(
+                  MaterialPageRoute(
+                    builder: (_) => FollowUpEntryPage(initialFollowUp: initial),
+                  ),
+                );
+              },
+              child: const Text('open-extension-edit'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-extension-edit'));
+    await tester.pumpAndSettle();
+    final noteField = find.byKey(const ValueKey('follow-up-entry-note'));
+    await tester.ensureVisible(noteField);
+    await tester.enterText(noteField, 'متن اصلاح‌شده');
+    await saveEditor(tester);
+
+    expect(result, isNotNull);
+    expect(result!.id, initial.id);
+    expect(result!.note, 'متن اصلاح‌شده');
+    expect(result!.extensionData, initial.extensionData);
+    expect(result!.toJson()['futureFollowUpField'], initial.extensionData['futureFollowUpField']);
+    expect(result!.toJson()['integrationPayload'], initial.extensionData['integrationPayload']);
+  });
+
 }
