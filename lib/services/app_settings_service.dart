@@ -78,6 +78,8 @@ class AppSettings {
     required this.themeMode,
     required this.usePersianDate,
     this.fontSize = 16.0,
+    this.allDayReminderHour = 9,
+    this.allDayReminderMinute = 0,
     this.swipeRightAction = TaskSwipeAction.trash,
     this.swipeLeftAction = TaskSwipeAction.archive,
     this.calendarIntegration = const CalendarIntegrationSettings(),
@@ -86,6 +88,8 @@ class AppSettings {
   final ThemeMode themeMode;
   final bool usePersianDate;
   final double fontSize;
+  final int allDayReminderHour;
+  final int allDayReminderMinute;
   final TaskSwipeAction swipeRightAction;
   final TaskSwipeAction swipeLeftAction;
   final CalendarIntegrationSettings calendarIntegration;
@@ -94,6 +98,8 @@ class AppSettings {
     ThemeMode? themeMode,
     bool? usePersianDate,
     double? fontSize,
+    int? allDayReminderHour,
+    int? allDayReminderMinute,
     TaskSwipeAction? swipeRightAction,
     TaskSwipeAction? swipeLeftAction,
     CalendarIntegrationSettings? calendarIntegration,
@@ -102,6 +108,8 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       usePersianDate: usePersianDate ?? this.usePersianDate,
       fontSize: fontSize ?? this.fontSize,
+      allDayReminderHour: allDayReminderHour ?? this.allDayReminderHour,
+      allDayReminderMinute: allDayReminderMinute ?? this.allDayReminderMinute,
       swipeRightAction: swipeRightAction ?? this.swipeRightAction,
       swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
       calendarIntegration: calendarIntegration ?? this.calendarIntegration,
@@ -113,6 +121,8 @@ class AppSettingsService {
   static const _themeModeKey = 'arvin.settings.themeMode';
   static const _persianDateKey = 'arvin.settings.usePersianDate';
   static const _fontSizeKey = 'arvin.settings.fontSize';
+  static const _allDayReminderHourKey = 'arvin.settings.allDayReminderHour';
+  static const _allDayReminderMinuteKey = 'arvin.settings.allDayReminderMinute';
   static const _swipeRightKey = 'arvin.settings.swipeRightAction';
   static const _swipeLeftKey = 'arvin.settings.swipeLeftAction';
 
@@ -143,6 +153,8 @@ class AppSettingsService {
       themeMode: _decodeThemeMode(preferences.getString(_themeModeKey)),
       usePersianDate: preferences.getBool(_persianDateKey) ?? true,
       fontSize: _normalizeFontSize(preferences.getDouble(_fontSizeKey)),
+      allDayReminderHour: _validHour(preferences.getInt(_allDayReminderHourKey) ?? 9),
+      allDayReminderMinute: _validMinute(preferences.getInt(_allDayReminderMinuteKey) ?? 0),
       swipeRightAction: _decodeSwipeAction(
         preferences.getString(_swipeRightKey),
         fallback: TaskSwipeAction.trash,
@@ -168,6 +180,15 @@ class AppSettingsService {
   Future<void> saveFontSize(double size) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setDouble(_fontSizeKey, _normalizeFontSize(size));
+  }
+
+  Future<void> saveAllDayReminderTime({
+    required int hour,
+    required int minute,
+  }) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_allDayReminderHourKey, _validHour(hour));
+    await preferences.setInt(_allDayReminderMinuteKey, _validMinute(minute));
   }
 
   Future<void> saveSwipeActions({
@@ -234,6 +255,8 @@ class AppSettingsService {
       'themeMode': settings.themeMode.name,
       'usePersianDate': settings.usePersianDate,
       'fontSize': _normalizeFontSize(settings.fontSize),
+      'allDayReminderHour': _validHour(settings.allDayReminderHour),
+      'allDayReminderMinute': _validMinute(settings.allDayReminderMinute),
       'swipeRightAction': _normalizeSwipeAction(settings.swipeRightAction).name,
       'swipeLeftAction': _normalizeSwipeAction(settings.swipeLeftAction).name,
       'calendarIntegration': <String, dynamic>{
@@ -287,6 +310,8 @@ class AppSettingsService {
     final rawThemeMode = json['themeMode'];
     final rawPersianDate = json['usePersianDate'];
     final rawFontSize = json['fontSize'];
+    final rawAllDayReminderHour = json['allDayReminderHour'];
+    final rawAllDayReminderMinute = json['allDayReminderMinute'];
     final rawSwipeRight = json['swipeRightAction'];
     final rawSwipeLeft = json['swipeLeftAction'];
     final rawCalendar = json['calendarIntegration'];
@@ -299,6 +324,18 @@ class AppSettingsService {
     }
     if (rawFontSize != null && rawFontSize is! num) {
       throw const FormatException('Arvin backup font size setting is invalid');
+    }
+    if (rawAllDayReminderHour != null &&
+        (rawAllDayReminderHour is! int ||
+            rawAllDayReminderHour < 0 ||
+            rawAllDayReminderHour > 23)) {
+      throw const FormatException('Arvin backup all-day reminder hour is invalid');
+    }
+    if (rawAllDayReminderMinute != null &&
+        (rawAllDayReminderMinute is! int ||
+            rawAllDayReminderMinute < 0 ||
+            rawAllDayReminderMinute > 59)) {
+      throw const FormatException('Arvin backup all-day reminder minute is invalid');
     }
     if (rawSwipeRight != null && rawSwipeRight is! String) {
       throw const FormatException('Arvin backup right-swipe setting is invalid');
@@ -353,6 +390,8 @@ class AppSettingsService {
       themeMode: themeMode,
       usePersianDate: rawPersianDate is bool ? rawPersianDate : true,
       fontSize: _normalizeFontSize((rawFontSize as num?)?.toDouble()),
+      allDayReminderHour: rawAllDayReminderHour as int? ?? 9,
+      allDayReminderMinute: rawAllDayReminderMinute as int? ?? 0,
       swipeRightAction: _decodePortableSwipeAction(
         rawSwipeRight as String?,
         fallback: TaskSwipeAction.trash,
@@ -391,6 +430,8 @@ class AppSettingsService {
     await preferences.setString(_themeModeKey, settings.themeMode.name);
     await preferences.setBool(_persianDateKey, settings.usePersianDate);
     await preferences.setDouble(_fontSizeKey, _normalizeFontSize(settings.fontSize));
+    await preferences.setInt(_allDayReminderHourKey, _validHour(settings.allDayReminderHour));
+    await preferences.setInt(_allDayReminderMinuteKey, _validMinute(settings.allDayReminderMinute));
     await preferences.setString(_swipeRightKey, _normalizeSwipeAction(settings.swipeRightAction).name);
     await preferences.setString(_swipeLeftKey, _normalizeSwipeAction(settings.swipeLeftAction).name);
   }
@@ -468,6 +509,10 @@ class AppSettingsService {
     final size = value ?? 16.0;
     return size.clamp(12.0, 24.0).toDouble();
   }
+
+  int _validHour(int value) => value.clamp(0, 23);
+
+  int _validMinute(int value) => value.clamp(0, 59);
 
   String? _normalizeCalendarId(String? id) {
     final value = id?.trim();
