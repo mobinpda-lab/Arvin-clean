@@ -35,6 +35,10 @@ void main() {
       taskColumns.map((row) => row['name']),
       contains('legacy_payload_json'),
     );
+    expect(
+      taskColumns.map((row) => row['name']),
+      contains('due_time'),
+    );
 
     final followUpColumns = await database.runSelect("PRAGMA table_info('follow_ups')", const []);
     expect(followUpColumns.map((row) => row['name']), contains('extension_json'));
