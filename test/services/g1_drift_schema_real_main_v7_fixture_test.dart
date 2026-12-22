@@ -204,8 +204,8 @@ void main() {
         expect(
           (await db.runSelect('PRAGMA user_version', const []))
               .single.values.first,
-          9,
-          reason: 'user_version advances only after the full v9 install succeeds.',
+          10,
+          reason: 'user_version advances only after the full v10 install succeeds.',
         );
         expect(
           (await db.runSelect('PRAGMA integrity_check', const []))
@@ -336,7 +336,7 @@ void main() {
         expect(
           (await migrated.runSelect('PRAGMA user_version', const []))
               .single.values.first,
-          9,
+          10,
         );
 
         expect(
