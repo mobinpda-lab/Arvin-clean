@@ -162,7 +162,7 @@ class G1DriftSchema implements QueryExecutorUser {
     await executor.runCustom('PRAGMA busy_timeout = 5000');
     await executor.runCustom('PRAGMA synchronous = NORMAL');
 
-    if (sourceVersion == version) {
+    if (sourceVersion != null && sourceVersion >= 9) {
       final metaTable = await executor.runSelect(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'arvin_storage_meta'",
         const [],
@@ -180,8 +180,8 @@ class G1DriftSchema implements QueryExecutorUser {
       );
       if (hierarchyMarker.isEmpty && taskTemplateTables.isNotEmpty) {
         throw StateError(
-          'Schema version 9 belongs to the historical v9-A Task Template '
-          'lineage, not canonical v9-B. No verified migration edge exists.',
+          'Schema version $sourceVersion belongs to the historical v9-A Task Template '
+          'lineage, not canonical v9-B/v10. No verified migration edge exists.',
         );
       }
     }
