@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'arvin_colors.dart';
 
+import 'android_follow_up_reminder_scheduler.dart';
 import 'backup_schedule_page.dart';
 import 'calendar_integration_settings_page.dart';
 import 'center_management_page.dart';
@@ -54,6 +55,7 @@ class _SettingsPageState extends State<SettingsPage> {
       hour: picked.hour,
       minute: picked.minute,
     );
+    await AndroidFollowUpReminderScheduler().reschedule();
     final next = current.copyWith(
       allDayReminderHour: picked.hour,
       allDayReminderMinute: picked.minute,
