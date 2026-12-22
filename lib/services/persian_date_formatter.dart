@@ -31,6 +31,15 @@ class PersianDateFormatter {
     );
   }
 
+  /// Formats a date-only value with its Persian weekday and Jalali month.
+  String formatDateLabel(DateTime value) {
+    final jalali = toJalali(value);
+    final weekday = _weekdays[value.weekday - 1];
+    final day = toPersianDigits('${jalali.day}');
+    final year = toPersianDigits('${jalali.year}');
+    return '$weekday $day ${monthName(jalali.month)} $year';
+  }
+
   /// Formats a date and time in the approved single-line Persian/Jalali form.
   /// Date-only and time-only callers keep using [format] and [formatTime].
   String formatDateTime(DateTime value) {
