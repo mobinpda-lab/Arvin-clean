@@ -39,6 +39,7 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   required DateTime firstDate,
   required DateTime lastDate,
   required TimeOfDay initialTime,
+  bool initialHasTime = true,
   required String helpText,
 }) async {
   final date = await showPersianDatePicker(
@@ -53,6 +54,7 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   final clock = await showUniversalArvinTimeSelectionPicker(
     context: context,
     initialTime: initialTime,
+    initialHasTime: initialHasTime,
     helpText: 'انتخاب ساعت',
   );
   if (clock == null || !context.mounted) return null;
