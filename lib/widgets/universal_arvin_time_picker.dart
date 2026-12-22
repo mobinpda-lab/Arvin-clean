@@ -31,6 +31,7 @@ Future<TimeOfDay?> showUniversalArvinTimePicker({
     initialTime: initialTime,
     helpText: helpText,
     allowNoTime: false,
+    initialHasTime: true,
   );
   return selection?.time;
 }
@@ -40,12 +41,14 @@ Future<ArvinTimeSelection?> showUniversalArvinTimeSelectionPicker({
   required BuildContext context,
   required TimeOfDay initialTime,
   required String helpText,
+  bool initialHasTime = true,
 }) {
   return _showUniversalArvinTimeSelectionPicker(
     context: context,
     initialTime: initialTime,
     helpText: helpText,
     allowNoTime: true,
+    initialHasTime: initialHasTime,
   );
 }
 
@@ -54,6 +57,7 @@ Future<ArvinTimeSelection?> _showUniversalArvinTimeSelectionPicker({
   required TimeOfDay initialTime,
   required String helpText,
   required bool allowNoTime,
+  required bool initialHasTime,
 }) {
   return showDialog<ArvinTimeSelection>(
     context: context,
@@ -67,6 +71,7 @@ Future<ArvinTimeSelection?> _showUniversalArvinTimeSelectionPicker({
           initialTime: initialTime,
           title: helpText,
           allowNoTime: allowNoTime,
+          initialHasTime: initialHasTime,
         ),
       ),
     ),
@@ -78,11 +83,13 @@ class _UniversalArvinTimePickerDialog extends StatefulWidget {
     required this.initialTime,
     required this.title,
     required this.allowNoTime,
+    required this.initialHasTime,
   });
 
   final TimeOfDay initialTime;
   final String title;
   final bool allowNoTime;
+  final bool initialHasTime;
 
   @override
   State<_UniversalArvinTimePickerDialog> createState() =>
@@ -98,6 +105,7 @@ class _UniversalArvinTimePickerDialogState
   bool _choosingMinute = false;
   bool _manualEntry = false;
   bool _manualValid = true;
+  late bool _hasTime;
   late final TextEditingController _manualController;
 
   @override
@@ -105,6 +113,7 @@ class _UniversalArvinTimePickerDialogState
     super.initState();
     _hour = widget.initialTime.hour;
     _minute = widget.initialTime.minute;
+    _hasTime = widget.initialHasTime;
     _manualController = TextEditingController(text: _clockText);
   }
 
@@ -147,6 +156,7 @@ class _UniversalArvinTimePickerDialogState
   void _selectHour(int value) {
     setState(() {
       _hour = value;
+      _hasTime = true;
       _choosingMinute = true;
       _manualController.text = _clockText;
     });
@@ -155,6 +165,7 @@ class _UniversalArvinTimePickerDialogState
   void _selectMinute(int value) {
     setState(() {
       _minute = value;
+      _hasTime = true;
       _manualController.text = _clockText;
     });
   }
@@ -174,6 +185,7 @@ class _UniversalArvinTimePickerDialogState
       if (valid) {
         _hour = hour;
         _minute = minute;
+        _hasTime = true;
       }
     });
   }
@@ -307,7 +319,7 @@ class _UniversalArvinTimePickerDialogState
                     const ArvinTimeSelection.withoutTime(),
                   ),
                   icon: const Icon(Icons.event_available_outlined),
-                  label: const Text('بدون ساعت'),
+                  label: Text(_hasTime ? 'بدون ساعت' : 'بدون ساعت · انتخاب‌شده'),
                 ),
               ],
               const SizedBox(height: 6),
@@ -334,9 +346,11 @@ class _UniversalArvinTimePickerDialogState
                       onPressed: _manualEntry && !_manualValid
                           ? null
                           : () => Navigator.of(context).pop(
-                                ArvinTimeSelection.withTime(
-                                  TimeOfDay(hour: _hour, minute: _minute),
-                                ),
+                                _hasTime
+                                    ? ArvinTimeSelection.withTime(
+                                        TimeOfDay(hour: _hour, minute: _minute),
+                                      )
+                                    : const ArvinTimeSelection.withoutTime(),
                               ),
                       style: FilledButton.styleFrom(
                         backgroundColor: ArvinColors.primary,
