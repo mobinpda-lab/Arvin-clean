@@ -223,3 +223,20 @@ The first COMMAND 20-E attempt encountered Maven HTTP 429 while resolving a Kotl
 For this candidate, the above evidence supports exact-SHA PASS for the listed CI/device/provider/persistence/governance checks. It does not close SQL-only ownership, full M2M parity, complete Task and Follow-up semantics, full Reminder lifecycle, encrypted Backup exactly-one-write, full UI acceptance, signing/provenance, installation/upgrade/recovery, PR audit or final release approval. In particular A-09/A-38 remain open despite the focused file-persistence run.
 
 The evidence is bound to candidate `75cd348b189c5c237c26fa187494c88ebc201168`. This documentation commit changes branch HEAD; none of these results transfers to the new documentation SHA. Required exact-SHA gates must be rerun on that new HEAD before promoting its status.
+
+
+## A-40 — Unified Persian Date/Time and date-only persistence (DEC-025)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-40 | Task Editor, Quick Capture, Calendar, Follow-up, Reminder, Recurrence, Reports and time-related Settings | One Jalali picker; exact quick shortcuts; shared month/year panel; 24-hour two-ring Persian clock; exact minute keyboard; visible date context; true date-only state; direct confirmation; cancel preserves prior value; explicit midnight remains distinct; independent due/reminder/follow-up data; configurable all-day reminder delivery time; transactional v9→v10 SQLite/JSON migration; Backup/Restore parity; timed/all-day/completed overdue semantics; exact-SHA Android verification | P1 | IMPLEMENTED ON CANDIDATE SHA c3ff7c180658e752504a91515e30ab940fc8abdd; EXACT-SHA VERIFICATION PENDING |
+
+### Required evidence for A-40
+- Unit/widget tests for Jalali shortcuts, month/year navigation, clock ring mapping, manual minute entry, no-time confirmation, cancellation and edit-value preservation.
+- Model/storage tests proving date-only JSON and SQLite values contain no fabricated clock time; explicit 00:00 remains timed.
+- v9→v10 file-backed migration test proving timed and all-day Task due dates and nested TaskReminders survive with stable identities and unknown fields.
+- Reminder scheduler/delivery tests proving the configurable default delivery time is used without changing the stored date-only reminder.
+- Due-date semantics tests for timed deadlines, end-of-day all-day deadlines, future tasks and completed tasks.
+- Exact-SHA Build/Analyze/all six test shards, Device Smoke, COMMAND 20-E, Calendar Provider, Follow-up Persistence, Governance, all-test-files diagnostic, Zero Dollar environment smoke and responsive RTL/device review.
+
+A-40 is not accepted merely because source changes or tests were committed. All evidence must belong to the same final candidate SHA.

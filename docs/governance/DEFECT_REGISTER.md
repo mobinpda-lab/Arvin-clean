@@ -1648,3 +1648,46 @@ This closes the exact-SHA CI / smoke evidence for the workflows listed above onl
 - No active experiment was cancelled or stopped in this checkpoint.
 
 This checkpoint is a documentation-only commit and changes the branch HEAD. The exact-SHA evidence above remains bound to `6e5183e98de20abcc33882b3c8dd5738359a72c5`; it does not transfer to the documentation commit SHA. Required PR gates must complete on the new HEAD before that new HEAD can be called CI-green.
+
+
+---
+
+## P1-09 — Unified Persian date/time experience and true date-only storage — 2026-12-22
+
+**Priority:** P1 / High  
+**Owner:** Product Owner — Mobin  
+**Scope:** all Arvin fields that display, select or edit dates/times.  
+**Candidate:** `c3ff7c180658e752504a91515e30ab940fc8abdd` on `recovery-02/main-based-integration`.  
+**Status:** IMPLEMENTED ON CANDIDATE — EXACT-SHA VERIFICATION PENDING.
+
+### Implemented source areas
+- Shared Jalali date/time flow with quick shortcuts, unified month/year panel, 24-hour two-ring clock, exact numeric entry, explicit no-time state, direct confirmation and cancel-without-mutation.
+- Shared picker integration in Task Editor, Quick Capture, Calendar date navigation, Follow-up entry, recurrence and report/date filters; time-only fields remain time-only.
+- Date-only labels now include the Persian weekday; the time dialog shows the selected date context.
+- Task and TaskReminder JSON contracts now persist calendar date separately from optional clock time. Explicit 00:00 remains distinguishable from no-time.
+- SQLite schema v10 adds `tasks.due_time`; v9→v10 migration normalizes SQL due fields and nested TaskReminder JSON transactionally, preserving legacy semantics and unknown payload fields.
+- All-day Reminder delivery time is configurable in Settings (default 09:00), backed up/restored and used by alarm planning/delivery; changing it triggers rescheduling.
+- Canonical overdue semantics are shared by Home, due scopes, grouping and Report Center: timed deadline after its exact moment; all-day deadline after its day ends; completed Task never overdue.
+
+### Tests added or updated
+- Jalali shortcut, selected-date, date/time context and no-time interaction tests.
+- Task/TaskReminder serialization tests for date-only, timed values, explicit midnight, invalid clock values and legacy compatibility.
+- File-backed SQLite v9→v10 migration test including nested reminders.
+- Configurable all-day reminder planner, delivery, projection and settings tests.
+- Timed/all-day/completed overdue boundary, Home grouping, due-scope, Home projection and Report Center color tests.
+
+### Exact-SHA workflow state at this checkpoint
+The following runs were created for candidate `c3ff7c180658e752504a91515e30ab940fc8abdd`; all were QUEUED at the last observation and therefore are not PASS evidence:
+- Build: 51033088810
+- Device Smoke: 51033088789
+- COMMAND 20-E: 51033088877
+- Calendar Provider: 51033089003
+- Follow-up File Persistence: 51033088834
+- Governance Validation: 51033088898
+- All-test-files diagnostic: 51033080085
+- Zero Dollar Environment Smoke: 51033080019
+
+### Remaining acceptance boundary
+- No PASS is claimed until the workflows finish on the exact final SHA.
+- The fixed IranClock UTC+03:30 assumption must be validated on the target Android device; no arbitrary timezone-selection UI is part of this scope.
+- PR #3495 remains OPEN / DRAFT / UNMERGED. Main remains unchanged. No merge, APK release or distribution is claimed.

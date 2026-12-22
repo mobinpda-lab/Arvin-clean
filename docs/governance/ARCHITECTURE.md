@@ -94,3 +94,18 @@
 - Keep the project/center/global aggregation semantics under DEC-021; DEC-022 does not redefine those broader projections.
 - Task Due Date, Task Reminder, Recurrence/Occurrence and future planned actions remain separate concepts. They must not be misrepresented as past follow-up events.
 - This is the required target contract, not proof of current implementation. Audit model, repository, SQL/migrations, UI, reports and Backup/Restore and verify exact-SHA tests before claiming completion.
+
+
+## استاندارد یکپارچه تاریخ و ساعت فارسی — DEC-025
+
+- یک تجربه مشترک تقویم شمسی و ساعت فارسی ۲۴ ساعته در تمام فیلدهای مرتبط استفاده می‌شود؛ انتخاب‌گر موازی یا موتور تاریخ/زمان دوم ممنوع است.
+- تقویم شامل میانبرهای دیروز، امروز، فردا، پس‌فردا، آخر هفته، هفته آینده و تاریخ دلخواه است. انتخاب ماه و سال در یک پنل مشترک و با حرکت آزاد در محدوده معتبر کتابخانه تقویم انجام می‌شود.
+- ساعت عقربه‌ای دوحلقه‌ای است: حلقه بیرونی ۱ تا ۱۲، حلقه داخلی ۱۳ تا ۲۳ و مقدار ۰۰؛ دقیقه‌ها با گام پنج‌دقیقه‌ای و ورود دقیق عددی ۰۰ تا ۵۹.
+- «بدون ساعت» یک حالت داده‌ای واقعی است؛ لغو مقدار قبلی را حفظ می‌کند و تأیید مستقیم بدون انتخاب ساعت نیز تاریخ را بدون ساعت ثبت می‌کند.
+- در مدل Task، تاریخ موعد و ساعت اختیاری آن در قرارداد JSON به‌صورت `dueDate` (فقط تاریخ) و `dueTime` (nullable) ذخیره می‌شوند. در SQLite نیز `due_date` و `due_time` ستون‌های مستقل‌اند.
+- در TaskReminder، `date` فقط تاریخ و `time` ساعت اختیاری است؛ `time = null` به معنی یادآور تمام‌روز است. مقدار واقعی ۰۰:۰۰ با null متفاوت است.
+- Schema v10 ستون `tasks.due_time` را اضافه می‌کند. مهاجرت v9→v10 باید transactional و retry-safe باشد، داده‌های قدیمی را به تاریخ/ساعت جدا تبدیل کند و JSON اصلی و تاریخ/ساعت Reminderهای تو‌در‌تو را نیز با حفظ فیلدهای ناشناخته به قرارداد جدید منتقل کند.
+- ساعت اجرای اعلان یادآور تمام‌روز از تنظیم مستقل `allDayReminderHour/allDayReminderMinute` در AppSettings می‌آید؛ پیش‌فرض ۰۹:۰۰ است، قابل تنظیم و قابل Backup/Restore است و پس از تغییر باید آلارم‌ها دوباره زمان‌بندی شوند.
+- Due Date، Reminder، Follow-up event و زمان پیگیری بعدی مستقل‌اند. Sync تقویم خارجی نیز نباید با زمان اجرای آلارم یکی شود.
+- قانون overdue: موعد ساعت‌دار پس از گذشت لحظه انتخابی؛ موعد بدون ساعت پس از پایان روز؛ کار تکمیل‌شده هرگز overdue نیست.
+- ساعت محصول بر مبنای IranClock و UTC+03:30 / Asia/Tehran است. تغییر این قرارداد یا پشتیبانی از منطقه زمانی دیگر نیازمند تصمیم و آزمون مستقل است.
