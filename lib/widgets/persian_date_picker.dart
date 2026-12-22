@@ -6,8 +6,8 @@ import '../services/iran_clock.dart';
 /// Broad conversion bounds for Arvin's Jalali picker. These are technical
 /// calendar bounds, not product restrictions such as a 2000–2100 window.
 class ArvinPersianDateLimits {
-  static const DateTime firstDate = DateTime(1600, 1, 1);
-  static const DateTime lastDate = DateTime(9999, 12, 31);
+  static final DateTime firstDate = DateTime(1600, 1, 1);
+  static final DateTime lastDate = DateTime(9999, 12, 31);
 }
 
 Future<DateTime?> showPersianDatePicker({
