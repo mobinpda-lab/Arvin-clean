@@ -224,7 +224,7 @@ void main() {
     expect(find.text('انتخاب تاریخ پیگیری'), findsOneWidget);
     expect(find.text('شهریور'), findsOneWidget);
     expect(find.text('۱۴۰۵'), findsOneWidget);
-    expect(find.text('۵ شهریور ۱۴۰۵'), findsOneWidget);
+    expect(find.text('پنجشنبه ۵ شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.textContaining('Aug'), findsNothing);
     expect(find.textContaining('Thu'), findsNothing);
     expect(find.text('August'), findsNothing);
