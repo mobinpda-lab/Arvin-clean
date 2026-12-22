@@ -1,4 +1,5 @@
 import '../models/task.dart';
+import 'task_due_date_semantics.dart';
 
 enum TaskDueScope { today, future, overdue, undated }
 
@@ -15,24 +16,16 @@ class TaskDueScopeService {
     required DateTime now,
     required TaskDueScope scope,
   }) {
-    final today = _day(now);
-    final tomorrow = today.add(const Duration(days: 1));
-
     return tasks.where((task) {
       if (task.archived || task.trashed || task.completed) return false;
       final due = task.dueDate;
       if (due == null) return scope == TaskDueScope.undated;
-      final dueDay = _day(due);
-
       return switch (scope) {
-        TaskDueScope.today => dueDay == today,
-        TaskDueScope.future => !dueDay.isBefore(tomorrow),
-        TaskDueScope.overdue => dueDay.isBefore(today),
+        TaskDueScope.today => TaskDueDateSemantics.isDueToday(task, now),
+        TaskDueScope.future => TaskDueDateSemantics.isFuture(task, now),
+        TaskDueScope.overdue => TaskDueDateSemantics.isOverdue(task, now),
         TaskDueScope.undated => false,
       };
     }).toList(growable: false);
   }
-
-  DateTime _day(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
 }
