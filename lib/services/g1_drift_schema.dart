@@ -495,18 +495,21 @@ class G1DateTimeV10Migration {
       "PRAGMA table_info('tasks')",
       const [],
     );
-    if (!columns.any((row) => row['name'] == 'due_time')) {
-      await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_time TEXT NULL');
-    }
+    final hasDueTimeColumn =
+        columns.any((row) => row['name'] == 'due_time');
     if (markerRows.isNotEmpty) {
-      if (markerRows.single['value'] != '$targetSchemaVersion') {
-        throw StateError('Unexpected date/time migration marker');
+      if (markerRows.single['value'] != '$targetSchemaVersion' ||
+          !hasDueTimeColumn) {
+        throw StateError('Date/time migration marker and schema disagree');
       }
       return;
     }
 
     await executor.runCustom('BEGIN');
     try {
+      if (!hasDueTimeColumn) {
+        await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_time TEXT NULL');
+      }
       final rows = await executor.runSelect(
         'SELECT id, due_date, legacy_payload_json FROM tasks WHERE due_date IS NOT NULL',
         const [],
