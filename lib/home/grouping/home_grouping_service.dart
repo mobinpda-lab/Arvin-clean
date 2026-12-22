@@ -3,6 +3,7 @@ import '../../models/task.dart';
 import 'home_group.dart';
 import 'home_group_mode.dart';
 import '../../services/iran_clock.dart';
+import '../../services/task_due_date_semantics.dart';
 
 /// Creates Home projections from existing canonical application data.
 ///
@@ -16,12 +17,13 @@ class HomeGroupingService {
     HomeGroupMode mode,
     List<Task> tasks, {
     Iterable<ProjectPlan> projects = const <ProjectPlan>[],
+    DateTime? now,
   }) {
     final activeTasks = tasks.where((task) => !task.trashed).toList();
 
     switch (mode) {
       case HomeGroupMode.time:
-        return _timeGroups(activeTasks);
+        return _timeGroups(activeTasks, now ?? IranClock.now());
       case HomeGroupMode.projects:
         return _projectGroups(activeTasks, projects);
       case HomeGroupMode.categories:
@@ -31,8 +33,7 @@ class HomeGroupingService {
     }
   }
 
-  List<HomeGroup<Task>> _timeGroups(List<Task> tasks) {
-    final now = IranClock.now();
+  List<HomeGroup<Task>> _timeGroups(List<Task> tasks, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
 
@@ -40,12 +41,18 @@ class HomeGroupingService {
         DateTime(value.year, value.month, value.day);
 
     final overdue = tasks.where((task) {
-      final due = task.dueDate;
-      return due != null && dayOf(due).isBefore(today);
+      return TaskDueDateSemantics.isOverdue(task, now);
     }).toList()
+      ..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
+
+    final completed = tasks.where((task) => task.completed).toList()
       ..sort((a, b) {
-        if (a.completed != b.completed) return a.completed ? 1 : -1;
-        return a.dueDate!.compareTo(b.dueDate!);
+        final aDate = a.updatedAt ?? a.completedAt ?? a.dueDate;
+        final bDate = b.updatedAt ?? b.completedAt ?? b.dueDate;
+        if (aDate == null && bDate == null) return a.id.compareTo(b.id);
+        if (aDate == null) return 1;
+        if (bDate == null) return -1;
+        return bDate.compareTo(aDate);
       });
 
     return [
@@ -58,8 +65,7 @@ class HomeGroupingService {
         id: 'today',
         title: 'امروز',
         items: tasks.where((task) {
-          final due = task.dueDate;
-          return due != null && dayOf(due) == today;
+          return TaskDueDateSemantics.isDueToday(task, now);
         }).toList(),
       ),
       HomeGroup<Task>(
@@ -67,21 +73,25 @@ class HomeGroupingService {
         title: 'فردا',
         items: tasks.where((task) {
           final due = task.dueDate;
-          return due != null && dayOf(due) == tomorrow;
+          return !task.completed && due != null && dayOf(due) == tomorrow;
         }).toList(),
       ),
       HomeGroup<Task>(
         id: 'future',
         title: 'آینده',
         items: tasks.where((task) {
-          final due = task.dueDate;
-          return due != null && dayOf(due).isAfter(tomorrow);
+          return TaskDueDateSemantics.isBeyondTomorrow(task, now);
         }).toList(),
       ),
       HomeGroup<Task>(
         id: 'no_date',
         title: 'فاقد زمان',
-        items: tasks.where((task) => task.dueDate == null).toList(),
+        items: tasks.where((task) => !task.completed && task.dueDate == null).toList(),
+      ),
+      HomeGroup<Task>(
+        id: 'completed',
+        title: 'انجام‌شده',
+        items: completed,
       ),
     ];
   }
