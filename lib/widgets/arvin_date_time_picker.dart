@@ -40,6 +40,7 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   required DateTime lastDate,
   required TimeOfDay initialTime,
   bool initialHasTime = true,
+  bool allowNoTime = true,
   required String helpText,
   String timeHelpText = 'انتخاب ساعت',
 }) async {
@@ -56,6 +57,7 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
     context: context,
     initialTime: initialTime,
     initialHasTime: initialHasTime,
+    allowNoTime: allowNoTime,
     helpText: timeHelpText,
   );
   if (clock == null || !context.mounted) return null;
