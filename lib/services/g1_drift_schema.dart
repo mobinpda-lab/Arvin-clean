@@ -522,9 +522,12 @@ class G1DateTimeV10Migration {
         final rawPayload = row['legacy_payload_json'];
         if (rawPayload is String && rawPayload.trim().isNotEmpty) {
           final decoded = jsonDecode(rawPayload);
-          if (decoded is Map) {
-            payload = Map<String, dynamic>.from(decoded);
+          if (decoded is! Map) {
+            throw const FormatException('Task payload must be a JSON object');
           }
+          payload = Map<String, dynamic>.from(decoded);
+        } else if (rawPayload != null) {
+          throw const FormatException('Task payload must be text');
         }
 
         final hasSeparateTime = payload.containsKey('dueTime');
@@ -551,7 +554,9 @@ class G1DateTimeV10Migration {
         final rawReminders = payload['taskReminders'];
         if (rawReminders is List) {
           payload['taskReminders'] = rawReminders.map((rawReminder) {
-            if (rawReminder is! Map) return rawReminder;
+            if (rawReminder is! Map) {
+              throw const FormatException('Task reminder payload must be an object');
+            }
             final reminder = Map<String, dynamic>.from(rawReminder);
             final reminderHasTime = reminder.containsKey('time');
             final rawReminderTime = reminder['time'];
@@ -563,7 +568,9 @@ class G1DateTimeV10Migration {
               hasSeparateTime: reminderHasTime,
               legacyAllDay: legacyReminderAllDay,
             );
-            if (reminderDate == null) return reminder;
+            if (reminderDate == null) {
+              throw const FormatException('Task reminder date is required');
+            }
             final reminderIsAllDay = reminderHasTime
                 ? rawReminderTime == null
                 : legacyReminderAllDay;
