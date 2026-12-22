@@ -216,6 +216,68 @@ void main() {
     expect(result!.dueDate, DateTime(2026, 9, 20, 14, 30));
   });
 
+  testWidgets('explicit no-time choice removes an existing due clock',
+      (tester) async {
+    Task? result;
+    final initial = DateTime(2026, 9, 20, 14, 30);
+    final task = Task(
+      id: 'remove-due-clock',
+      title: 'کار زمان‌دار',
+      dueDate: initial,
+      allDay: false,
+    );
+    await openEditor(tester, task: task, onResult: (value) => result = value);
+
+    final dateBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
+    await tester.ensureVisible(dateBox);
+    await tester.tap(dateBox);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('task-editor-header-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.allDay, isTrue);
+    expect(result!.dueDate, DateTime(2026, 9, 20));
+  });
+
+  testWidgets('cancelling the clock after choosing a date preserves old due value',
+      (tester) async {
+    Task? result;
+    final initial = DateTime(2026, 9, 20, 14, 30);
+    final task = Task(
+      id: 'cancel-due-clock',
+      title: 'کار زمان‌دار',
+      dueDate: initial,
+      allDay: false,
+    );
+    await openEditor(tester, task: task, onResult: (value) => result = value);
+
+    final dateBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
+    await tester.ensureVisible(dateBox);
+    await tester.tap(dateBox);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const ValueKey('task-editor-header-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.allDay, isFalse);
+    expect(result!.dueDate, initial);
+  });
+
   testWidgets('date-only due date persists as explicit All-Day without a time', (tester) async {
     Task? result;
     await openEditor(tester, onResult: (value) => result = value);
