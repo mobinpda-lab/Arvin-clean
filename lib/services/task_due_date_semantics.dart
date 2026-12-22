@@ -33,10 +33,7 @@ class TaskDueDateSemantics {
   static bool isFuture(Task task, DateTime now) {
     final due = task.dueDate;
     if (due == null || task.completed) return false;
-    final dueDay = day(due);
-    final today = day(now);
-    if (dueDay.isAfter(today)) return true;
-    return dueDay == today && !task.allDay && due.toLocal().isAfter(now.toLocal());
+    return day(due).isAfter(day(now));
   }
 
   static bool isDueTomorrow(Task task, DateTime now) {
