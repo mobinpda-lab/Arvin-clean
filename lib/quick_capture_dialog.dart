@@ -310,6 +310,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _dueDate != null && !_dueAllDay,
       helpText: 'انتخاب موعد کار',
+      timeHelpText: 'زمان انجام کار',
     );
   }
 
@@ -323,6 +324,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _reminderDate != null && !_reminderAllDay,
       helpText: 'انتخاب زمان یادآور',
+      timeHelpText: 'زمان یادآوری',
     );
   }
 
