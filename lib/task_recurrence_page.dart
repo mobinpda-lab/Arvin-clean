@@ -212,8 +212,8 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ شروع تکرار',
       cancelText: 'لغو',
       confirmText: 'تأیید',
@@ -225,8 +225,8 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: _endDate ?? _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ پایان تکرار',
       cancelText: 'لغو',
       confirmText: 'تأیید',
