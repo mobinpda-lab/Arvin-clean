@@ -378,9 +378,7 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${_calendar.toPersianDigits('${_selected.day}')} '
-            '${_calendar.monthName(_selected.month)} '
-            '${_calendar.toPersianDigits('${_selected.year}')}',
+            _calendar.formatDateLabel(_calendar.fromJalali(_selected)),
             key: const ValueKey('persian-date-selected-label'),
             style: theme.textTheme.titleMedium?.copyWith(
               color: colorScheme.primary,
