@@ -55,6 +55,67 @@ void main() {
     expect(selected, expected);
   });
 
+  testWidgets('all six Jalali quick-date shortcuts select their expected dates',
+      (tester) async {
+    DateTime? selected;
+    final today = DateUtils.dateOnly(IranClock.now());
+    final toFriday = (DateTime.friday - today.weekday + 7) % 7;
+    final toNextSaturday =
+        (DateTime.saturday - today.weekday + 7) % 7 + 7;
+    final cases = <String, DateTime>{
+      'persian-date-quick-yesterday': today.subtract(const Duration(days: 1)),
+      'persian-date-quick-today': today,
+      'persian-date-quick-tomorrow': today.add(const Duration(days: 1)),
+      'persian-date-quick-day-after': today.add(const Duration(days: 2)),
+      'persian-date-quick-weekend': today.add(Duration(days: toFriday)),
+      'persian-date-quick-next-week': today.add(Duration(days: toNextSaturday)),
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: today,
+                  firstDate: ArvinPersianDateLimits.firstDate,
+                  lastDate: ArvinPersianDateLimits.lastDate,
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+
+    for (final entry in cases.entries) {
+      await tester.tap(find.byKey(ValueKey(entry.key)));
+      await tester.pump();
+      final jalali = formatter.toJalali(entry.value);
+      final expected =
+          '${formatter.toPersianDigits('${jalali.day}')} '
+          '${formatter.monthName(jalali.month)} '
+          '${formatter.toPersianDigits('${jalali.year}')}';
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('persian-date-selected-label')),
+          matching: find.text(expected),
+        ),
+        findsOneWidget,
+        reason: entry.key,
+      );
+    }
+
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    expect(selected, cases['persian-date-quick-next-week']);
+  });
+
   testWidgets('month and year are selected together in one panel',
       (tester) async {
     DateTime? selected;
