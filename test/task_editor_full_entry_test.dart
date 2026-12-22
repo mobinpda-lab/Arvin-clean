@@ -230,6 +230,12 @@ void main() {
     await tester.tap(today);
     await tester.pumpAndSettle();
 
+    // Confirming a date opens the shared clock. Direct confirmation keeps
+    // this new Task date-only because no clock value was selected.
+    expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
     final allDay = find.byKey(const ValueKey('task-editor-due-all-day'));
     await tester.ensureVisible(allDay);
     await tester.pumpAndSettle();
