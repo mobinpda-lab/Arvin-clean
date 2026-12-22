@@ -454,6 +454,7 @@ class _ClockFace extends StatelessWidget {
   const _ClockFace({
     required this.size,
     required this.choosingMinute,
+    required this.hasTime,
     required this.hour,
     required this.minute,
     required this.onHourSelected,
@@ -462,6 +463,7 @@ class _ClockFace extends StatelessWidget {
 
   final double size;
   final bool choosingMinute;
+  final bool hasTime;
   final int hour;
   final int minute;
   final ValueChanged<int> onHourSelected;
@@ -490,9 +492,8 @@ class _ClockFace extends StatelessWidget {
     for (var index = 0; index < values.length; index++) {
       final value = values[index];
       final angle = (index * 2 * math.pi / 12) - math.pi / 2;
-      final isSelected = choosingMinute
-          ? minute == value
-          : hour == value;
+      final isSelected = hasTime &&
+          (choosingMinute ? minute == value : hour == value);
       const radius = 94.0;
       final x = center + radius * math.cos(angle);
       final y = center + radius * math.sin(angle);
@@ -553,7 +554,7 @@ class _ClockFace extends StatelessWidget {
         final angle = (index * 2 * math.pi / 12) - math.pi / 2;
         final x = center + 64 * math.cos(angle);
         final y = center + 64 * math.sin(angle);
-        final isSelected = hour == value;
+        final isSelected = hasTime && hour == value;
         final display = _formatter.toPersianDigits(
           value == 0 ? '24' : value.toString(),
         );
