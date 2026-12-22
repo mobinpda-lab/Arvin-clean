@@ -1703,3 +1703,60 @@ The following runs were created for candidate `c3ff7c180658e752504a91515e30ab940
 - The final branch HEAD created by this follow-on checkpoint commit must receive fresh exact-SHA validation. No result from `c3ff7c` or earlier SHA may be carried forward.
 - Required gates: Build/Analyze/all six test shards and APK artifacts; Device Smoke; COMMAND 20-E; Calendar Provider; Follow-up File Persistence; Governance; all-test-files diagnostic; Zero Dollar environment smoke; and RTL/device review.
 - Status remains **IMPLEMENTED — VERIFICATION PENDING**. PR #3495 remains OPEN / DRAFT / UNMERGED; Main remains unchanged; Merge/Release remain BLOCKED / NO-GO.
+
+---
+
+## Live execution checkpoint — 2026-12-22 — Task model / parser and date-picker compile defects
+
+**Code candidate under validation:** `6c247c938f6a82c33ad270cb6794b26a07cc1046`  
+**Canonical branch:** `recovery-02/main-based-integration`  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged)  
+**PR #3495:** OPEN / DRAFT / UNMERGED.
+
+### Confirmed root causes from failed CI evidence on prior SHA
+
+The completed Calendar Provider run [51042921796](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51042921796) and Follow-up File Persistence run [51042921652](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51042921652), both on prior code SHA `4628b70b4a03c88c7490d093117e9641d2f3bb24`, failed during Dart compilation. Their logs confirm two structural defects in `lib/models/task.dart`:
+
+1. An orphaned tail of the date/time parser remained immediately after the canonical Task class. The first parser error was at line 542 (`Expected a declaration, but got ')'`); subsequent `DateTime isn't a type`, `DateTime.now/tryParse` and type-inference errors were cascading parser fallout, not dozens of independent defects.
+2. A second, obsolete `TaskReminder` and `Task` implementation remained later in the same file. The compiler explicitly reported both classes already declared.
+
+### Source corrections made
+
+- Commit `8d4081d636557dd5e6112d9966d6941729647480`: removed the orphaned parser fragment and duplicate legacy model block while retaining the canonical Task, TaskReminder and FollowUp definitions.
+- Commit `6c247c938f6a82c33ad270cb6794b26a07cc1046`: changed the Persian date picker's `DateTime` bounds from invalid `static const` declarations to `static final`; the technical date range remains 1600–9999.
+- The changed files were fetched again from the canonical branch. Structural inspection confirms one canonical Task declaration, one TaskReminder declaration, one FollowUp declaration, no orphaned parser tail, and the date bounds are `static final`.
+
+These are implemented source corrections. They are **not yet verified by a successful build or test on candidate SHA**.
+
+### Exact-SHA evidence and current queue state
+
+For candidate `6c247c938f6a82c33ad270cb6794b26a07cc1046`, GitHub reports the following runs:
+
+| Gate | Run | State |
+|---|---:|---|
+| Build / Analyze | [51095622343](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622343) | QUEUED |
+| Device Smoke | [51095622574](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622574) | QUEUED |
+| COMMAND 20-E | [51095622442](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622442) | QUEUED |
+| Calendar Provider | [51095622498](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622498) | QUEUED |
+| Follow-up File Persistence | [51095622722](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622722) | QUEUED |
+| Governance Validation | [51095622512](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095622512) | QUEUED |
+| All-test-files diagnostic | [51095600349](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095600349) | QUEUED |
+| Zero Dollar Environment Smoke | [51095600350](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51095600350) | QUEUED |
+
+The latest observation also found unrelated scheduled runs on Main queued/pending (including [51105606924](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51105606924), [51100584846](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51100584846) and [51093372427](https://github.com/mobinpda-lab/Arvin-clean/actions/runs/51093372427)). This is evidence that the queue delay is not limited to PR #3495; the available API view does not expose enough runner-administration detail to prove the precise infrastructure cause. No run was cancelled or stopped.
+
+The older runs on `8d4081d...` and `4628b70...` remain historical evidence only. Their PASS/FAIL states do not establish acceptance for `6c247c...`.
+
+### Checkpoint decision
+
+- Root cause on prior SHA `4628b70...`: **CONFIRMED** — malformed top-level parser fragment and duplicate model declarations.
+- Code corrections: **IMPLEMENTED** — commits `8d4081d...` and `6c247c...`.
+- Structural source review: **VERIFIED**.
+- Build and product tests on `6c247c...`: **PENDING — all eight runs queued**.
+- Runner/queue root cause: **UNCONFIRMED**.
+- Product acceptance: **NOT VERIFIED**.
+- PR #3495: **OPEN / DRAFT / UNMERGED**.
+- Main: **UNCHANGED**.
+- Merge / Release: **BLOCKED / NO-GO**.
+
+This checkpoint records the actual prior-SHA failures and the exact candidate's pending state. It is a documentation-only checkpoint commit, not product progress. Because it changes the branch HEAD, all new acceptance evidence must be tied to the resulting new HEAD; no result from `6c247c...` or any earlier SHA may be transferred to it. Preserve all existing queued and active runs.
