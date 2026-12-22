@@ -1,140 +1,7 @@
 import 'person_reference.dart';
 import 'recurrence.dart';
+import 'task_date_time_codec.dart';
 
-String _storedDateOnly(DateTime value, {bool preserveDate = false}) {
-  final date = preserveDate ? value : value.toLocal();
-  return '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
-}
-
-String _storedClockTime(DateTime value) {
-  final local = value.toLocal();
-  return '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}';
-}
-
-/// Reads both the new date + optional-time contract and legacy ISO timestamps.
-DateTime? _decodeStoredDateTime(
-  Object? rawDate,
-  Object? rawTime, {
-  required bool hasSeparateTime,
-  bool legacyAllDay = false,
-}) {
-  if (rawDate == null) return null;
-  if (rawDate is! String) {
-    throw const FormatException('Stored date must be a string');
-  }
-  final parsedDate = DateTime.tryParse(rawDate);
-  if (parsedDate == null) {
-    throw const FormatException('Stored date is invalid');
-  }
-
-  if (!hasSeparateTime) {
-    return legacyAllDay
-        ? DateTime(parsedDate.year, parsedDate.month, parsedDate.day)
-        : parsedDate;
-  }
-  if (rawTime == null) {
-    return DateTime(parsedDate.year, parsedDate.month, parsedDate.day);
-  }
-  if (rawTime is! String ||
-      !RegExp(r'^([0-1][0-9]|2[0-3]):[0-5][0-9]enum TaskPriority { none, low, medium, high }
-
-enum NotebookItemKind { note, checklist }
-
-class FollowUp {
-  final String id;
-  final DateTime dateTime;
-  final String? title;
-  final String note;
-  final String? result;
-  final DateTime? reminderDate;
-  final DateTime? nextFollowUp;
-  final bool completed;
-  final bool waitingForResponse;
-  final List<String> personIds;
-  final Map<String, dynamic> extensionData;
-
-  const FollowUp({
-    required this.id,
-    required this.dateTime,
-    this.title,
-    this.note = '',
-    this.result,
-    this.reminderDate,
-    this.nextFollowUp,
-    this.completed = false,
-    this.waitingForResponse = false,
-    this.personIds = const <String>[],
-    this.extensionData = const <String, dynamic>{},
-  });
-
-  /// Newest first; stable ID descending breaks equal-timestamp ties.
-  static int compareNewestFirst(FollowUp a, FollowUp b) {
-    final byDate = b.dateTime.compareTo(a.dateTime);
-    if (byDate != 0) return byDate;
-    return b.id.compareTo(a.id);
-  }
-
-  Map<String, dynamic> toJson() => {
-        ...extensionData,
-        'id': id,
-        'dateTime': dateTime.toIso8601String(),
-        if (title?.trim().isNotEmpty == true) 'title': title!.trim(),
-        'note': note,
-        'result': result,
-        'reminderDate': reminderDate?.toIso8601String(),
-        'nextFollowUp': nextFollowUp?.toIso8601String(),
-        'completed': completed,
-        'waitingForResponse': waitingForResponse,
-        if (personIds.isNotEmpty) 'personIds': personIds,
-      };
-
-  factory FollowUp.fromJson(Map<String, dynamic> json) {
-    return FollowUp(
-      id: json['id'] as String? ?? '',
-      dateTime: DateTime.parse(json['dateTime'] as String),
-      title: (json['title'] as String?)?.trim().isEmpty == true
-          ? null
-          : (json['title'] as String?)?.trim(),
-      note: json['note'] as String? ?? '',
-      result: json['result'] as String?,
-      reminderDate: json['reminderDate'] == null
-          ? null
-          : DateTime.tryParse(json['reminderDate'] as String),
-      nextFollowUp: json['nextFollowUp'] == null
-          ? null
-          : DateTime.tryParse(json['nextFollowUp'] as String),
-      completed: json['completed'] as bool? ?? false,
-      waitingForResponse: json['waitingForResponse'] as bool? ?? false,
-      personIds: (json['personIds'] as List<dynamic>? ?? const [])
-          .whereType<String>()
-          .map((id) => id.trim())
-          .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList(growable: false),
-      extensionData: <String, dynamic>{
-        for (final entry in json.entries)
-          if (!const <String>{
-            'id', 'dateTime', 'title', 'note', 'result', 'reminderDate',
-            'nextFollowUp', 'completed', 'waitingForResponse', 'personIds',
-          }.contains(entry.key))
-            entry.key: entry.value,
-      },
-    );
-  }
-}
-
-/// Temporary compatibility alias for the legacy Home load-only boundary.
-/// Remove when HomePage stops using the legacy view model.
-extension FollowUpLegacyDate on FollowUp {
-  DateTime get date => dateTime;
-}
-
-/// Unified product model foundation:
-/// an Item can behave as a simple note until follow-up is enabled.
-/// These fields are additive and remain backward-compatible with legacy data.
 class TaskReminder {
   const TaskReminder({
     required this.id,
@@ -178,8 +45,8 @@ class TaskReminder {
         ...extensionData,
         'id': id,
         'title': title,
-        'date': _storedDateOnly(date, preserveDate: isAllDay),
-        'time': isAllDay ? null : _storedClockTime(date),
+        'date': TaskDateTimeCodec.dateOnly(date, preserveDate: isAllDay),
+        'time': isAllDay ? null : TaskDateTimeCodec.clockTime(date),
         'isAllDay': isAllDay,
         'sequence': sequence,
         if (isLegacyTaskReminder) 'isLegacyTaskReminder': true,
@@ -198,7 +65,7 @@ class TaskReminder {
     final hasSeparateTime = json.containsKey('time');
     final rawTime = json['time'];
     final legacyAllDay = json['isAllDay'] as bool? ?? false;
-    final decodedDate = _decodeStoredDateTime(
+    final decodedDate = TaskDateTimeCodec.decode(
       json['date'],
       rawTime,
       hasSeparateTime: hasSeparateTime,
@@ -477,10 +344,10 @@ class Task {
         'updatedAt': updatedAt?.toIso8601String(),
         'dueDate': dueDate == null
             ? null
-            : _storedDateOnly(dueDate!, preserveDate: allDay),
+            : TaskDateTimeCodec.dateOnly(dueDate!, preserveDate: allDay),
         'dueTime': dueDate == null || allDay
             ? null
-            : _storedClockTime(dueDate!),
+            : TaskDateTimeCodec.clockTime(dueDate!),
         'allDay': dueDate != null && allDay,
         'followUpEnabled': followUpEnabled,
         'followUpDate': followUpDate?.toIso8601String(),
@@ -583,7 +450,7 @@ class Task {
     final hasSeparateDueTime = json.containsKey('dueTime');
     final rawDueTime = json['dueTime'];
     final legacyAllDay = json['allDay'] as bool? ?? false;
-    final loadedDueDate = _decodeStoredDateTime(
+    final loadedDueDate = TaskDateTimeCodec.decode(
       json['dueDate'],
       rawDueTime,
       hasSeparateTime: hasSeparateDueTime,
