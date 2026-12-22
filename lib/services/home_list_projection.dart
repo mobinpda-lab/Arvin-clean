@@ -110,9 +110,4 @@ class HomeListProjection {
     if (right == null) return -1;
     return left.compareTo(right);
   }
-
-  DateTime _day(DateTime value) {
-    final local = value.toLocal();
-    return DateTime(local.year, local.month, local.day);
-  }
 }
