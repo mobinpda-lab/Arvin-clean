@@ -196,6 +196,28 @@ void main() {
     expect(restored.allDay, isTrue);
   });
 
+  test('separate clock values reject invalid hour and minute ranges', () {
+    expect(
+      () => Task.fromJson(<String, dynamic>{
+        'id': 'invalid-hour',
+        'title': 'کار',
+        'dueDate': '2026-12-22',
+        'dueTime': '24:00',
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => TaskReminder.fromJson(<String, dynamic>{
+        'id': 'invalid-minute',
+        'title': 'یادآور',
+        'date': '2026-12-22',
+        'time': '09:60',
+        'isAllDay': false,
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('legacy Task reminder migrates once and preserves its timestamp', () {
     final restored = Task.fromJson({
       'id': 'legacy-task',
