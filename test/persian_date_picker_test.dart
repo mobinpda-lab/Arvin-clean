@@ -1,6 +1,7 @@
 import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/widgets/persian_date_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -19,6 +20,76 @@ void main() {
 
     final gregorian = formatter.fromJalali(jalali);
     expect(gregorian, DateTime(2026, 8, 27));
+  });
+
+  testWidgets('quick today shortcut selects the current Iran calendar date',
+      (tester) async {
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await tester.pumpAndSettle();
+
+    final expected = DateUtils.dateOnly(IranClock.now());
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    expect(selected, expected);
+  });
+
+  testWidgets('month and year are selected together in one panel',
+      (tester) async {
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('persian-date-month-year-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-month-year-panel')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('persian-date-panel-month-7')));
+    await tester.tap(find.byKey(const ValueKey('persian-date-panel-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('مهر'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('persian-date-day-10')));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    expect(selected, formatter.fromJalali(JalaliDate(1405, 7, 10)));
   });
 
   testWidgets('clear action is below the calendar and invokes its clear callback', (tester) async {
