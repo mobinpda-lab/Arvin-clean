@@ -147,6 +147,36 @@ void main() {
     expect(restored.taskReminders[1].isAllDay, isTrue);
   });
 
+  test('explicit midnight time remains distinct from no-time', () {
+    final task = Task(
+      id: 'timed-midnight',
+      title: 'کار نیمه‌شب',
+      dueDate: DateTime(2026, 12, 22),
+      taskReminders: [
+        TaskReminder(
+          id: 'midnight-reminder',
+          title: 'یادآور نیمه‌شب',
+          date: DateTime(2026, 12, 22),
+          sequence: 1,
+        ),
+      ],
+    );
+
+    final json = task.toJson();
+    final reminder = Map<String, dynamic>.from(
+      (json['taskReminders'] as List).single as Map,
+    );
+    expect(json['dueTime'], '00:00');
+    expect(json['allDay'], isFalse);
+    expect(reminder['time'], '00:00');
+    expect(reminder['isAllDay'], isFalse);
+
+    final restored = Task.fromJson(json);
+    expect(restored.dueDate, DateTime(2026, 12, 22));
+    expect(restored.allDay, isFalse);
+    expect(restored.taskReminders.single.isAllDay, isFalse);
+  });
+
   test('all-day Task due date stores no fabricated midnight clock value', () {
     final task = Task(
       id: 'all-day-due',
