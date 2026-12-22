@@ -17,8 +17,9 @@ final DateTime _siblingActionAt = DateTime.utc(2026, 8, 10, 8, 30);
 // Task due date + clock are local wall-time fields in the canonical storage contract.
 final DateTime _taskDueAt = DateTime(2026, 9, 2, 14, 45);
 final DateTime _legacyReminderAt = DateTime.utc(2026, 8, 18, 11, 20);
-final DateTime _firstTaskReminderAt = DateTime.utc(2026, 8, 17, 12, 5);
-final DateTime _secondTaskReminderAt = DateTime.utc(2026, 8, 19, 16, 40);
+// Independent TaskReminder values use the canonical local date + clock contract.
+final DateTime _firstTaskReminderAt = DateTime(2026, 8, 17, 12, 5);
+final DateTime _secondTaskReminderAt = DateTime(2026, 8, 19, 16, 40);
 
 void main() {
   test(
