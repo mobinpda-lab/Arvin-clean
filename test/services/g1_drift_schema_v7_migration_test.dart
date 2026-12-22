@@ -247,7 +247,7 @@ Future<void> _createActualV7File(NativeDatabase database) async {
 
 Future<void> main() async {
   test(
-    'real file-backed v7 database migrates to v9, rolls back, retries and reopens',
+    'real file-backed v7 database migrates to v10, rolls back, retries and reopens',
     () async {
       final directory = await Directory.systemTemp.createTemp('arvin-v7-v9-');
       final file = File('${directory.path}/arvin-v7.sqlite');
