@@ -9,12 +9,53 @@ import '../services/persian_date_formatter.dart';
 ///
 /// The result is a [TimeOfDay] so callers can keep their existing canonical
 /// date, Task, reminder, recurrence, and scheduling models unchanged.
+/// A confirmed clock selection. A null [time] means the user explicitly
+/// chose a date without a clock time; a null dialog result still means cancel.
+class ArvinTimeSelection {
+  const ArvinTimeSelection.withTime(this.time) : hasTime = true;
+  const ArvinTimeSelection.withoutTime()
+      : time = null,
+        hasTime = false;
+
+  final TimeOfDay? time;
+  final bool hasTime;
+}
+
 Future<TimeOfDay?> showUniversalArvinTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
   required String helpText,
+}) async {
+  final selection = await _showUniversalArvinTimeSelectionPicker(
+    context: context,
+    initialTime: initialTime,
+    helpText: helpText,
+    allowNoTime: false,
+  );
+  return selection?.time;
+}
+
+/// Opens the shared 24-hour clock with an explicit date-only choice.
+Future<ArvinTimeSelection?> showUniversalArvinTimeSelectionPicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  required String helpText,
 }) {
-  return showDialog<TimeOfDay>(
+  return _showUniversalArvinTimeSelectionPicker(
+    context: context,
+    initialTime: initialTime,
+    helpText: helpText,
+    allowNoTime: true,
+  );
+}
+
+Future<ArvinTimeSelection?> _showUniversalArvinTimeSelectionPicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  required String helpText,
+  required bool allowNoTime,
+}) {
+  return showDialog<ArvinTimeSelection>(
     context: context,
     builder: (dialogContext) => Directionality(
       textDirection: TextDirection.rtl,
@@ -25,6 +66,7 @@ Future<TimeOfDay?> showUniversalArvinTimePicker({
         child: _UniversalArvinTimePickerDialog(
           initialTime: initialTime,
           title: helpText,
+          allowNoTime: allowNoTime,
         ),
       ),
     ),
@@ -35,10 +77,12 @@ class _UniversalArvinTimePickerDialog extends StatefulWidget {
   const _UniversalArvinTimePickerDialog({
     required this.initialTime,
     required this.title,
+    required this.allowNoTime,
   });
 
   final TimeOfDay initialTime;
   final String title;
+  final bool allowNoTime;
 
   @override
   State<_UniversalArvinTimePickerDialog> createState() =>
@@ -255,6 +299,17 @@ class _UniversalArvinTimePickerDialogState
                   label: Text(_manualEntry ? 'صفحه ساعت' : 'ورود ساعت دقیق'),
                 ),
               ),
+              if (widget.allowNoTime) ...[
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  key: const ValueKey('universal-time-without-time'),
+                  onPressed: () => Navigator.of(context).pop(
+                    const ArvinTimeSelection.withoutTime(),
+                  ),
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: const Text('بدون ساعت'),
+                ),
+              ],
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -279,7 +334,9 @@ class _UniversalArvinTimePickerDialogState
                       onPressed: _manualEntry && !_manualValid
                           ? null
                           : () => Navigator.of(context).pop(
-                                TimeOfDay(hour: _hour, minute: _minute),
+                                ArvinTimeSelection.withTime(
+                                  TimeOfDay(hour: _hour, minute: _minute),
+                                ),
                               ),
                       style: FilledButton.styleFrom(
                         backgroundColor: ArvinColors.primary,
