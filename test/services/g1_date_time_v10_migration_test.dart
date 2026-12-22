@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arvin/models/task.dart';
@@ -28,12 +29,29 @@ void main() {
           id: 'timed-task',
           title: 'کار زمان‌دار',
           dueDate: DateTime(2026, 12, 22, 9, 37),
+          taskReminders: [
+            TaskReminder(
+              id: 'timed-reminder',
+              title: 'یادآور زمان‌دار',
+              date: DateTime(2026, 12, 22, 10, 5),
+              sequence: 1,
+            ),
+          ],
         ),
         Task(
           id: 'all-day-task',
           title: 'کار بدون ساعت',
           dueDate: DateTime(2026, 12, 23),
           allDay: true,
+          taskReminders: [
+            TaskReminder(
+              id: 'all-day-reminder',
+              title: 'یادآور بدون ساعت',
+              date: DateTime(2026, 12, 24),
+              isAllDay: true,
+              sequence: 1,
+            ),
+          ],
         ),
       ]);
       await database.close();
@@ -48,11 +66,11 @@ void main() {
       );
       await database.runCustom(
         "UPDATE tasks SET due_date = '2026-12-22T09:37:00.000', "
-        "legacy_payload_json = '{\"allDay\":false}' WHERE id = 'timed-task'",
+        "legacy_payload_json = '{\"allDay\":false,\"taskReminders\":[{\"id\":\"timed-reminder\",\"title\":\"یادآور زمان‌دار\",\"date\":\"2026-12-22T10:05:00.000\",\"isAllDay\":false,\"sequence\":1}]}' WHERE id = 'timed-task'",
       );
       await database.runCustom(
         "UPDATE tasks SET due_date = '2026-12-23T00:00:00.000', "
-        "legacy_payload_json = '{\"allDay\":true}' WHERE id = 'all-day-task'",
+        "legacy_payload_json = '{\"allDay\":true,\"taskReminders\":[{\"id\":\"all-day-reminder\",\"title\":\"یادآور بدون ساعت\",\"date\":\"2026-12-24T00:00:00.000\",\"isAllDay\":true,\"sequence\":1}]}' WHERE id = 'all-day-task'",
       );
       await database.runCustom(
         "DELETE FROM arvin_storage_meta WHERE key = 'g1_datetime_v10'",
@@ -81,13 +99,38 @@ void main() {
         {'id': 'timed-task', 'due_date': '2026-12-22', 'due_time': '09:37'},
       ]);
 
+      final payloadRows = await database.runSelect(
+        'SELECT id, legacy_payload_json FROM tasks ORDER BY id',
+        const [],
+      );
+      final allDayPayload = jsonDecode(
+        payloadRows.firstWhere((row) => row['id'] == 'all-day-task')
+            ['legacy_payload_json'] as String,
+      ) as Map<String, dynamic>;
+      final allDayReminderPayload =
+          (allDayPayload['taskReminders'] as List).single as Map;
+      expect(allDayReminderPayload['date'], '2026-12-24');
+      expect(allDayReminderPayload['time'], isNull);
+      final timedPayload = jsonDecode(
+        payloadRows.firstWhere((row) => row['id'] == 'timed-task')
+            ['legacy_payload_json'] as String,
+      ) as Map<String, dynamic>;
+      final timedReminderPayload =
+          (timedPayload['taskReminders'] as List).single as Map;
+      expect(timedReminderPayload['date'], '2026-12-22');
+      expect(timedReminderPayload['time'], '10:05');
+
       final restored = await TaskStore(executor: database).load();
       final allDay = restored.singleWhere((task) => task.id == 'all-day-task');
       final timed = restored.singleWhere((task) => task.id == 'timed-task');
       expect(allDay.dueDate, DateTime(2026, 12, 23));
       expect(allDay.allDay, isTrue);
+      expect(allDay.taskReminders.single.date, DateTime(2026, 12, 24));
+      expect(allDay.taskReminders.single.isAllDay, isTrue);
       expect(timed.dueDate, DateTime(2026, 12, 22, 9, 37));
       expect(timed.allDay, isFalse);
+      expect(timed.taskReminders.single.date, DateTime(2026, 12, 22, 10, 5));
+      expect(timed.taskReminders.single.isAllDay, isFalse);
     } finally {
       await database?.close();
       await directory.delete(recursive: true);
