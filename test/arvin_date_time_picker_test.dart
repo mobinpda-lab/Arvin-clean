@@ -6,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   Future<void> openPicker(
     WidgetTester tester,
-    ValueChanged<ArvinDateTimeSelection?> onSelected,
-  ) async {
+    ValueChanged<ArvinDateTimeSelection?> onSelected, {
+    bool initialHasTime = true,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -21,6 +22,7 @@ void main() {
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
                   initialTime: const TimeOfDay(hour: 9, minute: 30),
+                  initialHasTime: initialHasTime,
                   helpText: 'موعد کار',
                 );
                 onSelected(result);
@@ -51,6 +53,28 @@ void main() {
 
     expect(result, isNotNull);
     expect(result!.date, expectedDate);
+    expect(result!.hasTime, isFalse);
+    expect(result!.time, isNull);
+  });
+
+  testWidgets('direct confirmation preserves a date-only selection',
+      (tester) async {
+    ArvinDateTimeSelection? result;
+    await openPicker(
+      tester,
+      (value) => result = value,
+      initialHasTime: false,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
     expect(result!.hasTime, isFalse);
     expect(result!.time, isNull);
   });
