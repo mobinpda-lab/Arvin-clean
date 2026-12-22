@@ -10,6 +10,7 @@ import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/arvin_roll_box.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
@@ -248,6 +249,23 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     return DateTime(base.year, base.month, base.day, picked.hour, picked.minute);
   }
 
+  Future<ArvinDateTimeSelection?> _chooseDateTime(
+    DateTime? current, {
+    required bool initialHasTime,
+    required String helpText,
+  }) {
+    final base = _baseDateTime(current);
+    return showArvinDateTimePicker(
+      context: context,
+      initialDate: base,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      initialTime: TimeOfDay.fromDateTime(base),
+      initialHasTime: initialHasTime,
+      helpText: helpText,
+    );
+  }
+
   void _addTaskReminder() {
     final now = DateTime.now();
     final sequence = _nextReminderSequence;
@@ -280,25 +298,21 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   Future<void> _pickTaskReminderDate(int index) async {
     if (index < 0 || index >= _taskReminders.length) return;
     final current = _taskReminders[index];
-    final picked = await showPersianDatePicker(
-      context: context,
-      initialDate: current.date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+    final picked = await _chooseDateTime(
+      current.date,
+      initialHasTime: !current.isAllDay,
       helpText: 'انتخاب تاریخ یادآور',
-      cancelText: 'لغو',
-      confirmText: 'تأیید',
     );
     if (picked == null || !mounted) return;
-    _updateTaskReminder(index, current.copyWith(
-      date: DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        current.isAllDay ? 0 : current.date.hour,
-        current.isAllDay ? 0 : current.date.minute,
+    final latestIndex = _taskReminders.indexWhere((item) => item.id == current.id);
+    if (latestIndex < 0) return;
+    _updateTaskReminder(
+      latestIndex,
+      current.copyWith(
+        date: picked.toLegacyDateTime(),
+        isAllDay: !picked.hasTime,
       ),
-    ));
+    );
   }
 
   Future<void> _pickTaskReminderTime(int index) async {
@@ -435,20 +449,17 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   }
 
 Future<void> _pickDueDate() async {
-    final value = await _chooseDate(
+    final picked = await _chooseDateTime(
       _dueDateTime,
+      initialHasTime: _dueDateTime != null && !_dueAllDay,
       helpText: 'انتخاب تاریخ انجام کار',
-      onClear: _clearDueTime,
     );
-    if (value != null && mounted) {
-      setState(() {
-        _dueDateTime = _dueDateTime == null
-            ? DateTime(value.year, value.month, value.day)
-            : DateTime(value.year, value.month, value.day, _dueDateTime!.hour, _dueDateTime!.minute);
-        if (_dueDateTime != null && widget.task == null) _dueAllDay = true;
-        _syncAutomaticReminder();
-      });
-    }
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dueDateTime = picked.toLegacyDateTime();
+      _dueAllDay = !picked.hasTime;
+      _syncAutomaticReminder();
+    });
   }
 
   Future<void> _pickDueTime() async {
