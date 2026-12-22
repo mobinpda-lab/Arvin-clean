@@ -976,7 +976,7 @@ Future<void> _pickDueDate() async {
   }
 
   String _dateText(DateTime value) =>
-      _dateFormatter.format(value, usePersianDate: true);
+      _dateFormatter.formatDateLabel(value);
 
   String _timeText(DateTime value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
