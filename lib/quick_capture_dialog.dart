@@ -295,7 +295,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     if (value == null) return 'بدون موعد';
     return hasTime
         ? const PersianDateFormatter().formatDateTime(value)
-        : const PersianDateFormatter().format(value, usePersianDate: true);
+        : const PersianDateFormatter().formatDateLabel(value);
   }
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
