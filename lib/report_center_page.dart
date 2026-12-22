@@ -180,8 +180,8 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: DateTime(initial.year, initial.month, initial.day),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'انتخاب روز گزارش پیگیری‌های انجام‌شده',
     );
     if (picked == null || !mounted) return;
@@ -689,8 +689,8 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: from ? (_fromDate ?? widget.now) : (_toDate ?? _fromDate ?? widget.now),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: from ? 'انتخاب تاریخ شروع گزارش' : 'انتخاب تاریخ پایان گزارش',
     );
     if (picked == null) return;
@@ -710,8 +710,8 @@ class _ReportFilterSheetState extends State<_ReportFilterSheet> {
       initialDate: from
           ? (_noteFromDate ?? widget.now)
           : (_noteToDate ?? _noteFromDate ?? widget.now),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: from ? 'شروع بازه یادداشت' : 'پایان بازه یادداشت',
     );
     if (picked == null) return;
