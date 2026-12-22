@@ -81,6 +81,39 @@ void main() {
     );
   });
 
+  test('IranClock UTC wall fields are not shifted by Asia/Tehran device timezone', () {
+    // IranClock.now() represents Tehran wall time in UTC fields. Under a
+    // Tehran-configured device, calling toLocal() on it would add +03:30 a
+    // second time and incorrectly move this reference into the next day.
+    final iranWallNow = DateTime.utc(2026, 8, 28, 23, 30);
+    final groups = service.buildGroups(
+      HomeGroupMode.time,
+      [
+        task('late-by-one-minute', dueDate: DateTime(2026, 8, 28, 23, 29)),
+        task('due-later-today', dueDate: DateTime(2026, 8, 28, 23, 45)),
+        task('all-day-today', dueDate: DateTime(2026, 8, 28), allDay: true),
+        task('tomorrow', dueDate: DateTime(2026, 8, 29, 0, 15)),
+      ],
+      now: iranWallNow,
+    );
+
+    expect(
+      groups.singleWhere((group) => group.id == 'overdue').items
+          .map((item) => item.id),
+      ['late-by-one-minute'],
+    );
+    expect(
+      groups.singleWhere((group) => group.id == 'today').items
+          .map((item) => item.id),
+      ['due-later-today', 'all-day-today'],
+    );
+    expect(
+      groups.singleWhere((group) => group.id == 'tomorrow').items
+          .map((item) => item.id),
+      ['tomorrow'],
+    );
+  });
+
   test('project projection uses ProjectPlan item ids and no-project fallback', () {
     final tasks = [task('a'), task('b'), task('c')];
     final projects = [

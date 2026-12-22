@@ -34,7 +34,7 @@ class HomeGroupingService {
   }
 
   List<HomeGroup<Task>> _timeGroups(List<Task> tasks, DateTime now) {
-    final today = TaskDueDateSemantics.day(now);
+    final today = TaskDueDateSemantics.dayOfNow(now);
     final tomorrow = today.add(const Duration(days: 1));
 
     DateTime dayOf(DateTime value) => TaskDueDateSemantics.day(value);

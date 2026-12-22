@@ -8,14 +8,35 @@ import '../models/task.dart';
 class TaskDueDateSemantics {
   const TaskDueDateSemantics._();
 
-  static DateTime day(DateTime value) =>
-      DateTime(value.toLocal().year, value.toLocal().month, value.toLocal().day);
+  /// Normalizes a persisted due date to the device-local calendar day.
+  static DateTime day(DateTime value) {
+    final local = value.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+
+  /// IranClock intentionally carries Tehran wall-clock fields in a UTC
+  /// DateTime so the fixed +03:30 wall time is independent of device TZ.
+  /// Rebuild those fields as a local comparison value; calling toLocal()
+  /// directly on IranClock.now() applies the device offset a second time.
+  static DateTime dayOfNow(DateTime now) =>
+      DateTime(now.year, now.month, now.day);
+
+  static DateTime _wallClockNow(DateTime now) => DateTime(
+        now.year,
+        now.month,
+        now.day,
+        now.hour,
+        now.minute,
+        now.second,
+        now.millisecond,
+        now.microsecond,
+      );
 
   static bool isOverdue(Task task, DateTime now) {
     final due = task.dueDate;
     if (task.completed || due == null) return false;
 
-    final localNow = now.toLocal();
+    final localNow = _wallClockNow(now);
     final localDue = due.toLocal();
     if (task.allDay) {
       final endOfDueDay = day(localDue).add(const Duration(days: 1));
@@ -27,24 +48,24 @@ class TaskDueDateSemantics {
   static bool isDueToday(Task task, DateTime now) {
     final due = task.dueDate;
     if (due == null || task.completed || isOverdue(task, now)) return false;
-    return day(due) == day(now);
+    return day(due) == dayOfNow(now);
   }
 
   static bool isFuture(Task task, DateTime now) {
     final due = task.dueDate;
     if (due == null || task.completed) return false;
-    return day(due).isAfter(day(now));
+    return day(due).isAfter(dayOfNow(now));
   }
 
   static bool isDueTomorrow(Task task, DateTime now) {
     final due = task.dueDate;
     if (due == null || task.completed) return false;
-    return day(due) == day(now).add(const Duration(days: 1));
+    return day(due) == dayOfNow(now).add(const Duration(days: 1));
   }
 
   static bool isBeyondTomorrow(Task task, DateTime now) {
     final due = task.dueDate;
     if (due == null || task.completed) return false;
-    return day(due).isAfter(day(now).add(const Duration(days: 1)));
+    return day(due).isAfter(dayOfNow(now).add(const Duration(days: 1)));
   }
 }

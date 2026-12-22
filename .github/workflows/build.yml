@@ -158,6 +158,11 @@ jobs:
       - name: Analyze
         if: matrix.lane == 'analyze'
         run: flutter analyze
+      - name: Iran wall-clock Home grouping regression (Asia/Tehran)
+        if: matrix.lane == 'analyze'
+        env:
+          TZ: Asia/Tehran
+        run: flutter test --no-pub --reporter expanded test/home/grouping/home_grouping_service_test.dart
       - name: Independent SQLite Backup/Restore test
         if: matrix.lane == 'analyze'
         run: flutter test --no-pub --reporter expanded test/independent_sqlite_backup_restore_test.dart
