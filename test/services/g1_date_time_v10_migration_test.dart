@@ -7,6 +7,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/raw_fixture_schema.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -40,7 +42,7 @@ void main() {
       // Recreate a v9 physical schema: the due_date column contains full ISO
       // timestamps and there is no dedicated due_time column.
       database = NativeDatabase(file);
-      await database.ensureOpen(const G1DriftSchema());
+      await database.ensureOpen(const RawFixtureSchema(10));
       await database.runCustom(
         'ALTER TABLE tasks RENAME COLUMN due_time TO previous_due_time',
       );
