@@ -115,7 +115,7 @@ class _UniversalArvinTimePickerDialogState
     _hour = widget.initialTime.hour;
     _minute = widget.initialTime.minute;
     _hasTime = widget.initialHasTime;
-    _manualController = TextEditingController(text: _clockText);
+    _manualController = TextEditingController(text: _hasTime ? _clockText : '');
   }
 
   @override
@@ -127,7 +127,8 @@ class _UniversalArvinTimePickerDialogState
   String get _clockText =>
       '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
 
-  String get _persianClockText => _formatter.toPersianDigits(_clockText);
+  String get _persianClockText =>
+      _hasTime ? _formatter.toPersianDigits(_clockText) : 'بدون ساعت';
 
   int? _readDigits(String value) {
     final normalized = value
@@ -234,15 +235,55 @@ class _UniversalArvinTimePickerDialogState
                 child: Semantics(
                   key: const ValueKey('universal-time-selected-value'),
                   label: _persianClockText,
-                  child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  textDirection: TextDirection.ltr,
-                  children: [
-                    _digitalSegment(_formatter.toPersianDigits(_hour.toString().padLeft(2, '0')), segmentKey: 'universal-time-hour-value', selected: !_choosingMinute && !_manualEntry, onTap: () => setState(() { _choosingMinute = false; _manualEntry = false; })),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Text(':', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700))),
-                    _digitalSegment(_formatter.toPersianDigits(_minute.toString().padLeft(2, '0')), segmentKey: 'universal-time-minute-value', selected: _choosingMinute && !_manualEntry, onTap: () => setState(() { _choosingMinute = true; _manualEntry = false; })),
-                  ],
-                ),
+                  child: _hasTime
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          textDirection: TextDirection.ltr,
+                          children: [
+                            _digitalSegment(
+                              _formatter.toPersianDigits(
+                                _hour.toString().padLeft(2, '0'),
+                              ),
+                              segmentKey: 'universal-time-hour-value',
+                              selected: !_choosingMinute && !_manualEntry,
+                              onTap: () => setState(() {
+                                _choosingMinute = false;
+                                _manualEntry = false;
+                              }),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 3),
+                              child: Text(
+                                ':',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            _digitalSegment(
+                              _formatter.toPersianDigits(
+                                _minute.toString().padLeft(2, '0'),
+                              ),
+                              segmentKey: 'universal-time-minute-value',
+                              selected: _choosingMinute && !_manualEntry,
+                              onTap: () => setState(() {
+                                _choosingMinute = true;
+                                _manualEntry = false;
+                              }),
+                            ),
+                          ],
+                        )
+                      : const Text(
+                          'بدون ساعت',
+                          key: ValueKey('universal-time-no-time-value'),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -293,6 +334,7 @@ class _UniversalArvinTimePickerDialogState
                       .clamp(160.0, 240.0)
                       .toDouble(),
                   choosingMinute: _choosingMinute,
+                  hasTime: _hasTime,
                   hour: _hour,
                   minute: _minute,
                   onHourSelected: _selectHour,
@@ -305,7 +347,7 @@ class _UniversalArvinTimePickerDialogState
                   onPressed: () {
                     setState(() {
                       _manualEntry = !_manualEntry;
-                      _manualController.text = _clockText;
+                      _manualController.text = _hasTime ? _clockText : '';
                     });
                   },
                   icon: Icon(_manualEntry ? Icons.schedule : Icons.keyboard),
