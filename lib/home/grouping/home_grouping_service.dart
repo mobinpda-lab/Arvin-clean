@@ -34,11 +34,10 @@ class HomeGroupingService {
   }
 
   List<HomeGroup<Task>> _timeGroups(List<Task> tasks, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
+    final today = TaskDueDateSemantics.day(now);
     final tomorrow = today.add(const Duration(days: 1));
 
-    DateTime dayOf(DateTime value) =>
-        DateTime(value.year, value.month, value.day);
+    DateTime dayOf(DateTime value) => TaskDueDateSemantics.day(value);
 
     final overdue = tasks.where((task) {
       return TaskDueDateSemantics.isOverdue(task, now);
