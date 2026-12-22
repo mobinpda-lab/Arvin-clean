@@ -1691,3 +1691,15 @@ The following runs were created for candidate `c3ff7c180658e752504a91515e30ab940
 - No PASS is claimed until the workflows finish on the exact final SHA.
 - The fixed IranClock UTC+03:30 assumption must be validated on the target Android device; no arbitrary timezone-selection UI is part of this scope.
 - PR #3495 remains OPEN / DRAFT / UNMERGED. Main remains unchanged. No merge, APK release or distribution is claimed.
+
+
+---
+
+## Exact-SHA verification handoff — 2026-12-22
+
+- Unified date/time source implementation is contained in code candidate `c3ff7c180658e752504a91515e30ab940fc8abdd`.
+- The four governance references were consolidated in documentation tree commit `e93d59c8a03b92c1c9efeb2e651b6cdf76d0fc10`.
+- The Git-data checkpoint commit did not return new PR/Push workflow records at the first observation. The previous exact-code candidate runs remain queued and are not PASS evidence.
+- The final branch HEAD created by this follow-on checkpoint commit must receive fresh exact-SHA validation. No result from `c3ff7c` or earlier SHA may be carried forward.
+- Required gates: Build/Analyze/all six test shards and APK artifacts; Device Smoke; COMMAND 20-E; Calendar Provider; Follow-up File Persistence; Governance; all-test-files diagnostic; Zero Dollar environment smoke; and RTL/device review.
+- Status remains **IMPLEMENTED — VERIFICATION PENDING**. PR #3495 remains OPEN / DRAFT / UNMERGED; Main remains unchanged; Merge/Release remain BLOCKED / NO-GO.
