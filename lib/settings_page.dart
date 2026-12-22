@@ -8,9 +8,11 @@ import 'center_management_page.dart';
 import 'projects_launcher.dart';
 import 'services/app_settings_service.dart';
 import 'services/calendar_swipe_settings_service.dart';
+import 'services/persian_date_formatter.dart';
 import 'task_taxonomy_management_page.dart';
 import 'person_directory_page.dart';
 import 'widgets/contextual_help.dart';
+import 'widgets/universal_arvin_time_picker.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.service, required this.onSettingsChanged, required this.onOpenBackup, this.onOpenBackupSchedule, this.onStartInteractiveGuide});
@@ -36,6 +38,30 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _setTheme(ThemeMode mode) async { final current = settings; if (current == null) return; await widget.service.saveThemeMode(mode); final next = current.copyWith(themeMode: mode); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setPersianDate(bool value) async { final current = settings; if (current == null) return; await widget.service.saveUsePersianDate(value); final next = current.copyWith(usePersianDate: value); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setFontSize(double size) async { final current = settings; if (current == null) return; await widget.service.saveFontSize(size); final next = current.copyWith(fontSize: size); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
+  Future<void> _setAllDayReminderTime() async {
+    final current = settings;
+    if (current == null) return;
+    final picked = await showUniversalArvinTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: current.allDayReminderHour,
+        minute: current.allDayReminderMinute,
+      ),
+      helpText: 'زمان پیش‌فرض یادآورهای بدون ساعت',
+    );
+    if (picked == null || !mounted) return;
+    await widget.service.saveAllDayReminderTime(
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    final next = current.copyWith(
+      allDayReminderHour: picked.hour,
+      allDayReminderMinute: picked.minute,
+    );
+    if (!mounted) return;
+    setState(() => settings = next);
+    widget.onSettingsChanged(next);
+  }
   Future<void> _setSwipeAction({required bool rightSide, required TaskSwipeAction action}) async { final current = settings; if (current == null) return; final next = rightSide ? current.copyWith(swipeRightAction: action) : current.copyWith(swipeLeftAction: action); await widget.service.saveSwipeActions(right: next.swipeRightAction, left: next.swipeLeftAction); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setCalendarSwipeAction({required bool rightSide, required CalendarSwipeAction action}) async {
     final next = rightSide
@@ -83,6 +109,21 @@ class _SettingsPageState extends State<SettingsPage> {
       DropdownButtonFormField<CalendarSwipeAction>(key: const ValueKey('calendar-swipe-right-action'), initialValue: _calendarSwipeSettings.right, decoration: const InputDecoration(labelText: 'کشیدن کارت تقویم به راست', border: OutlineInputBorder()), items: _calendarSwipeItems(), onChanged: (action) { if (action != null) _setCalendarSwipeAction(rightSide: true, action: action); }),
       const SizedBox(height: 10),
       DropdownButtonFormField<CalendarSwipeAction>(key: const ValueKey('calendar-swipe-left-action'), initialValue: _calendarSwipeSettings.left, decoration: const InputDecoration(labelText: 'کشیدن کارت تقویم به چپ', border: OutlineInputBorder()), items: _calendarSwipeItems(), onChanged: (action) { if (action != null) _setCalendarSwipeAction(rightSide: false, action: action); }),
+      const SizedBox(height: 20), const Text('یادآورها', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
+      ListTile(
+        key: const ValueKey('all-day-reminder-time-setting'),
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.schedule_outlined),
+        title: const Text('زمان پیش‌فرض یادآورهای بدون ساعت'),
+        subtitle: Text(
+          const PersianDateFormatter().formatTime(
+            current.allDayReminderHour,
+            current.allDayReminderMinute,
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: _setAllDayReminderTime,
+      ),
       const SizedBox(height: 20), const Text('تقویم و همگام‌سازی', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8), ListTile(key: const ValueKey('calendar-integration-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.sync_outlined), title: const Text('تقویم و همگام‌سازی'), subtitle: Text(current.calendarIntegration.enabled ? 'اتصال تقویم دستگاه فعال است' : 'اتصال تقویم دستگاه خاموش است'), trailing: const Icon(Icons.chevron_left), onTap: _openCalendarIntegrationSettings),
       const SizedBox(height: 20), const Text('عمومی و پشتیبان‌گیری', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule_outlined), title: const Text('زمان‌بندی پشتیبان‌گیری'), subtitle: const Text('روزانه، هفتگی یا ماهانه'), trailing: const Icon(Icons.chevron_left), onTap: widget.onOpenBackupSchedule ?? _openBackupSchedule),
