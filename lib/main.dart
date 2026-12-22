@@ -581,7 +581,7 @@ class _HomePageState extends State<HomePage> {
     final date = task.dueDate;
     if (date == null || task.completed) return false;
     if (_dismissedOverdueWarnings[task.id] == date) return false;
-    return TaskDueDateSemantics.isOverdue(task, DateTime.now());
+    return TaskDueDateSemantics.isOverdue(task, IranClock.now());
   }
 
   bool get _homeFilterActive =>
