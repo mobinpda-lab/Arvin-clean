@@ -101,7 +101,7 @@ void main() {
     await G1DriftSchema.install(database);
 
     final schemaVersion = await database.runSelect('PRAGMA user_version', const []);
-    expect(schemaVersion.single.values.first, 9);
+    expect(schemaVersion.single.values.first, 10);
     final single = await database.runSelect("SELECT project_id, category_id, category FROM tasks WHERE id = 'task-single'", const []);
     expect(single.single['project_id'], 'project-a');
     expect(single.single['category_id'], isNull);
@@ -256,7 +256,7 @@ void main() {
         'PRAGMA user_version',
         const [],
       );
-      expect(installedVersion.single.values.first, 9);
+      expect(installedVersion.single.values.first, 10);
       await G1DriftSchema.install(fileDatabase);
       final duplicate = await fileDatabase.runSelect(
         'SELECT value FROM arvin_storage_meta WHERE key = ?',
