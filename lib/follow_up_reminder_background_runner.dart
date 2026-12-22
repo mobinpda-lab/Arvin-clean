@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'follow_up_reminder_notification_service.dart';
+import 'services/app_settings_service.dart';
 import 'services/follow_up_reminder_delivery_service.dart';
 import 'services/follow_up_reminder_delivery_state.dart';
 import 'services/task_store.dart';
@@ -27,11 +28,15 @@ class FollowUpReminderBackgroundRunner {
   Future<int> run() async {
     final store = _taskStore ?? TaskStore();
     final tasks = await store.load();
-    final stateService =
-        _deliveryState ?? const FollowUpReminderDeliveryState();
-    final service =
-        _deliveryService ?? const FollowUpReminderDeliveryService();
     final prefs = await SharedPreferences.getInstance();
+    final appSettings = await AppSettingsService().load();
+    final service = _deliveryService ??
+        FollowUpReminderDeliveryService(
+          allDayReminderHour: appSettings.allDayReminderHour,
+          allDayReminderMinute: appSettings.allDayReminderMinute,
+        );
+    final stateService = _deliveryState ??
+        FollowUpReminderDeliveryState(deliveryService: service);
 
     var state = stateService.decode(
       prefs.getString(FollowUpReminderDeliveryState.storageKey),
