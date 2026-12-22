@@ -14,6 +14,7 @@ void main() {
     String? category,
     List<String> tags = const [],
     bool completed = false,
+    bool allDay = false,
     bool trashed = false,
   }) {
     return Task(
@@ -23,31 +24,36 @@ void main() {
       category: category,
       tags: tags,
       completed: completed,
+      allDay: allDay,
       trashed: trashed,
     );
   }
 
-  test('time projection uses due date day without today/future overlap', () {
-    final now = IranClock.now();
-    final todayAt2300 = DateTime(now.year, now.month, now.day, 23);
-    final tomorrow = DateTime(now.year, now.month, now.day + 1, 9);
-    final yesterday = DateTime(now.year, now.month, now.day - 1, 9);
+  test('time projection distinguishes timed and all-day due dates', () {
+    final now = DateTime(2026, 8, 28, 12);
+    final todayAt2300 = DateTime(2026, 8, 28, 23);
+    final tomorrow = DateTime(2026, 8, 29, 9);
+    final yesterday = DateTime(2026, 8, 27, 9);
 
     final groups = service.buildGroups(
       HomeGroupMode.time,
       [
         task('late-today', dueDate: todayAt2300),
+        task('all-day-today', dueDate: DateTime(2026, 8, 28), allDay: true),
+        task('timed-overdue-today', dueDate: DateTime(2026, 8, 28, 9)),
         task('tomorrow', dueDate: tomorrow),
         task('overdue', dueDate: yesterday),
+        task('all-day-yesterday', dueDate: DateTime(2026, 8, 27), allDay: true),
         task('completed-overdue', dueDate: yesterday, completed: true),
         task('no-date'),
       ],
+      now: now,
     );
 
     expect(
       groups.singleWhere((group) => group.id == 'today').items
           .map((item) => item.id),
-      ['late-today'],
+      ['late-today', 'all-day-today'],
     );
     expect(
       groups.singleWhere((group) => group.id == 'tomorrow').items
@@ -61,12 +67,17 @@ void main() {
     expect(
       groups.singleWhere((group) => group.id == 'overdue').items
           .map((item) => item.id),
-      ['overdue', 'completed-overdue'],
+      ['timed-overdue-today', 'overdue', 'all-day-yesterday'],
     );
     expect(
       groups.singleWhere((group) => group.id == 'no_date').items
           .map((item) => item.id),
       ['no-date'],
+    );
+    expect(
+      groups.singleWhere((group) => group.id == 'completed').items
+          .map((item) => item.id),
+      ['completed-overdue'],
     );
   });
 
