@@ -251,9 +251,9 @@ void main() {
     expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب تاریخ'), findsWidgets);
+    expect(find.text('انتخاب موعد کار'), findsWidgets);
     expect(find.text('فروردین'), findsNothing);
-    final dateConfirm = find.widgetWithText(FilledButton, 'انتخاب تاریخ');
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
@@ -321,7 +321,7 @@ void main() {
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
     expect(find.text('انتخاب تاریخ'), findsWidgets);
-    final dateConfirm = find.widgetWithText(FilledButton, 'انتخاب تاریخ');
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     expect(dateConfirm, findsOneWidget);
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
@@ -356,7 +356,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
@@ -406,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
@@ -447,7 +447,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
@@ -486,8 +486,8 @@ void main() {
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FilledButton, 'انتخاب تاریخ'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    expect(find.widgetWithText(FilledButton, 'تأیید'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
     expect(find.text('زمان یادآوری'), findsWidgets);
@@ -511,7 +511,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
