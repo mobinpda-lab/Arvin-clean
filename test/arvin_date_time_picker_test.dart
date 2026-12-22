@@ -71,6 +71,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('universal-time-no-time-value')), findsOneWidget);
+    expect(find.textContaining('چهارشنبه'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
