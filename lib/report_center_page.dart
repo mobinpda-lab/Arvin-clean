@@ -12,6 +12,7 @@ import 'services/app_settings_service.dart';
 import 'services/external_calendar_event_projection.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/task_due_date_semantics.dart';
 import 'services/system_calendar_bridge.dart';
 import 'services/task_report_filter.dart';
 import 'services/completed_task_report_projection.dart';
@@ -363,10 +364,7 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                         final task = tasks[index - externalEvents.length];
                         final cardColor = task.completed
                             ? ArvinColors.timeSoft
-                            : task.dueDate != null &&
-                                  DateUtils.dateOnly(task.dueDate!).isBefore(
-                                    DateUtils.dateOnly(_now),
-                                  )
+                            : TaskDueDateSemantics.isOverdue(task, _now)
                             ? ArvinColors.errorSoft
                             : task.followUps.isNotEmpty
                             ? ArvinColors.reminderSoft
