@@ -8,7 +8,7 @@ import 'services/prayer_completion_projection.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/iran_clock.dart';
 import 'services/calendar_swipe_settings_service.dart';
-import 'widgets/jalali_date_jump_dialog.dart';
+import 'widgets/persian_date_picker.dart';
 import 'widgets/expandable_text.dart';
 
 class CalendarReminder {
@@ -298,16 +298,17 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _jumpToDate() async {
-    final current = _dateFormatter.toJalali(_selectedDay);
-    final selection = await showJalaliDateJumpDialog(
-      context,
-      initialYear: current.year,
-      initialMonth: current.month,
-      initialDay: current.day,
-      daysInMonth: _daysInJalaliMonth,
+    final selected = await showPersianDatePicker(
+      context: context,
+      initialDate: _selectedDay,
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
+      helpText: 'برو به تاریخ',
+      cancelText: 'لغو',
+      confirmText: 'رفتن',
     );
-    if (!mounted || selection == null) return;
-    _selectDay(_dateFormatter.fromJalali(JalaliDate(selection.year, selection.month, selection.day)));
+    if (!mounted || selected == null) return;
+    _selectDay(DateUtils.dateOnly(selected));
   }
 
   void _showDailyContent(DailyContentItem item) {
