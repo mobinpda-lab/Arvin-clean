@@ -146,7 +146,7 @@ class G1DriftSchema implements QueryExecutorUser {
       throw StateError(
         'Arvin SQLite schema version $sourceVersion is a historical '
         'v19/v20-or-later lineage. No verified upgrade edge to canonical '
-        'v9-B exists; refusing to downgrade or rewrite this database.',
+        'v10 exists; refusing to downgrade or rewrite this database.',
       );
     }
 
