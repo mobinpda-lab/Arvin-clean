@@ -1,4 +1,5 @@
 import 'package:arvin/models/task.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/arvin_colors.dart';
@@ -732,6 +733,52 @@ void main() {
     expect(result!.dueDate, isNotNull);
     expect(result!.allDay, isFalse);
     expect(result!.reminderDate, result!.dueDate);
+  });
+
+  testWidgets('legacy singular reminder date selection always requires an explicit clock',
+      (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'legacy-reminder-date',
+      title: 'یادآوری مستقل',
+      dueDate: DateTime(2026, 8, 27, 9),
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final dateField = find.byKey(
+      const ValueKey('task-editor-reminder-date-rollbox'),
+    );
+    await tester.ensureVisible(dateField);
+    await tester.tap(dateField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تاریخ سفارشی'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('universal-time-without-time')),
+      findsNothing,
+      reason: 'legacy Task.reminderDate cannot represent a date-only reminder',
+    );
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('universal-time-manual-input')),
+      '۱۴:۳۵',
+    );
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.reminderDate, isNotNull);
+    expect(result!.reminderDate!.hour, 14);
+    expect(result!.reminderDate!.minute, 35);
   });
 
   testWidgets('manual reminder is not overwritten when due time changes',

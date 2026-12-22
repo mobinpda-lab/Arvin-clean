@@ -252,6 +252,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   Future<ArvinDateTimeSelection?> _chooseDateTime(
     DateTime? current, {
     required bool initialHasTime,
+    bool allowNoTime = true,
     required String helpText,
   }) {
     final base = _baseDateTime(current);
@@ -262,6 +263,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
       lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(base),
       initialHasTime: initialHasTime,
+      allowNoTime: allowNoTime,
       helpText: helpText,
     );
   }
@@ -477,14 +479,18 @@ Future<void> _pickDueDate() async {
   }
 
   Future<void> _pickReminderDate() async {
-    final value = await _chooseDate(
+    // The legacy singular reminderDate has no date-only flag. Keep this
+    // compatibility field explicitly time-bearing; date-only reminders use
+    // the canonical TaskReminder collection below.
+    final picked = await _chooseDateTime(
       _reminderDateTime,
+      initialHasTime: true,
+      allowNoTime: false,
       helpText: 'انتخاب تاریخ یادآوری',
-      onClear: _clearReminderTime,
     );
-    if (value != null && mounted) {
+    if (picked != null && mounted) {
       setState(() {
-        _reminderDateTime = value;
+        _reminderDateTime = picked.toLegacyDateTime();
         _reminderFollowsDueTime = false;
         _reminderExplicitlyCleared = false;
       });
