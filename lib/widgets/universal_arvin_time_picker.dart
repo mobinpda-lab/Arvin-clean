@@ -358,9 +358,11 @@ class _UniversalArvinTimePickerDialogState
                 const SizedBox(height: 4),
                 TextButton.icon(
                   key: const ValueKey('universal-time-without-time'),
-                  onPressed: () => Navigator.of(context).pop(
-                    const ArvinTimeSelection.withoutTime(),
-                  ),
+                  onPressed: () => setState(() {
+                    _hasTime = false;
+                    _manualEntry = false;
+                    _manualController.clear();
+                  }),
                   icon: const Icon(Icons.event_available_outlined),
                   label: Text(_hasTime ? 'بدون ساعت' : 'بدون ساعت · انتخاب‌شده'),
                 ),
