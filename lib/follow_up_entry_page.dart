@@ -65,7 +65,7 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   }
 
   String _formatDate(DateTime value) =>
-      _dateFormatter.format(value, usePersianDate: true);
+      _dateFormatter.formatDateLabel(value);
 
   String _formatTime(DateTime value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
