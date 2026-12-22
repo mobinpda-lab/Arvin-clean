@@ -112,6 +112,16 @@ void main() {
         'retained': true,
         'revision': 2,
       });
+      final persistedContract = afterEdit.toJson();
+      expect(persistedContract['dueDate'], '2026-10-27');
+      expect(persistedContract['dueTime'], '16:20');
+      final persistedReminders =
+          persistedContract['taskReminders'] as List<dynamic>;
+      final persistedAllDayReminder =
+          Map<String, dynamic>.from(persistedReminders[1] as Map);
+      expect(persistedAllDayReminder['date'], '2026-10-29');
+      expect(persistedAllDayReminder['time'], isNull);
+      expect(persistedAllDayReminder['isAllDay'], isTrue);
 
       afterEdit.taskReminders.removeWhere((r) => r.id == 'reminder-second');
       await reopenedStore.save(<Task>[afterEdit]);
