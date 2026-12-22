@@ -395,7 +395,8 @@ jobs:
           adb shell pm grant com.example.arvin android.permission.READ_CALENDAR
           adb shell pm grant com.example.arvin android.permission.WRITE_CALENDAR
           set +e
-          flutter test integration_test/android_calendar_provider_acceptance_test.dart -d "emulator-${EMULATOR_PORT}" > "$evidence_dir/test-output.txt" 2>&1
+          # The integration test uses the device VM service directly; DDS is an optional proxy and can fail to start on ephemeral CI emulators.
+          flutter test --no-dds integration_test/android_calendar_provider_acceptance_test.dart -d "emulator-${EMULATOR_PORT}" > "$evidence_dir/test-output.txt" 2>&1
           flutter_rc=$?
           set -e
           cat "$evidence_dir/test-output.txt"
