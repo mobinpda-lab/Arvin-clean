@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/person_reference.dart';
 import '../models/task.dart';
+import '../models/task_date_time_codec.dart';
 import 'g1_drift_schema.dart';
 import 'g1_occurrence_mirror_v1_migration.dart';
 import 'sql_task_migration_writer.dart';
@@ -833,6 +834,7 @@ class TaskStore {
     envelope['createdAt'] = row['created_at'];
     envelope['updatedAt'] = row['updated_at'];
     envelope['dueDate'] = row['due_date'];
+    envelope['dueTime'] = row['due_time'];
     envelope['followUpEnabled'] =
         (row['follow_up_enabled'] as num?)?.toInt() == 1;
     envelope['followUpDate'] = row['follow_up_date'];
@@ -1039,11 +1041,11 @@ class TaskStore {
         );
         await executor.runInsert(
           '''INSERT INTO tasks (
-            id, storage_ordinal, title, description, created_at, updated_at, due_date,
+            id, storage_ordinal, title, description, created_at, updated_at, due_date, due_time,
             follow_up_enabled, follow_up_date, category, center_id, project_id, category_id,
             notebook_kind, reminder_date, priority, archived, trashed, completed,
             completed_at, recurrence_json, legacy_payload_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             storage_ordinal = excluded.storage_ordinal,
             title = excluded.title,
@@ -1051,6 +1053,7 @@ class TaskStore {
             created_at = excluded.created_at,
             updated_at = excluded.updated_at,
             due_date = excluded.due_date,
+            due_time = excluded.due_time,
             follow_up_enabled = excluded.follow_up_enabled,
             follow_up_date = excluded.follow_up_date,
             category = excluded.category,
@@ -1073,7 +1076,15 @@ class TaskStore {
             task.description,
             task.createdAt?.toIso8601String(),
             task.updatedAt?.toIso8601String(),
-            task.dueDate?.toIso8601String(),
+            task.dueDate == null
+                ? null
+                : TaskDateTimeCodec.dateOnly(
+                    task.dueDate!,
+                    preserveDate: task.allDay,
+                  ),
+            task.dueDate == null || task.allDay
+                ? null
+                : TaskDateTimeCodec.clockTime(task.dueDate!),
             task.followUpEnabled ? 1 : 0,
             task.followUpDate?.toIso8601String(),
             task.category,
