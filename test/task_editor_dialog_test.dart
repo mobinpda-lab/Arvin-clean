@@ -646,14 +646,8 @@ void main() {
     );
 
     await pumpEditor(tester, task: task, onResult: (value) => result = value);
-    final dueDateRollBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
-    await tester.ensureVisible(dueDateRollBox);
-    await tester.tap(dueDateRollBox);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ سفارشی'));
-    await tester.pumpAndSettle();
-
-    final clear = find.byKey(const ValueKey('persian-date-clear'));
+    final clear = find.byKey(const ValueKey('task-editor-due-clear'));
+    await tester.ensureVisible(clear);
     expect(clear, findsOneWidget);
     await tester.tap(clear);
     await tester.pumpAndSettle();
