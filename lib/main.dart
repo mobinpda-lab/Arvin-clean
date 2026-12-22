@@ -2428,12 +2428,6 @@ class _HomePageState extends State<HomePage> {
             await ProjectStore().replaceAll(reconciledProjects);
           }
           await widget.restoreStageHook?.call('project-membership');
-          try {
-            await AndroidFollowUpReminderScheduler().reschedule();
-          } catch (_) {
-            // Canonical Task storage already succeeded; the existing alarm foundation
-            // can retry on the next lifecycle/scheduler trigger.
-          }
           await ExternalCalendarLinkStore().restoreForTasks(
             restoredTaskIds: list.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],
@@ -2463,6 +2457,14 @@ class _HomePageState extends State<HomePage> {
             if (mounted) widget.onSettingsChanged?.call(appliedSettings);
           }
           await widget.restoreStageHook?.call('settings');
+          // Tasks and their imported settings must both be committed before
+          // rebuilding alarms; otherwise restored all-day reminders use the
+          // device's pre-restore default clock time.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // Restored data is durable; a later lifecycle/scheduler pass retries.
+          }
           // Catalog writes are last and transactional within TaskStore.
           await taskStore.mergeCatalogs(
             categories: candidate.categoryRecords == null
@@ -2513,6 +2515,13 @@ class _HomePageState extends State<HomePage> {
           await widget.restoreStageHook?.call('rollback:category-records');
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
+          // Restore the old alarm schedule only after both the old Tasks and
+          // their matching settings have been put back.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // Rollback data is durable; a later lifecycle/scheduler pass retries.
+          }
           final oldSchedule = previousSettings!['backupSchedule'];
           if (oldSchedule is Map) {
             await BackupSchedule.decodePortableJson(

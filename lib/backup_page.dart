@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'backup_schedule.dart';
+import 'android_follow_up_reminder_scheduler.dart';
 import 'backup_manager.dart';
 import 'services/app_settings_service.dart';
 import 'services/daily_content_preferences_service.dart';
@@ -633,6 +634,12 @@ class _BackupPageState extends State<BackupPage> {
             }
           }
           await widget.restoreStageHook?.call('settings');
+          // Rebuild alarms after restored Task data and settings are both durable.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // The next lifecycle/scheduler pass can retry from canonical storage.
+          }
           // TaskStore commits both catalogs together; they are applied last.
           await _taskStore.mergeCatalogs(
             categories: candidate.categoryRecords == null
@@ -684,6 +691,12 @@ class _BackupPageState extends State<BackupPage> {
           );
           await _calendarLinkStore.save(previousCalendarLinks!);
           await settingsService.restorePortableJson(previousSettings!);
+          // Restore the pre-restore alarm plan only after Tasks and settings roll back.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // The next lifecycle/scheduler pass can retry from canonical storage.
+          }
           final oldSchedule = previousSettings!['backupSchedule'];
           if (oldSchedule is Map) {
             await BackupSchedule.decodePortableJson(
