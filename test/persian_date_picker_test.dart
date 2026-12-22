@@ -143,6 +143,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('persian-date-month-year-trigger')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('persian-date-month-year-panel')), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(12));
+    await tester.tap(find.byKey(const ValueKey('persian-date-year-next')));
+    await tester.pump();
+    expect(find.text('۱۴۰۶'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('persian-date-panel-month-7')));
     await tester.tap(find.byKey(const ValueKey('persian-date-panel-confirm')));
     await tester.pumpAndSettle();
@@ -150,7 +154,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('persian-date-day-10')));
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
-    expect(selected, formatter.fromJalali(JalaliDate(1405, 7, 10)));
+    expect(selected, formatter.fromJalali(JalaliDate(1406, 7, 10)));
   });
 
   testWidgets('clear action is below the calendar and invokes its clear callback', (tester) async {
