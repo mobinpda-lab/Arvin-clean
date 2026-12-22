@@ -226,8 +226,9 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
       ),
     );
     if (result == null || !mounted) return;
+    _selectYear(result.year);
+    if (!mounted) return;
     setState(() {
-      _visibleYear = result.year;
       _visibleMonth = result.month;
     });
   }
