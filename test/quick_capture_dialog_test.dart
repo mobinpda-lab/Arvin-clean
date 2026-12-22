@@ -320,7 +320,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب تاریخ'), findsWidgets);
+    expect(find.text('انتخاب موعد کار'), findsWidgets);
     final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     expect(dateConfirm, findsOneWidget);
     await tester.tap(dateConfirm);
