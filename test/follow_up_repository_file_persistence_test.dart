@@ -14,7 +14,8 @@ final DateTime _actionAt = DateTime.utc(2026, 8, 15, 10, 15, 42, 123);
 final DateTime _reminderAt = DateTime.utc(2026, 8, 16, 9, 0);
 final DateTime _nextFollowUpAt = DateTime.utc(2026, 8, 20, 10, 15);
 final DateTime _siblingActionAt = DateTime.utc(2026, 8, 10, 8, 30);
-final DateTime _taskDueAt = DateTime.utc(2026, 9, 2, 14, 45);
+// Task due date + clock are local wall-time fields in the canonical storage contract.
+final DateTime _taskDueAt = DateTime(2026, 9, 2, 14, 45);
 final DateTime _legacyReminderAt = DateTime.utc(2026, 8, 18, 11, 20);
 final DateTime _firstTaskReminderAt = DateTime.utc(2026, 8, 17, 12, 5);
 final DateTime _secondTaskReminderAt = DateTime.utc(2026, 8, 19, 16, 40);
@@ -114,7 +115,7 @@ void main() {
           expect(task.id, 'task-persistence-1');
           expect(task.title, 'قرارداد فروش');
           expect(task.description, 'شرح مستقل Task باید حفظ شود');
-          expect(task.dueDate?.toIso8601String(), _taskDueAt.toIso8601String());
+          expect(task.dueDate, _taskDueAt);
           expect(task.reminderDate?.toIso8601String(), _legacyReminderAt.toIso8601String());
           expect(task.legacyTaskReminderMigrationVersion, 1);
           expect(task.followUpEnabled, isTrue);
