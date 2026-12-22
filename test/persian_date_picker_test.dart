@@ -96,11 +96,7 @@ void main() {
     for (final entry in cases.entries) {
       await tester.tap(find.byKey(ValueKey(entry.key)));
       await tester.pump();
-      final jalali = formatter.toJalali(entry.value);
-      final expected =
-          '${formatter.toPersianDigits('${jalali.day}')} '
-          '${formatter.monthName(jalali.month)} '
-          '${formatter.toPersianDigits('${jalali.year}')}';
+      final expected = formatter.formatDateLabel(entry.value);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('persian-date-selected-label')),
