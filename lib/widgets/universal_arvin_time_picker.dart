@@ -42,12 +42,13 @@ Future<ArvinTimeSelection?> showUniversalArvinTimeSelectionPicker({
   required TimeOfDay initialTime,
   required String helpText,
   bool initialHasTime = true,
+  bool allowNoTime = true,
 }) {
   return _showUniversalArvinTimeSelectionPicker(
     context: context,
     initialTime: initialTime,
     helpText: helpText,
-    allowNoTime: true,
+    allowNoTime: allowNoTime,
     initialHasTime: initialHasTime,
   );
 }
