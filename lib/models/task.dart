@@ -138,7 +138,8 @@ class Task {
   DateTime? updatedAt;
   DateTime? dueDate;
   /// True when the due date is intentionally date-only (All-Day).
-  /// The timestamp remains for date identity; consumers must not present its time.
+  /// Storage persists the date without a clock value; the in-memory DateTime
+  /// carries only the calendar-day identity and must not be shown as midnight.
   bool allDay;
   bool followUpEnabled;
   DateTime? followUpDate;
