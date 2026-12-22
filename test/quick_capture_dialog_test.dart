@@ -360,6 +360,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('universal-time-manual-input')),
+      '۱۶:۳۵',
+    );
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
@@ -581,7 +587,10 @@ void main() {
 
     expect(captured, isNotNull);
     expect(captured!.dueDate, fixedNow);
-    expect(captured!.reminderDate, fixedNow);
+    expect(captured!.reminderDate, isNull);
+    expect(captured!.taskReminders, hasLength(1));
+    expect(captured!.taskReminders.single.date, fixedNow);
+    expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
   testWidgets('Quick Add manual reminder remains independent from due time',
@@ -638,7 +647,10 @@ void main() {
 
     expect(captured, isNotNull);
     expect(captured!.dueDate, fixedNow);
-    expect(captured!.reminderDate, fixedNow.subtract(const Duration(minutes: 15)));
+    expect(captured!.reminderDate, isNull);
+    expect(captured!.taskReminders, hasLength(1));
+    expect(captured!.taskReminders.single.date, fixedNow.subtract(const Duration(minutes: 15)));
+    expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
 
