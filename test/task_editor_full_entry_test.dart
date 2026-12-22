@@ -237,6 +237,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
     final save = find.byKey(const ValueKey('task-editor-header-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
