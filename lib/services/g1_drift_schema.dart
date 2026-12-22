@@ -511,13 +511,12 @@ class G1DateTimeV10Migration {
         await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_time TEXT NULL');
       }
       final rows = await executor.runSelect(
-        'SELECT id, due_date, legacy_payload_json FROM tasks WHERE due_date IS NOT NULL',
+        'SELECT id, due_date, legacy_payload_json FROM tasks',
         const [],
       );
       for (final row in rows) {
         final id = row['id'];
-        final rawDate = row['due_date'];
-        if (id is! String || rawDate is! String) continue;
+        if (id is! String) continue;
 
         var payload = <String, dynamic>{};
         final rawPayload = row['legacy_payload_json'];
@@ -532,21 +531,58 @@ class G1DateTimeV10Migration {
         final rawTime = payload['dueTime'];
         final legacyAllDay = payload['allDay'] as bool? ?? false;
         final due = TaskDateTimeCodec.decode(
-          rawDate,
+          row['due_date'],
           rawTime,
           hasSeparateTime: hasSeparateTime,
           legacyAllDay: legacyAllDay,
         );
-        if (due == null) continue;
-        final allDay = hasSeparateTime ? rawTime == null : legacyAllDay;
-        final dateOnly = TaskDateTimeCodec.dateOnly(
-          due,
-          preserveDate: allDay,
-        );
-        final time = allDay ? null : TaskDateTimeCodec.clockTime(due);
+        final allDay =
+            due != null && (hasSeparateTime ? rawTime == null : legacyAllDay);
+        final dateOnly = due == null
+            ? null
+            : TaskDateTimeCodec.dateOnly(due, preserveDate: allDay);
+        final time = due == null || allDay
+            ? null
+            : TaskDateTimeCodec.clockTime(due);
+        payload['dueDate'] = dateOnly;
+        payload['dueTime'] = time;
+        payload['allDay'] = allDay;
+
+        final rawReminders = payload['taskReminders'];
+        if (rawReminders is List) {
+          payload['taskReminders'] = rawReminders.map((rawReminder) {
+            if (rawReminder is! Map) return rawReminder;
+            final reminder = Map<String, dynamic>.from(rawReminder);
+            final reminderHasTime = reminder.containsKey('time');
+            final rawReminderTime = reminder['time'];
+            final legacyReminderAllDay =
+                reminder['isAllDay'] as bool? ?? false;
+            final reminderDate = TaskDateTimeCodec.decode(
+              reminder['date'],
+              rawReminderTime,
+              hasSeparateTime: reminderHasTime,
+              legacyAllDay: legacyReminderAllDay,
+            );
+            if (reminderDate == null) return reminder;
+            final reminderIsAllDay = reminderHasTime
+                ? rawReminderTime == null
+                : legacyReminderAllDay;
+            reminder['date'] = TaskDateTimeCodec.dateOnly(
+              reminderDate,
+              preserveDate: reminderIsAllDay,
+            );
+            reminder['time'] = reminderIsAllDay
+                ? null
+                : TaskDateTimeCodec.clockTime(reminderDate);
+            reminder['isAllDay'] = reminderIsAllDay;
+            return reminder;
+          }).toList();
+        }
+
         await executor.runCustom(
-          'UPDATE tasks SET due_date = ?, due_time = ? WHERE id = ?',
-          <Object?>[dateOnly, time, id],
+          'UPDATE tasks SET due_date = ?, due_time = ?, '
+          'legacy_payload_json = ? WHERE id = ?',
+          <Object?>[dateOnly, time, jsonEncode(payload), id],
         );
       }
 
