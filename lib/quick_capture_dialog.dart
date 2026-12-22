@@ -11,6 +11,7 @@ import 'services/quick_capture_service.dart';
 import 'services/task_project_assignment_service.dart';
 import 'widgets/arvin_roll_box.dart';
 import 'widgets/arvin_date_time_picker.dart';
+import 'widgets/persian_date_picker.dart';
 
 /// Compact Persian quick-capture surface backed by the canonical parser.
 ///
@@ -304,8 +305,8 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     return showArvinDateTimePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _dueDate != null && !_dueAllDay,
       helpText: 'انتخاب موعد کار',
@@ -317,8 +318,8 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     return showArvinDateTimePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _reminderDate != null && !_reminderAllDay,
       helpText: 'انتخاب زمان یادآور',
