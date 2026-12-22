@@ -87,6 +87,34 @@ void main() {
     );
   });
 
+  test('date-only TaskReminder uses the configured default alarm time', () {
+    const configuredPlanner = FollowUpReminderAlarmPlanner(
+      allDayReminderHour: 11,
+      allDayReminderMinute: 25,
+    );
+    final reminder = TaskReminder(
+      id: 'all-day',
+      title: 'یادآور بدون ساعت',
+      date: DateTime(2026, 10, 7),
+      isAllDay: true,
+      sequence: 1,
+    );
+    final task = Task(
+      id: 'all-day-task',
+      title: 'کار',
+      taskReminders: [reminder],
+    );
+
+    expect(
+      configuredPlanner.nextAlarmAt(
+        [task],
+        deliveredState: const {},
+        now: now,
+      ),
+      DateTime(2026, 10, 7, 11, 25),
+    );
+  });
+
   test('migrated legacy Task reminder keeps delivery identity and is not scheduled twice', () {
     final at = now.add(const Duration(hours: 1));
     final migrated = Task.fromJson({
