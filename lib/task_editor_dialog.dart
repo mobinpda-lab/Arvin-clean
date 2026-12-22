@@ -215,8 +215,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: base,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: helpText,
       cancelText: 'لغو',
       confirmText: 'تأیید',
@@ -258,8 +258,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     return showArvinDateTimePicker(
       context: context,
       initialDate: base,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(base),
       initialHasTime: initialHasTime,
       helpText: helpText,
