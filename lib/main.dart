@@ -43,6 +43,7 @@ import 'services/external_calendar_link_store.dart';
 import 'services/home_list_projection.dart';
 import 'services/home_search_projection.dart';
 import 'services/task_due_scope_service.dart';
+import 'services/task_due_date_semantics.dart';
 import 'services/task_list_scope_service.dart';
 import 'services/task_list_sort_service.dart';
 import 'services/task_move_to_today_service.dart';
@@ -580,7 +581,7 @@ class _HomePageState extends State<HomePage> {
     final date = task.dueDate;
     if (date == null || task.completed) return false;
     if (_dismissedOverdueWarnings[task.id] == date) return false;
-    return date.isBefore(DateTime.now());
+    return TaskDueDateSemantics.isOverdue(task, DateTime.now());
   }
 
   bool get _homeFilterActive =>
