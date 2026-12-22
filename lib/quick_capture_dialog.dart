@@ -10,8 +10,7 @@ import 'services/persian_date_formatter.dart';
 import 'services/quick_capture_service.dart';
 import 'services/task_project_assignment_service.dart';
 import 'widgets/arvin_roll_box.dart';
-import 'widgets/universal_arvin_time_picker.dart';
-import 'widgets/persian_date_picker.dart';
+import 'widgets/arvin_date_time_picker.dart';
 
 /// Compact Persian quick-capture surface backed by the canonical parser.
 ///
@@ -68,7 +67,9 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
   bool _backHandling = false;
   bool _saving = false;
   DateTime? _dueDate;
+  bool _dueAllDay = false;
   DateTime? _reminderDate;
+  bool _reminderAllDay = false;
   bool _reminderFollowsDueTime = true;
   bool _checklistEnabled = false;
   final List<String> _checklistItems = <String>[];
@@ -127,16 +128,20 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
 
   void _syncAutomaticReminder() {
     if (!_reminderFollowsDueTime) return;
-    if (_dueDate == null) {
+    if (_dueDate == null || _dueAllDay) {
+      // An all-day due date has no real clock time to copy into an alarm.
       _reminderDate = null;
+      _reminderAllDay = false;
     } else {
       _reminderDate = _dueDate;
+      _reminderAllDay = false;
     }
   }
 
-  void _setDueDate(DateTime? value) {
+  void _setDueDate(DateTime? value, {bool allDay = false}) {
     setState(() {
       _dueDate = value;
+      _dueAllDay = value != null && allDay;
       _syncAutomaticReminder();
     });
   }
@@ -153,7 +158,20 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     task.centerId = _centerId;
     _syncAutomaticReminder();
     task.dueDate = _dueDate;
-    task.reminderDate = _reminderDate;
+    task.allDay = _dueDate != null && _dueAllDay;
+    task.reminderDate = null;
+    task.taskReminders = _reminderDate == null
+        ? <TaskReminder>[]
+        : <TaskReminder>[
+            TaskReminder(
+              id: 'quick-capture-reminder-${task.id}',
+              title: 'یادآور',
+              date: _reminderDate!,
+              isAllDay: _reminderAllDay,
+              sequence: 1,
+            ),
+          ];
+    task.nextReminderSequence = _reminderDate == null ? 1 : 2;
     task.recurrence = _recurrence;
     task.checklistEnabled = _checklistEnabled;
     task.checklist = List<String>.of(_checklistItems);
@@ -272,57 +290,39 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     }
   }
 
-  String _dateLabel(DateTime? value) {
+  String _dateLabel(DateTime? value, {bool hasTime = true}) {
     if (value == null) return 'بدون موعد';
-    return const PersianDateFormatter().formatDateTime(value);
+    return hasTime
+        ? const PersianDateFormatter().formatDateTime(value)
+        : const PersianDateFormatter().format(value, usePersianDate: true);
   }
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
 
-  Future<TimeOfDay?> _pickPersianTime(
-    BuildContext parentContext, {
-    required DateTime initial,
-    required String helpText,
-  }) {
-    return showUniversalArvinTimePicker(
-      context: parentContext,
+  Future<ArvinDateTimeSelection?> _pickCustomDue() {
+    final initial = _dueDate ?? _now();
+    return showArvinDateTimePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
       initialTime: TimeOfDay.fromDateTime(initial),
-      helpText: helpText,
+      initialHasTime: _dueDate != null && !_dueAllDay,
+      helpText: 'انتخاب موعد کار',
     );
   }
 
-Future<DateTime?> _pickCustomDue() async {
-    final initial = _dueDate ?? widget.now?.call() ?? DateTime.now();
-    final date = await showPersianDatePicker(
+  Future<ArvinDateTimeSelection?> _pickCustomReminder() {
+    final initial = _reminderDate ?? _dueDate ?? _now();
+    return showArvinDateTimePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: 'انتخاب تاریخ',
-      cancelText: 'لغو',
-      confirmText: 'انتخاب تاریخ',
+      initialTime: TimeOfDay.fromDateTime(initial),
+      initialHasTime: _reminderDate != null && !_reminderAllDay,
+      helpText: 'انتخاب زمان یادآور',
     );
-    if (date == null || !mounted) return null;
-    final time = await _pickPersianTime(context, initial: initial, helpText: 'زمان انجام کار');
-    if (time == null || !mounted) return null;
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
-  }
-
-  Future<DateTime?> _pickCustomReminder() async {
-    final initial = _reminderDate ?? _dueDate ?? widget.now?.call() ?? DateTime.now();
-    final date = await showPersianDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      helpText: 'انتخاب تاریخ',
-      cancelText: 'لغو',
-      confirmText: 'انتخاب تاریخ',
-    );
-    if (date == null || !mounted) return null;
-    final time = await _pickPersianTime(context, initial: initial, helpText: 'زمان یادآوری');
-    if (time == null || !mounted) return null;
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
   }
 
   Future<RecurrenceRule?> _pickCustomRecurrence() async {
@@ -710,7 +710,7 @@ Future<DateTime?> _pickCustomDue() async {
                         child: ArvinRollBox<Object?>(
                           key: const ValueKey('quick-capture-due-rollbox'),
                           label: 'موعد',
-                          valueLabel: _dueDate == null ? 'موعد' : _dateLabel(_dueDate),
+                          valueLabel: _dueDate == null ? 'موعد' : _dateLabel(_dueDate, hasTime: !_dueAllDay),
                           icon: Icons.calendar_today_outlined,
                           color: ArvinColors.time,
                           emptyLabel: 'بدون موعد',
@@ -722,7 +722,12 @@ Future<DateTime?> _pickCustomDue() async {
                           createLabel: 'تاریخ و ساعت سفارشی',
                           onCreate: _saving ? null : _pickCustomDue,
                           onSelected: (value) {
-                            if (value is DateTime) {
+                            if (value is ArvinDateTimeSelection) {
+                              _setDueDate(
+                                value.toLegacyDateTime(),
+                                allDay: !value.hasTime,
+                              );
+                            } else if (value is DateTime) {
                               _setDueDate(value);
                             } else {
                               _setDueDate(null);
@@ -754,22 +759,40 @@ Future<DateTime?> _pickCustomDue() async {
                         child: ArvinRollBox<Object?>(
                           key: const ValueKey('quick-capture-reminder-rollbox'),
                           label: 'یادآور',
-                          valueLabel: _reminderDate == null ? 'یادآور' : _dateLabel(_reminderDate),
+                          valueLabel: _reminderDate == null ? 'یادآور' : _dateLabel(_reminderDate, hasTime: !_reminderAllDay),
                           icon: Icons.notifications_none_outlined,
                           color: ArvinColors.reminder,
                           emptyLabel: 'بدون یادآور',
-                          items: [
-                            ArvinRollItem<Object?>(value: _dueDate ?? _now(), label: 'همان زمان موعد', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                            ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(minutes: 15)), label: '۱۵ دقیقه قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                            ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(hours: 1)), label: 'یک ساعت قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                            ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 1)), label: 'یک روز قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                            ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 7)), label: 'یک هفته قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                          ],
+                          items: _dueDate != null && _dueAllDay
+                              ? [
+                                  ArvinRollItem<Object?>(
+                                    value: ArvinDateTimeSelection(
+                                      date: DateUtils.dateOnly(_dueDate!),
+                                      time: null,
+                                    ),
+                                    label: 'همان روز موعد',
+                                    icon: Icons.event_available_outlined,
+                                    color: ArvinColors.reminder,
+                                  ),
+                                ]
+                              : [
+                                  ArvinRollItem<Object?>(value: _dueDate ?? _now(), label: 'همان زمان موعد', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
+                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(minutes: 15)), label: '۱۵ دقیقه قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
+                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(hours: 1)), label: 'یک ساعت قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
+                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 1)), label: 'یک روز قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
+                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 7)), label: 'یک هفته قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
+                                ],
                           createLabel: 'تاریخ و ساعت سفارشی',
                           onCreate: _saving ? null : _pickCustomReminder,
                           onSelected: (value) {
                             setState(() {
-                              _reminderDate = value is DateTime ? value : null;
+                              if (value is ArvinDateTimeSelection) {
+                                _reminderDate = value.toLegacyDateTime();
+                                _reminderAllDay = !value.hasTime;
+                              } else {
+                                _reminderDate = value is DateTime ? value : null;
+                                _reminderAllDay = false;
+                              }
                               _reminderFollowsDueTime = false;
                             });
                           },
