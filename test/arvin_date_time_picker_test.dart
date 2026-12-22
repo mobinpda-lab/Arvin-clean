@@ -1,4 +1,5 @@
 import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/widgets/arvin_date_time_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +61,9 @@ void main() {
   testWidgets('direct confirmation preserves a date-only selection',
       (tester) async {
     ArvinDateTimeSelection? result;
+    final expectedLabel = const PersianDateFormatter().formatDateLabel(
+      DateUtils.dateOnly(IranClock.now()),
+    );
     await openPicker(
       tester,
       (value) => result = value,
@@ -72,7 +76,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
     expect(find.byKey(const ValueKey('universal-time-no-time-value')), findsOneWidget);
-    expect(find.textContaining('چهارشنبه'), findsOneWidget);
+    expect(find.textContaining(expectedLabel), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
