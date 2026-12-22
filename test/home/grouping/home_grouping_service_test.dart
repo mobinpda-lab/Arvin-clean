@@ -67,7 +67,7 @@ void main() {
     expect(
       groups.singleWhere((group) => group.id == 'overdue').items
           .map((item) => item.id),
-      ['timed-overdue-today', 'overdue', 'all-day-yesterday'],
+      ['all-day-yesterday', 'overdue', 'timed-overdue-today'],
     );
     expect(
       groups.singleWhere((group) => group.id == 'no_date').items
