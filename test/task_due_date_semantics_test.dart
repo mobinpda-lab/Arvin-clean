@@ -24,6 +24,19 @@ void main() {
     );
   });
 
+  test('later-today timed tasks remain in Today and do not enter Future', () {
+    final task = Task(
+      id: 'later-today',
+      title: 'کار امروز',
+      dueDate: DateTime(2026, 12, 22, 23),
+    );
+    final now = DateTime(2026, 12, 22, 13);
+
+    expect(TaskDueDateSemantics.isDueToday(task, now), isTrue);
+    expect(TaskDueDateSemantics.isFuture(task, now), isFalse);
+    expect(TaskDueDateSemantics.isOverdue(task, now), isFalse);
+  });
+
   test('all-day due dates become overdue only after their selected day ends', () {
     final task = Task(
       id: 'all-day',
