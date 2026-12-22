@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/persian_date_formatter.dart';
 import 'persian_date_picker.dart';
 import 'universal_arvin_time_picker.dart';
 
@@ -58,7 +59,7 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
     initialTime: initialTime,
     initialHasTime: initialHasTime,
     allowNoTime: allowNoTime,
-    helpText: timeHelpText,
+    helpText: '$timeHelpText • ${const PersianDateFormatter().formatDateLabel(date)}',
   );
   if (clock == null || !context.mounted) return null;
 
