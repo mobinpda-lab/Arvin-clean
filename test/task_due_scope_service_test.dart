@@ -14,6 +14,7 @@ void main() {
     bool archived = false,
     bool trashed = false,
     bool completed = false,
+    bool allDay = false,
   }) {
     return Task(
       id: id,
@@ -24,14 +25,18 @@ void main() {
       archived: archived,
       trashed: trashed,
       completed: completed,
+      allDay: allDay,
     );
   }
 
   test('Today Future Overdue use dueDate only', () {
     final items = [
       task('today', dueDate: DateTime(2026, 8, 28, 23, 30)),
+      task('all-day-today', dueDate: DateTime(2026, 8, 28), allDay: true),
       task('future', dueDate: DateTime(2026, 8, 29, 8)),
       task('overdue', dueDate: DateTime(2026, 8, 27, 20)),
+      task('timed-overdue-today', dueDate: DateTime(2026, 8, 28, 11, 59)),
+      task('all-day-yesterday', dueDate: DateTime(2026, 8, 27), allDay: true),
       task(
         'reminder-is-not-due',
         dueDate: DateTime(2026, 8, 30),
@@ -45,7 +50,7 @@ void main() {
       service
           .project(items, now: now, scope: TaskDueScope.today)
           .map((item) => item.id),
-      ['today'],
+      ['today', 'all-day-today'],
     );
     expect(
       service
@@ -57,7 +62,7 @@ void main() {
       service
           .project(items, now: now, scope: TaskDueScope.overdue)
           .map((item) => item.id),
-      ['overdue'],
+      ['overdue', 'timed-overdue-today', 'all-day-yesterday'],
     );
   });
 
