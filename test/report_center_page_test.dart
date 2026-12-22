@@ -1,4 +1,5 @@
 import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/report_center_page.dart';
@@ -168,6 +169,55 @@ void main() {
       expect(find.byKey(const ValueKey('report-task-wrong-category')), findsNothing);
     },
   );
+  testWidgets('Report Center overdue colors respect timed and all-day deadlines',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReportCenterPage(
+          now: DateTime(2026, 10, 7, 10),
+          tasks: [
+            Task(
+              id: 'timed-overdue',
+              title: 'موعد ساعت‌دار گذشته',
+              dueDate: DateTime(2026, 10, 7, 9),
+            ),
+            Task(
+              id: 'all-day-today',
+              title: 'موعد امروز بدون ساعت',
+              dueDate: DateTime(2026, 10, 7),
+              allDay: true,
+            ),
+            Task(
+              id: 'completed-overdue',
+              title: 'کار تکمیل‌شده',
+              dueDate: DateTime(2026, 10, 6, 9),
+              completed: true,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(
+      tester.widget<Card>(
+        find.byKey(const ValueKey('report-task-card-timed-overdue')),
+      ).color,
+      ArvinColors.errorSoft,
+    );
+    expect(
+      tester.widget<Card>(
+        find.byKey(const ValueKey('report-task-card-all-day-today')),
+      ).color,
+      ArvinColors.projectSoft,
+    );
+    expect(
+      tester.widget<Card>(
+        find.byKey(const ValueKey('report-task-card-completed-overdue')),
+      ).color,
+      ArvinColors.timeSoft,
+    );
+  });
+
   testWidgets('Report Center shows separate person-specific active waiting rows', (tester) async {
     final ana = PersonReference(id: 'ana', displayName: 'آنا');
     final reza = PersonReference(id: 'reza', displayName: 'رضا');
