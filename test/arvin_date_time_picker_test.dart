@@ -51,6 +51,9 @@ void main() {
     expect(find.byKey(const ValueKey('universal-time-without-time')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('universal-time-no-time-value')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
 
     expect(result, isNotNull);
     expect(result!.date, expectedDate);
