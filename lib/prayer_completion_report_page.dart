@@ -49,7 +49,7 @@ class _PrayerCompletionReportPageState extends State<PrayerCompletionReportPage>
   }
 
   Future<void> _pickStart() async {
-    final selected = await showPersianDatePicker(context: context, initialDate: _rangeStart, firstDate: DateTime(2020), lastDate: DateTime(2035, 12, 31), helpText: 'شروع بازه گزارش نماز');
+    final selected = await showPersianDatePicker(context: context, initialDate: _rangeStart, firstDate: ArvinPersianDateLimits.firstDate, lastDate: ArvinPersianDateLimits.lastDate, helpText: 'شروع بازه گزارش نماز');
     if (selected == null || !mounted) return;
     setState(() { _rangeStart = _day(selected); if (_rangeEnd.isBefore(_rangeStart)) _rangeEnd = _rangeStart; });
   }
