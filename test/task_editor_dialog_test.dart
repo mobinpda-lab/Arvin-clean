@@ -664,6 +664,44 @@ void main() {
     expect(result!.followUps.single.id, 'history-1');
   });
 
+  testWidgets('independent reminder date can be changed to date-only',
+      (tester) async {
+    Task? result;
+    final reminderDate = DateTime(2026, 9, 20, 10, 15);
+    final task = Task(
+      id: 'date-only-independent-reminder',
+      title: 'کار با یادآور',
+      taskReminders: [
+        TaskReminder(
+          id: 'independent-reminder',
+          title: 'یادآور مستقل',
+          date: reminderDate,
+          sequence: 1,
+        ),
+      ],
+    );
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+
+    final dateButton = find.byKey(
+      const ValueKey('task-editor-reminder-date-independent-reminder'),
+    );
+    await tester.ensureVisible(dateButton);
+    await tester.tap(dateButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.taskReminders, hasLength(1));
+    expect(result!.taskReminders.single.isAllDay, isTrue);
+    expect(result!.taskReminders.single.date, DateTime(2026, 9, 20));
+  });
+
   testWidgets('timed task automatically gets one reminder at the same time',
       (tester) async {
     Task? result;
