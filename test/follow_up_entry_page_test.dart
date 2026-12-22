@@ -39,7 +39,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('۱۴۰۵/۰۵/۲۳'), findsOneWidget);
+    expect(find.text('جمعه ۲۳ مرداد ۱۴۰۵'), findsOneWidget);
     expect(find.text('۰۹:۳۰'), findsOneWidget);
     expect(find.text('عنوان پیگیری (اختیاری)'), findsOneWidget);
     await tester.enterText(
