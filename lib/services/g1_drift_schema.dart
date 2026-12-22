@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../models/task_date_time_codec.dart';
 import 'g1_rev10_hierarchy_v9_migration.dart';
 import 'g1_person_directory_exclusion_v1_migration.dart';
 import 'g1_occurrence_mirror_v1_migration.dart';
@@ -13,7 +14,7 @@ import 'arvin_async_trace.dart';
 class G1DriftSchema implements QueryExecutorUser {
   G1DriftSchema({this.failureInjector});
 
-  static const int version = 9;
+  static const int version = 10;
 
   final G1HierarchyFailureInjector? failureInjector;
   bool _migrationsCompleted = false;
@@ -21,7 +22,7 @@ class G1DriftSchema implements QueryExecutorUser {
   static const List<String> _statements = <String>[
     '''CREATE TABLE IF NOT EXISTS tasks (
   id TEXT NOT NULL PRIMARY KEY, storage_ordinal INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, description TEXT NOT NULL,
-  created_at TEXT NULL, updated_at TEXT NULL, due_date TEXT NULL,
+  created_at TEXT NULL, updated_at TEXT NULL, due_date TEXT NULL, due_time TEXT NULL,
   follow_up_enabled INTEGER NOT NULL, follow_up_date TEXT NULL, category TEXT NULL,
   notebook_kind TEXT NULL, reminder_date TEXT NULL, priority TEXT NOT NULL,
   archived INTEGER NOT NULL, trashed INTEGER NOT NULL, completed INTEGER NOT NULL,
@@ -138,7 +139,7 @@ class G1DriftSchema implements QueryExecutorUser {
         sourceVersion < 7) {
       throw StateError(
         'Unsupported Arvin SQLite schema version $sourceVersion; '
-        'the canonical v9 path only accepts Main v7/v8/v9-B.',
+        'the canonical v10 path only accepts Main v7/v8/v9-B/v10.',
       );
     }
     if (sourceVersion != null && sourceVersion > version) {
@@ -193,6 +194,7 @@ class G1DriftSchema implements QueryExecutorUser {
         .migrate(executor);
     await const G1PersonDirectoryExclusionV1Migration().migrate(executor);
     await const G1OccurrenceMirrorV1Migration().migrate(executor);
+    await const G1DateTimeV10Migration().migrate(executor);
   }
 
   static Future<void> _installNow(
@@ -465,6 +467,91 @@ class G1MainV7ToV8Migration {
         await failureInjector('after_v7_to_v8_schema');
       }
       await _writeMarker(executor);
+      await executor.runCustom('COMMIT');
+    } catch (_) {
+      try {
+        await executor.runCustom('ROLLBACK');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+}
+
+
+/// Additive v10 migration: stores a due calendar date separately from its
+/// optional clock time, while preserving existing task deadlines.
+class G1DateTimeV10Migration {
+  const G1DateTimeV10Migration();
+
+  static const int targetSchemaVersion = 10;
+  static const String markerKey = 'g1_datetime_v10';
+
+  Future<void> migrate(QueryExecutor executor) async {
+    final markerRows = await executor.runSelect(
+      'SELECT value FROM arvin_storage_meta WHERE key = ?',
+      const [markerKey],
+    );
+    final columns = await executor.runSelect(
+      "PRAGMA table_info('tasks')",
+      const [],
+    );
+    if (!columns.any((row) => row['name'] == 'due_time')) {
+      await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_time TEXT NULL');
+    }
+    if (markerRows.isNotEmpty) {
+      if (markerRows.single['value'] != '$targetSchemaVersion') {
+        throw StateError('Unexpected date/time migration marker');
+      }
+      return;
+    }
+
+    await executor.runCustom('BEGIN');
+    try {
+      final rows = await executor.runSelect(
+        'SELECT id, due_date, legacy_payload_json FROM tasks WHERE due_date IS NOT NULL',
+        const [],
+      );
+      for (final row in rows) {
+        final id = row['id'];
+        final rawDate = row['due_date'];
+        if (id is! String || rawDate is! String) continue;
+
+        var payload = <String, dynamic>{};
+        final rawPayload = row['legacy_payload_json'];
+        if (rawPayload is String && rawPayload.trim().isNotEmpty) {
+          final decoded = jsonDecode(rawPayload);
+          if (decoded is Map) {
+            payload = Map<String, dynamic>.from(decoded);
+          }
+        }
+
+        final hasSeparateTime = payload.containsKey('dueTime');
+        final rawTime = payload['dueTime'];
+        final legacyAllDay = payload['allDay'] as bool? ?? false;
+        final due = TaskDateTimeCodec.decode(
+          rawDate,
+          rawTime,
+          hasSeparateTime: hasSeparateTime,
+          legacyAllDay: legacyAllDay,
+        );
+        if (due == null) continue;
+        final allDay = hasSeparateTime ? rawTime == null : legacyAllDay;
+        final dateOnly = TaskDateTimeCodec.dateOnly(
+          due,
+          preserveDate: allDay,
+        );
+        final time = allDay ? null : TaskDateTimeCodec.clockTime(due);
+        await executor.runCustom(
+          'UPDATE tasks SET due_date = ?, due_time = ? WHERE id = ?',
+          <Object?>[dateOnly, time, id],
+        );
+      }
+
+      await executor.runInsert(
+        '''INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value''',
+        <Object?>[markerKey, '$targetSchemaVersion'],
+      );
       await executor.runCustom('COMMIT');
     } catch (_) {
       try {
