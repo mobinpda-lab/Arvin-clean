@@ -265,6 +265,51 @@ void main() {
 
 
   testWidgets(
+    'FollowUp date edit opens the shared required-time clock and preserves its time',
+    (tester) async {
+      FollowUp? result;
+      final initial = DateTime(2026, 9, 8, 9, 15);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  result = await Navigator.of(context).push<FollowUp>(
+                    MaterialPageRoute(
+                      builder: (_) => FollowUpEntryPage(initialDateTime: initial),
+                    ),
+                  );
+                },
+                child: const Text('open-date-picker'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-date-picker'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('follow-up-entry-date')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('persian-date-day-18')));
+      await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
+      expect(find.byKey(const ValueKey('universal-time-without-time')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+      await tester.pumpAndSettle();
+      await saveEditor(tester);
+
+      expect(result, isNotNull);
+      expect(result!.dateTime, DateTime(2026, 9, 9, 9, 15));
+    },
+  );
+
+  testWidgets(
     'FollowUp time picker remains RTL and cancel preserves dateTime',
     (tester) async {
       FollowUp? result;
