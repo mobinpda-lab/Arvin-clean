@@ -4,6 +4,7 @@ import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
 class FollowUpEntryPage extends StatefulWidget {
@@ -69,20 +70,6 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   String _formatTime(DateTime value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
 
-  Future<DateTime?> _pickPersianDate({
-    required DateTime initialDate,
-    required DateTime firstDate,
-    required String helpText,
-  }) {
-    return showPersianDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: firstDate,
-      lastDate: ArvinPersianDateLimits.lastDate,
-      helpText: helpText,
-    );
-  }
-
   Future<TimeOfDay?> _pickClock({
     required DateTime initialDate,
     required String helpText,
@@ -95,20 +82,20 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await _pickPersianDate(
+    final picked = await showArvinDateTimePicker(
+      context: context,
       initialDate: _dateTime,
       firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
+      initialTime: TimeOfDay.fromDateTime(_dateTime),
+      initialHasTime: true,
+      allowNoTime: false,
       helpText: 'انتخاب تاریخ پیگیری',
+      timeHelpText: 'انتخاب ساعت پیگیری',
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _dateTime = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        _dateTime.hour,
-        _dateTime.minute,
-      );
+      _dateTime = picked.toLegacyDateTime();
     });
   }
 
