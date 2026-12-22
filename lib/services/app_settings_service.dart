@@ -510,9 +510,9 @@ class AppSettingsService {
     return size.clamp(12.0, 24.0).toDouble();
   }
 
-  int _validHour(int value) => value.clamp(0, 23);
+  int _validHour(int value) => value.clamp(0, 23).toInt();
 
-  int _validMinute(int value) => value.clamp(0, 59);
+  int _validMinute(int value) => value.clamp(0, 59).toInt();
 
   String? _normalizeCalendarId(String? id) {
     final value = id?.trim();
