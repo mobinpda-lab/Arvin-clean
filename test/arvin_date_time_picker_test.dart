@@ -114,7 +114,7 @@ void main() {
 
   testWidgets('cancelling the clock cancels the entire date-time edit',
       (tester) async {
-    ArvinDateTimeSelection? result = const ArvinDateTimeSelection(
+    ArvinDateTimeSelection? result = ArvinDateTimeSelection(
       date: DateTime(2026, 8, 27),
       time: TimeOfDay(hour: 16, minute: 30),
     );
