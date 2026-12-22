@@ -78,7 +78,7 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
       context: context,
       initialDate: initialDate,
       firstDate: firstDate,
-      lastDate: DateTime(2100),
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: helpText,
     );
   }
@@ -97,7 +97,7 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   Future<void> _pickDate() async {
     final picked = await _pickPersianDate(
       initialDate: _dateTime,
-      firstDate: DateTime(2020),
+      firstDate: ArvinPersianDateLimits.firstDate,
       helpText: 'انتخاب تاریخ پیگیری',
     );
     if (picked == null || !mounted) return;
