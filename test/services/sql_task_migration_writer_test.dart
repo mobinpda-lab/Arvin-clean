@@ -385,7 +385,7 @@ void main() {
       Task(
         id: originalTaskId,
         title: 'Task آزمایش چرخه تکمیل',
-        dueDate: DateTime.utc(2026, 10, 1, 12),
+        dueDate: DateTime(2026, 10, 1, 12),
         followUps: [originalTarget, sibling],
         taskReminders: [
           TaskReminder(
@@ -424,7 +424,7 @@ void main() {
       final persistedTasks = await store.load();
       final persistedTask = persistedTasks.single;
       expect(persistedTask.id, originalTaskId);
-      expect(persistedTask.dueDate, DateTime.utc(2026, 10, 1, 12));
+      expect(persistedTask.dueDate, DateTime(2026, 10, 1, 12));
       expect(persistedTask.taskReminders, hasLength(1));
       expect(persistedTask.taskReminders.single.id, 'completion-cycle-reminder');
 
