@@ -897,7 +897,7 @@ Future<void> _pickDueDate() async {
       endDate: _recurrenceEndDate,
       count: parsedCount != null && parsedCount > 0 ? parsedCount : null,
       trackingLevel: _recurrenceTrackingLevel,
-      active: _repeatEnabled;
+      active: _repeatEnabled,
     );
   }
 
