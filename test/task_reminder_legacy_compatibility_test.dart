@@ -38,7 +38,7 @@ void main() {
 
     test('a valid legacy reminder retains identity and date after reload', () {
       final dueAt = DateTime.utc(2026, 10, 29, 12);
-      final legacyReminderAt = DateTime.utc(2026, 10, 28, 8, 15);
+      final legacyReminderAt = DateTime(2026, 10, 28, 8, 15);
       final legacyJson = <String, dynamic>{
         'id': 'legacy-reminder-task',
         'title': 'Legacy reminder',
