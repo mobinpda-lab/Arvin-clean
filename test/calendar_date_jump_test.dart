@@ -37,8 +37,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-day-22')));
-    await tester.tap(find.widgetWithText(FilledButton, 'رفتن'));
+    final targetDay = find.byKey(const ValueKey('persian-date-day-22'));
+    await tester.ensureVisible(targetDay);
+    await tester.tap(targetDay);
+    final go = find.widgetWithText(FilledButton, 'رفتن');
+    await tester.ensureVisible(go);
+    await tester.tap(go);
     await tester.pumpAndSettle();
 
     expect(find.text('رویداد روز انتخابی'), findsOneWidget);
@@ -73,14 +77,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('calendar-date-jump')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('persian-date-day-22')));
+    final targetDay = find.byKey(const ValueKey('persian-date-day-22'));
+    await tester.ensureVisible(targetDay);
+    await tester.tap(targetDay);
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('persian-date-picker')),
-        matching: find.widgetWithText(TextButton, 'لغو'),
-      ),
-    );
+    final cancel = find.widgetWithText(TextButton, 'لغو');
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
     await tester.pumpAndSettle();
 
     expect(find.text('انتخاب بدون تغییر'), findsOneWidget);
@@ -113,12 +116,18 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('persian-date-panel-month-7')));
-    await tester.tap(find.byKey(const ValueKey('persian-date-panel-confirm')));
+    final panelConfirm = find.byKey(const ValueKey('persian-date-panel-confirm'));
+    await tester.ensureVisible(panelConfirm);
+    await tester.tap(panelConfirm);
     await tester.pumpAndSettle();
 
     expect(find.text('مهر'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('persian-date-day-30')));
-    await tester.tap(find.widgetWithText(FilledButton, 'رفتن'));
+    final day30 = find.byKey(const ValueKey('persian-date-day-30'));
+    await tester.ensureVisible(day30);
+    await tester.tap(day30);
+    final go = find.widgetWithText(FilledButton, 'رفتن');
+    await tester.ensureVisible(go);
+    await tester.tap(go);
     await tester.pumpAndSettle();
 
     expect(find.text('مهر ۱۴۰۵'), findsOneWidget);
