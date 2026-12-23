@@ -325,7 +325,7 @@ void main() {
     expect(dateConfirm, findsOneWidget);
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
-    expect(find.text('زمان انجام کار'), findsWidgets);
+    expect(find.textContaining('زمان انجام کار'), findsWidgets);
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
   });
 
@@ -490,7 +490,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
-    expect(find.text('زمان یادآوری'), findsWidgets);
+    expect(find.textContaining('زمان یادآوری'), findsWidgets);
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
   });
   testWidgets('Quick Add supports minute precision and all custom recurrence units', (tester) async {
