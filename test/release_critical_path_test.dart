@@ -12,7 +12,7 @@ void main() {
   });
   test('critical capture to independent reminder path survives canonical persistence', () async {
     final createdAt = DateTime.utc(2026, 8, 26, 8, 30);
-    final reminderAt = DateTime.utc(2026, 8, 27, 9);
+    final reminderAt = DateTime(2026, 8, 27, 9);
 
     final task = const QuickCaptureService().capture(
       'تماس با مشتری #فوری #فروش',
