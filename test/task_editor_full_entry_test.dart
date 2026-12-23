@@ -127,7 +127,9 @@ void main() {
     expect(find.byKey(const ValueKey('arvin-task-editor-dialog')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-title')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('task-editor-more-details')));
+    final moreDetails = find.byKey(const ValueKey('task-editor-more-details'));
+    await tester.ensureVisible(moreDetails);
+    await tester.tap(moreDetails);
     await tester.pumpAndSettle();
 
     final priority = find.byKey(const ValueKey('task-editor-priority'));
@@ -232,7 +234,13 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    final customDate = find.text('تاریخ سفارشی');
+    await tester.ensureVisible(customDate);
+    await tester.tap(customDate);
+    await tester.pumpAndSettle();
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
+    await tester.ensureVisible(dateConfirm);
+    await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
@@ -291,14 +299,13 @@ void main() {
 
     final today = find.text('امروز');
     expect(today, findsOneWidget);
+    await tester.ensureVisible(today);
     await tester.tap(today);
     await tester.pumpAndSettle();
 
-    // Confirming a date opens the shared clock. Direct confirmation keeps
-    // this new Task date-only because no clock value was selected.
-    expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    // A quick date preset on a new Task is date-only; it must not open a
+    // clock picker or manufacture a midnight alarm.
+    expect(find.byKey(const ValueKey('universal-time-save')), findsNothing);
 
     final allDay = find.byKey(const ValueKey('task-editor-due-all-day'));
     await tester.ensureVisible(allDay);
