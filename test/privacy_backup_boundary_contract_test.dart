@@ -23,6 +23,8 @@ void main() {
         'themeMode',
         'usePersianDate',
         'fontSize',
+        'allDayReminderHour',
+        'allDayReminderMinute',
         'swipeRightAction',
         'swipeLeftAction',
         'calendarIntegration',
@@ -59,6 +61,8 @@ void main() {
       'themeMode': 'system',
       'usePersianDate': false,
       'fontSize': 16.0,
+      'allDayReminderHour': 9,
+      'allDayReminderMinute': 0,
       'swipeRightAction': 'trash',
       'swipeLeftAction': 'archive',
       'calendarIntegration': {
