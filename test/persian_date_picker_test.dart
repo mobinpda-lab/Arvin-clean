@@ -101,14 +101,10 @@ void main() {
       await tester.tap(shortcut);
       await tester.pumpAndSettle();
       final expected = formatter.formatDateLabel(entry.value);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('persian-date-selected-label')),
-          matching: find.text(expected),
-        ),
-        findsOneWidget,
-        reason: entry.key,
+      final selectedLabel = tester.widget<Text>(
+        find.byKey(const ValueKey('persian-date-selected-label')),
       );
+      expect(selectedLabel.data, expected, reason: entry.key);
     }
 
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
