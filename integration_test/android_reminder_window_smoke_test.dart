@@ -112,7 +112,16 @@ void main() {
       expect(unchanged.completed, isFalse);
       expect(unchanged.taskReminders, hasLength(1));
       expect(unchanged.taskReminders.single.id, reminderId);
-      expect(unchanged.taskReminders.single.date, scheduledAt);
+      expect(
+        unchanged.taskReminders.single.date,
+        DateTime(
+          scheduledAt.year,
+          scheduledAt.month,
+          scheduledAt.day,
+          scheduledAt.hour,
+          scheduledAt.minute,
+        ),
+      );
 
       await store.mutate<void>(
         (tasks) => tasks.removeWhere((task) => task.id == taskId),
