@@ -547,9 +547,14 @@ class G1DateTimeV10Migration {
         final time = due == null || allDay
             ? null
             : TaskDateTimeCodec.clockTime(due);
-        payload['dueDate'] = dateOnly;
-        payload['dueTime'] = time;
-        payload['allDay'] = allDay;
+        // Do not manufacture optional date fields for legacy Tasks that
+        // never had a due date. Their original JSON envelope is an audit and
+        // forward-compatibility boundary; absence is distinct from explicit null.
+        if (payload.containsKey('dueDate') || row['due_date'] != null) {
+          payload['dueDate'] = dateOnly;
+          payload['dueTime'] = time;
+          payload['allDay'] = allDay;
+        }
 
         final rawReminders = payload['taskReminders'];
         if (rawReminders is List) {
