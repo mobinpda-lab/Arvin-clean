@@ -60,11 +60,10 @@ void main() {
   test('persists background backup configuration', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <Map<String, dynamic>>[{'title': 'Task 1'}]},
     );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(BackupBackgroundRunner.directoryUriKey), 'content://arvin/backups');
-    expect(prefs.getString(BackupBackgroundRunner.payloadKey), contains('Task 1'));
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('returns false when background configuration is missing', () async {
@@ -74,12 +73,13 @@ void main() {
   test('clears background backup configuration', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <dynamic>[]},
     );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('arvin.backup.payload', '{"tasks":[]}');
     await BackupBackgroundRunner.clearConfiguration();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(BackupBackgroundRunner.directoryUriKey), isFalse);
-    expect(prefs.containsKey(BackupBackgroundRunner.payloadKey), isFalse);
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('backs up the current TaskStore data end to end', () async {
@@ -93,11 +93,6 @@ void main() {
     await taskStore.save(<Task>[task]);
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{
-        'tasks': <Map<String, dynamic>>[
-          {'id': 'stale', 'title': 'Old snapshot'},
-        ],
-      },
     );
 
     final service = _FakeBackupService();
@@ -129,11 +124,12 @@ void main() {
     expect(notifications.successes, ['test-backup.json']);
   });
 
-  test('uses the latest tasks from TaskStore instead of the scheduled snapshot', () async {
+  test('ignores and removes the legacy snapshot and uses latest TaskStore data', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <Map<String, dynamic>>[{'id': 'old', 'title': 'Old snapshot'}]},
     );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('arvin.backup.payload', '{"tasks":[{"id":"old","title":"Old snapshot"}]}');
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('arvin.tasks', '[{"id":"latest","title":"Latest task","description":"Updated","followUpDate":null,"tags":["کار"],"archived":false,"trashed":false}]');
     final service = _FakeBackupService();
@@ -143,10 +139,11 @@ void main() {
     expect(service.writtenPayload?['tasks'], hasLength(1));
     expect((service.writtenPayload?['tasks'] as List).single['title'], 'Latest task');
     expect(notifications.successes, ['test-backup.json']);
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('shows success notification after a background backup', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final service = _FakeBackupService();
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: service, notificationSink: notifications).run();
@@ -158,7 +155,7 @@ void main() {
   });
 
   test('shows failure notification when background backup fails', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: _FakeBackupService(shouldFail: true), notificationSink: notifications).run();
     expect(result, isFalse);
@@ -167,7 +164,7 @@ void main() {
   });
 
   test('shows failure notification when stored tasks are invalid', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: _FakeBackupService(), notificationSink: notifications, taskStore: _ThrowingTaskStore()).run();
     expect(result, isFalse);

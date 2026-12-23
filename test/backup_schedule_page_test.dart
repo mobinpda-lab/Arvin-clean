@@ -38,7 +38,6 @@ Future<void> _pumpPage(
     MaterialApp(
       home: BackupSchedulePage(
         scheduler: scheduler,
-        loadTasks: () async => <Map<String, dynamic>>[],
       ),
     ),
   );
@@ -72,6 +71,8 @@ void main() {
   testWidgets('saving an enabled schedule calls the scheduler', (tester) async {
     final scheduler = _RecordingScheduler();
     await _pumpPage(tester, scheduler: scheduler, enabled: true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('arvin.backup.payload', '{"tasks":[{"id":"old"}]}');
 
     await tester.tap(find.text('ذخیره تنظیمات'));
     await tester.pumpAndSettle();
@@ -79,6 +80,7 @@ void main() {
     expect(scheduler.scheduled, isNotNull);
     expect(scheduler.scheduled!.enabled, isTrue);
     expect(scheduler.cancelled, isFalse);
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   testWidgets('saving an enabled schedule without a folder does not schedule',

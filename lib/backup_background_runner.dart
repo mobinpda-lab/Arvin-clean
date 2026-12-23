@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'backup_notification_service.dart';
 import 'backup_schedule.dart';
 import 'backup_service.dart';
@@ -35,21 +33,22 @@ class BackupBackgroundRunner {
   final AppSettingsService? _settingsService;
 
   static const String directoryUriKey = 'arvin.backup.directoryUri';
-  static const String payloadKey = 'arvin.backup.payload';
+  static const String _legacyPayloadKey = 'arvin.backup.payload';
 
   static Future<void> saveConfiguration({
     required String directoryUri,
-    required Map<String, dynamic> payload,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    // Older versions persisted a duplicate, potentially stale task snapshot.
+    // The background runner always reads the canonical SQLite stores instead.
+    await prefs.remove(_legacyPayloadKey);
     await prefs.setString(directoryUriKey, directoryUri);
-    await prefs.setString(payloadKey, jsonEncode(payload));
   }
 
   static Future<void> clearConfiguration() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(directoryUriKey);
-    await prefs.remove(payloadKey);
+    await prefs.remove(_legacyPayloadKey);
   }
 
   Future<BackupNotificationSink> _notifications() async =>
@@ -63,10 +62,13 @@ class BackupBackgroundRunner {
 
   Future<bool> run() async {
     final prefs = await SharedPreferences.getInstance();
-    final directoryUri = prefs.getString(directoryUriKey);
-    if (directoryUri == null || directoryUri.isEmpty) return false;
 
     try {
+      // Remove the obsolete plaintext snapshot even when no schedule is active.
+      await prefs.remove(_legacyPayloadKey);
+      final directoryUri = prefs.getString(directoryUriKey);
+      if (directoryUri == null || directoryUri.isEmpty) return false;
+
       final taskStore = _taskStore ?? TaskStore();
       final projectStore = _projectStore ?? ProjectStore();
       final projectCategoryStore = _projectCategoryStore ?? ProjectCategoryStore();
