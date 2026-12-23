@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/task_date_time_codec.dart';
 import 'g1_drift_schema.dart';
 import 'task_migration_adapter.dart';
 import 'task_migration_reader.dart';
