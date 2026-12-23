@@ -88,4 +88,117 @@ void main() {
 
     expect(selected, DateTime(2026, 8, 28));
   });
+
+  testWidgets('next week shortcut selects the Saturday of the following week',
+      (tester) async {
+    final today = DateUtils.dateOnly(IranClock.now());
+    final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
+    final expected = today.add(
+      Duration(days: (daysUntilSaturday == 0 ? 0 : daysUntilSaturday) + 7),
+    );
+    final expectedJalali = formatter.toJalali(expected);
+    final expectedLabel = '${formatter.toPersianDigits('${expectedJalali.day}')} '
+        '${formatter.monthName(expectedJalali.month)} '
+        '${formatter.toPersianDigits('${expectedJalali.year}')}';
+    PersianDateSelectionResult? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showPersianDateSelection(
+                  context: context,
+                  initialDate: today,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('هفته آینده'));
+    await tester.pump();
+    expect(find.text(expectedLabel), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    expect(result?.kind, PersianDateSelectionKind.confirmed);
+    expect(result?.date, expected);
+  });
+
+  testWidgets('typed date picker distinguishes clear from cancel',
+      (tester) async {
+    PersianDateSelectionResult? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showPersianDateSelection(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('persian-date-clear')));
+    await tester.pumpAndSettle();
+    expect(result?.kind, PersianDateSelectionKind.cleared);
+    expect(result?.date, isNull);
+
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'لغو'));
+    await tester.pumpAndSettle();
+    expect(result?.kind, PersianDateSelectionKind.cancelled);
+    expect(result?.date, isNull);
+  });
+
+  testWidgets('legacy date picker does not expose a clear action it cannot report',
+      (tester) async {
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-clear')), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'لغو'));
+    await tester.pumpAndSettle();
+    expect(selected, isNull);
+  });
+
 }
