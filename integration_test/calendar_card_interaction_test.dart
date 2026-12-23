@@ -22,8 +22,11 @@ void main() {
       expect(existing, isEmpty, reason: 'Calendar smoke expects a fresh emulator database');
 
       final now = IranClock.now();
-      final reminderAt = now.add(const Duration(minutes: 10));
-      final followUpReminderAt = now.add(const Duration(minutes: 15));
+      // Canonical reminder storage is minute-precision; keep integration
+      // fixtures on that same contract instead of comparing transient seconds.
+      final minuteNow = DateTime(now.year, now.month, now.day, now.hour, now.minute);
+      final reminderAt = minuteNow.add(const Duration(minutes: 10));
+      final followUpReminderAt = minuteNow.add(const Duration(minutes: 15));
       const taskId = 'calendar-smoke-task';
       const reminderId = 'calendar-smoke-reminder';
       const secondReminderId = 'calendar-smoke-reminder-2';
