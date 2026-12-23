@@ -270,7 +270,7 @@ void main() {
     );
 
     final now = DateTime.now();
-    final scheduledAt = now.add(const Duration(days: 1));
+    final scheduledAt = DateTime(now.year, now.month, now.day + 1, now.hour, now.minute);
     final nextDate = DateTime(now.year, now.month, now.day + 2);
     final store = TaskStore();
     await waitForRealAsync(
