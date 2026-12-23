@@ -105,6 +105,24 @@ void main() {
 
       expect(find.byType(ArvinPrimaryNavigation), findsOneWidget);
       await tester.tap(find.text('تقویم').last);
+
+      // Opening the canonical Calendar first reloads SQLite in
+      // _openPrimaryCalendar before pushing its route. pumpAndSettle alone
+      // does not wait for that storage Future when no frame is scheduled.
+      // Wait for the route's stable help anchor, then for the selected-day
+      // content/empty-state decision before asserting the projected reminder.
+      final calendarHelpAnchor = find.byKey(
+        const ValueKey('calendar-context-help'),
+      );
+      for (var attempt = 0; attempt < 50; attempt++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (calendarHelpAnchor.evaluate().isNotEmpty) break;
+      }
+      expect(
+        calendarHelpAnchor,
+        findsOneWidget,
+        reason: 'Canonical Calendar route did not finish its asynchronous Task reload.',
+      );
       await tester.pumpAndSettle();
 
       final cardKey = const ValueKey(
@@ -118,7 +136,18 @@ void main() {
         of: calendarList,
         matching: find.byType(Scrollable),
       );
-      expect(calendarList, findsOneWidget);
+      for (var attempt = 0; attempt < 50; attempt++) {
+        if (calendarList.evaluate().isNotEmpty ||
+            find.text('برای این روز یادآوری ثبت نشده است').evaluate().isNotEmpty) {
+          break;
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        calendarList,
+        findsOneWidget,
+        reason: 'The seeded independent reminder was not projected into the selected Calendar day.',
+      );
       expect(calendarScrollable, findsOneWidget);
       await tester.scrollUntilVisible(
         card,
