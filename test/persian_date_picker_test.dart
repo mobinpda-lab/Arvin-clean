@@ -75,7 +75,10 @@ void main() {
     expect(find.text('انتخاب تاریخ پیگیری'), findsOneWidget);
     expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.byKey(const ValueKey('persian-date-month-year')), findsOneWidget);
-    expect(find.text('۱۴۰۵'), findsOneWidget);
+    final monthYearDropdown = tester.widget<DropdownButton<int>>(
+      find.byKey(const ValueKey('persian-date-month-year')),
+    );
+    expect(monthYearDropdown.value, 140506);
     expect(find.text('۵ شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.textContaining('Aug'), findsNothing);
     expect(find.textContaining('Thu'), findsNothing);
@@ -89,12 +92,12 @@ void main() {
     expect(selected, DateTime(2026, 8, 28));
   });
 
-  testWidgets('next week shortcut selects the Saturday of the following week',
+  testWidgets('next week shortcut selects the next Persian-week Saturday',
       (tester) async {
     final today = DateUtils.dateOnly(IranClock.now());
     final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
     final expected = today.add(
-      Duration(days: (daysUntilSaturday == 0 ? 0 : daysUntilSaturday) + 7),
+      Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday),
     );
     final expectedJalali = formatter.toJalali(expected);
     final expectedLabel = '${formatter.toPersianDigits('${expectedJalali.day}')} '
@@ -157,6 +160,10 @@ void main() {
     );
 
     await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('persian-date-clear')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('persian-date-clear')));
     await tester.pumpAndSettle();
