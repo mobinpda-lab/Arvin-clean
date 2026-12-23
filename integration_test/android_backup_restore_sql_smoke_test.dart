@@ -175,8 +175,6 @@ void main() {
               throw StateError('injected failure after people-directory write');
             }
           },
-          loadTasks: () async =>
-              (await freshStore.load()).map((task) => task.toJson()).toList(),
           replaceTasks: (rawTasks) async {
             await store.save(
               rawTasks.map((raw) => Task.fromJson(raw)).toList(growable: false),

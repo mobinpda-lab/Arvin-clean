@@ -64,7 +64,6 @@ class _FakeBackupService extends ArvinBackupService {
 Widget _app({
   required _FakeBackupService service,
   ArvinBackupManager? manager,
-  Future<List<Map<String, dynamic>>> Function()? loadTasks,
   Future<void> Function(List<Map<String, dynamic>> tasks)? replaceTasks,
   Future<void> Function(String stage)? restoreStageHook,
   VoidCallback? onBackupComplete,
@@ -74,10 +73,6 @@ Widget _app({
   return MaterialApp(
     home: BackupPage(
       manager: manager ?? ArvinBackupManager(service: service),
-      loadTasks: loadTasks ??
-          () async => <Map<String, dynamic>>[
-                <String, dynamic>{'id': 'task-1', 'title': 'کار نمونه'},
-              ],
       replaceTasks: replaceTasks ?? (_) async {},
       restoreStageHook: restoreStageHook,
       onBackupComplete: onBackupComplete,
@@ -292,16 +287,11 @@ void main() {
   testWidgets('cancelling encrypted backup performs no write', (tester) async {
     _installStorageRunner(tester);
     final service = _FakeBackupService();
-    var loadCount = 0;
     final directoryLoaded = Completer<void>();
     await tester.pumpWidget(
       _app(
         service: service,
         manager: _FixedDirectoryBackupManager(service: service),
-        loadTasks: () async {
-          loadCount += 1;
-          return <Map<String, dynamic>>[];
-        },
         onDirectoryLoadComplete: () {
           if (!directoryLoaded.isCompleted) directoryLoaded.complete();
         },
@@ -354,7 +344,6 @@ void main() {
     await tester.tap(find.byKey(const Key('backup_passphrase_cancel')));
     await _pumpStableFrames(tester);
 
-    expect(loadCount, 0);
     expect(service.writeCount, 0);
   });
 
@@ -509,9 +498,6 @@ void main() {
       final directoryLoaded = Completer<void>();
       await tester.pumpWidget(_app(
         service: service,
-        loadTasks: () async => <Map<String, dynamic>>[
-          <String, dynamic>{'id': 'stale-callback-task', 'title': 'داده قدیمی'},
-        ],
         onBackupComplete: () {
           if (!backupComplete.isCompleted) backupComplete.complete();
         },
@@ -637,7 +623,6 @@ void main() {
           onRestoreComplete: () {
             if (!restoreComplete.isCompleted) restoreComplete.complete();
           },
-          loadTasks: () async => localTasks,
           replaceTasks: (tasks) async {
             localTasks = tasks.map((task) => Map<String, dynamic>.from(task)).toList();
             await TaskStore().save(

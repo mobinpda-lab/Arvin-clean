@@ -17,12 +17,11 @@ import 'services/center_store.dart';
 import 'services/task_store.dart';
 import 'services/arvin_async_trace.dart';
 
-/// UI for portable Backup/Restore. The page receives the current task data
-/// through callbacks so it does not duplicate TaskRepository logic.
+/// UI for portable Backup/Restore. Canonical Task snapshots and restore
+/// rollback snapshots are read directly from the shared SQLite TaskStore.
 class BackupPage extends StatefulWidget {
   const BackupPage({
     super.key,
-    required this.loadTasks,
     required this.replaceTasks,
     this.manager,
     this.taskStore,
@@ -36,7 +35,6 @@ class BackupPage extends StatefulWidget {
     this.onDirectoryLoadComplete,
   });
 
-  final Future<List<Map<String, dynamic>>> Function() loadTasks;
   final Future<void> Function(List<Map<String, dynamic>> tasks) replaceTasks;
   final ArvinBackupManager? manager;
   final TaskStore? taskStore;
