@@ -405,6 +405,12 @@ void main() {
   testWidgets('encrypted restore reconciles backup and local tasks by ID',
       (tester) async {
     _installStorageRunner(tester);
+    await _pumpFutureVoid(
+      tester,
+      () => TaskStore().save(<Task>[
+        Task(id: 'task-1', title: 'کار محلی از SQLite'),
+      ]),
+    );
     final service = _FakeBackupService()
       ..readResult = <String, dynamic>{
         'type': ArvinBackupService.backupType,
@@ -586,6 +592,9 @@ void main() {
         itemIds: const [],
       );
       await _pumpFutureVoid(tester, () => ProjectStore().save([oldProject]));
+      await _pumpFutureVoid(tester, () => TaskStore().save(<Task>[
+        Task(id: 'old-task', title: 'کار قبلی'),
+      ]));
       await _pumpFutureVoid(tester, () => TaskStore().createCategory('دسته محلی'));
       await _pumpFutureVoid(tester, () => TaskStore().createTag('برچسب محلی'));
       final service = _FakeBackupService()
@@ -631,6 +640,9 @@ void main() {
           loadTasks: () async => localTasks,
           replaceTasks: (tasks) async {
             localTasks = tasks.map((task) => Map<String, dynamic>.from(task)).toList();
+            await TaskStore().save(
+              tasks.map(Task.fromJson).toList(growable: false),
+            );
           },
           restoreStageHook: (stage) async {
             if (stage == 'catalogs') throw StateError('injected after catalogs');
