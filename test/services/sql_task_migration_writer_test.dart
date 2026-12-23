@@ -518,4 +518,51 @@ void main() {
     expect(envelope['futureField'], {'preserve': true, 'revision': 7});
   });
 
+  test('migrates timed, all-day, and absent Task due dates without changing their meaning', () async {
+    const raw = '''
+      [
+        {"id":"due-timed","title":"زمان‌دار","dueDate":"2026-09-22","dueTime":"14:35","allDay":false},
+        {"id":"due-all-day","title":"تمام‌روز","dueDate":"2026-09-23","dueTime":null,"allDay":true},
+        {"id":"due-absent","title":"بدون موعد"}
+      ]
+    ''';
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('arvin.tasks', raw);
+
+    await const SqlTaskMigrationWriter().migrateFromPreferences(
+      executor: database,
+      preferences: preferences,
+    );
+
+    final rows = await database.runSelect(
+      'SELECT id, due_date, due_time, legacy_payload_json FROM tasks ORDER BY id',
+      const [],
+    );
+    expect(rows, hasLength(3));
+    final timed = rows.singleWhere((row) => row['id'] == 'due-timed');
+    expect(timed['due_date'], '2026-09-22');
+    expect(timed['due_time'], '14:35');
+    final allDay = rows.singleWhere((row) => row['id'] == 'due-all-day');
+    expect(allDay['due_date'], '2026-09-23');
+    expect(allDay['due_time'], isNull);
+    final absent = rows.singleWhere((row) => row['id'] == 'due-absent');
+    expect(absent['due_date'], isNull);
+    expect(absent['due_time'], isNull);
+    final absentEnvelope = jsonDecode(absent['legacy_payload_json'] as String)
+        as Map<String, dynamic>;
+    expect(absentEnvelope.containsKey('dueDate'), isFalse);
+    expect(absentEnvelope.containsKey('dueTime'), isFalse);
+
+    final loaded = await TaskStore(executor: database).load();
+    final loadedTimed = loaded.singleWhere((task) => task.id == 'due-timed');
+    expect(loadedTimed.dueDate, DateTime(2026, 9, 22, 14, 35));
+    expect(loadedTimed.allDay, isFalse);
+    final loadedAllDay = loaded.singleWhere((task) => task.id == 'due-all-day');
+    expect(loadedAllDay.dueDate, DateTime(2026, 9, 23));
+    expect(loadedAllDay.allDay, isTrue);
+    final loadedAbsent = loaded.singleWhere((task) => task.id == 'due-absent');
+    expect(loadedAbsent.dueDate, isNull);
+    expect(loadedAbsent.allDay, isFalse);
+  });
+
 }
