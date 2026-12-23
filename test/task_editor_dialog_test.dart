@@ -644,7 +644,12 @@ void main() {
     final count = find.byKey(const ValueKey('task-editor-recurrence-count'));
     await tester.enterText(count, '7');
 
-    await tester.tap(find.byKey(const ValueKey('task-editor-repeat-enabled')));
+    final repeatEnabled = find.byKey(
+      const ValueKey('task-editor-repeat-enabled'),
+    );
+    await tester.ensureVisible(repeatEnabled);
+    await tester.pumpAndSettle();
+    await tester.tap(repeatEnabled);
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
