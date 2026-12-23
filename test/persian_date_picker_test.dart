@@ -1,4 +1,5 @@
 import 'package:arvin/services/persian_date_formatter.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/widgets/persian_date_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +73,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
     expect(find.text('انتخاب تاریخ پیگیری'), findsOneWidget);
-    expect(find.text('شهریور'), findsOneWidget);
+    expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
+    expect(find.byKey(const ValueKey('persian-date-month-year')), findsOneWidget);
     expect(find.text('۱۴۰۵'), findsOneWidget);
     expect(find.text('۵ شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.textContaining('Aug'), findsNothing);
