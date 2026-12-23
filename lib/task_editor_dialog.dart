@@ -9,6 +9,7 @@ import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/arvin_roll_box.dart';
@@ -202,7 +203,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
 
   DateTime _baseDateTime(DateTime? current) {
     if (current != null) return current;
-    final now = DateTime.now();
+    final now = IranClock.wallClockNow();
     return DateTime(now.year, now.month, now.day, now.hour, now.minute);
   }
 
@@ -269,7 +270,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   }
 
   void _addTaskReminder() {
-    final now = DateTime.now();
+    final now = IranClock.wallClockNow();
     final sequence = _nextReminderSequence;
     final localizedSequence = _dateFormatter.toPersianDigits(sequence.toString());
     final taskTitle = _titleController.text.trim();
@@ -625,7 +626,7 @@ Future<void> _pickDueDate() async {
       MaterialPageRoute<FollowUp>(
         builder: (_) => FollowUpEntryPage(
           initialFollowUp: existing,
-          initialDateTime: DateTime.now(),
+          initialDateTime: IranClock.wallClockNow(),
         ),
       ),
     );

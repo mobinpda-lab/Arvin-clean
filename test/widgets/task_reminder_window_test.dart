@@ -122,6 +122,45 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('all-day Reminder remains actionable at its configured delivery time',
+      (tester) async {
+    final reminderDate = DateTime(2026, 11, 30);
+    final scheduledAt = DateTime(2026, 11, 30, 10, 45);
+    await TaskStore().save([
+      Task(
+        id: 'all-day-window-task',
+        title: 'کار تمام‌روز',
+        taskReminders: [
+          TaskReminder(
+            id: 'all-day-window-reminder',
+            title: 'یادآور تمام‌روز',
+            date: reminderDate,
+            isAllDay: true,
+            sequence: 1,
+          ),
+        ],
+      ),
+    ]);
+
+    await _openReminderDialog(
+      tester,
+      candidate: FollowUpReminderCandidate.task(
+        taskId: 'all-day-window-task',
+        taskTitle: 'کار تمام‌روز',
+        taskReminderId: 'all-day-window-reminder',
+        scheduledAt: scheduledAt,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('کار تمام‌روز'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reminder-window-stop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reminder-window-complete')), findsOneWidget);
+    final context = tester.element(find.byType(TaskReminderWindow));
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Stop action delegates audio stop and preserves the same Task and Reminder',
       (tester) async {
     final scheduledAt = DateTime(2026, 11, 30, 9);

@@ -5,6 +5,7 @@ import 'arvin_colors.dart';
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/task_recurrence_repository.dart';
 import 'widgets/persian_date_picker.dart';
 
@@ -211,7 +212,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   Future<void> _chooseStartDate() async {
     final picked = await showPersianDatePicker(
       context: context,
-      initialDate: _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
+      initialDate: _startDate ?? _selectedTask?.reminderDate ?? IranClock.wallClockNow(),
       firstDate: ArvinPersianDateLimits.firstDate,
       lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ شروع تکرار',

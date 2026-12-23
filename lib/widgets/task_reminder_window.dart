@@ -7,6 +7,7 @@ import '../models/task.dart';
 import '../models/goal_project.dart';
 import '../follow_up_reminder_notification_service.dart';
 import '../services/follow_up_reminder_projection.dart';
+import '../services/iran_clock.dart';
 import '../services/persian_date_formatter.dart';
 import '../services/reminder_alarm_audio.dart';
 import '../services/task_reminder_action_service.dart';
@@ -87,15 +88,18 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
         return;
       }
       final reminder = reminders.first;
-      final at = reminder.isAllDay
-          ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
-          : reminder.date;
-      // Keep the window's stale-notification check identical to the action
-      // service: persisted reminders are canonical to the minute.
-      if (!TaskReminderActionService.matchesScheduledMinute(
-        at,
-        widget.candidate.scheduledAt,
-      )) {
+      final matchesSchedule = reminder.isAllDay
+          ? TaskReminderActionService.matchesScheduledDay(
+              reminder.date,
+              widget.candidate.scheduledAt,
+            )
+          : TaskReminderActionService.matchesScheduledMinute(
+              reminder.date,
+              widget.candidate.scheduledAt,
+            );
+      // All-day delivery time is configurable and is not part of the stored
+      // Reminder identity; timed reminders are canonical to the minute.
+      if (!matchesSchedule) {
         setState(() => _stale = true);
         return;
       }
@@ -154,7 +158,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
     if (_busy || _stale) return;
     final result = await Navigator.of(context).push<FollowUp>(
       MaterialPageRoute<FollowUp>(
-        builder: (_) => FollowUpEntryPage(initialDateTime: DateTime.now()),
+        builder: (_) => FollowUpEntryPage(initialDateTime: IranClock.wallClockNow()),
       ),
     );
     if (!mounted || result == null) return;
@@ -163,7 +167,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
 
   Future<void> _snooze() async {
     if (_busy || _stale) return;
-    final now = DateTime.now();
+    final now = IranClock.wallClockNow();
     final date = await (widget.datePicker ??
         (context, initialDate) => showPersianDatePicker(
               context: context,
@@ -184,7 +188,7 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
     );
     if (time == null || !mounted) return;
     final next = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    if (!next.isAfter(DateTime.now())) {
+    if (!next.isAfter(IranClock.wallClockNow())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('زمان جدید باید در آینده باشد.')),
       );

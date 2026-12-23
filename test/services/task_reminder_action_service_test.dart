@@ -137,6 +137,28 @@ void main() {
     expect((await store.load()).single.taskReminders.single.date, reminder.date);
   });
 
+  test('all-day Reminder identity accepts its configured delivery time', () async {
+    final store = TaskStore();
+    final reminder = TaskReminder(
+      id: 'reminder-1',
+      title: 'یادآور تمام‌روز',
+      date: DateTime(2026, 11, 29),
+      isAllDay: true,
+      sequence: 1,
+    );
+    await store.save(<Task>[seedTask(reminders: <TaskReminder>[reminder])]);
+    final service = TaskReminderActionService(taskStore: store, now: () => now);
+
+    await service.completeTask(
+      candidate(scheduledAt: DateTime(2026, 11, 29, 10, 45)),
+    );
+
+    final updated = (await store.load()).single;
+    expect(updated.completed, isTrue);
+    expect(updated.taskReminders.single.isAllDay, isTrue);
+    expect(updated.taskReminders.single.date, DateTime(2026, 11, 29));
+  });
+
   test('complete persists the same Task and retains its Reminder history', () async {
     final store = TaskStore();
     final reminder = TaskReminder(

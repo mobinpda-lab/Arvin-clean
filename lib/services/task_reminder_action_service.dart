@@ -1,6 +1,7 @@
 import '../follow_up_repository.dart';
 import '../models/task.dart';
 import 'follow_up_reminder_projection.dart';
+import 'iran_clock.dart';
 import 'task_store.dart';
 
 /// Executes reminder actions against the existing canonical TaskStore.
@@ -8,15 +9,17 @@ class TaskReminderActionService {
   /// TaskReminder persistence is minute-precision. Notification payloads may
   /// carry transient seconds/milliseconds from their original DateTime, so
   /// identity validation must compare the same canonical scheduled minute.
-  static bool matchesScheduledMinute(DateTime left, DateTime right) {
-    final a = left.toLocal();
-    final b = right.toLocal();
-    return a.year == b.year &&
-        a.month == b.month &&
-        a.day == b.day &&
-        a.hour == b.hour &&
-        a.minute == b.minute;
-  }
+  static bool matchesScheduledMinute(DateTime left, DateTime right) =>
+      left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day &&
+      left.hour == right.hour &&
+      left.minute == right.minute;
+
+  static bool matchesScheduledDay(DateTime left, DateTime right) =>
+      left.year == right.year &&
+      left.month == right.month &&
+      left.day == right.day;
 
   const TaskReminderActionService({
     TaskStore? taskStore,
@@ -25,6 +28,7 @@ class TaskReminderActionService {
     this.cancelNotification,
     this.reminderReschedule,
     this.now,
+    this.wallClockNow,
   })  : _taskStore = taskStore,
         _followUpRepository = followUpRepository;
 
@@ -34,11 +38,14 @@ class TaskReminderActionService {
   final Future<void> Function(FollowUpReminderCandidate candidate)? cancelNotification;
   final Future<void> Function()? reminderReschedule;
   final DateTime Function()? now;
+  final DateTime Function()? wallClockNow;
 
   TaskStore get _store => _taskStore ?? TaskStore();
   FollowUpRepository get _followUps =>
       _followUpRepository ?? const FollowUpRepository();
   DateTime get _now => (now ?? DateTime.now).call();
+  DateTime get _wallClockNow =>
+      (wallClockNow ?? now ?? IranClock.wallClockNow).call();
 
   Future<void> stopCurrentAudio(FollowUpReminderCandidate candidate) async {
     final stop = stopAlarmAudio;
@@ -79,7 +86,7 @@ class TaskReminderActionService {
       throw StateError('Only a Task Reminder can be snoozed here.');
     }
     final nowValue = _now;
-    if (!newDateTime.isAfter(nowValue)) {
+    if (!newDateTime.isAfter(_wallClockNow)) {
       throw ArgumentError.value(
         newDateTime,
         'newDateTime',
@@ -141,10 +148,10 @@ class TaskReminderActionService {
     if (reminder == null) {
       throw StateError('Reminder no longer exists for ${candidate.stableKey}.');
     }
-    final scheduledAt = reminder.isAllDay
-        ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
-        : reminder.date;
-    if (!matchesScheduledMinute(scheduledAt, candidate.scheduledAt)) {
+    final matchesSchedule = reminder.isAllDay
+        ? matchesScheduledDay(reminder.date, candidate.scheduledAt)
+        : matchesScheduledMinute(reminder.date, candidate.scheduledAt);
+    if (!matchesSchedule) {
       throw StateError('Reminder changed after notification was scheduled.');
     }
     return reminder;

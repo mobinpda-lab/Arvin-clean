@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/waiting_for_response_service.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/arvin_date_time_picker.dart';
@@ -43,7 +44,7 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   void initState() {
     super.initState();
     final initial = widget.initialFollowUp;
-    _dateTime = initial?.dateTime ?? widget.initialDateTime ?? DateTime.now();
+    _dateTime = initial?.dateTime ?? widget.initialDateTime ?? IranClock.wallClockNow();
     _titleController.text = initial?.title ?? '';
     _noteController.text = initial?.note ?? '';
     _waitingForResponse = initial?.waitingForResponse == true ||

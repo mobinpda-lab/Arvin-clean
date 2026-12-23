@@ -4,6 +4,7 @@ import 'follow_up_reminder_notification_service.dart';
 import 'services/app_settings_service.dart';
 import 'services/follow_up_reminder_delivery_service.dart';
 import 'services/follow_up_reminder_delivery_state.dart';
+import 'services/iran_clock.dart';
 import 'services/task_store.dart';
 
 class FollowUpReminderBackgroundRunner {
@@ -45,7 +46,7 @@ class FollowUpReminderBackgroundRunner {
 
     final due = service.due(
       tasks,
-      now: (_now ?? DateTime.now).call(),
+      now: (_now ?? IranClock.wallClockNow).call(),
       deliveredIdentities: stateService.deliveredIdentities(state),
     );
     final notifications =
