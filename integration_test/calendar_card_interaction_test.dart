@@ -269,7 +269,11 @@ void main() {
       // Cancel must leave the canonical persisted reminder and sibling data untouched.
       final afterCancel = (await store.load()).single;
       expect(afterCancel.taskReminders.singleWhere((item) => item.id == reminderId).date, reminderAt);
-      expect(afterCancel.taskReminders.singleWhere((item) => item.id == secondReminderId).date, now.add(const Duration(hours: 1)));
+      expect(
+        afterCancel.taskReminders.singleWhere((item) => item.id == secondReminderId).date,
+        minuteNow.add(const Duration(hours: 1)),
+        reason: 'TaskReminder persists canonical date + HH:mm precision.',
+      );
       expect(afterCancel.dueDate, now.add(const Duration(hours: 2)));
       final historicalFollowUp = afterCancel.followUps.singleWhere(
         (item) => item.id == 'calendar-smoke-history',
