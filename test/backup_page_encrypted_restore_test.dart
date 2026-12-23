@@ -54,7 +54,6 @@ void main() {
         service: _EncryptedBytesBackupService(encryptedBytes, envelope),
       );
 
-      var loadTasksCalls = 0;
       var replaceTasksCalls = 0;
       var restoreCompleteCalls = 0;
       final restoreStages = <String>[];
@@ -63,12 +62,6 @@ void main() {
         MaterialApp(
           home: BackupPage(
             manager: manager,
-            loadTasks: () async {
-              loadTasksCalls++;
-              return <Map<String, dynamic>>[
-                <String, dynamic>{'id': 'local-task', 'title': 'Keep local'},
-              ];
-            },
             replaceTasks: (_) async {
               replaceTasksCalls++;
             },
@@ -112,7 +105,6 @@ void main() {
         find.text('بازیابی رمزگذاری‌شده انجام نشد؛ رمز نادرست است یا فایل معتبر نیست'),
         findsOneWidget,
       );
-      expect(loadTasksCalls, 0);
       expect(replaceTasksCalls, 0);
       expect(restoreStages, isEmpty);
       expect(restoreCompleteCalls, 1);

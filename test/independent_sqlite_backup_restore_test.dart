@@ -845,9 +845,6 @@ void main() {
             centerStore: centerB,
             projectCategoryStore: categoryLinksB,
             calendarLinkStore: calendarLinksB,
-            loadTasks: () async => (await taskB.load())
-                .map((task) => task.toJson())
-                .toList(growable: false),
             replaceTasks: (values) => taskB.save(
               values.map((value) => Task.fromJson(value)).toList(growable: false),
             ),
