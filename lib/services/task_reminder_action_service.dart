@@ -5,6 +5,19 @@ import 'task_store.dart';
 
 /// Executes reminder actions against the existing canonical TaskStore.
 class TaskReminderActionService {
+  /// TaskReminder persistence is minute-precision. Notification payloads may
+  /// carry transient seconds/milliseconds from their original DateTime, so
+  /// identity validation must compare the same canonical scheduled minute.
+  static bool matchesScheduledMinute(DateTime left, DateTime right) {
+    final a = left.toLocal();
+    final b = right.toLocal();
+    return a.year == b.year &&
+        a.month == b.month &&
+        a.day == b.day &&
+        a.hour == b.hour &&
+        a.minute == b.minute;
+  }
+
   const TaskReminderActionService({
     TaskStore? taskStore,
     FollowUpRepository? followUpRepository,
@@ -131,7 +144,7 @@ class TaskReminderActionService {
     final scheduledAt = reminder.isAllDay
         ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
         : reminder.date;
-    if (scheduledAt != candidate.scheduledAt) {
+    if (!matchesScheduledMinute(scheduledAt, candidate.scheduledAt)) {
       throw StateError('Reminder changed after notification was scheduled.');
     }
     return reminder;
