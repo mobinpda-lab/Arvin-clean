@@ -495,11 +495,16 @@ class G1DateTimeV10Migration {
       "PRAGMA table_info('tasks')",
       const [],
     );
-    final hasDueTimeColumn =
-        columns.any((row) => row['name'] == 'due_time');
+    bool hasColumn(String name) =>
+        columns.any((row) => row['name'] == name);
+    final hasDueDateColumn = hasColumn('due_date');
+    final hasDueTimeColumn = hasColumn('due_time');
+    final hasLegacyPayloadColumn = hasColumn('legacy_payload_json');
     if (markerRows.isNotEmpty) {
       if (markerRows.single['value'] != '$targetSchemaVersion' ||
-          !hasDueTimeColumn) {
+          !hasDueDateColumn ||
+          !hasDueTimeColumn ||
+          !hasLegacyPayloadColumn) {
         throw StateError('Date/time migration marker and schema disagree');
       }
       return;
@@ -507,8 +512,19 @@ class G1DateTimeV10Migration {
 
     await executor.runCustom('BEGIN');
     try {
+      // Historical v8 files did not always contain the v10 date columns or
+      // the legacy payload envelope. Add each column independently so the
+      // migration is safe for every supported v8/v9 lineage.
+      if (!hasDueDateColumn) {
+        await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_date TEXT NULL');
+      }
       if (!hasDueTimeColumn) {
         await executor.runCustom('ALTER TABLE tasks ADD COLUMN due_time TEXT NULL');
+      }
+      if (!hasLegacyPayloadColumn) {
+        await executor.runCustom(
+          'ALTER TABLE tasks ADD COLUMN legacy_payload_json TEXT NULL',
+        );
       }
       final rows = await executor.runSelect(
         'SELECT id, due_date, legacy_payload_json FROM tasks',
@@ -530,11 +546,15 @@ class G1DateTimeV10Migration {
           throw const FormatException('Task payload must be text');
         }
 
+        // Prefer the canonical SQL date when present, but recover a legacy
+        // JSON dueDate when upgrading an older schema that had no due_date
+        // column at all.
+        final rawDueDate = row['due_date'] ?? payload['dueDate'];
         final hasSeparateTime = payload.containsKey('dueTime');
         final rawTime = payload['dueTime'];
         final legacyAllDay = payload['allDay'] as bool? ?? false;
         final due = TaskDateTimeCodec.decode(
-          row['due_date'],
+          rawDueDate,
           rawTime,
           hasSeparateTime: hasSeparateTime,
           legacyAllDay: legacyAllDay,
@@ -550,7 +570,7 @@ class G1DateTimeV10Migration {
         // Do not manufacture optional date fields for legacy Tasks that
         // never had a due date. Their original JSON envelope is an audit and
         // forward-compatibility boundary; absence is distinct from explicit null.
-        if (payload.containsKey('dueDate') || row['due_date'] != null) {
+        if (payload.containsKey('dueDate') || rawDueDate != null) {
           payload['dueDate'] = dateOnly;
           payload['dueTime'] = time;
           payload['allDay'] = allDay;
@@ -591,10 +611,13 @@ class G1DateTimeV10Migration {
           }).toList();
         }
 
+        final migratedPayload = rawPayload == null && payload.isEmpty
+            ? null
+            : jsonEncode(payload);
         await executor.runCustom(
           'UPDATE tasks SET due_date = ?, due_time = ?, '
           'legacy_payload_json = ? WHERE id = ?',
-          <Object?>[dateOnly, time, jsonEncode(payload), id],
+          <Object?>[dateOnly, time, migratedPayload, id],
         );
       }
 
