@@ -90,21 +90,12 @@ class _TaskReminderWindowState extends State<TaskReminderWindow> {
       final at = reminder.isAllDay
           ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
           : reminder.date;
-      // TaskReminder is persisted as a local date plus HH:mm. The
-      // notification payload may still carry sub-minute seconds from the
-      // original DateTime; comparing full instants would incorrectly mark a
-      // valid reminder stale after the canonical round-trip.
-      bool sameScheduledMinute(DateTime left, DateTime right) {
-        final a = left.toLocal();
-        final b = right.toLocal();
-        return a.year == b.year &&
-            a.month == b.month &&
-            a.day == b.day &&
-            a.hour == b.hour &&
-            a.minute == b.minute;
-      }
-
-      if (!sameScheduledMinute(at, widget.candidate.scheduledAt)) {
+      // Keep the window's stale-notification check identical to the action
+      // service: persisted reminders are canonical to the minute.
+      if (!TaskReminderActionService.matchesScheduledMinute(
+        at,
+        widget.candidate.scheduledAt,
+      )) {
         setState(() => _stale = true);
         return;
       }
