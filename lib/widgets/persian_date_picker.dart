@@ -21,6 +21,7 @@ Future<PersianDateSelectionResult> showPersianDateSelection({
   String helpText = 'انتخاب تاریخ',
   String cancelText = 'لغو',
   String confirmText = 'تأیید',
+  bool showClearAction = true,
 }) {
   final first = DateUtils.dateOnly(firstDate);
   final last = DateUtils.dateOnly(lastDate);
@@ -43,6 +44,7 @@ Future<PersianDateSelectionResult> showPersianDateSelection({
         helpText: helpText,
         cancelText: cancelText,
         confirmText: confirmText,
+        showClearAction: showClearAction,
       ),
     ),
   ).then(
@@ -70,6 +72,7 @@ Future<DateTime?> showPersianDatePicker({
     helpText: helpText,
     cancelText: cancelText,
     confirmText: confirmText,
+    showClearAction: false,
   );
   return result.kind == PersianDateSelectionKind.confirmed ? result.date : null;
 }
@@ -82,6 +85,7 @@ class _PersianDatePickerDialog extends StatefulWidget {
     required this.helpText,
     required this.cancelText,
     required this.confirmText,
+    required this.showClearAction,
   });
 
   final DateTime initialDate;
@@ -90,6 +94,7 @@ class _PersianDatePickerDialog extends StatefulWidget {
   final String helpText;
   final String cancelText;
   final String confirmText;
+  final bool showClearAction;
 
   @override
   State<_PersianDatePickerDialog> createState() =>
@@ -183,8 +188,10 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
   void _selectNextWeek() {
     final today = DateUtils.dateOnly(IranClock.now());
     final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
+    // Iran's week starts on Saturday. "Next week" means the Saturday
+    // of the following week, not the next Saturday of the current week.
     _selectQuickDate(
-      today.add(Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday)),
+      today.add(Duration(days: (daysUntilSaturday == 0 ? 0 : daysUntilSaturday) + 7)),
     );
   }
 
@@ -402,19 +409,20 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   ),
               ],
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const ValueKey('persian-date-clear'),
-                onPressed: () => Navigator.of(context).pop(
-                  const PersianDateSelectionResult(
-                    PersianDateSelectionKind.cleared,
+            if (widget.showClearAction)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey('persian-date-clear'),
+                  onPressed: () => Navigator.of(context).pop(
+                    const PersianDateSelectionResult(
+                      PersianDateSelectionKind.cleared,
+                    ),
                   ),
+                  icon: const Icon(Icons.event_busy_outlined),
+                  label: const Text('حذف تاریخ'),
                 ),
-                icon: const Icon(Icons.event_busy_outlined),
-                label: const Text('حذف تاریخ'),
               ),
-            ),
           ],
         ),
       ),
