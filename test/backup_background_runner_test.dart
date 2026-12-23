@@ -77,7 +77,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('arvin.backup.payload', '{"tasks":[]}');
     await BackupBackgroundRunner.clearConfiguration();
-    final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(BackupBackgroundRunner.directoryUriKey), isFalse);
     expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
@@ -130,7 +129,6 @@ void main() {
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('arvin.backup.payload', '{"tasks":[{"id":"old","title":"Old snapshot"}]}');
-    final prefs = await SharedPreferences.getInstance();
     await prefs.setString('arvin.tasks', '[{"id":"latest","title":"Latest task","description":"Updated","followUpDate":null,"tags":["کار"],"archived":false,"trashed":false}]');
     final service = _FakeBackupService();
     final notifications = _FakeNotificationSink();
@@ -186,7 +184,6 @@ void main() {
       await relationStore.linkCategory('scheduled-project', category.id);
       await BackupBackgroundRunner.saveConfiguration(
         directoryUri: 'content://arvin/backups',
-        payload: <String, dynamic>{'tasks': <dynamic>[]},
       );
 
       final service = _FakeBackupService();
