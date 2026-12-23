@@ -486,6 +486,50 @@ void main() {
     expect(find.textContaining('رمز نادرست است'), findsOneWidget);
   });
 
+  testWidgets('Backup task snapshot is read from canonical SQLite, not the legacy callback', (tester) async {
+    _installStorageRunner(tester);
+    await _pumpFutureVoid(tester, TaskStore.resetTestDatabase);
+    try {
+      final store = TaskStore();
+      await _pumpFutureVoid(
+        tester,
+        () => store.save(<Task>[
+          Task(id: 'sqlite-canonical-task', title: 'کار ثبت‌شده در SQLite'),
+        ]),
+      );
+      final service = _FakeBackupService();
+      final backupComplete = Completer<void>();
+      final directoryLoaded = Completer<void>();
+      await tester.pumpWidget(_app(
+        service: service,
+        loadTasks: () async => <Map<String, dynamic>>[
+          <String, dynamic>{'id': 'stale-callback-task', 'title': 'داده قدیمی'},
+        ],
+        onBackupComplete: () {
+          if (!backupComplete.isCompleted) backupComplete.complete();
+        },
+        onDirectoryLoadComplete: () {
+          if (!directoryLoaded.isCompleted) directoryLoaded.complete();
+        },
+      ));
+      await _pumpUntilComplete(tester, directoryLoaded, operation: 'SQLite backup directory load');
+      await _pumpStableFrames(tester);
+      await tester.tap(find.byKey(const Key('create_backup_button')));
+      await _pumpUntilComplete(tester, backupComplete, operation: 'SQLite canonical task backup');
+      await _pumpStableFrames(tester);
+
+      final rawTasks = service.lastPayload?['tasks'] as List<dynamic>;
+      expect(rawTasks, hasLength(1));
+      expect((rawTasks.single as Map)['id'], 'sqlite-canonical-task');
+      expect(
+        rawTasks.map((raw) => (raw as Map)['id']),
+        isNot(contains('stale-callback-task')),
+      );
+    } finally {
+      await _pumpFutureVoid(tester, TaskStore.resetTestDatabase);
+    }
+  });
+
   testWidgets('Backup page includes canonical Projects in the existing backup', (tester) async {
     _installStorageRunner(tester);
     await _pumpFutureVoid(tester, ProjectStore.resetTestDatabase);

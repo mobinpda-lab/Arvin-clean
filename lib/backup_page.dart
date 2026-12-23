@@ -307,7 +307,13 @@ class _BackupPageState extends State<BackupPage> {
 
     await arvinTraceOperation<void>('backup.busy_start', () async { if (mounted) setState(() => busy = true); });
     try {
-      final tasks = await arvinTraceFutureFactory('backup.load_tasks', widget.loadTasks);
+      // Task records must come from the canonical SQLite store. The
+      // legacy callback is retained for API compatibility, not as a backup
+      // data source.
+      final tasks = await arvinTraceFutureFactory(
+        'backup.load_tasks',
+        _taskStore.load,
+      );
       final settings = await arvinTraceFutureFactory('backup.load_settings', _portableBackupSettings);
       final calendarLinks = await arvinTraceFutureFactory('backup.load_calendar_links', () => _calendarLinkStore.load());
       final projects = await arvinTraceFutureFactory('backup.load_projects', () => _projectStore.load());
@@ -330,31 +336,19 @@ class _BackupPageState extends State<BackupPage> {
       final centerProjectLinks = await arvinTraceFutureFactory('backup.load_center_project_links', () => _centerStore.loadAllProjectLinks());
       final fileName = await arvinTraceFutureFactory(
         'backup.manager_write',
-        () => manager.backupTasks(
+        () => manager.backupCanonicalTasks(
           tasks,
           settings: settings,
-          calendarLinks: calendarLinks.map((link) => link.toJson()).toList(growable: false),
-          projects: manager.projectCodec.encodeList(projects),
+          calendarLinks: calendarLinks,
+          projects: projects,
           categories: categories,
-          categoryRecords: categoryRecords
-              .map((category) => <String, dynamic>{
-                    'id': category.id,
-                    'name': category.name,
-                    'legacyName': category.legacyName ?? category.name,
-                    'isArchived': category.isArchived,
-                  })
-              .toList(growable: false),
-          projectCategoryLinks: projectCategoryLinks.map((link)=>link.toJson()).toList(growable:false),
-          centers: centers.map((c)=><String,dynamic>{'id':c.id,'name':c.name,'isArchived':c.isArchived,'createdAt':c.createdAt.toUtc().toIso8601String(),'updatedAt':c.updatedAt.toUtc().toIso8601String()}).toList(growable:false),
+          categoryRecords: categoryRecords,
+          projectCategoryLinks: projectCategoryLinks,
+          centers: centers,
           centerProjectLinks: centerProjectLinks,
           tags: tags,
-          peopleDirectory: people.map((person) => person.toJson()).toList(growable: false),
-          personDirectoryExclusions: peopleExclusions
-              .map((entry) => <String, dynamic>{
-                    'personId': entry['personId'],
-                    'excludedAt': entry['excludedAt'],
-                  })
-              .toList(growable: false),
+          people: people,
+          personDirectoryExclusions: peopleExclusions,
           encryptionPassphrase: passphrase,
         ),
       );
@@ -493,8 +487,10 @@ class _BackupPageState extends State<BackupPage> {
       if (!confirmed || !mounted) return;
       await widget.restoreStageHook?.call('pipeline:snapshot-start');
       // Snapshot every store this restore flow can mutate before the first write.
-      final tasksBeforeRestore = (await widget.loadTasks())
-          .map((value) => Map<String, dynamic>.from(value))
+      // Snapshot canonical Task rows from SQLite before any restore write.
+      final currentTasks = await _taskStore.load();
+      final tasksBeforeRestore = currentTasks
+          .map((task) => task.toJson())
           .toList(growable: false);
       previousTasks = tasksBeforeRestore;
       previousProjects = await _projectStore.load();
@@ -510,9 +506,6 @@ class _BackupPageState extends State<BackupPage> {
       previousPeopleExclusions = await _taskStore.loadPeopleDirectoryExclusions();
       previousSettings = await _portableBackupSettings();
       await widget.restoreStageHook?.call('pipeline:snapshot-complete');
-      final currentTasks = tasksBeforeRestore
-          .map((value) => Task.fromJson(value))
-          .toList(growable: false);
       final emergencyBackup = await manager.backupCanonicalTasks(
         currentTasks,
         settings: previousSettings,
