@@ -1,6 +1,7 @@
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_recurrence_repository.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,15 @@ void main() {
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('default recurrence clock uses the Iran wall-clock source', () {
+    final before = IranClock.wallClockNow();
+    final actual = TaskRecurrenceRepository(store: TaskStore()).now();
+    final after = IranClock.wallClockNow();
+
+    expect(actual.isBefore(before.subtract(const Duration(seconds: 1))), isFalse);
+    expect(actual.isAfter(after.add(const Duration(seconds: 1))), isFalse);
   });
 
   test('set and clear recurrence persist only through canonical TaskStore', () async {

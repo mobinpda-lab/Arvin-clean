@@ -220,6 +220,49 @@ void main() {
       updated.occurrenceHistory[DateTime(2026, 10, 9, 9).toIso8601String()]?['status'],
       RecurrenceOccurrenceStatus.completed.name,
     );
+    final nextDate = tester.widget<Text>(
+      find.byKey(const ValueKey('recurrence-next-date')),
+    );
+    expect(nextDate.data, contains('۱۸ مهر ۱۴۰۵'));
+  });
+
+  testWidgets('bounded recurrence does not offer a next occurrence after its count is exhausted', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = TaskStore();
+    final first = DateTime(2026, 10, 8, 9);
+    final second = DateTime(2026, 10, 9, 9);
+    await store.save([
+      Task(
+        id: 'bounded-repeat-exhausted',
+        title: 'تکرار محدود',
+        reminderDate: first,
+        recurrence: const RecurrenceRule(
+          frequency: RecurrenceFrequency.daily,
+          count: 2,
+          startDate: first,
+          active: true,
+        ),
+        occurrenceHistory: {
+          first.toIso8601String(): {'status': RecurrenceOccurrenceStatus.completed.name},
+          second.toIso8601String(): {'status': RecurrenceOccurrenceStatus.completed.name},
+        },
+      ),
+    ]);
+    final repository = TaskRecurrenceRepository(
+      store: store,
+      now: () => DateTime(2026, 10, 10, 8),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: TaskRecurrencePage(initialTaskId: 'bounded-repeat-exhausted', repository: repository),
+    ));
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const ValueKey('recurrence-lifecycle-card'));
+    await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
+    await _pumpUntilFound(tester, card);
+    expect(find.byKey(const ValueKey('recurrence-next')), findsNothing);
+    expect(find.byKey(const ValueKey('recurrence-complete-next')), findsNothing);
   });
 
   testWidgets('Tracking Level persists and is visible on the existing Repeat lifecycle card', (tester) async {
@@ -254,11 +297,16 @@ void main() {
     final normalTask = (await store.load()).single;
     expect(normalTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.normal);
 
-    final trackedRule = RecurrenceRule(
-      frequency: RecurrenceFrequency.daily,
-      trackingLevel: RecurrenceTrackingLevel.tracking,
-    );
-    await repository.setRule('tracking-level-ui', trackedRule);
+    await tester.tap(find.byKey(const ValueKey('recurrence-enabled')));
+    await tester.pump();
+    final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
+    await tester.ensureVisible(trackingField);
+    await tester.tap(trackingField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مهم و قابل پیگیری').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recurrence-save')));
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(MaterialApp(
       home: KeyedSubtree(

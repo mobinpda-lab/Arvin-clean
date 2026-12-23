@@ -538,6 +538,48 @@ void main() {
     expect(item1, findsOneWidget);
   });
 
+  testWidgets('editing a Task preserves its tracking recurrence level', (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'tracking-recurrence-preserve',
+      title: 'تعهد مهم',
+      recurrence: const RecurrenceRule(
+        frequency: RecurrenceFrequency.daily,
+        trackingLevel: RecurrenceTrackingLevel.tracking,
+      ),
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final field = find.byKey(const ValueKey('task-editor-recurrence-tracking-level'));
+    await tester.ensureVisible(field);
+    expect(field, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result?.recurrence?.trackingLevel, RecurrenceTrackingLevel.tracking);
+  });
+
+  testWidgets('Task editor lets the user choose tracking level after Repeat', (tester) async {
+    Task? result;
+    final task = Task(
+      id: 'tracking-recurrence-select',
+      title: 'تعهد قابل پیگیری',
+      recurrence: const RecurrenceRule(frequency: RecurrenceFrequency.daily),
+    );
+
+    await pumpEditor(tester, task: task, onResult: (value) => result = value);
+    final field = find.byKey(const ValueKey('task-editor-recurrence-tracking-level'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مهم و قابل پیگیری').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result?.recurrence?.trackingLevel, RecurrenceTrackingLevel.tracking);
+  });
+
   testWidgets('task editor recurrence uses RollBox and preserves interval', (tester) async {
     Task? result;
     final task = Task(

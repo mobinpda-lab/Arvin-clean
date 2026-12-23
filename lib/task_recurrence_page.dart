@@ -8,6 +8,7 @@ import 'services/persian_date_formatter.dart';
 import 'services/iran_clock.dart';
 import 'services/task_recurrence_repository.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/recurrence_tracking_level_field.dart';
 
 class TaskRecurrencePage extends StatefulWidget {
   TaskRecurrencePage({super.key, this.initialTaskId, TaskRecurrenceRepository? repository})
@@ -98,14 +99,27 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     final anchor = task.reminderDate!;
     DateTime? next;
     var cursor = rule.startDate ?? anchor;
-    var guard = 0;
-    while (guard++ < 10000) {
+    var occurrenceIndex = 0;
+    for (var guard = 0; guard < 10000 && rule.active; guard++) {
+      if (rule.count != null && occurrenceIndex >= rule.count!) break;
       if (rule.endDate != null && !cursor.isBefore(rule.endDate!)) break;
-      if (!cursor.isBefore(now)) {
+
+      final occurrence = task.occurrenceHistory[cursor.toIso8601String()];
+      final status = occurrence?['status'] as String?;
+      final isTerminal = status == RecurrenceOccurrenceStatus.completed.name ||
+          status == RecurrenceOccurrenceStatus.missed.name ||
+          status == RecurrenceOccurrenceStatus.skipped.name ||
+          status == RecurrenceOccurrenceStatus.cancelled.name;
+
+      if (!cursor.isBefore(now) && !isTerminal) {
         next = cursor;
         break;
       }
-      cursor = rule.nextOccurrence(cursor);
+
+      final following = rule.nextOccurrence(cursor);
+      if (!following.isAfter(cursor)) break;
+      cursor = following;
+      occurrenceIndex++;
     }
     DateTime? last;
     final history = <MapEntry<DateTime, Map<String, dynamic>>>[];
@@ -305,7 +319,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_available_outlined),
                 title: const Text('بعدی'),
-                subtitle: Text(_dateTime(_nextOccurrence!)),
+                subtitle: Text(_dateTime(_nextOccurrence!), key: const ValueKey('recurrence-next-date')),
               ),
             if (_lastOccurrence != null)
               ListTile(
@@ -405,6 +419,13 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                         onChanged: !_enabled || _saving ? null : (value) {
                           if (value != null) setState(() => _frequency = value);
                         },
+                      ),
+                      const SizedBox(height: 12),
+                      RecurrenceTrackingLevelField(
+                        key: const ValueKey('recurrence-tracking-level'),
+                        value: _trackingLevel,
+                        enabled: _enabled && !_saving,
+                        onChanged: (value) => setState(() => _trackingLevel = value),
                       ),
                       const SizedBox(height: 12),
                       TextField(

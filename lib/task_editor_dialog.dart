@@ -13,6 +13,7 @@ import 'services/iran_clock.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/arvin_roll_box.dart';
+import 'widgets/recurrence_tracking_level_field.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
 class ArvinTaskEditorDialog extends StatefulWidget {
@@ -90,6 +91,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   late String? _category;
   late String? _selectedProjectId;
   late RecurrenceRule? _recurrence;
+  late RecurrenceTrackingLevel _recurrenceTrackingLevel;
   late bool _repeatEnabled;
   DateTime? _recurrenceStartDate;
   DateTime? _recurrenceEndDate;
@@ -150,6 +152,8 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _category = task?.category;
     _selectedProjectId = widget.selectedProjectId ?? task?.projectId;
     _recurrence = task?.recurrence;
+    _recurrenceTrackingLevel =
+        task?.recurrence?.trackingLevel ?? RecurrenceTrackingLevel.normal;
     _repeatEnabled = task?.recurrence?.active ?? false;
     _recurrenceStartDate = task?.recurrence?.startDate;
     _recurrenceEndDate = task?.recurrence?.endDate;
@@ -892,7 +896,8 @@ Future<void> _pickDueDate() async {
       startDate: _recurrenceStartDate,
       endDate: _recurrenceEndDate,
       count: parsedCount != null && parsedCount > 0 ? parsedCount : null,
-      active: _repeatEnabled,
+      trackingLevel: _recurrenceTrackingLevel,
+      active: _repeatEnabled;
     );
   }
 
@@ -1439,6 +1444,7 @@ Future<void> _pickDueDate() async {
                                     startDate: _recurrenceStartDate,
                                     endDate: _recurrenceEndDate,
                                     count: int.tryParse(_recurrenceCountController.text.trim()),
+                                    trackingLevel: _recurrenceTrackingLevel,
                                     active: true,
                                   );
                                   _repeatEnabled = true;
@@ -1468,6 +1474,7 @@ Future<void> _pickDueDate() async {
                                   startDate: _recurrenceStartDate,
                                   endDate: _recurrenceEndDate,
                                   count: int.tryParse(_recurrenceCountController.text.trim()),
+                                  trackingLevel: _recurrenceTrackingLevel,
                                   active: _repeatEnabled,
                                 );
                               });
@@ -1541,6 +1548,17 @@ Future<void> _pickDueDate() async {
                                   ],
                                 ),
                                 const SizedBox(height: 10),
+                                if (_recurrence != null) ...[
+                                  RecurrenceTrackingLevelField(
+                                    key: const ValueKey('task-editor-recurrence-tracking-level'),
+                                    value: _recurrenceTrackingLevel,
+                                    onChanged: (value) => setState(() {
+                                      _recurrenceTrackingLevel = value;
+                                      _recurrence = _buildRecurrence();
+                                    }),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
                                 priority,
                                 const SizedBox(height: 6),
                                 repeatEnabled,
@@ -1570,6 +1588,17 @@ Future<void> _pickDueDate() async {
                                   Expanded(child: priority),
                                 ],
                               ),
+                              if (_recurrence != null) ...[
+                                const SizedBox(height: 10),
+                                RecurrenceTrackingLevelField(
+                                  key: const ValueKey('task-editor-recurrence-tracking-level'),
+                                  value: _recurrenceTrackingLevel,
+                                  onChanged: (value) => setState(() {
+                                    _recurrenceTrackingLevel = value;
+                                    _recurrence = _buildRecurrence();
+                                  }),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               repeatEnabled,
                               Row(
