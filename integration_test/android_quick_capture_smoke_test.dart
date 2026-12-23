@@ -140,7 +140,7 @@ void main() {
     await waitForFinder(customDue);
     await tester.tap(customDue);
     await tester.pumpAndSettle();
-    final dateConfirm = find.widgetWithText(FilledButton, 'انتخاب تاریخ');
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     await waitForFinder(dateConfirm);
     expect(dateConfirm, findsOneWidget);
     await tester.ensureVisible(dateConfirm);
