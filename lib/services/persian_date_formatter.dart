@@ -16,6 +16,16 @@ class PersianDateFormatter {
     'اسفند',
   ];
 
+  static const _weekdayNames = <String>[
+    'دوشنبه',
+    'سه‌شنبه',
+    'چهارشنبه',
+    'پنجشنبه',
+    'جمعه',
+    'شنبه',
+    'یکشنبه',
+  ];
+
   String format(DateTime date, {required bool usePersianDate}) {
     if (!usePersianDate) {
       return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
@@ -25,6 +35,24 @@ class PersianDateFormatter {
     return toPersianDigits(
       '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}',
     );
+  }
+
+  /// Formats a calendar date in the approved Persian long-date form.
+  /// The supplied DateTime contributes its local calendar day only.
+  String formatDateOnly(DateTime value) {
+    final jalali = toJalali(value);
+    final weekday = _weekdayNames[value.weekday - 1];
+    return '$weekday ${toPersianDigits('${jalali.day}')} '
+        '${monthName(jalali.month)} '
+        '${toPersianDigits('${jalali.year}')}';
+  }
+
+  /// Formats a date and an optional 24-hour time using the product contract.
+  /// A null time is represented by the date alone; midnight is never inferred.
+  String formatDateTime(DateTime value, {bool includeTime = true}) {
+    final date = formatDateOnly(value);
+    if (!includeTime) return date;
+    return '$date _ ${formatTime(value.hour, value.minute)}';
   }
 
   /// Formats a 24-hour clock value with two digits and Persian numerals.
