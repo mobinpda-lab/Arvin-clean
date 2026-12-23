@@ -79,11 +79,11 @@ class SqlTaskMigrationWriter {
 
     await executor.runInsert(
       '''INSERT INTO tasks (
-        id, storage_ordinal, title, description, created_at, updated_at, due_date,
+        id, storage_ordinal, title, description, created_at, updated_at, due_date, due_time,
         follow_up_enabled, follow_up_date, category, notebook_kind,
         reminder_date, priority, archived, trashed, completed, completed_at,
         recurrence_json, legacy_payload_json
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       <Object?>[
         task.id,
         storageOrdinal,
@@ -91,7 +91,15 @@ class SqlTaskMigrationWriter {
         task.description,
         task.createdAt?.toIso8601String(),
         task.updatedAt?.toIso8601String(),
-        task.dueDate?.toIso8601String(),
+        task.dueDate == null
+            ? null
+            : TaskDateTimeCodec.dateOnly(
+                task.dueDate!,
+                preserveDate: task.allDay,
+              ),
+        task.dueDate == null || task.allDay
+            ? null
+            : TaskDateTimeCodec.clockTime(task.dueDate!),
         _bool(task.followUpEnabled),
         task.followUpDate?.toIso8601String(),
         task.category,
