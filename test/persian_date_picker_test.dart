@@ -21,6 +21,24 @@ void main() {
     expect(gregorian, DateTime(2026, 8, 27));
   });
 
+  test('long date-time formatter follows the approved Persian contract', () {
+    // 2026-12-21 is Monday, 30 Azar 1405.
+    final value = DateTime(2026, 12, 21, 15, 23);
+    expect(
+      formatter.formatDateTime(value),
+      'دوشنبه ۳۰ آذر ۱۴۰۵ _ ۱۵:۲۳',
+    );
+    expect(
+      formatter.formatDateTime(value, includeTime: false),
+      'دوشنبه ۳۰ آذر ۱۴۰۵',
+    );
+  });
+
+  test('long date formatter does not invent a midnight time', () {
+    final value = DateTime(2026, 12, 23);
+    expect(formatter.formatDateOnly(value), 'چهارشنبه ۲ دی ۱۴۰۵');
+  });
+
   testWidgets('picker is Persian Jalali and returns selected Gregorian value',
       (tester) async {
     DateTime? selected;
