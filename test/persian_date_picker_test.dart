@@ -50,7 +50,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final expected = DateUtils.dateOnly(IranClock.now());
-    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    final confirm = find.widgetWithText(FilledButton, 'تأیید');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(selected, expected);
   });
@@ -94,7 +96,9 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final entry in cases.entries) {
-      await tester.tap(find.byKey(ValueKey(entry.key)));
+      final shortcut = find.byKey(ValueKey(entry.key));
+      await tester.ensureVisible(shortcut);
+      await tester.tap(shortcut);
       await tester.pump();
       final expected = formatter.formatDateLabel(entry.value);
       expect(
@@ -183,6 +187,7 @@ void main() {
     expect(grid, findsOneWidget);
     expect(clear, findsOneWidget);
     expect(tester.getTopLeft(clear).dy, greaterThan(tester.getBottomLeft(grid).dy));
+    await tester.ensureVisible(clear);
     await tester.tap(clear);
     await tester.pumpAndSettle();
     expect(cleared, isTrue);
