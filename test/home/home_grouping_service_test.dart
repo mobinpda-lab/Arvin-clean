@@ -12,11 +12,11 @@ void main() {
     final tomorrow = today.add(const Duration(days: 1));
     final future = today.add(const Duration(days: 3));
     final tasks = <Task>[
-      Task(id: 'completed-overdue', title: 'گذشته تکمیل‌شده', dueDate: yesterday, completed: true),
-      Task(id: 'today', title: 'امروز', dueDate: today),
-      Task(id: 'active-overdue', title: 'گذشته فعال', dueDate: yesterday),
-      Task(id: 'tomorrow', title: 'فردا', dueDate: tomorrow),
-      Task(id: 'future', title: 'آینده', dueDate: future),
+      Task(id: 'completed-overdue', title: 'گذشته تکمیل‌شده', dueDate: yesterday, allDay: true, completed: true),
+      Task(id: 'today', title: 'امروز', dueDate: today, allDay: true),
+      Task(id: 'active-overdue', title: 'گذشته فعال', dueDate: yesterday, allDay: true),
+      Task(id: 'tomorrow', title: 'فردا', dueDate: tomorrow, allDay: true),
+      Task(id: 'future', title: 'آینده', dueDate: future, allDay: true),
       Task(id: 'no-date', title: 'بدون زمان'),
     ];
 

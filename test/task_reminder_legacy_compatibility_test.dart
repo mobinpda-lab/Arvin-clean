@@ -58,7 +58,7 @@ void main() {
       expect(reloaded.taskReminders.single.id, 'legacy-task-reminder');
       expect(reloaded.taskReminders.single.date, legacyReminderAt);
       expect(reloaded.taskReminders.single.isLegacyTaskReminder, isTrue);
-      expect(reloaded.dueDate, dueAt);
+      expect(reloaded.dueDate!.isAtSameMomentAs(dueAt), isTrue);
     });
   });
 }

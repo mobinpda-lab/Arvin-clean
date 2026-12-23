@@ -36,7 +36,7 @@ void main() {
         title: 'کار آزمون تعامل تقویم',
         createdAt: now,
         updatedAt: now,
-        dueDate: now.add(const Duration(hours: 2)),
+        dueDate: minuteNow.add(const Duration(hours: 2)),
         followUps: [
           FollowUp(
             id: 'calendar-smoke-history',
@@ -61,7 +61,7 @@ void main() {
           TaskReminder(
             id: secondReminderId,
             title: 'یادآور مستقل دوم',
-            date: now.add(const Duration(hours: 1)),
+            date: minuteNow.add(const Duration(hours: 1)),
             sequence: 2,
           ),
         ],

@@ -273,6 +273,8 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('تاریخ سفارشی'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));

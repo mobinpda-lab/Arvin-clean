@@ -99,7 +99,7 @@ void main() {
       final shortcut = find.byKey(ValueKey(entry.key));
       await tester.ensureVisible(shortcut);
       await tester.tap(shortcut);
-      await tester.pump();
+      await tester.pumpAndSettle();
       final expected = formatter.formatDateLabel(entry.value);
       expect(
         find.descendant(
