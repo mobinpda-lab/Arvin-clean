@@ -236,7 +236,7 @@ void main() {
         id: 'bounded-repeat-exhausted',
         title: 'تکرار محدود',
         reminderDate: first,
-        recurrence: const RecurrenceRule(
+        recurrence: RecurrenceRule(
           frequency: RecurrenceFrequency.daily,
           count: 2,
           startDate: first,
