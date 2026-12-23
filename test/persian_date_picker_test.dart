@@ -7,6 +7,69 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const formatter = PersianDateFormatter();
 
+  test('all quick-date shortcuts resolve from an explicit reference date', () {
+    final cases = <(PersianQuickDateShortcut, DateTime, DateTime)>[
+      (
+        PersianQuickDateShortcut.yesterday,
+        DateTime(2026, 12, 23, 18, 45),
+        DateTime(2026, 12, 22),
+      ),
+      (
+        PersianQuickDateShortcut.today,
+        DateTime(2026, 12, 23, 18, 45),
+        DateTime(2026, 12, 23),
+      ),
+      (
+        PersianQuickDateShortcut.tomorrow,
+        DateTime(2026, 12, 23, 18, 45),
+        DateTime(2026, 12, 24),
+      ),
+      (
+        PersianQuickDateShortcut.dayAfterTomorrow,
+        DateTime(2026, 12, 23, 18, 45),
+        DateTime(2026, 12, 25),
+      ),
+      (
+        PersianQuickDateShortcut.weekend,
+        DateTime(2026, 12, 23),
+        DateTime(2026, 12, 25),
+      ),
+      (
+        PersianQuickDateShortcut.weekend,
+        DateTime(2026, 12, 25),
+        DateTime(2026, 12, 25),
+      ),
+      (
+        PersianQuickDateShortcut.weekend,
+        DateTime(2026, 12, 26),
+        DateTime(2027, 1, 1),
+      ),
+      (
+        PersianQuickDateShortcut.nextWeek,
+        DateTime(2026, 12, 23),
+        DateTime(2026, 12, 26),
+      ),
+      (
+        PersianQuickDateShortcut.nextWeek,
+        DateTime(2026, 12, 25),
+        DateTime(2026, 12, 26),
+      ),
+      (
+        PersianQuickDateShortcut.nextWeek,
+        DateTime(2026, 12, 26),
+        DateTime(2027, 1, 2),
+      ),
+    ];
+
+    for (final (shortcut, reference, expected) in cases) {
+      expect(
+        resolvePersianQuickDate(shortcut, reference),
+        expected,
+        reason: '$shortcut from $reference',
+      );
+    }
+  });
+
   test('Gregorian and Jalali conversion round-trip known Iran date', () {
     final jalali = formatter.toJalali(DateTime(2026, 8, 27));
 
