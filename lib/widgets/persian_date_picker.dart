@@ -188,10 +188,10 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
   void _selectNextWeek() {
     final today = DateUtils.dateOnly(IranClock.now());
     final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
-    // Iran's week starts on Saturday. "Next week" means the Saturday
-    // of the following week, not the next Saturday of the current week.
+    // Iran's week starts on Saturday. Select the next Saturday;
+    // when today is Saturday, "next week" means seven days from today.
     _selectQuickDate(
-      today.add(Duration(days: (daysUntilSaturday == 0 ? 0 : daysUntilSaturday) + 7)),
+      today.add(Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday)),
     );
   }
 
