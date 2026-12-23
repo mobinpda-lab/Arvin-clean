@@ -3,6 +3,47 @@ import 'package:flutter/material.dart';
 import '../services/persian_date_formatter.dart';
 import '../services/iran_clock.dart';
 
+enum PersianQuickDateShortcut {
+  yesterday,
+  today,
+  tomorrow,
+  dayAfterTomorrow,
+  weekend,
+  nextWeek,
+}
+
+/// Resolves quick-date shortcuts from an explicit date, making their calendar
+/// semantics deterministic and independently testable.
+DateTime resolvePersianQuickDate(
+  PersianQuickDateShortcut shortcut,
+  DateTime referenceDate,
+) {
+  final today = DateTime(
+    referenceDate.year,
+    referenceDate.month,
+    referenceDate.day,
+  );
+  switch (shortcut) {
+    case PersianQuickDateShortcut.yesterday:
+      return today.subtract(const Duration(days: 1));
+    case PersianQuickDateShortcut.today:
+      return today;
+    case PersianQuickDateShortcut.tomorrow:
+      return today.add(const Duration(days: 1));
+    case PersianQuickDateShortcut.dayAfterTomorrow:
+      return today.add(const Duration(days: 2));
+    case PersianQuickDateShortcut.weekend:
+      final daysUntilFriday = (DateTime.friday - today.weekday + 7) % 7;
+      return today.add(Duration(days: daysUntilFriday));
+    case PersianQuickDateShortcut.nextWeek:
+      final daysUntilSaturday =
+          (DateTime.saturday - today.weekday + 7) % 7;
+      return today.add(
+        Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday),
+      );
+  }
+}
+
 enum PersianDateSelectionKind { confirmed, cleared, cancelled }
 
 class PersianDateSelectionResult {
@@ -179,20 +220,8 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     });
   }
 
-  void _selectWeekend() {
-    final today = DateUtils.dateOnly(IranClock.now());
-    final daysUntilFriday = (DateTime.friday - today.weekday + 7) % 7;
-    _selectQuickDate(today.add(Duration(days: daysUntilFriday)));
-  }
-
-  void _selectNextWeek() {
-    final today = DateUtils.dateOnly(IranClock.now());
-    final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
-    // Iran's week starts on Saturday. Select the next Saturday;
-    // when today is Saturday, "next week" means seven days from today.
-    _selectQuickDate(
-      today.add(Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday)),
-    );
+  void _selectQuickShortcut(PersianQuickDateShortcut shortcut) {
+    _selectQuickDate(resolvePersianQuickDate(shortcut, IranClock.now()));
   }
 
   Widget _buildDayCell({
@@ -365,18 +394,24 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
               spacing: 6,
               runSpacing: 4,
               children: [
-                _quickDateButton('دیروز', () => _selectQuickDate(
-                      IranClock.now().subtract(const Duration(days: 1)),
+                _quickDateButton('دیروز', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.yesterday,
                     )),
-                _quickDateButton('امروز', () => _selectQuickDate(IranClock.now())),
-                _quickDateButton('فردا', () => _selectQuickDate(
-                      IranClock.now().add(const Duration(days: 1)),
+                _quickDateButton('امروز', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.today,
                     )),
-                _quickDateButton('پس‌فردا', () => _selectQuickDate(
-                      IranClock.now().add(const Duration(days: 2)),
+                _quickDateButton('فردا', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.tomorrow,
                     )),
-                _quickDateButton('آخر هفته', _selectWeekend),
-                _quickDateButton('هفته آینده', _selectNextWeek),
+                _quickDateButton('پس‌فردا', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.dayAfterTomorrow,
+                    )),
+                _quickDateButton('آخر هفته', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.weekend,
+                    )),
+                _quickDateButton('هفته آینده', () => _selectQuickShortcut(
+                      PersianQuickDateShortcut.nextWeek,
+                    )),
               ],
             ),
             const SizedBox(height: 8),
