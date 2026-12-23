@@ -3,7 +3,17 @@ import 'package:flutter/material.dart';
 import '../services/persian_date_formatter.dart';
 import '../services/iran_clock.dart';
 
-Future<DateTime?> showPersianDatePicker({
+enum PersianDateSelectionKind { confirmed, cleared, cancelled }
+
+class PersianDateSelectionResult {
+  const PersianDateSelectionResult(this.kind, {this.date});
+
+  final PersianDateSelectionKind kind;
+  final DateTime? date;
+}
+
+/// Typed API: callers can distinguish an intentional clear from cancellation.
+Future<PersianDateSelectionResult> showPersianDateSelection({
   required BuildContext context,
   required DateTime initialDate,
   required DateTime firstDate,
@@ -14,13 +24,15 @@ Future<DateTime?> showPersianDatePicker({
 }) {
   final first = DateUtils.dateOnly(firstDate);
   final last = DateUtils.dateOnly(lastDate);
-  assert(!last.isBefore(first));
+  if (last.isBefore(first)) {
+    throw ArgumentError('lastDate must not be before firstDate');
+  }
 
   var initial = DateUtils.dateOnly(initialDate);
   if (initial.isBefore(first)) initial = first;
   if (initial.isAfter(last)) initial = last;
 
-  return showDialog<DateTime>(
+  return showDialog<PersianDateSelectionResult>(
     context: context,
     builder: (dialogContext) => Directionality(
       textDirection: TextDirection.rtl,
@@ -33,7 +45,33 @@ Future<DateTime?> showPersianDatePicker({
         confirmText: confirmText,
       ),
     ),
+  ).then(
+    (result) => result ??
+        const PersianDateSelectionResult(PersianDateSelectionKind.cancelled),
   );
+}
+
+/// Backward-compatible API. New code should use [showPersianDateSelection]
+/// when it needs to distinguish an intentional clear from cancellation.
+Future<DateTime?> showPersianDatePicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  String helpText = 'انتخاب تاریخ',
+  String cancelText = 'لغو',
+  String confirmText = 'تأیید',
+}) async {
+  final result = await showPersianDateSelection(
+    context: context,
+    initialDate: initialDate,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    helpText: helpText,
+    cancelText: cancelText,
+    confirmText: confirmText,
+  );
+  return result.kind == PersianDateSelectionKind.confirmed ? result.date : null;
 }
 
 class _PersianDatePickerDialog extends StatefulWidget {
@@ -117,19 +155,37 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     });
   }
 
-  void _selectYear(int? year) {
-    if (year == null) return;
-    var month = _visibleMonth;
-    if (year == _firstJalali.year && month < _firstJalali.month) {
-      month = _firstJalali.month;
-    }
-    if (year == _lastJalali.year && month > _lastJalali.month) {
-      month = _lastJalali.month;
-    }
+  void _selectMonthYear(int? value) {
+    if (value == null) return;
     setState(() {
-      _visibleYear = year;
-      _visibleMonth = month;
+      _visibleYear = value ~/ 100;
+      _visibleMonth = value % 100;
     });
+  }
+
+  void _selectQuickDate(DateTime value) {
+    final date = DateUtils.dateOnly(value);
+    final jalali = _calendar.toJalali(date);
+    if (!_isAllowed(jalali)) return;
+    setState(() {
+      _selected = jalali;
+      _visibleYear = jalali.year;
+      _visibleMonth = jalali.month;
+    });
+  }
+
+  void _selectWeekend() {
+    final today = DateUtils.dateOnly(IranClock.now());
+    final daysUntilFriday = (DateTime.friday - today.weekday + 7) % 7;
+    _selectQuickDate(today.add(Duration(days: daysUntilFriday)));
+  }
+
+  void _selectNextWeek() {
+    final today = DateUtils.dateOnly(IranClock.now());
+    final daysUntilSaturday = (DateTime.saturday - today.weekday + 7) % 7;
+    _selectQuickDate(
+      today.add(Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday)),
+    );
   }
 
   Widget _buildDayCell({
@@ -189,6 +245,17 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     );
   }
 
+  Widget _quickDateButton(String label, VoidCallback onPressed) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      ),
+      child: Text(label),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -199,12 +266,18 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     final daysInMonth = _calendar.monthLength(_visibleYear, _visibleMonth);
     final today = _calendar.toJalali(IranClock.now());
 
-    final years = <DropdownMenuItem<int>>[
+    final monthYears = <DropdownMenuItem<int>>[
       for (var year = _firstJalali.year; year <= _lastJalali.year; year++)
-        DropdownMenuItem<int>(
-          value: year,
-          child: Text(_calendar.toPersianDigits('$year')),
-        ),
+        for (var month = 1; month <= 12; month++)
+          if (!(year == _firstJalali.year && month < _firstJalali.month) &&
+              !(year == _lastJalali.year && month > _lastJalali.month))
+            DropdownMenuItem<int>(
+              value: year * 100 + month,
+              child: Text(
+                '${_calendar.monthName(month)} '
+                '${_calendar.toPersianDigits('$year')}',
+              ),
+            ),
     ];
 
     final dayCells = <Widget>[
@@ -261,22 +334,15 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   icon: const Icon(Icons.chevron_right),
                 ),
                 Expanded(
-                  child: Center(
-                    child: Text(
-                      _calendar.monthName(_visibleMonth),
-                      key: const ValueKey('persian-date-month-name'),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      key: const ValueKey('persian-date-month-year'),
+                      value: _visibleYear * 100 + _visibleMonth,
+                      isExpanded: true,
+                      alignment: AlignmentDirectional.center,
+                      items: monthYears,
+                      onChanged: _selectMonthYear,
                     ),
-                  ),
-                ),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    key: const ValueKey('persian-date-year'),
-                    value: _visibleYear,
-                    items: years,
-                    onChanged: _selectYear,
                   ),
                 ),
                 IconButton(
@@ -284,6 +350,26 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   onPressed: _canShift(1) ? () => _shift(1) : null,
                   icon: const Icon(Icons.chevron_left),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _quickDateButton('دیروز', () => _selectQuickDate(
+                      IranClock.now().subtract(const Duration(days: 1)),
+                    )),
+                _quickDateButton('امروز', () => _selectQuickDate(IranClock.now())),
+                _quickDateButton('فردا', () => _selectQuickDate(
+                      IranClock.now().add(const Duration(days: 1)),
+                    )),
+                _quickDateButton('پس‌فردا', () => _selectQuickDate(
+                      IranClock.now().add(const Duration(days: 2)),
+                    )),
+                _quickDateButton('آخر هفته', _selectWeekend),
+                _quickDateButton('هفته آینده', _selectNextWeek),
               ],
             ),
             const SizedBox(height: 8),
@@ -316,17 +402,35 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   ),
               ],
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('persian-date-clear'),
+                onPressed: () => Navigator.of(context).pop(
+                  const PersianDateSelectionResult(
+                    PersianDateSelectionKind.cleared,
+                  ),
+                ),
+                icon: const Icon(Icons.event_busy_outlined),
+                label: const Text('حذف تاریخ'),
+              ),
+            ),
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(
+            const PersianDateSelectionResult(PersianDateSelectionKind.cancelled),
+          ),
           child: Text(widget.cancelText),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(
-            _calendar.fromJalali(_selected),
+            PersianDateSelectionResult(
+              PersianDateSelectionKind.confirmed,
+              date: _calendar.fromJalali(_selected),
+            ),
           ),
           child: Text(widget.confirmText),
         ),
