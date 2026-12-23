@@ -7,7 +7,6 @@ import 'services/app_settings_service.dart';
 import 'services/daily_content_preferences_service.dart';
 import 'models/person_reference.dart';
 import 'models/center.dart' as arvin_center;
-import 'models/task.dart';
 import 'models/goal_project.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/calendar_sync_plan_service.dart';
