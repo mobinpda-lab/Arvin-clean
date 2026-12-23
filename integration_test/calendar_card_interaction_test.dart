@@ -274,7 +274,11 @@ void main() {
         minuteNow.add(const Duration(hours: 1)),
         reason: 'TaskReminder persists canonical date + HH:mm precision.',
       );
-      expect(afterCancel.dueDate, now.add(const Duration(hours: 2)));
+      expect(
+        afterCancel.dueDate,
+        minuteNow.add(const Duration(hours: 2)),
+        reason: 'Task due date persists at canonical date + HH:mm precision.',
+      );
       final historicalFollowUp = afterCancel.followUps.singleWhere(
         (item) => item.id == 'calendar-smoke-history',
       );
@@ -347,8 +351,16 @@ void main() {
       expect(savedReminder.date.day, targetDate.day);
       expect(savedReminder.date.hour, 23);
       expect(savedReminder.date.minute, 47);
-      expect(savedTask.taskReminders.singleWhere((item) => item.id == secondReminderId).date, now.add(const Duration(hours: 1)));
-      expect(savedTask.dueDate, now.add(const Duration(hours: 2)));
+      expect(
+        savedTask.taskReminders.singleWhere((item) => item.id == secondReminderId).date,
+        minuteNow.add(const Duration(hours: 1)),
+        reason: 'Unedited sibling TaskReminder remains at canonical minute precision.',
+      );
+      expect(
+        savedTask.dueDate,
+        minuteNow.add(const Duration(hours: 2)),
+        reason: 'Editing one reminder must not change the Task due date.',
+      );
       final savedHistoricalFollowUp = savedTask.followUps.singleWhere(
         (item) => item.id == 'calendar-smoke-history',
       );
