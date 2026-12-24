@@ -16,6 +16,11 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
 }
 
+Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
+  await _pumpUntilFound(tester, finder);
+  await _ensureVisibleWhenReady(tester,finder);
+}
+
 void main() {
   setUp(() async {
     await TaskStore.resetTestDatabase();
@@ -49,7 +54,7 @@ void main() {
       find.byKey(const ValueKey('recurrence-interval')),
       '2',
     );
-    await tester.ensureVisible(
+    await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
@@ -211,7 +216,7 @@ void main() {
 
     final next = find.byKey(const ValueKey('recurrence-complete-next'));
     expect(next, findsOneWidget);
-    await tester.ensureVisible(next);
+    await _ensureVisibleWhenReady(tester,next);
     await tester.pumpAndSettle();
     await tester.tap(next);
     await tester.pumpAndSettle();
@@ -295,7 +300,7 @@ void main() {
     expect(find.text('این کار مهم و قابل پیگیری است'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('recurrence-enabled')));
     await tester.pump();
-    await tester.ensureVisible(
+    await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
@@ -308,12 +313,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recurrence-enabled')));
     await tester.pump();
     final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
-    await tester.ensureVisible(trackingField);
+    await _ensureVisibleWhenReady(tester,trackingField);
     await tester.tap(trackingField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('مهم و قابل پیگیری').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
+    await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
@@ -362,7 +367,7 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('recurrence-interval')), '2');
     await tester.enterText(find.byKey(const ValueKey('recurrence-count')), '5');
-    await tester.ensureVisible(
+    await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
