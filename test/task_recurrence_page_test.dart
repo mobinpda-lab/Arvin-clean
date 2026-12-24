@@ -17,8 +17,15 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
+  // ListView children below the viewport are not built until the list is
+  // scrolled. Target the page's primary scrollable explicitly because popup
+  // controls may introduce additional Scrollables during widget tests.
+  await tester.scrollUntilVisible(
+    finder,
+    400,
+    scrollable: find.byType(Scrollable).first,
+  );
   await _pumpUntilFound(tester, finder);
-  await _ensureVisibleWhenReady(tester,finder);
 }
 
 void main() {
