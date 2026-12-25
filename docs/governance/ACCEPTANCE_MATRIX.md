@@ -256,3 +256,20 @@ A-40 is not accepted merely because source changes or tests were committed. All 
 - Visual validation on physical Android at compact and regular widths, including Safe Area and accessibility text scaling.
 
 A-41 cannot be accepted by a documentation change, screenshot, isolated widget test or parent-SHA result. All required evidence must match the final exact candidate SHA.
+
+
+## A-42 — استاندارد مادر طراحی و تعامل محصول (DEC-027)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-42 | تمام صفحات و جریان‌های رابط آروین | اجرای ستون متمرکز در جریان‌های وظیفه‌محور؛ Action Row با عنوان/مقدار/رفتار و حداقل هدف ۴۸×۴۸ dp؛ Quick Preset متصل به ردیف و مسیر سفارشی canonical؛ Floating کنترل‌شده؛ RTL واقعی؛ تم روشن/تاریک؛ حالت‌های خالی/بارگذاری/خطا؛ Safe Area/keyboard/scroll؛ حفظ قابلیت‌ها و داده canonical؛ آزمون نسخه دقیق و دستگاه واقعی | P1 | APPROVED — IMPLEMENTATION IN PROGRESS / NOT VERIFIED |
+
+### Required A-42 evidence
+- ممیزی صفحه‌به‌صفحه Home، فهرست‌ها، Task Details، Editor، Settings، پنل‌ها و جریان‌های تأیید؛ هر استثنا باید دلیل ثبت‌شده داشته باشد.
+- تست Widget برای اندازه و فاصله هدف لمسی، ترتیب RTL، کنتراست، مقیاس متن، متن طولانی، مقدار خالی و خطا.
+- تست منوی شناور در لبه‌های صفحه، Safe Area، صفحه‌کلید و اسکرول.
+- تست هر Quick Preset، مسیر سفارشی، لغو بدون تغییر، جلوگیری از Duplicate و ذخیره از مسیر canonical.
+- Regression تست برای Task، FollowUp/Timeline، Reminder، Recurrence، Checklist، Calendar، گزارش، مهاجرت و Backup/Restore.
+- Analyze، تمام Shardها، Debug/Release APK، Device Smoke و Gateهای مرتبط روی یک SHA دقیق؛ بررسی بصری Android در اندازه فشرده و معمولی.
+
+A-42 با ثبت سند یا بازطراحی یک صفحه پذیرفته نمی‌شود. پذیرش محصولی فقط پس از تکمیل ماتریس و شواهد exact-SHA ممکن است.

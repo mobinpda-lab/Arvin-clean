@@ -1796,3 +1796,39 @@ These runs predate DEC-026 implementation and cannot satisfy A-41. Their failure
 - Attachments are BLOCKED by absence of canonical Task attachment ownership.
 - No code implementation or A-41 verification is claimed in this audit checkpoint.
 - PR remains OPEN / DRAFT / UNMERGED; Main unchanged; release NO-GO pending exact-SHA product and technical acceptance.
+
+
+---
+
+## 2026-12-25 — DEC-027 / A-42 — اجرای استاندارد مادر رابط آروین
+
+**Canonical route:** PR #3495 / `recovery-02/main-based-integration`.  
+**Pre-change source HEAD:** `de2d86b552b54a86e3aa36b9e9c2cccd8e2583d3`.  
+**Implementation source commit:** `337c0d29bf89ba7e671bc73066a990b47082c337`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).
+
+### یافته‌های exact-SHA روی baseline
+- Build run 51830917594: FAILURE در test-0، test-3 و test-4؛ Analyze و APKهای Debug/Release موفق بودند.
+- test-0: `quick_capture_dialog_test.dart` پس از انتخاب میانبر هفته آینده، متن زمان‌بندی را در چند بخش رابط می‌دید؛ assertion باید به ردیف واقعی زمان‌بندی محدود شود، نه اینکه تعداد نمایش واقعی UI را نادیده بگیرد.
+- test-3: دو آزمون تقویم به‌علت نبود کنترل «امروز» با کلید `calendar-today` شکست خوردند؛ کنترل قابل‌مشاهده باید به رابط برگردد.
+- test-4: آزمون چرخه تکرار، متن وضعیت سطح Tracking را پس از بارگذاری مجدد پیدا نکرد؛ منبع نمایش باید با وضعیت Rule انتخاب‌شده و Persist‌شده هماهنگ شود.
+- Device Smoke run 51830917517: Quick Capture در مرحله انتخاب سفارشی تاریخ/ساعت شکست خورد؛ آزمون به دنبال متن قدیمی `تاریخ و ساعت سفارشی` بود، درحالی‌که برچسب واقعی گزینه «تاریخ و ساعت را انتخاب کنید» است.
+- COMMAND 20-E run 51830917618: جمع‌آوری شواهد کامل شد اما Overall برابر NO-GO بود؛ شکست Build مانع پذیرش نهایی شد. این نتیجه به‌تنهایی اثبات نقص مستقل SQLite نیست.
+- Governance، Follow-up File Persistence و Calendar Provider روی همین baseline موفق بودند؛ این نتایج فقط متعلق به SHA بالا هستند.
+
+### تغییرات اجرایی
+- DEC-027 و سند مادر `PRODUCT_UI_DESIGN_STANDARD.md` ثبت شدند؛ A-42 به ماتریس پذیرش افزوده شد.
+- صفحه مشخصات کار، Action Rowهای موعد، تکرار و یادآور را با منوی شناور زمینه‌ای، پیش‌تنظیمات فوری و مسیر سفارشی Editor دریافت می‌کند.
+- Quick Update به `TaskEditApplyService`، `TaskStore`، زمان‌بندی اعلان و آشتی تقویم متصل شد؛ Store یا Picker موازی ساخته نشد.
+- پیش‌تنظیم یادآور با شناسه و sequence مستقل ثبت می‌شود و ثبت زمان تکراری جلوگیری می‌شود.
+- هدف لمسی ویرایش پیگیری در خط زمانی به ۴۸ dp ارتقا یافت.
+- کنترل «امروز» تقویم با ساعت دیواری ایران بازگردانده شد.
+- آزمون Quick Capture به ردیف واقعی محدود و برچسب Device Smoke با گزینه واقعی رابط هماهنگ شد.
+- نمایش وضعیت Tracking از state همگام با Rule انتخاب‌شده استفاده می‌کند.
+- تست‌های مستقل Action Row، موعد، تکرار، یادآور، جلوگیری از Duplicate، مسیر سفارشی و حداقل اندازه هدف اضافه شدند.
+
+### وضعیت
+- DEC-027: **APPROVED / BINDING**.
+- A-42: **IMPLEMENTATION IN PROGRESS / NOT VERIFIED**.
+- A-41: پیاده‌سازی اولیه روی source commit بالا انجام شده؛ پذیرش exact-SHA و Android هنوز pending است.
+- PR #3495 مسیر یگانه است؛ Main دست‌نخورده می‌ماند. Merge/Release تا عبور همه Gateها **BLOCKED / NO-GO** است.
