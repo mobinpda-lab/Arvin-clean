@@ -17,15 +17,12 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
-  // ListView children below the viewport are not built until the list is
-  // scrolled. Target the page's primary scrollable explicitly because popup
-  // controls may introduce additional Scrollables during widget tests.
-  await tester.scrollUntilVisible(
-    finder,
-    400,
-    scrollable: find.byType(Scrollable).first,
-  );
+  // Wait for the page's asynchronous reload before asking Flutter to reveal
+  // the control. Dragging while the loading placeholder is mounted can fail
+  // because the page has not created its Scrollable yet.
   await _pumpUntilFound(tester, finder);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
 }
 
 void main() {

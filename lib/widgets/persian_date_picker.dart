@@ -240,32 +240,6 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     });
   }
 
-  void _selectQuickDate(int dayOffset) {
-    final now = DateUtils.dateOnly(IranClock.now());
-    final target = now.add(Duration(days: dayOffset));
-    final jalali = _calendar.toJalali(target);
-    if (!_isAllowed(jalali)) return;
-    setState(() {
-      _selected = jalali;
-      _visibleYear = jalali.year;
-      _visibleMonth = jalali.month;
-    });
-  }
-
-  void _selectEndOfWeek() {
-    final today = DateUtils.dateOnly(IranClock.now());
-    // In the Iranian calendar, Friday is the final day of the week.
-    final offset = (DateTime.friday - today.weekday + 7) % 7;
-    _selectQuickDate(offset);
-  }
-
-  void _selectNextWeek() {
-    final today = DateUtils.dateOnly(IranClock.now());
-    // The next Iranian week starts on Saturday.
-    final toSaturday = (DateTime.saturday - today.weekday + 7) % 7;
-    _selectQuickDate(toSaturday + 7);
-  }
-
   void _selectYear(int? year) {
     if (year == null) return;
     var month = _visibleMonth;
@@ -392,49 +366,6 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-yesterday'),
-                  label: const Text('دیروز'),
-                  onPressed: () => _selectQuickDate(-1),
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-today'),
-                  label: const Text('امروز'),
-                  onPressed: () => _selectQuickDate(0),
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-tomorrow'),
-                  label: const Text('فردا'),
-                  onPressed: () => _selectQuickDate(1),
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-day-after'),
-                  label: const Text('پس‌فردا'),
-                  onPressed: () => _selectQuickDate(2),
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-weekend'),
-                  label: const Text('آخر هفته'),
-                  onPressed: _selectEndOfWeek,
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-next-week'),
-                  label: const Text('هفته آینده'),
-                  onPressed: _selectNextWeek,
-                ),
-                ActionChip(
-                  key: const ValueKey('persian-date-quick-custom'),
-                  label: const Text('تاریخ دلخواه'),
-                  onPressed: _showMonthYearSelector,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
             Row(
               children: [
                 IconButton(

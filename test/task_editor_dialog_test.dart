@@ -4,6 +4,8 @@ import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/task_editor_dialog.dart';
+import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1022,6 +1024,47 @@ void main() {
     expect(result!.title, 'آماده‌سازی مدرسه - ویرایش');
     expect(result!.checklistOccurrences, task.checklistOccurrences);
     expect(result!.occurrenceHistory, task.occurrenceHistory);
+  });
+
+
+
+  testWidgets('date-time shortcut menu applies tomorrow at 09:00 and shows weekday',
+      (tester) async {
+    Task? result;
+    await pumpEditor(tester, onResult: (value) => result = value);
+
+    final menu = find.byKey(
+      const ValueKey('task-editor-due-date-time-shortcut-menu'),
+    );
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-today-later')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-next-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-custom')), findsOneWidget);
+    expect(find.text('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.text('فردا (۰۹:۰۰)'), findsOneWidget);
+    expect(find.text('هفته آینده (۰۹:۰۰)'), findsOneWidget);
+    expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
+
+    final now = IranClock.wallClockNow();
+    final expected = DateTime(now.year, now.month, now.day + 1, 9);
+    await tester.tap(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')));
+    await tester.pumpAndSettle();
+
+    final expectedLabel =
+        '${const PersianDateFormatter().formatDateLabel(expected)} • '
+        '${const PersianDateFormatter().formatTime(9, 0)}';
+    expect(find.text(expectedLabel), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.dueDate, expected);
+    expect(result!.allDay, isFalse);
   });
 
 

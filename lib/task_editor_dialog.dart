@@ -469,20 +469,6 @@ Future<void> _pickDueDate() async {
     });
   }
 
-  Future<void> _pickDueTime() async {
-    final value = await _chooseTime(
-      _dueDateTime,
-      helpText: 'انتخاب ساعت انجام کار',
-    );
-    if (value != null && mounted) {
-      setState(() {
-        _dueDateTime = value;
-        _dueAllDay = false;
-        _syncAutomaticReminder();
-      });
-    }
-  }
-
   Future<void> _pickReminderDate() async {
     // The legacy singular reminderDate has no date-only flag. Keep this
     // compatibility field explicitly time-bearing; date-only reminders use
@@ -496,20 +482,6 @@ Future<void> _pickDueDate() async {
     if (picked != null && mounted) {
       setState(() {
         _reminderDateTime = picked.toLegacyDateTime();
-        _reminderFollowsDueTime = false;
-        _reminderExplicitlyCleared = false;
-      });
-    }
-  }
-
-  Future<void> _pickReminderTime() async {
-    final value = await _chooseTime(
-      _reminderDateTime,
-      helpText: 'انتخاب ساعت یادآوری',
-    );
-    if (value != null && mounted) {
-      setState(() {
-        _reminderDateTime = value;
         _reminderFollowsDueTime = false;
         _reminderExplicitlyCleared = false;
       });
@@ -1010,77 +982,26 @@ Future<void> _pickDueDate() async {
     RecurrenceFrequency.hours => 'ساعتی',
   };
 
-  Widget _dateTimeRollBox({    required String keyPrefix,
-    required String label,
-    required DateTime? value,
-    required bool isDate,
-    required String target,
-    required VoidCallback onCustom,
-    required Color accent,
-  }) {
-    final now = _baseDateTime(null);
-    final base = value ?? now;
-    final items = isDate
-        ? <ArvinRollItem<String>>[
-            ArvinRollItem<String>(value: 'today', label: 'امروز', icon: Icons.today_outlined, color: accent),
-            ArvinRollItem<String>(value: 'tomorrow', label: 'فردا', icon: Icons.event_available_outlined, color: accent),
-          ]
-        : <ArvinRollItem<String>>[
-            for (final minutes in const [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570, 600, 630, 660, 690, 720, 750, 780, 810, 840, 870, 900, 930, 960, 990, 1020, 1050, 1080, 1110, 1140, 1170, 1200, 1230, 1260, 1290, 1320, 1350, 1380, 1410])
-              ArvinRollItem<String>(
-                value: '$minutes',
-                label: _timeText(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60)),
-                icon: Icons.schedule_outlined,
-                color: accent,
-              ),
-          ];
-    final currentLabel = isDate ? _dateText(base) : _timeText(base);
-    return KeyedSubtree(
-      key: ValueKey('$keyPrefix-rollbox'),
-      child: ArvinRollBox<String>(
-        label: label,
-        valueLabel: value == null ? 'انتخاب $label' : currentLabel,
-        icon: isDate ? Icons.calendar_month_outlined : Icons.schedule_outlined,
-        color: accent,
-        items: items,
-        onSelected: (selection) {
-          if (selection == null) return;
-          if (isDate) {
-            final picked = selection == 'today' ? now : DateTime(now.year, now.month, now.day + 1, now.hour, now.minute);
-            setState(() {
-              if (target.contains('reminder')) {
-                _reminderDateTime = DateTime(picked.year, picked.month, picked.day, base.hour, base.minute);
-                _reminderFollowsDueTime = false;
-              } else {
-                _dueDateTime = _dueAllDay || value == null
-                    ? DateTime(picked.year, picked.month, picked.day)
-                    : DateTime(picked.year, picked.month, picked.day, base.hour, base.minute);
-                if (value == null || _dueAllDay) _dueAllDay = true;
-                _syncAutomaticReminder();
-              }
-            });
-          } else {
-            final minutes = int.tryParse(selection) ?? 0;
-            setState(() {
-              final next = DateTime(base.year, base.month, base.day, minutes ~/ 60, minutes % 60);
-              if (target.contains('reminder')) {
-                _reminderDateTime = next;
-                _reminderFollowsDueTime = false;
-              } else {
-                _dueDateTime = next;
-                _dueAllDay = false;
-                _syncAutomaticReminder();
-              }
-            });
-          }
-        },
-        onCreate: () async {
-          onCustom();
-          return null;
-        },
-        createLabel: isDate ? 'تاریخ سفارشی' : 'ساعت سفارشی',
-      ),
-    );
+  void _applyDateTimeShortcut(String keyPrefix, String selection) {
+    final now = IranClock.wallClockNow();
+    final today = DateTime(now.year, now.month, now.day);
+    final DateTime next = switch (selection) {
+      'today-later' => DateTime(today.year, today.month, today.day, 17),
+      'tomorrow' => DateTime(today.year, today.month, today.day + 1, 9),
+      'next-week' => DateTime(today.year, today.month, today.day + 7, 9),
+      _ => throw ArgumentError.value(selection, 'selection'),
+    };
+    setState(() {
+      if (keyPrefix.contains('reminder')) {
+        _reminderDateTime = next;
+        _reminderFollowsDueTime = false;
+        _reminderExplicitlyCleared = false;
+      } else {
+        _dueDateTime = next;
+        _dueAllDay = false;
+        _syncAutomaticReminder();
+      }
+    });
   }
 
   Widget _dateTimeEditor({
@@ -1088,12 +1009,44 @@ Future<void> _pickDueDate() async {
     required String title,
     required DateTime? value,
     required VoidCallback onPickDate,
-    required VoidCallback onPickTime,
     required VoidCallback onClear,
     Color accent = ArvinColors.primary,
     bool allDay = false,
     ValueChanged<bool>? onToggleAllDay,
   }) {
+    final displayLabel = value == null
+        ? 'انتخاب تاریخ و ساعت'
+        : allDay
+            ? '${_dateText(value)} • تمام‌روز'
+            : '${_dateText(value)} • ${_timeText(value)}';
+    final now = IranClock.wallClockNow();
+    final today = DateTime(now.year, now.month, now.day);
+    final todayLater = DateTime(today.year, today.month, today.day, 17);
+    final tomorrow = DateTime(today.year, today.month, today.day + 1, 9);
+    final nextWeek = DateTime(today.year, today.month, today.day + 7, 9);
+
+    PopupMenuItem<String> shortcutItem({
+      required String key,
+      required String value,
+      required String label,
+      DateTime? date,
+    }) => PopupMenuItem<String>(
+          key: ValueKey('$keyPrefix-shortcut-$key'),
+          value: value,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (date != null)
+                Text(
+                  _dateText(date),
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+            ],
+          ),
+        );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1106,24 +1059,88 @@ Future<void> _pickDueDate() async {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
               if (value != null)
                 TextButton.icon(
                   key: ValueKey('$keyPrefix-clear'),
                   onPressed: onClear,
                   icon: const Icon(Icons.close, size: 16),
                   label: const Text('حذف'),
-                  style: TextButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 4), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(child: _dateTimeRollBox(keyPrefix: '$keyPrefix-date', label: 'تاریخ', value: value, isDate: true, target: keyPrefix, onCustom: onPickDate, accent: accent)),
-              const SizedBox(width: 10),
-              Expanded(child: _dateTimeRollBox(keyPrefix: '$keyPrefix-time', label: 'ساعت', value: allDay ? null : value, isDate: false, target: keyPrefix, onCustom: onPickTime, accent: accent)),
+          PopupMenuButton<String>(
+            key: ValueKey('$keyPrefix-date-time-shortcut-menu'),
+            tooltip: 'میانبرهای تاریخ و ساعت',
+            onSelected: (selection) {
+              if (selection == 'custom') {
+                onPickDate();
+              } else {
+                _applyDateTimeShortcut(keyPrefix, selection);
+              }
+            },
+            itemBuilder: (context) => [
+              shortcutItem(
+                key: 'today-later',
+                value: 'today-later',
+                label: 'امروز بعداً (۱۷:۰۰)',
+                date: todayLater,
+              ),
+              shortcutItem(
+                key: 'tomorrow',
+                value: 'tomorrow',
+                label: 'فردا (۰۹:۰۰)',
+                date: tomorrow,
+              ),
+              shortcutItem(
+                key: 'next-week',
+                value: 'next-week',
+                label: 'هفته آینده (۰۹:۰۰)',
+                date: nextWeek,
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                key: ValueKey('$keyPrefix-shortcut-custom'),
+                value: 'custom',
+                child: const Text('تاریخ و ساعت را انتخاب کنید'),
+              ),
             ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                border: Border.all(color: accent.withValues(alpha: .55)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.event_available_outlined, color: accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      displayLabel,
+                      textAlign: TextAlign.start,
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.expand_more, color: accent),
+                ],
+              ),
+            ),
           ),
           if (onToggleAllDay != null && value != null) ...[
             const SizedBox(height: 4),
@@ -1136,10 +1153,12 @@ Future<void> _pickDueDate() async {
                 value: allDay,
                 onChanged: (next) => onToggleAllDay(next ?? false),
                 title: const Text('تمام‌روز'),
-                subtitle: const Text('بدون ساعت؛ ساعت جعلی مثل ۰۰:۰۰ نمایش داده نمی‌شود.'),
+                subtitle: const Text(
+                  'بدون ساعت؛ ساعت جعلی مثل ۰۰:۰۰ نمایش داده نمی‌شود.',
+                ),
               ),
             ),
-            ],
+          ],
         ],
       ),
     );
@@ -1388,7 +1407,6 @@ Future<void> _pickDueDate() async {
                         title: 'تاریخ انجام',
                         value: _dueDateTime,
                         onPickDate: _pickDueDate,
-                        onPickTime: _pickDueTime,
                         onClear: _clearDueTime,
                         accent: ArvinColors.time,
                         allDay: _dueAllDay,
@@ -1401,7 +1419,6 @@ Future<void> _pickDueDate() async {
                           title: 'یادآوری',
                           value: _reminderDateTime,
                           onPickDate: _pickReminderDate,
-                          onPickTime: _pickReminderTime,
                           onClear: _clearReminderTime,
                           accent: ArvinColors.reminder,
                         ),
