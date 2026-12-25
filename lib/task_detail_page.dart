@@ -14,6 +14,7 @@ import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
+import 'widgets/arvin_action_row.dart';
 import 'widgets/expandable_text.dart';
 
 class TaskDetailPage extends StatefulWidget {
@@ -51,11 +52,15 @@ class TaskDetailPage extends StatefulWidget {
 }
 
 class _TaskDetailPageState extends State<TaskDetailPage> {
-  static const _brand = ArvinColors.primary;
-  static const _waiting = ArvinColors.reminder;
-  static const _done = ArvinColors.tag;
-  static const _danger = ArvinColors.error;
-  static const _muted = ArvinColors.neutral;
+  Color get _brand => Theme.of(context).colorScheme.primary;
+  Color get _waiting => Theme.of(context).brightness == Brightness.dark
+      ? ArvinColors.statusAmber
+      : ArvinColors.reminder;
+  Color get _done => Theme.of(context).brightness == Brightness.dark
+      ? ArvinColors.darkPrimary
+      : ArvinColors.tag;
+  Color get _danger => Theme.of(context).colorScheme.error;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
   static const _formatter = PersianDateFormatter();
   static const _elapsedFormatter = FollowUpElapsedFormatter();
   static const _waitingService = WaitingForResponseService();
@@ -342,42 +347,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     return '${reminders.length} مورد · بعدی: ${next.isAllDay ? _date(next.date) : _dateTime(next.date)}';
   }
 
-  Widget _actionRow({
-    required Key key, required IconData icon, required String title,
-    required String value, required List<PopupMenuEntry<String>> items,
-    required ValueChanged<String> onSelected, Key? valueKey,
-  }) {
-    return PopupMenuButton<String>(
-      key: key,
-      enabled: widget.onQuickUpdate != null || widget.onEdit != null,
-      tooltip: '$title؛ تغییر',
-      onSelected: onSelected,
-      itemBuilder: (_) => items,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          child: Row(children: [
-            SizedBox(width: 48, height: 48, child: Center(child: Icon(icon, color: _brand, size: 21))),
-            const SizedBox(width: 8),
-            Expanded(child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(value, key: valueKey, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
-              ],
-            )),
-            const SizedBox(width: 8),
-            const Icon(Icons.expand_more, color: _muted),
-          ]),
-        ),
-      ),
-    );
-  }
-
   Widget _operationalActionsCard() {
     final dueValue = _task.dueDate == null ? 'بدون موعد انجام'
         : _task.allDay ? _date(_task.dueDate!) : _dateTime(_task.dueDate!);
@@ -388,8 +357,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _sectionTitle('زمان‌بندی و یادآورها', Icons.tune_rounded),
         const SizedBox(height: 8),
-        _actionRow(
-          key: const ValueKey('task-detail-due-row'), icon: Icons.event_outlined,
+        ArvinActionRow(
+          key: const ValueKey('task-detail-due-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.event_outlined,
           title: 'موعد انجام', value: dueValue,
           valueKey: const ValueKey('task-detail-due-date'),
           onSelected: _selectDuePreset,
@@ -402,9 +371,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('انتخاب سفارشی')),
           ],
         ),
-        const Divider(height: 1, color: ArvinColors.border),
-        _actionRow(
-          key: const ValueKey('task-detail-recurrence-row'), icon: Icons.repeat_rounded,
+        Divider(height: 1, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
+        ArvinActionRow(
+          key: const ValueKey('task-detail-recurrence-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.repeat_rounded,
           title: 'تکرار', value: _recurrenceSummary(),
           onSelected: _selectRecurrencePreset,
           items: [
@@ -415,9 +384,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('تنظیم سفارشی')),
           ],
         ),
-        const Divider(height: 1, color: ArvinColors.border),
-        _actionRow(
-          key: const ValueKey('task-detail-reminders-row'), icon: Icons.notifications_none_outlined,
+        Divider(height: 1, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
+        ArvinActionRow(
+          key: const ValueKey('task-detail-reminders-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.notifications_none_outlined,
           title: 'یادآورها', value: _remindersSummary(),
           onSelected: _selectReminderPreset,
           items: [
@@ -507,14 +476,24 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   }
 
   Widget _card({required Widget child, Key? key}) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Container(
       key: key,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: ArvinColors.surface,
+        color: theme.cardTheme.color ?? theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: ArvinColors.border),
-        boxShadow: const [BoxShadow(color: ArvinColors.shadowSoft, blurRadius: 12, offset: Offset(0, 4))],
+        border: Border.all(
+          color: dark ? ArvinColors.darkBorder : ArvinColors.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: dark ? ArvinColors.shadowDark : ArvinColors.shadowSoft,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: child,
     );
@@ -556,7 +535,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               text: _task.description.trim(),
               textKey: const ValueKey('task-detail-description'),
               maxLines: 3,
-              style: const TextStyle(color: Color(0xFF55566B), height: 1.55),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.55),
             ),
           ],
           const SizedBox(height: 12),
@@ -681,7 +660,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               Text(
                 '$completed/${items.length}',
                 key: const ValueKey('task-detail-checklist-progress'),
-                style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
+                style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -689,7 +668,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Text('نوبت اجرا', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text('نوبت اجرا', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: DropdownButton<DateTime>(
@@ -745,14 +724,14 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           _sectionTitle('آخرین پیگیری', Icons.bolt_outlined),
           const SizedBox(height: 10),
           if (latest == null)
-            const Text('هنوز پیگیری ثبت نشده است', style: TextStyle(color: _muted))
+            Text('هنوز پیگیری ثبت نشده است', style: TextStyle(color: _muted))
           else ...[
             Text(
               latest.note.trim().isEmpty ? 'پیگیری' : latest.note.trim(),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 5),
-            Text(_dateTime(latest.dateTime), style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text(_dateTime(latest.dateTime), style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 7),
             Row(
               children: [
@@ -760,7 +739,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   child: Text(
                     '● ${_elapsedFormatter.since(latest.dateTime, now: now)}',
                     key: const ValueKey('task-detail-latest-followup-elapsed'),
-                    style: const TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 12),
+                    style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ),
                 if (_resultLabel(latest) != null) _badge(_resultLabel(latest)!, _waitingService.isWaitingResult(latest.result) ? _waiting : _brand),
@@ -815,7 +794,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               if (!isLast)
-                Container(width: 2, height: 65, color: ArvinColors.timelineLine),
+                Container(width: 2, height: 65, color: Theme.of(context).brightness == Brightness.dark ? ArvinColors.darkDivider : ArvinColors.timelineLine),
             ],
           ),
         ),
@@ -833,7 +812,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 3),
-                Text(_dateTime(followUp.dateTime), style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                Text(_dateTime(followUp.dateTime), style: TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
                 if (result != null && !isLatest) ...[
                   const SizedBox(height: 5),
                   Text(result, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -844,7 +823,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     child: Text(
                       'فاصله از پیگیری قبلی: ${_elapsedFormatter.interval(followUp.dateTime, previous.dateTime)}',
                       key: ValueKey('task-detail-followup-interval-${followUp.id}'),
-                      style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600),
                     ),
                   ),
                 IconButton(
@@ -874,7 +853,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         key: const ValueKey('task-detail-page'),
-        backgroundColor: ArvinColors.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           backgroundColor: ArvinColors.homeHeader,
           foregroundColor: Colors.white,
@@ -935,7 +914,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                     _task.completed
                         ? Icons.check_circle
                         : Icons.check_circle_outline,
-                    color: _task.completed ? ArvinColors.tag : ArvinColors.primary,
+                    color: _task.completed ? _done : _brand,
                   ),
                   label: Text(
                     _task.completed ? 'بازگشت به انجام‌نشده' : 'انجام کار',
@@ -969,18 +948,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   children: [
                     for (var index = 0; index < _detailReminders.length; index++) ...[
                       if (index > 0)
-                        const Divider(height: 18, color: ArvinColors.border),
+                        Divider(height: 18, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
                       Row(
                         key: ValueKey('task-detail-reminder-${_detailReminders[index].id}'),
                         children: [
-                          const Icon(Icons.notifications_none_outlined, color: ArvinColors.reminder),
+                          Icon(Icons.notifications_none_outlined, color: _waiting),
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
                               _detailReminders[index].title.trim().isEmpty
                                   ? 'یادآور'
                                   : _detailReminders[index].title.trim(),
-                              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+                              style: TextStyle(color: _muted, fontWeight: FontWeight.w700),
                             ),
                           ),
                           const SizedBox(width: 8),

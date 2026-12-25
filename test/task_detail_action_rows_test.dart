@@ -1,3 +1,4 @@
+import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/task_detail_page.dart';
@@ -122,6 +123,32 @@ void main() {
     expect(persisted!.recurrence!.interval, 2);
     expect(persisted!.recurrence!.count, 8);
     expect(persisted!.recurrence!.trackingLevel, RecurrenceTrackingLevel.tracking);
+  });
+
+  testWidgets('Task Details Floating surfaces respect the active dark theme', (tester) async {
+    final darkTheme = ThemeData.dark().copyWith(
+      cardTheme: const CardThemeData(color: ArvinColors.darkSurface),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.light(),
+      darkTheme: darkTheme,
+      themeMode: ThemeMode.dark,
+      home: TaskDetailPage(
+        task: Task(id: 'dark-detail', title: 'جزئیات تاریک'),
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async => value,
+      ),
+    ));
+    final surface = tester.widget<Container>(
+      find.byKey(const ValueKey('task-detail-action-rows')),
+    );
+    final decoration = surface.decoration! as BoxDecoration;
+    expect(decoration.color, ArvinColors.darkSurface);
+    expect(decoration.border!.top.color, ArvinColors.darkBorder);
+    final scaffold = tester.widget<Scaffold>(
+      find.byKey(const ValueKey('task-detail-page')),
+    );
+    expect(scaffold.backgroundColor, darkTheme.scaffoldBackgroundColor);
   });
 
 }
