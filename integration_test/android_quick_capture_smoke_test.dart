@@ -136,7 +136,7 @@ void main() {
     await tester.ensureVisible(dueRollbox);
     await tester.tap(dueRollbox);
     await tester.pumpAndSettle();
-    final customDue = find.text('تاریخ و ساعت سفارشی');
+    final customDue = find.text('تاریخ و ساعت را انتخاب کنید');
     await waitForFinder(customDue);
     await tester.tap(customDue);
     await tester.pumpAndSettle();

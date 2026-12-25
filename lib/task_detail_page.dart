@@ -22,6 +22,7 @@ class TaskDetailPage extends StatefulWidget {
     this.projectTitle,
     this.centerTitleForId,
     this.onEdit,
+    this.onQuickUpdate,
     this.onAddFollowUp,
     this.onEditFollowUp,
     this.onComplete,
@@ -35,6 +36,7 @@ class TaskDetailPage extends StatefulWidget {
   final String? projectTitle;
   final String? Function(String? centerId)? centerTitleForId;
   final Future<Task?> Function(Task task)? onEdit;
+  final Future<Task?> Function(Task task)? onQuickUpdate;
   final Future<Task> Function(Task task, FollowUp followUp)? onAddFollowUp;
   final Future<FollowUp> Function(Task task, FollowUp followUp)? onEditFollowUp;
   final Future<Task?> Function(Task task)? onComplete;
@@ -194,6 +196,219 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       _task = updated;
       _selectedOccurrence = _resolveSelectedOccurrence(_selectedOccurrence);
     });
+  }
+
+  Task _copyTaskForQuickUpdate() =>
+      Task.fromJson(Map<String, dynamic>.from(_task.toJson()));
+
+  Future<void> _commitQuickUpdate(Task updated) async {
+    final save = widget.onQuickUpdate;
+    if (save == null) return;
+    try {
+      updated.updatedAt = DateTime.now();
+      final persisted = await save(updated);
+      if (!mounted || persisted == null) return;
+      setState(() {
+        _task = persisted;
+        _selectedOccurrence = _resolveSelectedOccurrence(_selectedOccurrence);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('ذخیره تغییر انجام نشد؛ دوباره تلاش کنید')));
+    }
+  }
+
+  DateTime _quickPresetDate(String preset) {
+    final now = widget.now ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    switch (preset) {
+      case 'today': return today.add(const Duration(hours: 17));
+      case 'tomorrow': return today.add(const Duration(days: 1, hours: 9));
+      case 'next-week': return today.add(const Duration(days: 7, hours: 9));
+      default: throw ArgumentError.value(preset, 'preset');
+    }
+  }
+
+  Future<void> _selectDuePreset(String preset) async {
+    if (preset == 'custom') { await _edit(); return; }
+    if (widget.onQuickUpdate == null) return;
+    final updated = _copyTaskForQuickUpdate();
+    if (preset == 'clear') {
+      updated.dueDate = null;
+      updated.allDay = false;
+    } else {
+      updated.dueDate = _quickPresetDate(preset);
+      updated.allDay = false;
+    }
+    await _commitQuickUpdate(updated);
+  }
+
+  Future<void> _selectRecurrencePreset(String preset) async {
+    if (preset == 'custom') { await _edit(); return; }
+    if (widget.onQuickUpdate == null) return;
+    final updated = _copyTaskForQuickUpdate();
+    if (preset == 'off') {
+      updated.recurrence = null;
+    } else {
+      final existing = updated.recurrence;
+      updated.recurrence = RecurrenceRule(
+        frequency: preset == 'daily' ? RecurrenceFrequency.daily : RecurrenceFrequency.weekly,
+        interval: existing?.interval ?? 1,
+        startDate: existing?.startDate ?? updated.dueDate,
+        endDate: existing?.endDate,
+        count: existing?.count,
+        active: true,
+        trackingLevel: existing?.trackingLevel ?? RecurrenceTrackingLevel.normal,
+      );
+    }
+    await _commitQuickUpdate(updated);
+  }
+
+  bool _sameReminderMinute(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day &&
+      a.hour == b.hour && a.minute == b.minute;
+
+  Future<void> _selectReminderPreset(String preset) async {
+    if (preset == 'custom') { await _edit(); return; }
+    if (widget.onQuickUpdate == null) return;
+    final updated = _copyTaskForQuickUpdate();
+    final scheduledAt = _quickPresetDate(preset);
+    if (updated.taskReminders.any((r) => !r.isAllDay && _sameReminderMinute(r.date, scheduledAt))) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('این یادآور قبلاً ثبت شده است')));
+      }
+      return;
+    }
+    var sequence = updated.nextReminderSequence;
+    for (final item in updated.taskReminders) {
+      if (item.sequence >= sequence) sequence = item.sequence + 1;
+    }
+    updated.taskReminders = <TaskReminder>[
+      ...updated.taskReminders,
+      TaskReminder(
+        id: 'task-reminder-${_task.id}-${DateTime.now().microsecondsSinceEpoch}',
+        title: 'یادآور',
+        date: scheduledAt,
+        sequence: sequence,
+      ),
+    ];
+    updated.nextReminderSequence = sequence + 1;
+    await _commitQuickUpdate(updated);
+  }
+
+  String _recurrenceSummary() {
+    final rule = _task.recurrence;
+    if (rule == null || !rule.active) return 'بدون تکرار';
+    switch (rule.frequency) {
+      case RecurrenceFrequency.daily: return rule.interval == 1 ? 'روزانه' : 'هر ${rule.interval} روز';
+      case RecurrenceFrequency.weekly: return rule.interval == 1 ? 'هفتگی' : 'هر ${rule.interval} هفته';
+      case RecurrenceFrequency.monthly: return rule.interval == 1 ? 'ماهانه' : 'هر ${rule.interval} ماه';
+      case RecurrenceFrequency.yearly: return rule.interval == 1 ? 'سالانه' : 'هر ${rule.interval} سال';
+      case RecurrenceFrequency.oncePerDay: return 'یک‌بار در روز';
+      case RecurrenceFrequency.minutes: return 'هر ${rule.interval} دقیقه';
+      case RecurrenceFrequency.hours: return 'هر ${rule.interval} ساعت';
+    }
+  }
+
+  String _remindersSummary() {
+    final reminders = List<TaskReminder>.of(_detailReminders)..sort((a,b)=>a.date.compareTo(b.date));
+    if (reminders.isEmpty) return 'ثبت نشده';
+    final next = reminders.first;
+    return '${reminders.length} مورد · بعدی: ${next.isAllDay ? _date(next.date) : _dateTime(next.date)}';
+  }
+
+  Widget _actionRow({
+    required Key key, required IconData icon, required String title,
+    required String value, required List<PopupMenuEntry<String>> items,
+    required ValueChanged<String> onSelected, Key? valueKey,
+  }) {
+    return PopupMenuButton<String>(
+      key: key,
+      enabled: widget.onQuickUpdate != null || widget.onEdit != null,
+      tooltip: '$title؛ تغییر',
+      onSelected: onSelected,
+      itemBuilder: (_) => items,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Row(children: [
+            SizedBox(width: 48, height: 48, child: Center(child: Icon(icon, color: _brand, size: 21))),
+            const SizedBox(width: 8),
+            Expanded(child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(value, key: valueKey, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600)),
+              ],
+            )),
+            const SizedBox(width: 8),
+            const Icon(Icons.expand_more, color: _muted),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _operationalActionsCard() {
+    final dueValue = _task.dueDate == null ? 'بدون موعد انجام'
+        : _task.allDay ? _date(_task.dueDate!) : _dateTime(_task.dueDate!);
+    final quickEnabled = widget.onQuickUpdate != null;
+    final customEnabled = widget.onEdit != null;
+    return _card(
+      key: const ValueKey('task-detail-action-rows'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitle('زمان‌بندی و یادآورها', Icons.tune_rounded),
+        const SizedBox(height: 8),
+        _actionRow(
+          key: const ValueKey('task-detail-due-row'), icon: Icons.event_outlined,
+          title: 'موعد انجام', value: dueValue,
+          valueKey: const ValueKey('task-detail-due-date'),
+          onSelected: _selectDuePreset,
+          items: [
+            PopupMenuItem(value: 'today', enabled: quickEnabled, child: const Text('امروز · ۱۷:۰۰')),
+            PopupMenuItem(value: 'tomorrow', enabled: quickEnabled, child: const Text('فردا · ۰۹:۰۰')),
+            PopupMenuItem(value: 'next-week', enabled: quickEnabled, child: const Text('هفته آینده · ۰۹:۰۰')),
+            PopupMenuItem(value: 'clear', enabled: quickEnabled && _task.dueDate != null, child: const Text('حذف موعد')),
+            const PopupMenuDivider(),
+            PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('انتخاب سفارشی')),
+          ],
+        ),
+        const Divider(height: 1, color: ArvinColors.border),
+        _actionRow(
+          key: const ValueKey('task-detail-recurrence-row'), icon: Icons.repeat_rounded,
+          title: 'تکرار', value: _recurrenceSummary(),
+          onSelected: _selectRecurrencePreset,
+          items: [
+            PopupMenuItem(value: 'off', enabled: quickEnabled && _task.recurrence != null, child: const Text('بدون تکرار')),
+            PopupMenuItem(value: 'daily', enabled: quickEnabled, child: const Text('روزانه')),
+            PopupMenuItem(value: 'weekly', enabled: quickEnabled, child: const Text('هفتگی')),
+            const PopupMenuDivider(),
+            PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('تنظیم سفارشی')),
+          ],
+        ),
+        const Divider(height: 1, color: ArvinColors.border),
+        _actionRow(
+          key: const ValueKey('task-detail-reminders-row'), icon: Icons.notifications_none_outlined,
+          title: 'یادآورها', value: _remindersSummary(),
+          onSelected: _selectReminderPreset,
+          items: [
+            PopupMenuItem(value: 'today', enabled: quickEnabled, child: const Text('امروز · ۱۷:۰۰')),
+            PopupMenuItem(value: 'tomorrow', enabled: quickEnabled, child: const Text('فردا · ۰۹:۰۰')),
+            PopupMenuItem(value: 'next-week', enabled: quickEnabled, child: const Text('هفته آینده · ۰۹:۰۰')),
+            const PopupMenuDivider(),
+            PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('مدیریت یادآورها')),
+          ],
+        ),
+      ]),
+    );
   }
 
   Future<void> _openReport() async {
@@ -364,25 +579,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.schedule_outlined, size: 18, color: _muted),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _task.dueDate == null ? 'بدون موعد انجام' : _dateTime(_task.dueDate!),
-                  key: const ValueKey('task-detail-due-date'),
-                  style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (_detailReminders.isNotEmpty)
-                const Icon(Icons.notifications_none_outlined, size: 18, color: _muted),
-            ],
-          ),
         ],
       ),
     );
   }
+
+  Widget _actionRowsCard() => _operationalActionsCard();
 
   static String _uncheckedChecklistItem(String item) {
     final value = item.trim();
@@ -630,7 +832,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   tooltip: 'ویرایش پیگیری',
                   icon: const Icon(Icons.edit_outlined, size: 17),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 ),
               ],
             ),
@@ -726,6 +928,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
           children: [
             _summaryCard(),
+            const SizedBox(height: 10),
+            _actionRowsCard(),
             if (_task.checklistEnabled && _task.checklist.isNotEmpty) ...[
               const SizedBox(height: 10),
               _checklistCard(),

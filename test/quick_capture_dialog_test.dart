@@ -545,7 +545,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۰۰'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quick-capture-due-rollbox')),
+        matching: find.textContaining('شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۰۰'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Quick Add shows the selected scheduling time and uses injected now',

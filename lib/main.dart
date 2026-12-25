@@ -1719,6 +1719,32 @@ class _HomePageState extends State<HomePage> {
     return task;
   }
 
+  Future<Task?> _quickUpdateFromDetail(Task edited) async {
+    final index = tasks.indexWhere((item) => item.id == edited.id);
+    if (index < 0) throw StateError('Task not found: ${edited.id}');
+    final target = tasks[index];
+    final before = Task.fromJson(Map<String, dynamic>.from(target.toJson()));
+    setState(() => taskEditApplyService.apply(target, edited));
+    try {
+      await _save();
+    } catch (_) {
+      taskEditApplyService.apply(target, before);
+      target.updatedAt = before.updatedAt;
+      rethrow;
+    }
+    if (!mounted) return target;
+    try {
+      await _syncLinkedCalendarAfterTaskEdit(List<Task>.of(tasks));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('به‌روزرسانی رویداد پیوندخورده تقویم انجام نشد.')));
+      }
+    }
+    return target;
+  }
+
   Future<Task?> _checklistChangedFromDetail(
     Task task,
     List<String> checklist,
@@ -1866,6 +1892,7 @@ class _HomePageState extends State<HomePage> {
             return 'مرکز حذف‌شده';
           },
           onEdit: _editFromDetail,
+          onQuickUpdate: _quickUpdateFromDetail,
           onAddFollowUp: _addFollowUpFromDetail,
           onComplete: _completeFromDetail,
           onChecklistChanged: _checklistChangedFromDetail,
