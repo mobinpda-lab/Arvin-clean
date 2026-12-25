@@ -1061,9 +1061,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')));
     await tester.pumpAndSettle();
 
-    final expectedLabel =
-        '${const PersianDateFormatter().formatDateLabel(expected)} • '
-        '${const PersianDateFormatter().formatTime(9, 0)}';
     expect(find.byKey(const ValueKey('task-editor-due-date-time-label')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
