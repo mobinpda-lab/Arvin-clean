@@ -252,7 +252,6 @@ class _ArvinAppState extends State<ArvinApp> {
             side: const BorderSide(color: ArvinColors.border),
           ),
           menuPadding: const EdgeInsets.symmetric(vertical: 6),
-          constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
           textStyle: readableLightTextTheme.bodyMedium?.copyWith(
             color: ArvinColors.textPrimary,
             fontWeight: FontWeight.w500,
@@ -316,7 +315,6 @@ class _ArvinAppState extends State<ArvinApp> {
             side: const BorderSide(color: ArvinColors.darkBorder),
           ),
           menuPadding: const EdgeInsets.symmetric(vertical: 6),
-          constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
           textStyle: readableDarkTextTheme.bodyMedium?.copyWith(
             color: Colors.white,
             fontWeight: FontWeight.w500,

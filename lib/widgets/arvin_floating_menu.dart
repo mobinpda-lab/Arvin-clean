@@ -88,6 +88,7 @@ class _ArvinFloatingMenuState<T> extends State<ArvinFloatingMenu<T>> {
       positionBuilder: _positionForMenu,
       items: widget.items,
       useRootNavigator: false,
+      constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
       clipBehavior: Clip.antiAlias,
     );
     if (!mounted) return;
