@@ -57,25 +57,27 @@ void main() {
 
   testWidgets('reminder preset adds once and rejects duplicate schedule', (tester) async {
     final task = Task(id: 'reminder-preset', title: 'یادآور');
+    Task? persisted;
     var writes = 0;
     await tester.pumpWidget(MaterialApp(home: TaskDetailPage(
       task: task,
       now: DateTime(2026, 8, 27, 12),
       onEdit: (value) async => value,
-      onQuickUpdate: (value) async { writes++; return value; },
+      onQuickUpdate: (value) async { writes++; persisted = value; return value; },
     )));
     final row = find.byKey(const ValueKey('task-detail-reminders-row'));
     await tester.tap(row);
     await tester.pumpAndSettle();
     await tester.tap(find.text('فردا · ۰۹:۰۰'));
     await tester.pumpAndSettle();
-    expect(task.taskReminders, hasLength(1));
-    expect(task.taskReminders.single.date, DateTime(2026, 8, 28, 9));
+    expect(persisted!.taskReminders, hasLength(1));
+    expect(persisted!.taskReminders.single.date, DateTime(2026, 8, 28, 9));
+    expect(persisted!.taskReminders.single.sequence, 1);
     await tester.tap(row);
     await tester.pumpAndSettle();
     await tester.tap(find.text('فردا · ۰۹:۰۰'));
     await tester.pumpAndSettle();
-    expect(task.taskReminders, hasLength(1));
+    expect(persisted!.taskReminders, hasLength(1));
     expect(writes, 1);
     expect(find.text('این یادآور قبلاً ثبت شده است'), findsOneWidget);
   });
@@ -93,4 +95,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(editCount, 1);
   });
+  testWidgets('disabling recurrence keeps its rule and tracking metadata', (tester) async {
+    final task = Task(
+      id: 'repeat-disable',
+      title: 'تکرار',
+      recurrence: const RecurrenceRule(
+        frequency: RecurrenceFrequency.weekly,
+        interval: 2,
+        count: 8,
+        trackingLevel: RecurrenceTrackingLevel.tracking,
+      ),
+    );
+    Task? persisted;
+    await tester.pumpWidget(MaterialApp(home: TaskDetailPage(
+      task: task,
+      onEdit: (value) async => value,
+      onQuickUpdate: (value) async { persisted = value; return value; },
+    )));
+    await tester.tap(find.byKey(const ValueKey('task-detail-recurrence-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بدون تکرار'));
+    await tester.pumpAndSettle();
+    expect(persisted!.recurrence, isNotNull);
+    expect(persisted!.recurrence!.active, isFalse);
+    expect(persisted!.recurrence!.frequency, RecurrenceFrequency.weekly);
+    expect(persisted!.recurrence!.interval, 2);
+    expect(persisted!.recurrence!.count, 8);
+    expect(persisted!.recurrence!.trackingLevel, RecurrenceTrackingLevel.tracking);
+  });
+
 }

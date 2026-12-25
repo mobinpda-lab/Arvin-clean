@@ -8,6 +8,7 @@ import 'follow_up_repository.dart';
 import 'models/task.dart';
 import 'models/recurrence.dart';
 import 'services/follow_up_elapsed_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/follow_up_write_coordinator.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/waiting_for_response_service.dart';
@@ -221,7 +222,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   }
 
   DateTime _quickPresetDate(String preset) {
-    final now = widget.now ?? DateTime.now();
+    final now = widget.now ?? IranClock.wallClockNow();
     final today = DateTime(now.year, now.month, now.day);
     switch (preset) {
       case 'today': return today.add(const Duration(hours: 17));
@@ -250,7 +251,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (widget.onQuickUpdate == null) return;
     final updated = _copyTaskForQuickUpdate();
     if (preset == 'off') {
-      updated.recurrence = null;
+      final existing = updated.recurrence;
+      if (existing != null) {
+        updated.recurrence = RecurrenceRule(
+          frequency: existing.frequency,
+          interval: existing.interval,
+          startDate: existing.startDate,
+          endDate: existing.endDate,
+          count: existing.count,
+          active: false,
+          trackingLevel: existing.trackingLevel,
+        );
+      }
     } else {
       final existing = updated.recurrence;
       updated.recurrence = RecurrenceRule(
@@ -275,7 +287,16 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     if (widget.onQuickUpdate == null) return;
     final updated = _copyTaskForQuickUpdate();
     final scheduledAt = _quickPresetDate(preset);
-    if (updated.taskReminders.any((r) => !r.isAllDay && _sameReminderMinute(r.date, scheduledAt))) {
+    final hasUnmigratedLegacyReminder =
+        updated.legacyTaskReminderMigrationVersion < 1 &&
+        updated.reminderDate != null &&
+        !updated.taskReminders.any((item) => item.isLegacyTaskReminder);
+    final duplicateReminder = updated.taskReminders.any(
+          (r) => !r.isAllDay && _sameReminderMinute(r.date, scheduledAt),
+        ) ||
+        (hasUnmigratedLegacyReminder &&
+            _sameReminderMinute(updated.reminderDate!, scheduledAt));
+    if (duplicateReminder) {
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
