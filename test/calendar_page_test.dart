@@ -284,7 +284,7 @@ void main() {
   });
 
 
-  testWidgets('calendar Today and period controls navigate the canonical selected day',
+  testWidgets('calendar period controls navigate and top quick-date shortcuts stay removed',
       (tester) async {
     final initial = DateTime(2026, 9, 15, 10);
     await tester.pumpWidget(
@@ -310,9 +310,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('calendar-today')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
+    expect(find.text('دیروز'), findsNothing);
+    expect(find.text('فردا'), findsNothing);
+    expect(find.text('هفته آینده'), findsNothing);
   });
 
   testWidgets('follow-up short tap opens its route and long press opens actions', (tester) async {

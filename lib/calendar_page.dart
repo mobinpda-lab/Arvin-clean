@@ -287,16 +287,6 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  void _today() {
-    final now = IranClock.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final jalali = _dateFormatter.toJalali(today);
-    setState(() {
-      _month = _dateFormatter.fromJalali(JalaliDate(jalali.year, jalali.month, 1));
-      _selectedDay = today;
-    });
-  }
-
   Future<void> _jumpToDate() async {
     final selected = await showPersianDatePicker(
       context: context,
@@ -759,15 +749,6 @@ class _CalendarPageState extends State<CalendarPage> {
               key: const ValueKey('calendar-date-jump'),
               onPressed: _jumpToDate,
               child: const Text('برو به تاریخ'),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: TextButton.icon(
-                key: const ValueKey('calendar-today'),
-                onPressed: _today,
-                icon: const Icon(Icons.today_outlined, size: 18),
-                label: const Text('امروز'),
-              ),
             ),
           ],
         ),

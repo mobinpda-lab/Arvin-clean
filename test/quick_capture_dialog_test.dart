@@ -247,9 +247,9 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    expect(find.text('امروز'), findsOneWidget);
-    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     expect(find.text('انتخاب موعد کار'), findsWidgets);
     expect(find.text('فروردین'), findsNothing);
@@ -318,7 +318,7 @@ void main() {
     expect(find.text('موعد'), findsOneWidget);
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     expect(find.text('انتخاب موعد کار'), findsWidgets);
     final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
@@ -354,7 +354,7 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -404,7 +404,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -445,7 +445,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -482,8 +482,8 @@ void main() {
 
     await tester.tap(find.text('یادآور'));
     await tester.pumpAndSettle();
-    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'تأیید'), findsOneWidget);
@@ -509,7 +509,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -518,6 +518,35 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+
+
+  testWidgets('Quick Add next-week shortcut is the next Saturday at 09:00',
+      (tester) async {
+    final fixedNow = DateTime(2026, 8, 27, 12, 30);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(now: () => fixedNow),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-today-later')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-tomorrow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-custom')), findsOneWidget);
+    expect(find.textContaining('هفته آینده (۰۹:۰۰) • شنبه ۷ شهریور ۱۴۰۵'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۰۰'), findsOneWidget);
+  });
 
   testWidgets('Quick Add shows the selected scheduling time and uses injected now',
       (tester) async {
@@ -537,10 +566,10 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۴:۳۵'), findsNWidgets(2));
-    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۴:۳۵'), findsNWidgets(2));
+    expect(find.textContaining('۱۷:۰۰'), findsNWidgets(2));
+    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۷:۰۰'), findsNWidgets(2));
 
     final reminderRollBox = find.byKey(const ValueKey('quick-capture-reminder-rollbox'));
     await tester.ensureVisible(reminderRollBox);
@@ -549,7 +578,7 @@ void main() {
     expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
     await tester.tap(find.text('۱۵ دقیقه قبل'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۴:۲۰'), findsOneWidget);
+    expect(find.textContaining('۱۶:۴۵'), findsOneWidget);
   });
 
 
@@ -660,7 +689,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
@@ -669,10 +698,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, fixedNow);
+    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
     expect(captured!.reminderDate, isNull);
     expect(captured!.taskReminders, hasLength(1));
-    expect(captured!.taskReminders.single.date, fixedNow);
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 17));
     expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
@@ -714,7 +743,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
@@ -729,10 +758,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, fixedNow);
+    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
     expect(captured!.reminderDate, isNull);
     expect(captured!.taskReminders, hasLength(1));
-    expect(captured!.taskReminders.single.date, fixedNow.subtract(const Duration(minutes: 15)));
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 16, 45));
     expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
