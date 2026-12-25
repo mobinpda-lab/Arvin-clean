@@ -2,6 +2,7 @@ import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/task_detail_page.dart';
+import 'package:arvin/widgets/arvin_action_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -155,6 +156,81 @@ void main() {
       find.byKey(const ValueKey('task-detail-page')),
     );
     expect(scaffold.backgroundColor, darkTheme.scaffoldBackgroundColor);
+  });
+
+  testWidgets('shared floating menu stays inside viewport when its row is near the bottom', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final theme = ThemeData.light().copyWith(
+      popupMenuTheme: const PopupMenuThemeData(
+        color: Colors.white,
+        elevation: 8,
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: theme,
+      home: Scaffold(
+        body: SafeArea(
+          child: ListView(
+            children: [
+              const SizedBox(height: 560),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: ArvinActionRow(
+                  key: const ValueKey('floating-bottom-row'),
+                  icon: Icons.event_outlined,
+                  title: 'موعد انجام',
+                  value: 'بدون موعد',
+                  items: const [
+                    PopupMenuItem(value: 'tomorrow', child: Text('فردا')),
+                    PopupMenuItem(value: 'custom', child: Text('انتخاب سفارشی')),
+                  ],
+                  onSelected: (_) {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    final row = find.byKey(const ValueKey('floating-bottom-row'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    final menuItem = find.text('فردا');
+    expect(menuItem, findsOneWidget);
+    final rect = tester.getRect(menuItem);
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(360));
+    expect(rect.bottom, lessThanOrEqualTo(640));
+  });
+
+  testWidgets('shared action row places its icon on the right in RTL', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: ArvinActionRow(
+            icon: Icons.event_outlined,
+            title: 'موعد انجام',
+            value: 'فردا',
+            items: const [PopupMenuItem(value: 'tomorrow', child: Text('فردا'))],
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    ));
+    final iconRect = tester.getRect(find.byIcon(Icons.event_outlined));
+    final titleRect = tester.getRect(find.text('موعد انجام'));
+    expect(iconRect.center.dx, greaterThan(titleRect.center.dx));
+    expect(tester.getSize(find.byType(ArvinActionRow)).height, greaterThanOrEqualTo(48));
   });
 
 }

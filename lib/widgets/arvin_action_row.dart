@@ -31,6 +31,11 @@ class ArvinActionRow extends StatelessWidget {
       tooltip: '$title؛ تغییر',
       onSelected: onSelected,
       itemBuilder: (_) => items,
+      // Let PopupMenuRoute choose above/below from available viewport space.
+      // Shared theme tokens in ArvinApp own surface, elevation and shape.
+      position: PopupMenuPosition.over,
+      useRootNavigator: false,
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
         child: Padding(

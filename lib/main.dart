@@ -237,6 +237,22 @@ class _ArvinAppState extends State<ArvinApp> {
         textTheme: readableLightTextTheme,
         iconTheme: const IconThemeData(color: ArvinColors.neutral, size: 24),
         dividerTheme: const DividerThemeData(color: ArvinColors.border, thickness: 1),
+        popupMenuTheme: PopupMenuThemeData(
+          color: ArvinColors.surface,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: ArvinColors.shadowSoft,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: ArvinColors.border),
+          ),
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
+          constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
+          textStyle: readableLightTextTheme.bodyMedium?.copyWith(
+            color: ArvinColors.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: ArvinColors.homeHeader,
           foregroundColor: Colors.white,
@@ -285,6 +301,22 @@ class _ArvinAppState extends State<ArvinApp> {
         fontFamily: AppFonts.vazirmatnFamily,
         textTheme: readableDarkTextTheme,
         dividerTheme: const DividerThemeData(color: ArvinColors.darkDivider, thickness: 1),
+        popupMenuTheme: PopupMenuThemeData(
+          color: ArvinColors.darkSurface,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: ArvinColors.shadowDark,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: ArvinColors.darkBorder),
+          ),
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
+          constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
+          textStyle: readableDarkTextTheme.bodyMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         appBarTheme: const AppBarTheme(),
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
