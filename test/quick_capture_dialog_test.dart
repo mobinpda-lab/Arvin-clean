@@ -445,7 +445,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
+    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -482,8 +482,8 @@ void main() {
 
     await tester.tap(find.text('یادآور'));
     await tester.pumpAndSettle();
-    expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
-    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
+    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
+    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'تأیید'), findsOneWidget);
