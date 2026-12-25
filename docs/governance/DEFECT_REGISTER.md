@@ -1760,3 +1760,39 @@ The older runs on `8d4081d...` and `4628b70...` remain historical evidence only.
 - Merge / Release: **BLOCKED / NO-GO**.
 
 This checkpoint records the actual prior-SHA failures and the exact candidate's pending state. It is a documentation-only checkpoint commit, not product progress. Because it changes the branch HEAD, all new acceptance evidence must be tied to the resulting new HEAD; no result from `6c247c...` or any earlier SHA may be transferred to it. Preserve all existing queued and active runs.
+
+
+---
+
+## 2026-12-25 — DEC-026 / A-41 Task Detail architecture audit
+
+**Canonical route:** PR #3495 / `recovery-02/main-based-integration`.  
+**Audited source SHA:** `72dad99f6637e1dfa8243ea3cdee59d04af0cce7`.  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` (unchanged).
+
+### Source findings
+- `lib/task_detail_page.dart` already uses one RTL `ListView` column; the single-column skeleton is present.
+- Existing content is grouped into separate floating cards: summary, checklist, latest FollowUp, FollowUp timeline and reminders. This is not yet the approved aligned Action Row composition.
+- The AppBar currently exposes a general Edit action and More/Report; bottom actions expose Add Follow-up and Complete/Reopen. These capabilities must be preserved during redesign.
+- FollowUp history entries already have individual edit controls; their touch constraints are currently smaller than the new 48dp standard and require review.
+- Due date is displayed in the summary card; recurrence is not exposed as a contextual Action Row; reminders are displayed as a passive list. There are no contextual Quick Preset menus on these rows.
+- Repository search found no Task attachment model/path (no TaskAttachment/attachmentPath match). A files row is therefore not safe to implement as a fake UI or parallel store.
+- Existing TaskEditor already has date/time and recurrence foundations. Quick Capture and Task Editor have their own date shortcut menus; the new detail menus must reuse these contracts without nesting or duplicating a global picker menu.
+
+### Exact-SHA CI observation (historical candidate, not A-41 evidence)
+For SHA `72dad99f6637e1dfa8243ea3cdee59d04af0cce7`:
+- Build run 51795731123: FAILURE.
+- Device Smoke run 51795731103: FAILURE.
+- COMMAND 20-E run 51795731119: CANCELLED.
+- Follow-up File Persistence run 51795731098: SUCCESS.
+- Governance Validation run 51795731104: SUCCESS.
+- Calendar Provider Acceptance run 51795731264: SUCCESS.
+
+These runs predate DEC-026 implementation and cannot satisfy A-41. Their failures must be inspected as part of the wider Arvin recovery; successful gates do not transfer to later SHAs.
+
+### Decision
+- DEC-026 is APPROVED / BINDING and A-41 is OPEN.
+- Current UI is PARTIAL: single-column and floating surfaces exist; actionable rows and contextual presets remain to be implemented.
+- Attachments are BLOCKED by absence of canonical Task attachment ownership.
+- No code implementation or A-41 verification is claimed in this audit checkpoint.
+- PR remains OPEN / DRAFT / UNMERGED; Main unchanged; release NO-GO pending exact-SHA product and technical acceptance.

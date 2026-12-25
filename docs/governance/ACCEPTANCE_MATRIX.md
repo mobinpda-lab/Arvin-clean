@@ -240,3 +240,19 @@ The evidence is bound to candidate `75cd348b189c5c237c26fa187494c88ebc201168`. T
 - Exact-SHA Build/Analyze/all six test shards, Device Smoke, COMMAND 20-E, Calendar Provider, Follow-up Persistence, Governance, all-test-files diagnostic, Zero Dollar environment smoke and responsive RTL/device review.
 
 A-40 is not accepted merely because source changes or tests were committed. All evidence must belong to the same final candidate SHA.
+
+
+## A-41 — Task Detail: Single Column + Action Rows + Contextual Quick Presets (DEC-026)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-41 | Task Details and connected editor interactions | One-column mobile-first RTL layout; actionable rows with right-side icons and >=48×48dp touch targets; contextual anchored floating presets for due date, recurrence and reminders; canonical custom picker path; Floating UI consistency; preserve all Task/FollowUp/Reminder/Checklist/Report/Completion behaviors and SQLite-only persistence; no duplicate menus or attachment store | P1 | APPROVED — IMPLEMENTATION NOT COMPLETE / NOT VERIFIED |
+
+### Required A-41 evidence
+- Widget tests for responsive single-column layout, RTL row structure, tap-target dimensions, anchored menus, each preset, custom selection and cancellation.
+- Regression tests for current Task Detail edit, checklist, FollowUp add/edit, timeline ordering, reminder display, recurrence, completion, reports and navigation.
+- Prove each preset writes through the canonical TaskStore path and invokes required reminder/calendar reconciliation without duplicate records.
+- Exact-SHA Analyze, all quality shards, Debug/Release APK, Device Smoke and applicable SQLite, Calendar, Follow-up, Governance and COMMAND 20-E evidence.
+- Visual validation on physical Android at compact and regular widths, including Safe Area and accessibility text scaling.
+
+A-41 cannot be accepted by a documentation change, screenshot, isolated widget test or parent-SHA result. All required evidence must match the final exact candidate SHA.
