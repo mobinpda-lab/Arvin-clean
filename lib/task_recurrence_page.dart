@@ -368,6 +368,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
             : _tasks.isEmpty
                 ? const Center(child: Text('کار فعالی برای تنظیم تکرار وجود ندارد'))
                 : ListView(
+                    key: const ValueKey('recurrence-page-list'),
                     padding: const EdgeInsets.all(16),
                     children: [
                       DropdownButtonFormField<String>(

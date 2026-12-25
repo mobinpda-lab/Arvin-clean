@@ -17,9 +17,15 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
-  final scrollable = find.byType(Scrollable).first;
-  // Wait for the page to finish loading before trying to scroll. Some controls
-  // are built lazily, so reveal them only after the primary Scrollable exists.
+  final pageList = find.byKey(const ValueKey('recurrence-page-list'));
+  // The page can still be loading when the test reaches this helper. Wait for
+  // its own ListView, then target that ListView's Scrollable rather than an
+  // unrelated nested Scrollable elsewhere in the widget tree.
+  await _pumpUntilFound(tester, pageList);
+  final scrollable = find.descendant(
+    of: pageList,
+    matching: find.byType(Scrollable),
+  ).first;
   await _pumpUntilFound(tester, scrollable);
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
