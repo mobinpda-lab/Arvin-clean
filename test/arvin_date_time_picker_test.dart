@@ -45,6 +45,90 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+
+  testWidgets('floating date-time menu offers exact shortcuts with matching weekdays',
+      (tester) async {
+    ArvinDateTimeSelection? result;
+    final fixedNow = DateTime(2026, 8, 27, 12, 30); // Thursday
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              key: const ValueKey('open-date-time-picker'),
+              onPressed: () async {
+                result = await showArvinDateTimePicker(
+                  context: context,
+                  initialDate: fixedNow,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  initialTime: const TimeOfDay(hour: 9, minute: 0),
+                  helpText: 'موعد کار',
+                  now: () => fixedNow,
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-date-time-picker')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('arvin-date-time-shortcut-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('arvin-date-time-shortcut-tomorrow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('arvin-date-time-shortcut-next-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('arvin-date-time-shortcut-custom')), findsOneWidget);
+    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.textContaining('فردا (۰۹:۰۰)'), findsOneWidget);
+    expect(find.textContaining('هفته آینده (۰۹:۰۰)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('arvin-date-time-shortcut-tomorrow')));
+    await tester.pumpAndSettle();
+    expect(result, isNotNull);
+    expect(result!.date, DateTime(2026, 8, 28));
+    expect(result!.time, const TimeOfDay(hour: 9, minute: 0));
+  });
+
+  testWidgets('next-week shortcut selects the next Persian Saturday at 09:00',
+      (tester) async {
+    ArvinDateTimeSelection? result;
+    final fixedNow = DateTime(2026, 8, 27, 12, 30); // Thursday
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              key: const ValueKey('open-date-time-picker'),
+              onPressed: () async {
+                result = await showArvinDateTimePicker(
+                  context: context,
+                  initialDate: fixedNow,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  initialTime: const TimeOfDay(hour: 9, minute: 0),
+                  helpText: 'موعد کار',
+                  now: () => fixedNow,
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-date-time-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('arvin-date-time-shortcut-next-week')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.date.weekday, DateTime.saturday);
+    expect(result!.date, DateTime(2026, 8, 29));
+    expect(result!.time, const TimeOfDay(hour: 9, minute: 0));
+  });
+
   testWidgets('date-time flow can explicitly save a date without a time',
       (tester) async {
     ArvinDateTimeSelection? result;
