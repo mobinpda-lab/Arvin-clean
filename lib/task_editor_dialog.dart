@@ -1010,13 +1010,33 @@ Future<void> _pickDueDate() async {
     RecurrenceFrequency.hours => 'ساعتی',
   };
 
+  String _persianWeekdayName(int weekday) => switch (weekday) {
+    DateTime.saturday => 'شنبه',
+    DateTime.sunday => 'یکشنبه',
+    DateTime.monday => 'دوشنبه',
+    DateTime.tuesday => 'سه‌شنبه',
+    DateTime.wednesday => 'چهارشنبه',
+    DateTime.thursday => 'پنجشنبه',
+    DateTime.friday => 'جمعه',
+    _ => '',
+  };
+
   void _applyDateTimeShortcut(String keyPrefix, String selection) {
     final now = IranClock.wallClockNow();
     final today = DateTime(now.year, now.month, now.day);
+    final daysUntilWeekStart =
+        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
+            DateTime.daysPerWeek;
+    final daysToNextWeek = daysUntilWeekStart == 0 ? 7 : daysUntilWeekStart;
     final DateTime next = switch (selection) {
       'today-later' => DateTime(today.year, today.month, today.day, 17),
       'tomorrow' => DateTime(today.year, today.month, today.day + 1, 9),
-      'next-week' => DateTime(today.year, today.month, today.day + 7, 9),
+      'next-week' => DateTime(
+          today.year,
+          today.month,
+          today.day + daysToNextWeek,
+          9,
+        ),
       _ => throw ArgumentError.value(selection, 'selection'),
     };
     setState(() {
@@ -1051,8 +1071,25 @@ Future<void> _pickDueDate() async {
     final now = IranClock.wallClockNow();
     final today = DateTime(now.year, now.month, now.day);
     final todayLater = DateTime(today.year, today.month, today.day, 17);
-    final tomorrow = DateTime(today.year, today.month, today.day + 1, 9);
-    final nextWeek = DateTime(today.year, today.month, today.day + 7, 9);
+    final tomorrowDate = DateTime(today.year, today.month, today.day + 1);
+    final daysUntilWeekStart =
+        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
+            DateTime.daysPerWeek;
+    final daysToNextWeek = daysUntilWeekStart == 0 ? 7 : daysUntilWeekStart;
+    final nextWeekDate =
+        DateTime(today.year, today.month, today.day + daysToNextWeek);
+    final tomorrow = DateTime(
+      tomorrowDate.year,
+      tomorrowDate.month,
+      tomorrowDate.day,
+      9,
+    );
+    final nextWeek = DateTime(
+      nextWeekDate.year,
+      nextWeekDate.month,
+      nextWeekDate.day,
+      9,
+    );
 
     PopupMenuItem<String> shortcutItem({
       required String key,
@@ -1129,13 +1166,13 @@ Future<void> _pickDueDate() async {
               shortcutItem(
                 key: 'tomorrow',
                 value: 'tomorrow',
-                label: 'فردا (۰۹:۰۰)',
+                label: 'فردا (${_persianWeekdayName(tomorrow.weekday)} ۰۹:۰۰)',
                 date: tomorrow,
               ),
               shortcutItem(
                 key: 'next-week',
                 value: 'next-week',
-                label: 'هفته آینده (۰۹:۰۰)',
+                label: 'هفته آینده (${_persianWeekdayName(nextWeek.weekday)} ۰۹:۰۰)',
                 date: nextWeek,
               ),
               const PopupMenuDivider(),

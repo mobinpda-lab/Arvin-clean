@@ -1052,8 +1052,8 @@ void main() {
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-next-week')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-custom')), findsOneWidget);
     expect(find.text('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
-    expect(find.text('فردا (۰۹:۰۰)'), findsOneWidget);
-    expect(find.text('هفته آینده (۰۹:۰۰)'), findsOneWidget);
+    expect(find.textContaining('فردا ('), findsOneWidget);
+    expect(find.textContaining('هفته آینده ('), findsOneWidget);
     expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
 
     final now = IranClock.wallClockNow();
@@ -1066,6 +1066,44 @@ void main() {
         '${const PersianDateFormatter().formatTime(9, 0)}';
     expect(find.byKey(const ValueKey('task-editor-due-date-time-label')), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.dueDate, expected);
+    expect(result!.allDay, isFalse);
+  });
+
+
+
+  testWidgets('next-week shortcut selects the next Persian week start at 09:00',
+      (tester) async {
+    Task? result;
+    await pumpEditor(tester, onResult: (value) => result = value);
+    final menu = find.byKey(
+      const ValueKey('task-editor-due-date-time-shortcut-menu'),
+    );
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+
+    final now = IranClock.wallClockNow();
+    final today = DateTime(now.year, now.month, now.day);
+    final daysUntilWeekStart =
+        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
+            DateTime.daysPerWeek;
+    final daysToNextWeek = daysUntilWeekStart == 0 ? 7 : daysUntilWeekStart;
+    final expected = DateTime(
+      today.year,
+      today.month,
+      today.day + daysToNextWeek,
+      9,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('task-editor-due-shortcut-next-week')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
     await tester.pumpAndSettle();
 
