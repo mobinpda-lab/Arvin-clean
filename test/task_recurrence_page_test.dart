@@ -16,27 +16,24 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
 }
 
-Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
+Future<void> _ensureVisibleWhenReady(
+  WidgetTester tester,
+  Finder finder, {
+  bool reverse = false,
+}) async {
   final pageList = find.byKey(const ValueKey('recurrence-page-list'));
-  // The page can still be loading when the test reaches this helper. Wait for
-  // its own ListView, then target that ListView's Scrollable rather than an
-  // unrelated nested Scrollable elsewhere in the widget tree.
   await _pumpUntilFound(tester, pageList);
-  final scrollable = find.descendant(
-    of: pageList,
-    matching: find.byType(Scrollable),
-  ).first;
-  await _pumpUntilFound(tester, scrollable);
-  if (finder.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      finder,
-      400,
-      scrollable: scrollable,
-    );
-  }
+  expect(pageList, findsOneWidget);
+
+  // Drag the actual page ListView. This avoids resolving a transient
+  // DropdownButton overlay Scrollable after the popup has been dismissed.
+  await tester.dragUntilVisible(
+    finder,
+    pageList,
+    reverse ? const Offset(0, 400) : const Offset(0, -400),
+  );
   await _pumpUntilFound(tester, finder);
   await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -222,8 +219,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final lifecycleCard = find.byKey(const ValueKey('recurrence-lifecycle-card'));
-    await tester.scrollUntilVisible(lifecycleCard, 500, scrollable: find.byType(Scrollable).first);
-    await _pumpUntilFound(tester, lifecycleCard);
+    await _ensureVisibleWhenReady(tester, lifecycleCard);
     expect(lifecycleCard, findsOneWidget);
     expect(find.textContaining('انجام‌شده: 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('recurrence-next')), findsOneWidget);
@@ -331,7 +327,7 @@ void main() {
     // Saving leaves the primary ListView at the lower save control. Bring the
     // top switch back into the built viewport before interacting with it.
     final recurrenceEnabled = find.byKey(const ValueKey('recurrence-enabled'));
-    await _ensureVisibleWhenReady(tester, recurrenceEnabled);
+    await _ensureVisibleWhenReady(tester, recurrenceEnabled, reverse: true);
     await tester.tap(recurrenceEnabled);
     await tester.pump();
     final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
