@@ -243,6 +243,10 @@ void main() {
   testWidgets('Task Details routes action rows and AppBar overflow through one floating menu', (tester) async {
     Task? persisted;
     await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: TaskDetailPage(
         task: Task(id: 'shared-menu', title: 'منوی یکپارچه'),
         now: DateTime(2026, 8, 27, 12),
@@ -270,6 +274,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PDF، چاپ و اشتراک‌گذاری'), findsOneWidget);
     expect(find.text('فردا · ۰۹:۰۰'), findsNothing);
+    final reportIcon = tester.getRect(find.byIcon(Icons.picture_as_pdf_outlined));
+    final reportTitle = tester.getRect(find.text('PDF، چاپ و اشتراک‌گذاری'));
+    expect(reportIcon.center.dx, greaterThan(reportTitle.center.dx));
     expect(find.byType(ArvinFloatingMenu<String>), findsWidgets);
 
     await tester.binding.handlePopRoute();

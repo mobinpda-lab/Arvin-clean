@@ -196,14 +196,19 @@ class _ArvinAppState extends State<ArvinApp> {
       title: 'مدیریت کارها و پیگیری آروین',
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
-        return MediaQuery(
-          data: mediaQuery.copyWith(
-            textScaler: _SettingsTextScaler(
-              systemScaler: mediaQuery.textScaler,
-              userScale: settings.fontSize / 16.0,
+        return Directionality(
+          // Keep Navigator overlays (including showMenu routes) RTL as well as
+          // page content; page-local Directionality alone does not reach them.
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: mediaQuery.copyWith(
+              textScaler: _SettingsTextScaler(
+                systemScaler: mediaQuery.textScaler,
+                userScale: settings.fontSize / 16.0,
+              ),
             ),
+            child: child ?? const SizedBox.shrink(),
           ),
-          child: child ?? const SizedBox.shrink(),
         );
       },
       theme: ThemeData(
