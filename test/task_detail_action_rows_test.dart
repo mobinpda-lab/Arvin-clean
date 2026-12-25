@@ -211,6 +211,12 @@ void main() {
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.right, lessThanOrEqualTo(360));
     expect(rect.bottom, lessThanOrEqualTo(640));
+    final rowRect = tester.getRect(row);
+    expect(
+      rect.bottom,
+      lessThan(rowRect.top),
+      reason: 'A bottom-edge menu must flip above its invoking row, not cover it.',
+    );
   });
 
   testWidgets('shared action row places its icon on the right in RTL', (tester) async {
