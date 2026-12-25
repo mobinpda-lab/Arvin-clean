@@ -273,3 +273,10 @@ A-41 cannot be accepted by a documentation change, screenshot, isolated widget t
 - Analyze، تمام Shardها، Debug/Release APK، Device Smoke و Gateهای مرتبط روی یک SHA دقیق؛ بررسی بصری Android در اندازه فشرده و معمولی.
 
 A-42 با ثبت سند یا بازطراحی یک صفحه پذیرفته نمی‌شود. پذیرش محصولی فقط پس از تکمیل ماتریس و شواهد exact-SHA ممکن است.
+
+
+### A-41 / A-42 current implementation checkpoint — 2026-12-25
+- Task Details initial Action Row and contextual preset slice: IMPLEMENTED on source SHA `5470f99228aa493f004354bf224f06c0c85bf37e`.
+- Shared `ArvinActionRow` component and dark-theme adaptation: IMPLEMENTED on the same source SHA.
+- Exact-SHA Build, Device Smoke, COMMAND 20-E, persistence and Calendar Provider: PENDING; no verification inferred from parent SHAs.
+- A-42 whole-product page audit and remaining screen adaptations: IN PROGRESS.

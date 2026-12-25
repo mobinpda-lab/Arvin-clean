@@ -128,3 +128,10 @@ Build 50403792229 found two stale assertions in `test/ci_concurrency_contract_te
 Code candidate `729f0a81464e6b90b3e673fe35bb272163737261` is now green across Build/Quality, all six shards, Analyze, Debug and unsigned Release APK, async-runner, Trace, all eight Device Smoke scenarios, COMMAND 20-E final evidence, Calendar Provider, Follow-up SQLite persistence and Governance. COMMAND 20-E log explicitly records evidence collection COMPLETED and overall PASS. APK/evidence artifact digests and run links are recorded in ACCEPTANCE_MATRIX.md and DEFECT_REGISTER.md.
 
 The stale dispatcher assertions are fixed; no product test was deleted. Remaining product acceptance P0/P1 work remains open. This documentation-only checkpoint advances HEAD, so its own required CI must run; results from 729f0a8 are not silently transferred. Main unchanged; PR #3495 remains OPEN/DRAFT/UNMERGED; no run cancelled/stopped; merge/release NO-GO.
+
+
+## نامزد اجرایی جاری — 2026-12-25
+- کد جاری: `5470f99228aa493f004354bf224f06c0c85bf37e`.
+- تصمیم مادر طراحی: DEC-027؛ سند `PRODUCT_UI_DESIGN_STANDARD.md`.
+- A-42: APPROVED / IMPLEMENTATION IN PROGRESS / NOT VERIFIED.
+- این SHA نامزد اجرایی است، نه نسخه انتشار. تمام گیت‌های exact-SHA باید روی HEAD نهایی پس از Checkpoint دوباره اجرا شوند.

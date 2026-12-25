@@ -1832,3 +1832,48 @@ These runs predate DEC-026 implementation and cannot satisfy A-41. Their failure
 - A-42: **IMPLEMENTATION IN PROGRESS / NOT VERIFIED**.
 - A-41: پیاده‌سازی اولیه روی source commit بالا انجام شده؛ پذیرش exact-SHA و Android هنوز pending است.
 - PR #3495 مسیر یگانه است؛ Main دست‌نخورده می‌ماند. Merge/Release تا عبور همه Gateها **BLOCKED / NO-GO** است.
+
+
+---
+
+## CHECKPOINT — 2026-12-25 — DEC-027 / A-42 / Task Details
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**Latest implementation source SHA:** `5470f99228aa493f004354bf224f06c0c85bf37e`  
+**Main SHA:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**PR:** #3495 — OPEN / DRAFT / UNMERGED.
+
+### Implemented source changes
+1. `337c0d29bf89ba7e671bc73066a990b47082c337`: initial Task Detail operational rows, date/recurrence/reminder quick presets, canonical update callback, calendar Today restoration, test fixes and focused tests.
+2. `5d7ce2d29bd444b9c4b1da671e723a0f1fbbb931`: Iran wall-clock preset, recurrence disable preserves rule metadata, duplicate protection includes unmigrated legacy reminder.
+3. `259de978528486ac7ebc782262cdfb4223f1c3cb`: extracted reusable `ArvinActionRow`; Task Detail Floating surfaces and text use active theme.
+4. `5470f99228aa493f004354bf224f06c0c85bf37e`: Task Detail taxonomy chips and semantic colors adapt to dark theme.
+
+Quick Update is routed through `TaskEditApplyService`, Home's canonical save path and TaskStore; the existing reminder reschedule and calendar reconciliation paths are reused. No parallel persistence, picker or attachment model was introduced.
+
+### Product audit snapshot
+- Task Details: one-column base retained; Action Rows for due date, recurrence and reminders implemented; contextual presets and custom Editor path wired; target hit area ≥48 dp; dark surface, taxonomy and timeline tokens adapted.
+- Task Editor: existing date/time quick shortcuts and custom picker retained; recurrence remains in its existing full editor.
+- Calendar: multi-view layout is a justified calendar-specific exception; Today action restored.
+- Settings: vertical settings list and theme selector exist; per-control preset coverage and touch sizing remain in A-42 audit.
+- FollowUp Entry: vertical form and canonical Persian date/time pickers exist; separate date/time controls remain a candidate for contextual-row unification, with event-time semantics kept distinct from due-date semantics.
+- Projects, categories, people, backup and reports: existing list/card structures remain; page-level RTL, dark-theme, target-size and panel-boundary audit is not yet complete.
+- Attachments row intentionally omitted: no canonical Task attachment ownership/storage path is available; no fake control added.
+
+### Exact-SHA verification state
+For implementation SHA `5470f99228aa493f004354bf224f06c0c85bf37e`, latest observed PR workflow state:
+- Build: QUEUED
+- Device Smoke: QUEUED
+- COMMAND 20-E: QUEUED
+- Follow-up File Persistence: QUEUED
+- Calendar Provider Acceptance: QUEUED
+- Governance Validation: QUEUED
+
+No PASS or VERIFIED claim is made for this SHA. Earlier runs on parent SHAs are not inherited. Keep all running/queued workflows intact; do not cancel them. After this Checkpoint commit, repeat required gates on the new exact HEAD.
+
+### Release gate
+**APPROVED:** DEC-027 as binding law.  
+**IMPLEMENTED:** initial Task Details interaction and dark-theme slice.  
+**VERIFIED:** NOT YET.  
+**A-41 / A-42:** NOT ACCEPTED.  
+**Merge / Release:** BLOCKED / NO-GO until full exact-SHA Build, Device Smoke, COMMAND 20-E, persistence, calendar, governance, visual and owner acceptance evidence passes.
