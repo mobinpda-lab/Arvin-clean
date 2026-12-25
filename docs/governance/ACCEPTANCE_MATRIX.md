@@ -280,3 +280,48 @@ A-42 با ثبت سند یا بازطراحی یک صفحه پذیرفته نم�
 - Shared `ArvinActionRow` component and dark-theme adaptation: IMPLEMENTED on the same source SHA.
 - Exact-SHA Build, Device Smoke, COMMAND 20-E, persistence and Calendar Provider: PENDING; no verification inferred from parent SHAs.
 - A-42 whole-product page audit and remaining screen adaptations: IN PROGRESS.
+
+
+---
+
+## CHECKPOINT — 2026-12-26 — DEC-027 / A-41 / A-42 — Unified Floating Interaction
+
+**Canonical branch:** `recovery-02/main-based-integration`  
+**Source implementation SHA:** `60529f61c7dc43e8c5734c7ed33a2dc5e8666ba1`  
+**Main:** `45e4202b03a434459e4c021a04efa7e8396359db` — unchanged.  
+**PR:** #3495 — OPEN / DRAFT / UNMERGED.
+
+### Confirmed code-level findings and fixes
+1. Task Details already had the approved one-column structure and the due-date, recurrence and reminder Action Rows. The remaining architectural defect was that the AppBar overflow menu bypassed the same interaction component.
+2. Added `lib/widgets/arvin_floating_menu.dart` as the shared Task Details menu controller. It measures the invoking control and available safe viewport, prefers opening below, flips above when the upper side has more usable space, and delegates final screen/sub-screen clamping, outside dismissal, Back dismissal, focus and animation to Flutter's menu route.
+3. Routed both `ArvinActionRow` and the AppBar overflow/report menu through `ArvinFloatingMenu`. There is one modal menu route at a time; no row-specific popup implementation remains in Task Details.
+4. Added shared light/dark `PopupMenuThemeData` tokens in `lib/main.dart`: surface, border, rounded shape, elevation, shadow, padding, text style and width constraints.
+5. Moved RTL directionality to the MaterialApp builder boundary so Navigator overlays and popup routes inherit RTL too; page-local Directionality alone did not guarantee the overlay direction.
+6. Preserved a 48×48dp target for the AppBar overflow control; operational rows remain at least 48dp (56dp minimum row height).
+7. Added widget coverage for bottom-edge menu flipping and viewport containment, RTL icon placement in rows and popup content, shared menu use by Action Rows and AppBar, Back dismissal, 48dp overflow target, presets, canonical callback persistence, duplicate reminder rejection, recurrence metadata preservation and dark surfaces.
+
+### Existing product/data contracts preserved
+- Quick presets continue through the existing Task edit/apply and TaskStore save path; no parallel persistence or picker was introduced.
+- SQLite remains the sole canonical source for product data and backup/restore. This UI change adds no secondary database, file store or SharedPreferences data mirror.
+- Existing Task, FollowUp, reminder, recurrence, checklist, completion and report flows are not intentionally removed.
+- No attachment row was fabricated: Task still has no canonical attachment ownership model in this audited source.
+
+### Exact-SHA evidence — source SHA above
+At the last observed Actions snapshot, the following runs for `60529f61c7dc43e8c5734c7ed33a2dc5e8666ba1` were **QUEUED** (not PASS):
+- Build: run 51847553184
+- Device Smoke: run 51847553252
+- COMMAND 20-E: run 51847553182
+- Governance Validation: run 51847553157
+- Calendar Provider Acceptance: run 51847553156
+- Follow-up File Persistence: run 51847553148
+- All-test-files diagnostic: run 51847547829
+- Zero Dollar Environment Smoke: run 51847547803
+
+Older exact-SHA workflows were left intact. Results from older SHAs are not transferred to this source SHA. No test is marked VERIFIED on the basis of queued work.
+
+### Status and next gate
+- DEC-027: **APPROVED / BINDING**.
+- A-41 Task Detail interaction: **IMPLEMENTED — EXACT-SHA TESTS QUEUED; NOT VERIFIED**.
+- A-42 whole-product standard: **PARTIAL IMPLEMENTATION — WHOLE-PRODUCT AUDIT NOT COMPLETE**.
+- Merge / Release: **NO-GO** until Build, all quality shards, Device Smoke, COMMAND 20-E, SQLite persistence, Calendar, Governance, visual and owner acceptance evidence pass on one exact final SHA.
+- This is a state checkpoint, not product progress by itself. Any subsequent checkpoint must record actual code changes and same-SHA test evidence, not commit count.
