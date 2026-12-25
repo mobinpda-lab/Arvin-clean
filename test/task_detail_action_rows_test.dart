@@ -134,7 +134,8 @@ void main() {
       darkTheme: darkTheme,
       themeMode: ThemeMode.dark,
       home: TaskDetailPage(
-        task: Task(id: 'dark-detail', title: 'جزئیات تاریک'),
+        task: Task(id: 'dark-detail', title: 'جزئیات تاریک', category: 'دسته', tags: ['برچسب']),
+        projectTitle: 'پروژه',
         onEdit: (value) async => value,
         onQuickUpdate: (value) async => value,
       ),
@@ -145,6 +146,11 @@ void main() {
     final decoration = surface.decoration! as BoxDecoration;
     expect(decoration.color, ArvinColors.darkSurface);
     expect(decoration.border!.top.color, ArvinColors.darkBorder);
+    final taxonomyChip = tester.widget<Container>(
+      find.byKey(const ValueKey('taxonomy-icon-row-category')),
+    );
+    final chipDecoration = taxonomyChip.decoration! as BoxDecoration;
+    expect(chipDecoration.color, ArvinColors.categoryDark.withValues(alpha: .16));
     final scaffold = tester.widget<Scaffold>(
       find.byKey(const ValueKey('task-detail-page')),
     );

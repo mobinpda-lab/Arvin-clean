@@ -60,6 +60,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       ? ArvinColors.darkPrimary
       : ArvinColors.tag;
   Color get _danger => Theme.of(context).colorScheme.error;
+  Color get _category => Theme.of(context).brightness == Brightness.dark
+      ? ArvinColors.categoryDark
+      : ArvinColors.category;
+  Color get _tag => Theme.of(context).brightness == Brightness.dark
+      ? ArvinColors.tagDark
+      : ArvinColors.tag;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
   static const _formatter = PersianDateFormatter();
   static const _elapsedFormatter = FollowUpElapsedFormatter();
@@ -556,11 +562,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             runSpacing: 6,
             children: [
               if (_task.category?.trim().isNotEmpty == true)
-                _badge(_task.category!.trim(), ArvinColors.category, icon: Icons.folder_outlined),
+                _badge(_task.category!.trim(), _category, icon: Icons.folder_outlined),
               if (_resolvedCenterTitle?.trim().isNotEmpty == true)
                 _badge(
                   _resolvedCenterTitle!.trim(),
-                  ArvinColors.primary,
+                  _brand,
                   icon: Icons.business_outlined,
                 ),
               if (_task.priority != TaskPriority.none)
@@ -575,7 +581,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   icon: Icons.flag_outlined,
                 ),
               for (final tag in _task.tags.take(4))
-                _badge('#${tag.trim()}', ArvinColors.tag, icon: Icons.sell_outlined),
+                _badge('#${tag.trim()}', _tag, icon: Icons.sell_outlined),
             ],
           ),
           const SizedBox(height: 12),
