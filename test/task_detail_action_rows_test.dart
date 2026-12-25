@@ -252,6 +252,9 @@ void main() {
     ));
 
     expect(find.byKey(const ValueKey('task-detail-more')), findsOneWidget);
+    final moreTarget = tester.getSize(find.byKey(const ValueKey('task-detail-more')));
+    expect(moreTarget.width, greaterThanOrEqualTo(48));
+    expect(moreTarget.height, greaterThanOrEqualTo(48));
     expect(find.byKey(const ValueKey('task-detail-due-row')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('task-detail-due-row')));

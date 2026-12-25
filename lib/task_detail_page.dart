@@ -890,7 +890,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   ),
                 ),
               ],
-              child: const Icon(Icons.more_vert),
+              child: const SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(child: Icon(Icons.more_vert)),
+              ),
             ),
           ],
         ),
