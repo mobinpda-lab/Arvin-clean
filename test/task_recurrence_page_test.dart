@@ -17,9 +17,17 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _ensureVisibleWhenReady(WidgetTester tester, Finder finder) async {
-  // Wait for the page's asynchronous reload before asking Flutter to reveal
-  // the control. Dragging while the loading placeholder is mounted can fail
-  // because the page has not created its Scrollable yet.
+  final scrollable = find.byType(Scrollable).first;
+  // Wait for the page to finish loading before trying to scroll. Some controls
+  // are built lazily, so reveal them only after the primary Scrollable exists.
+  await _pumpUntilFound(tester, scrollable);
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      400,
+      scrollable: scrollable,
+    );
+  }
   await _pumpUntilFound(tester, finder);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();

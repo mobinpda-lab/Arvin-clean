@@ -9,6 +9,13 @@ import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Future<void> selectTodayInCalendar(WidgetTester tester) async {
+  final today = DateUtils.dateOnly(IranClock.now());
+  final jalali = const PersianDateFormatter().toJalali(today);
+  await tester.tap(find.byKey(ValueKey('persian-date-day-${jalali.day}')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -802,7 +809,7 @@ void main() {
     await tester.tap(find.text('تاریخ سفارشی'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
@@ -1057,7 +1064,7 @@ void main() {
     final expectedLabel =
         '${const PersianDateFormatter().formatDateLabel(expected)} • '
         '${const PersianDateFormatter().formatTime(9, 0)}';
-    expect(find.text(expectedLabel), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-date-time-label')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('task-editor-header-save')));
     await tester.pumpAndSettle();

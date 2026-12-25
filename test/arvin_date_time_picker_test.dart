@@ -4,6 +4,13 @@ import 'package:arvin/widgets/arvin_date_time_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Future<void> selectTodayInCalendar(WidgetTester tester) async {
+  final today = DateUtils.dateOnly(IranClock.now());
+  final jalali = const PersianDateFormatter().toJalali(today);
+  await tester.tap(find.byKey(ValueKey('persian-date-day-${jalali.day}')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   Future<void> openPicker(
     WidgetTester tester,
@@ -19,7 +26,7 @@ void main() {
               onPressed: () async {
                 final result = await showArvinDateTimePicker(
                   context: context,
-                  initialDate: DateTime(2026, 8, 27),
+                  initialDate: DateUtils.dateOnly(IranClock.now()),
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
                   initialTime: const TimeOfDay(hour: 9, minute: 30),
@@ -44,7 +51,7 @@ void main() {
     final expectedDate = DateUtils.dateOnly(IranClock.now());
     await openPicker(tester, (value) => result = value);
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
@@ -73,7 +80,7 @@ void main() {
       initialHasTime: false,
     );
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
@@ -93,7 +100,7 @@ void main() {
     ArvinDateTimeSelection? result;
     await openPicker(tester, (value) => result = value);
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
@@ -120,7 +127,7 @@ void main() {
     );
     await openPicker(tester, (value) => result = value);
 
-    await tester.tap(find.byKey(const ValueKey('persian-date-quick-today')));
+    await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
