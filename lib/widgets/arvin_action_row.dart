@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_floating_menu.dart';
+
 /// Canonical RTL action row with an anchored contextual preset menu.
 /// The row keeps the hit target larger than the WCAG minimum as required by
 /// Arvin's product-level 48dp interaction standard.
@@ -26,16 +28,12 @@ class ArvinActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return PopupMenuButton<String>(
+    return ArvinFloatingMenu<String>(
+      buttonKey: key,
       enabled: enabled,
       tooltip: '$title؛ تغییر',
       onSelected: onSelected,
-      itemBuilder: (_) => items,
-      // Let PopupMenuRoute choose above/below from available viewport space.
-      // Shared theme tokens in ArvinApp own surface, elevation and shape.
-      position: PopupMenuPosition.under,
-      useRootNavigator: false,
-      clipBehavior: Clip.antiAlias,
+      items: items,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
         child: Padding(

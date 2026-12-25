@@ -15,6 +15,7 @@ import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
 import 'widgets/arvin_action_row.dart';
+import 'widgets/arvin_floating_menu.dart';
 import 'widgets/expandable_text.dart';
 
 class TaskDetailPage extends StatefulWidget {
@@ -872,13 +873,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               onPressed: widget.onEdit == null ? null : _edit,
               icon: const Icon(Icons.edit_outlined),
             ),
-            PopupMenuButton<String>(
-              key: const ValueKey('task-detail-more'),
+            ArvinFloatingMenu<String>(
+              buttonKey: const ValueKey('task-detail-more'),
               tooltip: 'بیشتر',
               onSelected: (value) {
                 if (value == 'report') _openReport();
               },
-              itemBuilder: (_) => const [
+              items: const [
                 PopupMenuItem(
                   value: 'report',
                   child: ListTile(
@@ -889,6 +890,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
                   ),
                 ),
               ],
+              child: const Icon(Icons.more_vert),
             ),
           ],
         ),

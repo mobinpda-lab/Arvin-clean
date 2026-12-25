@@ -3,6 +3,7 @@ import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/task_detail_page.dart';
 import 'package:arvin/widgets/arvin_action_row.dart';
+import 'package:arvin/widgets/arvin_floating_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -231,6 +232,40 @@ void main() {
     final titleRect = tester.getRect(find.text('موعد انجام'));
     expect(iconRect.center.dx, greaterThan(titleRect.center.dx));
     expect(tester.getSize(find.byType(ArvinActionRow)).height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('Task Details routes action rows and AppBar overflow through one floating menu', (tester) async {
+    Task? persisted;
+    await tester.pumpWidget(MaterialApp(
+      home: TaskDetailPage(
+        task: Task(id: 'shared-menu', title: 'منوی یکپارچه'),
+        now: DateTime(2026, 8, 27, 12),
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async { persisted = value; return value; },
+      ),
+    ));
+
+    expect(find.byKey(const ValueKey('task-detail-more')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-detail-due-row')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('task-detail-due-row')));
+    await tester.pumpAndSettle();
+    expect(find.text('فردا · ۰۹:۰۰'), findsOneWidget);
+
+    await tester.tap(find.text('فردا · ۰۹:۰۰'));
+    await tester.pumpAndSettle();
+    expect(persisted!.dueDate, DateTime(2026, 8, 28, 9));
+    expect(find.text('فردا · ۰۹:۰۰'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('task-detail-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF، چاپ و اشتراک‌گذاری'), findsOneWidget);
+    expect(find.text('فردا · ۰۹:۰۰'), findsNothing);
+    expect(find.byType(ArvinFloatingMenu<String>), findsWidgets);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('PDF، چاپ و اشتراک‌گذاری'), findsNothing);
   });
 
 }
