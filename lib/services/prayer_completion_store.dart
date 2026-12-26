@@ -63,7 +63,10 @@ class PrayerCompletionStore {
         final statusName = item['status']?.toString();
         PrayerCompletionStatus? status;
         for (final value in PrayerCompletionStatus.values) {
-          if (value.name == statusName) { status = value; break; }
+          if (value.name == statusName) {
+            status = value;
+            break;
+          }
         }
         if (prayerId is! String || prayerId.trim().isEmpty ||
             day == null || updatedAt == null || status == null) continue;
