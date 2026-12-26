@@ -3363,6 +3363,8 @@ class _HomePageState extends State<HomePage> {
                         ),
                         onPressed: () => _toggle(task),
                         icon: Icon(
+                          key: ValueKey('task-card-toggle-icon-${task.id}'),
+                          size: 18,
                           task.completed
                               ? Icons.check_circle_rounded
                               : late
