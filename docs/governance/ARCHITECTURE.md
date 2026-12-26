@@ -72,6 +72,8 @@
 - Project remains independent of Task existence. Project detail/information and canonical Notebook links belong to the existing SQLite data core.
 - Preserve DEC-005 cardinalities exactly: Center↔Project M2M; Project↔Category M2M; Task→Center/Project/Category each optional 0..1; Task↔Tag 0..many.
 - Follow-up remains Task-owned and append-only. Project timeline aggregates its related Task/Follow-up history; no Project-specific Follow-up engine.
+- Each newly recorded FollowUp captures `projectIdAtEvent` inside its existing `extension_json` metadata. This is attribution metadata on the canonical event, not a copied event or new store. Explicit null means no Project was assigned at event time; a missing key means legacy attribution is unknown.
+- Project timeline includes only FollowUps whose event-time Project ID equals the Project being viewed. Reassignment never moves old entries. Legacy entries without a snapshot remain visible in their Task timeline and are excluded from Project timelines with an explanatory notice.
 - Project, Center and global timelines are projections, not separate history stores. Report Center remains analytical/filter/export UI; it may share source-query primitives with timeline projections but is not a timeline backend.
 - Timeline item types must distinguish actual historical events from future plans/reminders. Never label a future due date, reminder or next action as completed history.
 - Task reassignment must not silently reattribute old Follow-ups to a new Project. Define event-time Project attribution or canonical assignment history before implementation.

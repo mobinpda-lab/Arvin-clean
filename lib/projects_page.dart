@@ -14,6 +14,7 @@ class ProjectsPage extends StatefulWidget {
     this.onCreateProjectWithCategories,
     this.onEditProjectWithCategories,
     this.onManageCategories,
+    this.onOpenTimeline,
   });
 
   final List<ProjectPlan> projects;
@@ -27,6 +28,7 @@ class ProjectsPage extends StatefulWidget {
   final Future<void> Function(ProjectPlan project, List<String> categoryIds)?
       onEditProjectWithCategories;
   final VoidCallback? onManageCategories;
+  final Future<void> Function(ProjectPlan project)? onOpenTimeline;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
@@ -375,6 +377,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
                     ),
                   ),
                   child: ListTile(
+                    key: ValueKey('project-open-timeline-${project.id}'),
+                    onTap: widget.onOpenTimeline == null
+                        ? null
+                        : () { widget.onOpenTimeline!(project); },
                     leading: Container(
                       width: 18,
                       height: 18,

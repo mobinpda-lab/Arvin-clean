@@ -30,7 +30,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TaskTimelinePage(task: task)));
     await tester.pumpAndSettle();
 
-    expect(find.text('سوابق پیگیری کار'), findsOneWidget);
+    expect(find.text('خط زمانی کار'), findsOneWidget);
     expect(find.text('پیگیری'), findsNWidgets(2));
     expect(find.text('تماس اول'), findsOneWidget);
     expect(find.text('تماس دوم'), findsOneWidget);

@@ -745,7 +745,26 @@ class TaskStore {
       final index = tasks.indexWhere((task) => task.id == taskId);
       if (index < 0) throw StateError('Task not found: $taskId');
       final task = tasks[index];
-      task.followUps = [...task.followUps, followUp];
+      // Capture Project attribution at event time in the FollowUp's existing
+      // extension_json. This adds no table, event copy or parallel history.
+      // Missing legacy keys remain unknown; they are never inferred from the
+      // Task's current Project during a later read or reassignment.
+      final eventData = Map<String, dynamic>.from(followUp.extensionData);
+      eventData.putIfAbsent(FollowUp.projectIdAtEventKey, () => task.projectId);
+      final attributedFollowUp = FollowUp(
+        id: followUp.id,
+        dateTime: followUp.dateTime,
+        title: followUp.title,
+        note: followUp.note,
+        result: followUp.result,
+        reminderDate: followUp.reminderDate,
+        nextFollowUp: followUp.nextFollowUp,
+        completed: followUp.completed,
+        waitingForResponse: followUp.waitingForResponse,
+        personIds: followUp.personIds,
+        extensionData: eventData,
+      );
+      task.followUps = [...task.followUps, attributedFollowUp];
       task.updatedAt = DateTime.now();
     });
   }

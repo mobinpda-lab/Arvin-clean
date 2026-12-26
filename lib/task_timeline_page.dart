@@ -48,7 +48,7 @@ class TaskTimelinePage extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('سوابق پیگیری کار'),
+          title: const Text('خط زمانی کار'),
           actions: [
             IconButton(
               key: const ValueKey('timeline-open-people'),

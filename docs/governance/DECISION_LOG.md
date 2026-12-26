@@ -154,6 +154,16 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - A Note may appear in a timeline using its canonical identity and timestamp; do not copy its content into a second event record.
 - A Project may be linked to multiple Centers. Center timeline projections must deduplicate the same canonical event by stable event identity while allowing it to be visible in each relevant Center context.
 
+### Owner-approved implementation resolution — 2026-12-26
+
+- Project timeline's first implementation slice is a read-only aggregation of Task-owned FollowUps only. The Persian UI title is **«خط زمانی پروژه»**; the Task history title is **«خط زمانی کار»**.
+- At FollowUp creation, `TaskStore.addFollowUp` captures the Task's current `projectId` as `projectIdAtEvent` in that FollowUp's existing `extension_json` / `extensionData`. This does not add a table, event copy, repository, or migration.
+- A present `projectIdAtEvent: null` means the event occurred while the Task had no Project. An absent key means an older/legacy event whose historical Project attribution is unknown. Never infer the missing value from the Task's current Project.
+- A Project timeline shows only FollowUps explicitly attributed to that Project, deduplicated by stable FollowUp ID and ordered newest-first with ID-descending tie-break. Opening an entry opens the owning Task's one canonical «خط زمانی کار».
+- Legacy events without event-time attribution remain available in their Task timeline; the Project timeline explains why they are omitted. Reassignment does not change their historical attribution.
+- Due dates, reminders, alarms, recurrence/occurrences and planned next actions remain future/planning data and are not Project history.
+- Independent Project-created events, Center/global timelines and a global activity feed are outside this implementation slice. Independent Project event persistence remains NOT APPROVED until a separate canonical ownership and data-safety decision.
+
 ### Explicit non-decisions
 - No new Subject entity/table/store.
 - No new Project-specific Follow-up system.

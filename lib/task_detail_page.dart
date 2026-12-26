@@ -776,7 +776,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('سوابق پیگیری کار', Icons.timeline_outlined),
+          _sectionTitle('خط زمانی کار', Icons.timeline_outlined),
           const SizedBox(height: 12),
           for (var index = 0; index < history.length; index++)
             _timelineItem(

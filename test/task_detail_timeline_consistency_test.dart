@@ -47,7 +47,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('سوابق پیگیری کار'), findsOneWidget);
+      expect(find.text('خط زمانی کار'), findsOneWidget);
       expect(find.text('آخرین پیگیری'), findsOneWidget);
       // The newest entry appears once as the latest-summary projection and
       // once in the full history list; both are backed by the same stable ID.

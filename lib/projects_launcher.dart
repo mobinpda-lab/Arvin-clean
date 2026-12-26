@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'task_taxonomy_management_page.dart';
 import 'models/goal_project.dart';
 import 'projects_page.dart';
+import 'project_timeline_page.dart';
 import 'services/project_category_store.dart';
 import 'services/project_store.dart';
 import 'services/task_store.dart';
@@ -154,6 +155,18 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
     });
   }
 
+  Future<void> _openProjectTimeline(ProjectPlan project) async {
+    final tasks = await _taskStore.load();
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProjectTimelinePage(project: project, tasks: tasks),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
   Future<void> _manageCategories() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -205,6 +218,7 @@ class _ProjectsLauncherState extends State<ProjectsLauncher> with RouteAware {
       onCreateProjectWithCategories: _createProjectWithCategories,
       onEditProjectWithCategories: _editProjectWithCategories,
       onManageCategories: _manageCategories,
+      onOpenTimeline: _openProjectTimeline,
     );
   }
 }

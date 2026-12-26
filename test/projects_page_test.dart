@@ -50,6 +50,22 @@ void main() {
     expect(changed.map((item) => item.id), ['work']);
   });
 
+  testWidgets('opens the selected Project timeline without changing Project data',
+      (tester) async {
+    ProjectPlan? opened;
+    await tester.pumpWidget(MaterialApp(
+      home: ProjectsPage(
+        projects: [ProjectPlan(id: 'timeline-project', title: 'پروژه خط زمانی')],
+        onChanged: (_) async {},
+        onOpenTimeline: (project) async { opened = project; },
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('project-open-timeline-timeline-project')));
+    await tester.pump();
+    expect(opened?.id, 'timeline-project');
+    expect(opened?.title, 'پروژه خط زمانی');
+  });
+
   testWidgets('blocks Project deletion while Category links remain', (tester) async {
     var changed = <ProjectPlan>[];
     await tester.pumpWidget(MaterialApp(

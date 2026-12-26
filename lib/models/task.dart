@@ -556,6 +556,17 @@ class FollowUp {
   final List<String> personIds;
   final Map<String, dynamic> extensionData;
 
+  /// Stable extension key recording the Project context when this FollowUp happened.
+  /// Missing means legacy attribution is unknown; explicit null means no Project.
+  static const String projectIdAtEventKey = 'projectIdAtEvent';
+
+  String? get projectIdAtEvent {
+    final value = extensionData[projectIdAtEventKey];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  bool get hasProjectAtEventSnapshot => extensionData.containsKey(projectIdAtEventKey);
+
   const FollowUp({
     required this.id,
     required this.dateTime,

@@ -1,0 +1,82 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/task.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/task_project_assignment_service.dart';
+import 'package:arvin/services/task_store.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  test('FollowUp keeps event-time Project attribution after reassignment and reopen',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('project-timeline-');
+    final file = File('${directory.path}/arvin.sqlite');
+    NativeDatabase? first;
+    NativeDatabase? reopened;
+    try {
+      first = NativeDatabase(file);
+      final projects = ProjectStore(executor: first);
+      final tasks = TaskStore(executor: first);
+      await projects.save([
+        ProjectPlan(id: 'project-old', title: 'پروژه قبلی'),
+        ProjectPlan(id: 'project-new', title: 'پروژه جدید'),
+      ]);
+      await tasks.save([
+        Task(id: 'task-moving', title: 'کار منتقل‌شونده', projectId: 'project-old'),
+      ]);
+      await tasks.addFollowUp('task-moving', FollowUp(
+        id: 'stable-event',
+        dateTime: DateTime(2026, 12, 26, 12),
+        note: 'اقدام انجام‌شده',
+      ));
+      await first.close();
+      first = null;
+
+      reopened = NativeDatabase(file);
+      final reopenedTasks = TaskStore(executor: reopened);
+      final beforeMove = (await reopenedTasks.load()).single;
+      expect(beforeMove.followUps.single.projectIdAtEvent, 'project-old');
+      expect(beforeMove.followUps.single.hasProjectAtEventSnapshot, isTrue);
+
+      await TaskProjectAssignmentService(
+        store: ProjectStore(executor: reopened),
+      ).assign(taskId: 'task-moving', projectId: 'project-new');
+
+      final afterMove = (await reopenedTasks.load()).single;
+      expect(afterMove.projectId, 'project-new');
+      expect(afterMove.followUps.single.id, 'stable-event');
+      expect(afterMove.followUps.single.projectIdAtEvent, 'project-old');
+    } finally {
+      await first?.close();
+      await reopened?.close();
+      if (await directory.exists()) await directory.delete(recursive: true);
+    }
+  });
+
+  test('legacy FollowUp without snapshot remains unknown instead of guessing current Project',
+      () async {
+    await TaskStore.resetTestDatabase();
+    final projects = ProjectStore();
+    await projects.save([ProjectPlan(id: 'project-now', title: 'پروژه فعلی')]);
+    final tasks = TaskStore();
+    await tasks.save([
+      Task(id: 'legacy-task', title: 'کار قدیمی', projectId: 'project-now',
+        followUps: [
+          FollowUp(id: 'legacy-event', dateTime: DateTime(2026, 12, 20, 10),
+            note: 'رویداد قدیمی'),
+        ]),
+    ]);
+
+    final restored = (await tasks.load()).single.followUps.single;
+    expect(restored.hasProjectAtEventSnapshot, isFalse);
+    expect(restored.projectIdAtEvent, isNull);
+  });
+}

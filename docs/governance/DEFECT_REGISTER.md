@@ -15,6 +15,7 @@
 | P0-09 | پذیرش نهایی و تأیید مالک | [Issue #2102](https://github.com/mobinpda-lab/Arvin-clean/issues/2102) باز است؛ #1901 منبع تاریخی Regression است. | Golden Flow، Device واقعی، Backup/Restore، Calendar و UI پذیرفته شوند؛ سپس تأیید صریح مبین. |
 
 ## P1 — تکمیل محصول و UX
+- **Project Timeline / DEC-021:** اضافه‌شدن projection خواندنی FollowUpهای دارای `projectIdAtEvent`، عنوان‌های رسمی «خط زمانی کار» و «خط زمانی پروژه» و عدم انتساب حدسی legacy. پذیرش A-32/A-33/A-36 باز است تا focused tests، file-backed reopen، reassignment، Backup/Restore و exact-SHA CI تکمیل شوند.
 - **P1-01 Home:** پنج فیلتر Time/Center/Project/Category/Tag، OR داخل بُعد و AND بین ابعاد، اولویت کار عقب‌افتاده و شواهد RTL/device.
 - **P1-02 People:** UI کامل مدیریت Person، exclusion/tombstone، لینک Task/Follow-up و Backup/Restore؛ Persistence تنها کافی نیست.
 - **P1-03 Checklist/Recurrence:** چک‌لیست روزانه و تکرارشونده، فعال/غیرفعال، Occurrence، تکمیل و تاریخچه.

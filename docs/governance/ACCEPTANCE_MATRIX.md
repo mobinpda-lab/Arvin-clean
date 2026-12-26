@@ -103,11 +103,11 @@ This documentation commit changes HEAD. Every required gate must be rerun on the
 
 
 | A-31 | Project-as-subject | Independent Project lifecycle, information, Notebook links and safe deletion | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
-| A-32 | Project timeline | Canonical read projection; Task/Follow-up/Note identity preserved; no duplicate history store | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
-| A-33 | Historical attribution | Task reassignment does not silently move old events between Project timelines | P1 | NOT SPECIFIED / BLOCKED |
+| A-32 | Project timeline | Canonical read projection of Task-owned FollowUps; stable IDs; newest-first; source Task navigation; no duplicate history store | P1 | IMPLEMENTATION COMMITTED — focused tests and exact-SHA CI pending |
+| A-33 | Historical attribution | `projectIdAtEvent` snapshot in existing FollowUp extension metadata; legacy missing attribution is never inferred; reassignment preserves old Project ownership | P1 | IMPLEMENTATION COMMITTED — file-backed reopen/reassignment regression pending exact-SHA CI |
 | A-34 | Independent Project events | Canonical event ownership, append/edit/delete, timestamp and backup/restore contract approved | P1 | OWNER DESIGN APPROVAL REQUIRED |
 | A-35 | Center/global timelines | Center↔Project M2M projection, direct Task→Center inclusion and stable-event deduplication | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
-| A-36 | Timeline vs planned items | Historical events are distinguished from due dates, reminders and next actions | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
+| A-36 | Timeline vs planned items | Project timeline includes only actual FollowUps; due dates, reminders, alarms, recurrence and planned next actions are excluded | P1 | IMPLEMENTATION COMMITTED — focused regression pending exact-SHA CI |
 | A-37 | Report Center interoperability | Shared canonical query primitives; reports remain analytical and do not own timeline history | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-38 | Task Timeline = Follow-up History (DEC-022) | One canonical Task.followUps[] source; timeline contains only actual FollowUp records; newest-first deterministic order; latest summary derives from same list; no new Task/history/store; Due Date/Reminder/Recurrence/nextFollowUp excluded; stable IDs and history preserved across add/edit/reopen/Backup-Restore | P1 | IMPLEMENTATION COMMITTED — exact-SHA focused/full regression, reopen and Backup/Restore evidence pending |
 
