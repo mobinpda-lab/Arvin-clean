@@ -3363,13 +3363,13 @@ class _HomePageState extends State<HomePage> {
                         ),
                         onPressed: () => _toggle(task),
                         icon: Icon(
-                          key: ValueKey('task-card-toggle-icon-${task.id}'),
-                          size: 18,
                           task.completed
                               ? Icons.check_circle_rounded
                               : late
                                   ? Icons.warning_amber_rounded
                                   : Icons.radio_button_unchecked_rounded,
+                          key: ValueKey('task-card-toggle-icon-${task.id}'),
+                          size: 18,
                           color: task.completed
                               ? ArvinColors.taskStatusGreen
                               : late
