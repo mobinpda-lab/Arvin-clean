@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const service = ProjectTimelineService();
-  final project = ProjectPlan(id: 'project-a', title: 'پروژه الف',
-      itemIds: const ['task-a', 'task-b']);
+  final project = ProjectPlan(id: 'project-a', title: 'پروژه الف');
 
   test('aggregates only FollowUps explicitly attributed to this Project', () {
     final tasks = [
@@ -33,7 +32,11 @@ void main() {
       ]),
     ];
 
-    final result = service.build(project: project, tasks: tasks);
+    final result = service.build(project: project, tasks: [
+      ...tasks,
+      Task(id: 'task-legacy', title: 'کار دارای سابقه قدیمی', projectId: 'project-a',
+        followUps: [FollowUp(id: 'legacy-for-a', dateTime: DateTime(2026, 12, 24, 9))]),
+    ]);
     expect(result.entries.map((entry) => entry.followUp.id).toList(),
         ['second-project-event', 'old-project-event']);
     expect(result.entries.map((entry) => entry.task.id).toSet(), {'task-a', 'task-b'});

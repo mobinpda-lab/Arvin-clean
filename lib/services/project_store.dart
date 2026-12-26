@@ -530,6 +530,21 @@ class ProjectStore {
       );
       if (references.isNotEmpty) throw ProjectDeleteBlocked(projectId);
     }
+    // Historical FollowUps may outlive the Task's current Project membership.
+    // Keep the referenced Project identity durable; archive it instead of
+    // deleting the Project and orphaning its event-time timeline attribution.
+    final historicalFollowUps = await executor.runSelect(
+      'SELECT extension_json FROM follow_ups WHERE extension_json IS NOT NULL',
+      const <Object?>[],
+    );
+    for (final row in historicalFollowUps) {
+      final raw = row['extension_json'];
+      if (raw is! String || raw.trim().isEmpty) continue;
+      final payload = jsonDecode(raw);
+      if (payload is Map && payload['projectIdAtEvent'] == projectId) {
+        throw ProjectDeleteBlocked(projectId);
+      }
+    }
   }
 
   /// Explicitly removes only unreferenced Projects. If any Project still owns

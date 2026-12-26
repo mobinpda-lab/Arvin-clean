@@ -25,12 +25,12 @@ class ProjectTimelineService {
     final seenIds = <String>{};
     var legacyUnattributedCount = 0;
 
-    for (final taskId in project.itemIds.toSet()) {
-      final task = taskById[taskId];
-      if (task == null) continue;
+    // Scan all canonical Tasks, not only today's Project members: an event
+    // remains in the Project where it happened after its Task is reassigned.
+    for (final task in taskById.values) {
       for (final followUp in task.followUps) {
         if (!followUp.hasProjectAtEventSnapshot) {
-          legacyUnattributedCount++;
+          if (task.projectId == project.id) legacyUnattributedCount++;
           continue;
         }
         if (followUp.projectIdAtEvent != project.id || !seenIds.add(followUp.id)) continue;

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_timeline_service.dart';
 import 'package:arvin/services/task_project_assignment_service.dart';
 import 'package:arvin/services/task_store.dart';
 
@@ -54,6 +55,17 @@ void main() {
       expect(afterMove.projectId, 'project-new');
       expect(afterMove.followUps.single.id, 'stable-event');
       expect(afterMove.followUps.single.projectIdAtEvent, 'project-old');
+      final oldProjectTimeline = const ProjectTimelineService().build(
+        project: ProjectPlan(id: 'project-old', title: 'پروژه قبلی'),
+        tasks: [afterMove],
+      );
+      expect(oldProjectTimeline.entries.map((entry) => entry.followUp.id),
+          ['stable-event']);
+      await expectLater(
+        ProjectStore(executor: reopened).upsert(const <ProjectPlan>[],
+          deleteProjectIds: const ['project-old']),
+        throwsA(isA<ProjectDeleteBlocked>()),
+      );
     } finally {
       await first?.close();
       await reopened?.close();

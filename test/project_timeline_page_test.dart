@@ -35,7 +35,7 @@ void main() {
 
   testWidgets('warns when legacy FollowUps have no event-time Project attribution',
       (tester) async {
-    final task = Task(id: 'legacy-task', title: 'کار قدیمی', followUps: [
+    final task = Task(id: 'legacy-task', title: 'کار قدیمی', projectId: 'legacy-project', followUps: [
       FollowUp(id: 'legacy', dateTime: DateTime(2026, 12, 20, 10),
         note: 'پیگیری قدیمی'),
     ]);

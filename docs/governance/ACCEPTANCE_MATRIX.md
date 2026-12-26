@@ -103,8 +103,8 @@ This documentation commit changes HEAD. Every required gate must be rerun on the
 
 
 | A-31 | Project-as-subject | Independent Project lifecycle, information, Notebook links and safe deletion | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
-| A-32 | Project timeline | Canonical read projection of Task-owned FollowUps; stable IDs; newest-first; source Task navigation; no duplicate history store | P1 | IMPLEMENTATION COMMITTED — focused tests and exact-SHA CI pending |
-| A-33 | Historical attribution | `projectIdAtEvent` snapshot in existing FollowUp extension metadata; legacy missing attribution is never inferred; reassignment preserves old Project ownership | P1 | IMPLEMENTATION COMMITTED — file-backed reopen/reassignment regression pending exact-SHA CI |
+| A-32 | Project timeline | Canonical read projection of Task-owned FollowUps across current and formerly assigned Tasks; stable IDs; newest-first; source Task navigation; no duplicate history store | P1 | IMPLEMENTATION COMMITTED — focused tests and exact-SHA CI pending |
+| A-33 | Historical attribution | `projectIdAtEvent` snapshot in existing FollowUp extension metadata; legacy missing attribution is never inferred; reassignment preserves old Project ownership; Project deletion is blocked while referenced by history | P1 | IMPLEMENTATION COMMITTED — file-backed reopen/reassignment/deletion regression pending exact-SHA CI |
 | A-34 | Independent Project events | Canonical event ownership, append/edit/delete, timestamp and backup/restore contract approved | P1 | OWNER DESIGN APPROVAL REQUIRED |
 | A-35 | Center/global timelines | Center↔Project M2M projection, direct Task→Center inclusion and stable-event deduplication | P1 | NOT IMPLEMENTED / NOT ACCEPTED |
 | A-36 | Timeline vs planned items | Project timeline includes only actual FollowUps; due dates, reminders, alarms, recurrence and planned next actions are excluded | P1 | IMPLEMENTATION COMMITTED — focused regression pending exact-SHA CI |
