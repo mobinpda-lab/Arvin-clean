@@ -322,15 +322,16 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
     );
   }
 
-  Future<ArvinDateTimeSelection?> _pickCustomReminder() {
+  Future<ArvinDateTimePickerResult> _pickCustomReminder() {
     final initial = _reminderDate ?? _dueDate ?? _now();
-    return showArvinDateTimePicker(
+    return showArvinDateTimePickerResult(
       context: context,
       initialDate: initial,
       firstDate: ArvinPersianDateLimits.firstDate,
       lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _reminderDate != null && !_reminderAllDay,
+      allowClear: _reminderDate != null,
       helpText: 'انتخاب زمان یادآور',
       timeHelpText: 'زمان یادآوری',
       now: _deviceNow(),
@@ -862,6 +863,20 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
                           createLabel: 'تاریخ و ساعت سفارشی',
                           onCreate: _saving ? null : _pickCustomReminder,
                           onSelected: (value) {
+                            if (value is ArvinDateTimePickerResult) {
+                              if (value.outcome ==
+                                  ArvinDateTimePickerOutcome.cancelled) {
+                                return;
+                              }
+                              setState(() {
+                                final selection = value.selection;
+                                _reminderDate = selection?.toLegacyDateTime();
+                                _reminderAllDay =
+                                    selection != null && !selection.hasTime;
+                                _reminderFollowsDueTime = false;
+                              });
+                              return;
+                            }
                             setState(() {
                               if (value is ArvinDateTimeSelection) {
                                 _reminderDate = value.toLegacyDateTime();
@@ -872,7 +887,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
                               }
                               _reminderFollowsDueTime = false;
                             });
-                          },
+                          }
                         ),
                       ),
                     ],
