@@ -89,22 +89,6 @@ void _installStorageRunner(WidgetTester tester) {
   addTearDown(TaskStorageLock.resetWorkRunnerForTesting);
 }
 
-Future<void> _runAsyncAction(
-  WidgetTester tester,
-  Future<void> Function() action,
-) async {
-  // The storage Runner owns tester.runAsync. Await its completion signal
-  // without pumping the FakeAsync binding during the Runner handoff.
-  await waitForRealAsync(
-    tester,
-    TaskStorageLock.synchronized<void>(
-      () => action().timeout(const Duration(seconds: 30)),
-    ),
-    timeout: const Duration(seconds: 30),
-    operation: 'Backup setup storage operation',
-  );
-}
-
 Future<T> _pumpFuture<T>(
   WidgetTester tester,
   Future<T> Function() operation,

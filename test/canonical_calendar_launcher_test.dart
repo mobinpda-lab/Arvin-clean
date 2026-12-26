@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
-
 import 'package:arvin/calendar_page.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/follow_up_calendar_projection.dart';
+import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/task_next_action_page.dart';
 import 'package:arvin/task_timeline_page.dart';
 import 'package:arvin/widgets/canonical_calendar_launcher.dart';
@@ -16,7 +15,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/widgets/arvin_primary_navigation.dart';
-import 'support/canonical_sqlite_fixture.dart';
 
 import 'support/flutter_async_cleanup.dart';
 
@@ -95,11 +93,6 @@ DateTime _conflictWhen() {
   return DateTime(now.year, now.month, now.day, 9);
 }
 
-DateTime _conflictDayStart() {
-  final when = _conflictWhen();
-  return DateTime(when.year, when.month, when.day);
-}
-
 List<Map<String, Object?>> _providerConflictEvents() {
   final when = _conflictWhen();
   return [
@@ -133,15 +126,6 @@ List<Task> _conflictTasks() {
     ),
   ];
 }
-
-List<Map<String, Object>> _conflictLinks() => [
-  {
-    'reminderId': 'task-reminder-item:conflict-a:reminder-a',
-    'calendarId': 'calendar-1',
-    'eventId': 'arvin-event-a',
-    'lastSyncedFingerprint': 'fingerprint-a',
-  },
-];
 
 Future<void> _mockCalendarProvider({
   List<Map<String, Object?>> events = const [],
@@ -189,20 +173,24 @@ Future<void> _mockCalendarProvider({
 }
 
 Future<List<Task>> _seedConflictTasks(WidgetTester tester, {
-  bool persist = true,
   bool linked = true,
 }) async {
   final tasks = _conflictTasks();
-  final initialPreferences = <String, Object>{
-    if (persist) 'arvin.tasks': jsonEncode(tasks.map((task) => task.toJson()).toList()),
-    'arvin.calendar.externalLinks': jsonEncode(
-      linked ? _conflictLinks() : const <Map<String, Object>>[],
-    ),
-  };
-  await _pumpStorage(
-    tester,
-    () => setCanonicalSqliteFixture(initialPreferences),
-  );
+  // Seed the canonical SQLite stores directly. SharedPreferences is only a
+  // one-time legacy migration source and must not be used as live fixture state.
+  await _pumpStorage(tester, TaskStore.resetTestDatabase);
+  await _pumpStorage(tester, () => TaskStore().save(tasks));
+  final links = linked
+      ? <ExternalCalendarEventLink>[
+          ExternalCalendarEventLink(
+            reminderId: 'task-reminder-item:conflict-a:reminder-a',
+            calendarId: 'calendar-1',
+            eventId: 'arvin-event-a',
+            lastSyncedFingerprint: 'fingerprint-a',
+          ),
+        ]
+      : const <ExternalCalendarEventLink>[];
+  await _pumpStorage(tester, () => TaskStore().saveExternalCalendarLinks(links));
   await _mockCalendarProvider(events: _providerConflictEvents());
   return tasks;
 }
@@ -287,7 +275,6 @@ void main() {
 
   testWidgets('calendar conflict advice uses only synced independent TaskReminders and provider events', (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = await _seedConflictTasks(tester);
     await tester.pumpWidget(MaterialApp(
       home: CanonicalCalendarLauncher(
@@ -310,7 +297,6 @@ void main() {
 
   testWidgets('Reminder linked to a calendar with sync disabled is not conflict-checked', (tester) async {
     _installStorageRunner(tester);
-    await _pumpStorage(tester, TaskStore.resetTestDatabase);
     final tasks = await _seedConflictTasks(tester);
     await _mockCalendarProvider(events: _providerConflictEvents(), syncEvents: false);
     await tester.pumpWidget(MaterialApp(

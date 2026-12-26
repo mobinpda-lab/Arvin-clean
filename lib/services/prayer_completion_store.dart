@@ -69,7 +69,9 @@ class PrayerCompletionStore {
           }
         }
         if (prayerId is! String || prayerId.trim().isEmpty ||
-            day == null || updatedAt == null || status == null) continue;
+            day == null || updatedAt == null || status == null) {
+          continue;
+        }
         records.add(PrayerCompletionRecord(
           day: DateTime(day.year, day.month, day.day),
           prayerId: prayerId.trim(),

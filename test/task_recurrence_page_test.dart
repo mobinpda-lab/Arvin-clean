@@ -328,6 +328,13 @@ void main() {
     // tracking control without toggling recurrence off and disabling the field.
     final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
     await _ensureVisibleWhenReady(tester, trackingField, reverse: true);
+    // Keep the dropdown below the pinned app bar; ensureVisible's default
+    // top alignment can place its hit target underneath the system inset.
+    await Scrollable.ensureVisible(
+      tester.element(trackingField),
+      alignment: 0.35,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(trackingField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('مهم و قابل پیگیری').last);

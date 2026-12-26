@@ -1,5 +1,7 @@
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/task_editor_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,6 +244,10 @@ void main() {
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
 
+    final timeBox = find.byKey(const ValueKey('task-editor-due-time-rollbox'));
+    await tester.ensureVisible(timeBox);
+    await tester.tap(timeBox);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
@@ -275,6 +281,10 @@ void main() {
     expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
+    final timeBox = find.byKey(const ValueKey('task-editor-due-time-rollbox'));
+    await tester.ensureVisible(timeBox);
+    await tester.tap(timeBox);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
     await tester.pumpAndSettle();
 
@@ -297,10 +307,16 @@ void main() {
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
 
-    final today = find.text('امروز');
-    expect(today, findsOneWidget);
-    await tester.ensureVisible(today);
-    await tester.tap(today);
+    final today = DateUtils.dateOnly(IranClock.now());
+    final jalaliToday = const PersianDateFormatter().toJalali(today);
+    final todayCell = find.byKey(
+      ValueKey('persian-date-day-${jalaliToday.day}'),
+    );
+    expect(todayCell, findsOneWidget);
+    await tester.ensureVisible(todayCell);
+    await tester.tap(todayCell);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
     // A quick date preset on a new Task is date-only; it must not open a
