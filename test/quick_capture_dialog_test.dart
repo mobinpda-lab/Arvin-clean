@@ -90,6 +90,35 @@ void main() {
     expect(find.text('ثبت سریع کار'), findsOneWidget);
   });
 
+  testWidgets('reminder offsets are unavailable without a timed due value',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              now: () => DateTime(2026, 9, 27, 14, 35),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('quick-capture-reminder-rollbox')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('۱۵ دقیقه قبل'), findsNothing);
+    expect(find.text('یک ساعت قبل'), findsNothing);
+    expect(find.text('یک روز قبل'), findsNothing);
+    expect(find.text('یک هفته قبل'), findsNothing);
+    expect(find.text('همان زمان موعد'), findsNothing);
+    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
+  });
+
   testWidgets('full form continues the same draft identity without quick save',
       (tester) async {
     final quickSaved = <Task>[];
@@ -247,7 +276,7 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.textContaining('امروز بعداً • '), findsOneWidget);
     expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
     await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
@@ -580,7 +609,7 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
+    await tester.tap(find.textContaining('امروز بعداً • '));
     await tester.pumpAndSettle();
     expect(find.textContaining('۱۷:۰۰'), findsNWidgets(2));
     expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۷:۰۰'), findsNWidgets(2));
@@ -703,7 +732,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
+    await tester.tap(find.textContaining('امروز بعداً • '));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
@@ -757,7 +786,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
+    await tester.tap(find.textContaining('امروز بعداً • '));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));

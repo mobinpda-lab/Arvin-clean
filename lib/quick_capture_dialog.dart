@@ -7,6 +7,7 @@ import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/iran_clock.dart';
+import 'services/arvin_date_time_engine.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/quick_capture_service.dart';
 import 'services/task_project_assignment_service.dart';
@@ -825,25 +826,37 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
                           icon: Icons.notifications_none_outlined,
                           color: ArvinColors.reminder,
                           emptyLabel: 'بدون یادآور',
-                          items: _dueDate != null && _dueAllDay
+                          items: _dueDate != null && !_dueAllDay
                               ? [
                                   ArvinRollItem<Object?>(
-                                    value: ArvinDateTimeSelection(
-                                      date: DateUtils.dateOnly(_dueDate!),
-                                      time: null,
+                                    value: ArvinDateTimeEngine.reminderBefore(
+                                      _dueDate!,
+                                      const Duration(minutes: 15),
                                     ),
-                                    label: 'همان روز موعد',
-                                    icon: Icons.event_available_outlined,
+                                    label: '۱۵ دقیقه قبل',
+                                    icon: Icons.notifications_active_outlined,
+                                    color: ArvinColors.reminder,
+                                  ),
+                                  ArvinRollItem<Object?>(
+                                    value: ArvinDateTimeEngine.reminderBefore(
+                                      _dueDate!,
+                                      const Duration(hours: 1),
+                                    ),
+                                    label: 'یک ساعت قبل',
+                                    icon: Icons.notifications_active_outlined,
+                                    color: ArvinColors.reminder,
+                                  ),
+                                  ArvinRollItem<Object?>(
+                                    value: ArvinDateTimeEngine.reminderBefore(
+                                      _dueDate!,
+                                      const Duration(days: 1),
+                                    ),
+                                    label: 'یک روز قبل',
+                                    icon: Icons.notifications_active_outlined,
                                     color: ArvinColors.reminder,
                                   ),
                                 ]
-                              : [
-                                  ArvinRollItem<Object?>(value: _dueDate ?? _now(), label: 'همان زمان موعد', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(minutes: 15)), label: '۱۵ دقیقه قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(hours: 1)), label: 'یک ساعت قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 1)), label: 'یک روز قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                                  ArvinRollItem<Object?>(value: (_dueDate ?? _now()).subtract(const Duration(days: 7)), label: 'یک هفته قبل', icon: Icons.notifications_active_outlined, color: ArvinColors.reminder),
-                                ],
+                              : const <ArvinRollItem<Object?>>[],
                           createLabel: 'تاریخ و ساعت سفارشی',
                           onCreate: _saving ? null : _pickCustomReminder,
                           onSelected: (value) {
