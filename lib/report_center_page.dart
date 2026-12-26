@@ -18,6 +18,9 @@ import 'services/task_report_filter.dart';
 import 'services/completed_task_report_projection.dart';
 import 'services/person_follow_up_report_projection.dart';
 import 'task_detail_page.dart';
+import 'task_timeline_page.dart';
+import 'project_timeline_page.dart';
+import 'theme/arvin_design_tokens.dart';
 import 'task_report_page.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/universal_arvin_time_picker.dart';
@@ -176,6 +179,58 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
         _filter = const TaskReportFilter();
       });
 
+  Future<void> _openTaskTimeline(Task task) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => TaskTimelinePage(task: task)),
+    );
+  }
+
+  Future<void> _openProjectTimelineSelector() async {
+    final available = widget.projects.where((project) => !project.isArchived).toList(growable: false);
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('پروژه فعالی برای نمایش خط زمانی وجود ندارد.')),
+      );
+      return;
+    }
+    final selected = await showModalBottomSheet<ProjectPlan>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            itemCount: available.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, index) {
+              final project = available[index];
+              return ListTile(
+                key: ValueKey('report-project-timeline-choice-${project.id}'),
+                title: Text(project.title),
+                subtitle: const Text('مشاهده خط زمانی پروژه'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(sheetContext).pop(project),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProjectTimelinePage(
+          project: selected,
+          tasks: List<Task>.of(widget.tasks),
+        ),
+      ),
+    );
+  }
+
+
+
   Future<void> _openCompletedFollowUpReport() async {
     final initial = _now.toLocal();
     final picked = await showPersianDatePicker(
@@ -273,7 +328,7 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                     key: const ValueKey('report-center-filters'),
                     onPressed: _openFilters,
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
+                      minimumSize: const Size(0, ArvinSizes.minTouchTarget),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -292,6 +347,20 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                   onPressed: _openCompletedFollowUpReport,
                   icon: const Icon(Icons.task_alt_outlined),
                   label: const Text('گزارش پیگیری‌های انجام‌شده'),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('report-center-open-project-timeline'),
+                  onPressed: widget.projects.any((project) => !project.isArchived)
+                      ? _openProjectTimelineSelector
+                      : null,
+                  icon: const Icon(Icons.timeline_outlined),
+                  label: const Text('خط زمانی پروژه'),
                 ),
               ),
             ),
@@ -336,6 +405,12 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                                     'افراد: ${row.people.map((person) => person.displayName).join('، ')}',
                                   ].join(' • '),
                                   maxLines: 3,
+                                ),
+                                trailing: IconButton(
+                                  key: ValueKey('report-waiting-task-timeline-${row.task.id}'),
+                                  tooltip: 'خط زمانی کار',
+                                  onPressed: () => _openTaskTimeline(row.task),
+                                  icon: const Icon(Icons.history),
                                 ),
                               ),
                             );
@@ -393,6 +468,12 @@ class _ReportCenterPageState extends State<ReportCenterPage> {
                                   'برچسب: ${task.tags.join('، ')}',
                                 if (task.completed) 'انجام‌شده' else 'باز',
                               ].join(' • '),
+                            ),
+                            trailing: IconButton(
+                              key: ValueKey('report-task-timeline-${task.id}'),
+                              tooltip: 'خط زمانی کار',
+                              onPressed: () => _openTaskTimeline(task),
+                              icon: const Icon(Icons.history),
                             ),
                           ),
                         );

@@ -1,9 +1,12 @@
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/report_center_page.dart';
 import 'package:arvin/task_detail_page.dart';
+import 'package:arvin/task_timeline_page.dart';
+import 'package:arvin/project_timeline_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -67,6 +70,47 @@ Future<void> _scrollReportSheetTargetIntoView(
 }
 
 void main() {
+  testWidgets('Report Center opens canonical Task and Project timelines', (tester) async {
+    final task = Task(
+      id: 'report-timeline-task',
+      title: 'کار دارای تاریخچه',
+      followUps: [
+        FollowUp(
+          id: 'report-timeline-event',
+          dateTime: DateTime(2026, 12, 26, 12, 30),
+          note: 'رویداد اصلی گزارش',
+          extensionData: const {'projectIdAtEvent': 'report-project'},
+        ),
+      ],
+    );
+    final project = ProjectPlan(
+      id: 'report-project',
+      title: 'پروژه گزارش',
+      colorValue: 0xFF4169A1,
+      itemIds: const ['report-timeline-task'],
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: ReportCenterPage(tasks: [task], projects: [project]),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('report-center-open-project-timeline')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-project-timeline-choice-report-project')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectTimelinePage), findsOneWidget);
+    expect(find.text('خط زمانی پروژه'), findsOneWidget);
+    expect(find.text('رویداد اصلی گزارش'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-task-timeline-report-timeline-task')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskTimelinePage), findsOneWidget);
+    expect(find.text('خط زمانی کار'), findsOneWidget);
+  });
+
+
   testWidgets('Report Center opens an Arvin bottom-sheet filter panel', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

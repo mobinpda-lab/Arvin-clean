@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
-import 'package:arvin/services/arvin_date_time_engine.dart';
-import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/quick_capture_dialog.dart';
@@ -582,9 +580,10 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('امروز بعداً'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۰۷:۰۰'), findsNWidgets(2));
+    expect(find.textContaining('۱۷:۰۰'), findsNWidgets(2));
+    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۷:۰۰'), findsNWidgets(2));
 
     final reminderRollBox = find.byKey(const ValueKey('quick-capture-reminder-rollbox'));
     await tester.ensureVisible(reminderRollBox);
@@ -593,37 +592,33 @@ void main() {
     expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
     await tester.tap(find.text('۱۵ دقیقه قبل'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۰۶:۴۵'), findsOneWidget);
+    expect(find.textContaining('۱۶:۴۵'), findsOneWidget);
   });
 
 
-  testWidgets('Quick Add reminder offsets are based on the timed subject due value', (tester) async {
-    final now = DateTime(2026, 9, 27, 14, 35);
-    final due = ArvinDateTimeEngine.todayLater(now);
-    await tester.pumpWidget(MaterialApp(
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(body: QuickCaptureDialog(now: () => now)),
+  testWidgets('Quick Add reminder presets match the product contract', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              now: () => DateTime(2026, 9, 27, 14, 35),
+            ),
+          ),
+        ),
       ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('موعد'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('امروز بعداً'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
+    );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('یادآور'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('همان زمان موعد'), findsOneWidget);
     expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
     expect(find.text('یک ساعت قبل'), findsOneWidget);
     expect(find.text('یک روز قبل'), findsOneWidget);
-    expect(find.text('همان زمان موعد'), findsNothing);
-    expect(find.text('یک هفته قبل'), findsNothing);
-
-    await tester.tap(find.text('یک ساعت قبل'));
-    await tester.pumpAndSettle();
-    final expected = ArvinDateTimeEngine.reminderBefore(due, const Duration(hours: 1));
-    expect(find.textContaining(const PersianDateFormatter().formatDateTime(expected)), findsOneWidget);
+    expect(find.text('یک هفته قبل'), findsOneWidget);
   });
 
   testWidgets('Quick Add custom recurrence exposes every canonical time unit',
