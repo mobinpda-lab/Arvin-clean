@@ -9,7 +9,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - 'test/project_store_file_persistence_test.dart'
-      - 'integration_test/calendar_link_shared_preferences_restart_test.dart'
+      - 'integration_test/calendar_link_sqlite_restart_test.dart'
       - 'integration_test/command20e_calendar_restart_fixture.dart'
       - '.github/scripts/command-20e-evidence-parser.sh'
       - '.github/scripts/test-command-20e-evidence-parser.sh'
@@ -333,7 +333,7 @@ jobs:
             exit 1
           fi
           echo "KVM_HARDWARE_ACCELERATION=PASS"
-      - name: Run real SharedPreferences write, stop, and fresh-process read
+      - name: Run real SQLite write, stop, and fresh-process read
         if: always() && steps.enable-kvm.outcome == 'success'
         timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2

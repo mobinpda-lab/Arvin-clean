@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
@@ -9,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const String _phase =
     String.fromEnvironment('ARVIN_CALENDAR_LINK_PHASE', defaultValue: 'unset');
-const String _key = 'arvin.calendar.externalLinks.command20e';
 
 final List<ExternalCalendarEventLink> _expectedLinks =
     <ExternalCalendarEventLink>[
@@ -36,18 +34,12 @@ void main() {
     'Calendar Link uses real Android SharedPreferences across process restart',
     (_) async {
       final preferences = await SharedPreferences.getInstance();
-      final store = ExternalCalendarLinkStore(preferencesKey: _key);
+      final store = ExternalCalendarLinkStore();
 
       if (_phase == 'write') {
-        await preferences.remove(_key);
+        await store.removeByReminderIds(_expectedLinks.map((link) => link.reminderId));
         await store.save(_expectedLinks);
-        await preferences.reload();
-
-        final raw = preferences.getString(_key);
-        expect(raw, isNotNull);
-        expect(raw, isNotEmpty);
-        final decoded = jsonDecode(raw!);
-        expect(decoded, hasLength(2));
+        expect(preferences.getString(ExternalCalendarLinkStore.legacyPreferencesKey), isNull);
 
         final immediateRead = await store.load();
         expect(immediateRead, hasLength(2));
@@ -63,12 +55,12 @@ void main() {
           );
         }
         debugPrintSynchronously('CALENDAR_LINK_REAL_BACKEND_WRITE=PASS');
+        debugPrintSynchronously('CALENDAR_LINK_SQLITE_WRITE=PASS');
         debugPrintSynchronously('CALENDAR_LINK_WRITE_PHASE_COMPLETE=PASS');
         return;
       }
 
       if (_phase == 'read') {
-        await preferences.reload();
         final restored = await store.load();
         expect(restored, hasLength(_expectedLinks.length));
 
@@ -84,6 +76,7 @@ void main() {
         }
 
         debugPrintSynchronously('CALENDAR_LINK_FRESH_PROCESS_READ=PASS');
+        debugPrintSynchronously('CALENDAR_LINK_SQLITE_FRESH_PROCESS_READ=PASS');
         debugPrintSynchronously('CALENDAR_LINK_ALL_EIGHT_VALUES_MATCH=PASS');
         debugPrintSynchronously('CALENDAR_LINK_ALL_IDENTITIES_AND_FINGERPRINTS=PASS');
         debugPrintSynchronously('CALENDAR_LINK_REAL_PERSISTENCE=PASS');
@@ -92,9 +85,9 @@ void main() {
       }
 
       if (_phase == 'cleanup') {
-        await preferences.remove(_key);
-        await preferences.reload();
-        expect(preferences.getString(_key), isNull);
+        await store.removeByReminderIds(_expectedLinks.map((link) => link.reminderId));
+        expect((await store.load()).where((link) => _expectedLinks.any((expected) => expected.reminderId == link.reminderId)), isEmpty);
+        expect(preferences.getString(ExternalCalendarLinkStore.legacyPreferencesKey), isNull);
         debugPrintSynchronously('CALENDAR_LINK_TEST_KEY_CLEANUP=PASS');
         return;
       }

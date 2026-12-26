@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String _linksKey = 'arvin.calendar.externalLinks.command20e';
 const String _phaseKey = 'arvin.calendar.externalLinks.command20e.phase';
 
 final List<ExternalCalendarEventLink> _expected = <ExternalCalendarEventLink>[
@@ -126,12 +125,12 @@ void _emitValues(List<ExternalCalendarEventLink> links, String marker) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
-  final store = ExternalCalendarLinkStore(preferencesKey: _linksKey);
+  final store = ExternalCalendarLinkStore();
   final phase = preferences.getString(_phaseKey);
   late final String visiblePhase;
 
   if (phase == null) {
-    await preferences.remove(_linksKey);
+    await store.removeByReminderIds(_expected.map(_linkId));
     await store.save(_expected);
     await preferences.setString(_phaseKey, 'written');
     await preferences.reload();
@@ -142,6 +141,7 @@ Future<void> main() async {
     debugPrintSynchronously('CALENDAR_LINK_FIELDS_PER_LINK=4');
     debugPrintSynchronously('CALENDAR_LINK_TOTAL_ASSERTIONS=32');
     debugPrintSynchronously('CALENDAR_LINK_STAGE_A_WRITE=PASS');
+    debugPrintSynchronously('CALENDAR_LINK_SQLITE_WRITE=PASS');
     visiblePhase = 'WRITE COMPLETE — stop and relaunch this process';
   } else if (phase == 'written') {
     await preferences.reload();
@@ -149,14 +149,20 @@ Future<void> main() async {
     _verify(restored, 'STAGE_B');
     _emitValues(restored, 'CALENDAR_LINK_STAGE_B_VALUE');
     debugPrintSynchronously('CALENDAR_LINK_STAGE_B_READ=PASS');
+    debugPrintSynchronously('CALENDAR_LINK_SQLITE_FRESH_PROCESS_READ=PASS');
     debugPrintSynchronously('CALENDAR_LINK_ALL_EIGHT_LINKS_MATCH=PASS');
     debugPrintSynchronously('CALENDAR_LINK_ALL_THIRTY_TWO_ASSERTIONS=PASS');
-    await preferences.remove(_linksKey);
+    await store.removeByReminderIds(_expected.map(_linkId));
     await preferences.remove(_phaseKey);
     await preferences.reload();
-    if (preferences.getString(_linksKey) != null ||
-        preferences.getString(_phaseKey) != null) {
-      throw StateError('Calendar test fixture cleanup did not persist.');
+    final remaining = await store.load();
+    final expectedIds = _expected.map(_linkId).toSet();
+    if (preferences.getString(_phaseKey) != null ||
+        remaining.any((link) => expectedIds.contains(_linkId(link)))) {
+      throw StateError('Calendar SQLite fixture cleanup did not persist.');
+    }
+    if (preferences.getString(ExternalCalendarLinkStore.legacyPreferencesKey) != null) {
+      throw StateError('Legacy SharedPreferences Calendar link source remains active.');
     }
     debugPrintSynchronously('CALENDAR_LINK_TEST_KEY_CLEANUP=PASS');
     visiblePhase = 'READ COMPLETE — fixture keys cleaned';
