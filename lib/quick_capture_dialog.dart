@@ -303,6 +303,8 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
 
   DateTime _now() => widget.now?.call() ?? IranClock.now();
 
+  DateTime _deviceNow() => widget.now?.call() ?? ArvinDateTimeEngine.deviceNow();
+
 
   Future<ArvinDateTimeSelection?> _pickCustomDue() {
     final initial = _dueDate ?? _now();
@@ -316,7 +318,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       showQuickMenu: false,
       helpText: 'انتخاب موعد کار',
       timeHelpText: 'زمان انجام کار',
-      now: _now(),
+      now: _deviceNow(),
     );
   }
 
@@ -331,7 +333,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       initialHasTime: _reminderDate != null && !_reminderAllDay,
       helpText: 'انتخاب زمان یادآور',
       timeHelpText: 'زمان یادآوری',
-      now: _now(),
+      now: _deviceNow(),
     );
   }
 
@@ -725,7 +727,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
                                 tooltip: 'میانبرهای تاریخ و ساعت',
                                 items: buildArvinDateTimePresetMenuItems(
                                   context,
-                                  now: _now(),
+                                  now: _deviceNow(),
                                   keyPrefix: 'quick-capture-due-shortcut',
                                 ),
                                 onSelected: (value) {

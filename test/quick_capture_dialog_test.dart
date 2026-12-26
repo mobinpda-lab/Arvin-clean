@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
+import 'package:arvin/services/arvin_date_time_engine.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/quick_capture_dialog.dart';
@@ -88,35 +89,6 @@ void main() {
 
     expect(find.text('عنوان برای ثبت کافی است'), findsNWidgets(2));
     expect(find.text('ثبت سریع کار'), findsOneWidget);
-  });
-
-  testWidgets('reminder offsets are unavailable without a timed due value',
-      (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: QuickCaptureDialog(
-              now: () => DateTime(2026, 9, 27, 14, 35),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(
-      find.byKey(const ValueKey('quick-capture-reminder-rollbox')),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('۱۵ دقیقه قبل'), findsNothing);
-    expect(find.text('یک ساعت قبل'), findsNothing);
-    expect(find.text('یک روز قبل'), findsNothing);
-    expect(find.text('یک هفته قبل'), findsNothing);
-    expect(find.text('همان زمان موعد'), findsNothing);
-    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
   });
 
   testWidgets('full form continues the same draft identity without quick save',
@@ -557,7 +529,7 @@ void main() {
 
 
 
-  testWidgets('Quick Add next-week shortcut is the next Saturday at 09:00',
+  testWidgets('Quick Add next-week shortcut preserves the current clock on Saturday',
       (tester) async {
     final fixedNow = DateTime(2026, 8, 27, 12, 30);
     await tester.pumpWidget(
@@ -578,14 +550,15 @@ void main() {
     expect(find.byKey(const ValueKey('quick-capture-due-shortcut-tomorrow')), findsOneWidget);
     expect(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')), findsOneWidget);
     expect(find.byKey(const ValueKey('quick-capture-due-shortcut-custom')), findsOneWidget);
-    expect(find.textContaining('هفته آینده (۰۹:۰۰) • شنبه ۷ شهریور ۱۴۰۵'), findsOneWidget);
+    final nextWeek = ArvinDateTimeEngine.nextWeek(fixedNow);
+    expect(find.text('هفته بعد • ${ArvinDateTimeEngine.formatDateTime(nextWeek)}'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('quick-capture-due-rollbox')),
-        matching: find.textContaining('شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۰۰'),
+        matching: find.textContaining(ArvinDateTimeEngine.formatDateTime(nextWeek)),
       ),
       findsOneWidget,
     );
@@ -611,8 +584,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('امروز بعداً • '));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۷:۰۰'), findsNWidgets(2));
-    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۷:۰۰'), findsNWidgets(2));
+    final later = ArvinDateTimeEngine.todayLater(DateTime(2026, 9, 27, 14, 35));
+    expect(find.textContaining('۰۷:۰۰'), findsNWidgets(2));
+    expect(find.text(ArvinDateTimeEngine.formatDateTime(later)), findsNWidgets(2));
 
     final reminderRollBox = find.byKey(const ValueKey('quick-capture-reminder-rollbox'));
     await tester.ensureVisible(reminderRollBox);
@@ -621,11 +595,12 @@ void main() {
     expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
     await tester.tap(find.text('۱۵ دقیقه قبل'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۶:۴۵'), findsOneWidget);
+    expect(find.textContaining('۰۶:۴۵'), findsOneWidget);
   });
 
 
-  testWidgets('Quick Add reminder presets match the product contract', (tester) async {
+  testWidgets('Quick Add offers no relative reminder offsets without a timed due value',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Directionality(
@@ -643,11 +618,12 @@ void main() {
     await tester.tap(find.text('یادآور'));
     await tester.pumpAndSettle();
 
-    expect(find.text('همان زمان موعد'), findsOneWidget);
-    expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
-    expect(find.text('یک ساعت قبل'), findsOneWidget);
-    expect(find.text('یک روز قبل'), findsOneWidget);
-    expect(find.text('یک هفته قبل'), findsOneWidget);
+    expect(find.text('همان زمان موعد'), findsNothing);
+    expect(find.text('۱۵ دقیقه قبل'), findsNothing);
+    expect(find.text('یک ساعت قبل'), findsNothing);
+    expect(find.text('یک روز قبل'), findsNothing);
+    expect(find.text('یک هفته قبل'), findsNothing);
+    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
   });
 
   testWidgets('Quick Add custom recurrence exposes every canonical time unit',

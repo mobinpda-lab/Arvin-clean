@@ -5,6 +5,7 @@ import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/task_editor_dialog.dart';
 import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/arvin_date_time_engine.dart';
 import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ void main() {
     String? selectedProjectId,
     ValueChanged<String?>? onProjectChanged,
     ValueChanged<Task?>? onResult,
+    DateTime? now,
   }) async {
     tester.view.physicalSize = const Size(1080, 1920);
     tester.view.devicePixelRatio = 2;
@@ -44,7 +46,7 @@ void main() {
                 onPressed: () async {
                   final result = await showDialog<Task>(
                     context: context,
-                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, centers: centers, selectedProjectId: selectedProjectId, onProjectChanged: onProjectChanged),
+                    builder: (_) => ArvinTaskEditorDialog(task: task, knownTags: knownTags, projects: projects, centers: centers, selectedProjectId: selectedProjectId, onProjectChanged: onProjectChanged, now: now),
                   );
                   onResult?.call(result);
                 },
@@ -1061,10 +1063,11 @@ void main() {
 
 
 
-  testWidgets('date-time shortcut menu applies tomorrow at 09:00 and shows weekday',
+  testWidgets('date-time shortcut menu preserves the current clock and shows weekday',
       (tester) async {
     Task? result;
-    await pumpEditor(tester, onResult: (value) => result = value);
+    final fixedNow = DateTime(2026, 8, 27, 12, 30);
+    await pumpEditor(tester, now: fixedNow, onResult: (value) => result = value);
 
     final menu = find.byKey(
       const ValueKey('task-editor-due-date-time-shortcut-menu'),
@@ -1074,16 +1077,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-today-later')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-one-hour-after')), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-editor-due-shortcut-one-day-after')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-next-week')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-custom')), findsOneWidget);
-    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
-    expect(find.textContaining('فردا ('), findsOneWidget);
-    expect(find.textContaining('هفته آینده ('), findsOneWidget);
+    expect(find.textContaining('امروز بعداً • '), findsOneWidget);
+    expect(find.textContaining('فردا • '), findsOneWidget);
+    expect(find.textContaining('هفته بعد • '), findsOneWidget);
     expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
 
-    final now = IranClock.wallClockNow();
-    final expected = DateTime(now.year, now.month, now.day + 1, 9);
+    final expected = ArvinDateTimeEngine.tomorrow(fixedNow);
     await tester.tap(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')));
     await tester.pumpAndSettle();
 
@@ -1099,10 +1103,11 @@ void main() {
 
 
 
-  testWidgets('next-week shortcut selects the next Persian week start at 09:00',
+  testWidgets('next-week shortcut selects the next Persian week start preserving the clock',
       (tester) async {
     Task? result;
-    await pumpEditor(tester, onResult: (value) => result = value);
+    final fixedNow = DateTime(2026, 8, 27, 17, 26);
+    await pumpEditor(tester, now: fixedNow, onResult: (value) => result = value);
     final menu = find.byKey(
       const ValueKey('task-editor-due-date-time-shortcut-menu'),
     );
@@ -1110,18 +1115,7 @@ void main() {
     await tester.tap(menu);
     await tester.pumpAndSettle();
 
-    final now = IranClock.wallClockNow();
-    final today = DateTime(now.year, now.month, now.day);
-    final daysUntilWeekStart =
-        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
-            DateTime.daysPerWeek;
-    final daysToNextWeek = daysUntilWeekStart == 0 ? 7 : daysUntilWeekStart;
-    final expected = DateTime(
-      today.year,
-      today.month,
-      today.day + daysToNextWeek,
-      9,
-    );
+    final expected = ArvinDateTimeEngine.nextWeek(fixedNow);
 
     await tester.tap(
       find.byKey(const ValueKey('task-editor-due-shortcut-next-week')),

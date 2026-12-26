@@ -8,6 +8,7 @@ import 'follow_up_repository.dart';
 import 'models/task.dart';
 import 'models/recurrence.dart';
 import 'services/follow_up_elapsed_formatter.dart';
+import 'services/arvin_date_time_engine.dart';
 import 'services/iran_clock.dart';
 import 'services/follow_up_write_coordinator.dart';
 import 'services/persian_date_formatter.dart';
@@ -374,7 +375,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           onSelected: _selectDuePreset,
           items: buildArvinDateTimePresetMenuItems(
             context,
-            now: widget.now ?? IranClock.wallClockNow(),
+            now: widget.now ?? ArvinDateTimeEngine.deviceNow(),
             keyPrefix: 'task-detail-due-preset',
             presetsEnabled: quickEnabled,
             customEnabled: customEnabled,

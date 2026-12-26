@@ -9,6 +9,7 @@ import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/arvin_date_time_engine.dart';
 import 'services/iran_clock.dart';
 import 'widgets/persian_date_picker.dart';
 import 'widgets/arvin_date_time_picker.dart';
@@ -24,6 +25,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
     this.initialDueDate,
     this.initialTitle,
     this.initialDescription,
+    this.now,
     this.projects = const [],
     this.centers = const <domain.Center>[],
     this.selectedProjectId,
@@ -39,6 +41,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
   final DateTime? initialDueDate;
   final String? initialTitle;
   final String? initialDescription;
+  final DateTime? now;
 
   /// First-class Projects remain independent from Task category and tags.
   /// The editor owns no Project persistence; callers persist the selected id
@@ -208,7 +211,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
 
   DateTime _baseDateTime(DateTime? current) {
     if (current != null) return current;
-    final now = IranClock.wallClockNow();
+    final now = widget.now ?? ArvinDateTimeEngine.deviceNow();
     return DateTime(now.year, now.month, now.day, now.hour, now.minute);
   }
 
@@ -273,6 +276,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
       allowNoTime: allowNoTime,
       showQuickMenu: showQuickMenu,
       helpText: helpText,
+      now: widget.now ?? ArvinDateTimeEngine.deviceNow(),
     );
   }
 
