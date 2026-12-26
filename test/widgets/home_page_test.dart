@@ -198,6 +198,10 @@ void main() {
     final toggle = find.byKey(const ValueKey('task-card-toggle-compact-home'));
     expect(toggle, findsOneWidget);
     expect(tester.getSize(toggle).height, lessThanOrEqualTo(42));
+    final toggleIcon = find.byKey(
+      const ValueKey('task-card-toggle-icon-compact-home'),
+    );
+    expect(tester.widget<Icon>(toggleIcon).size, 18);
 
     expect(
       find.byKey(const ValueKey('task-card-type-label-compact-home')),
