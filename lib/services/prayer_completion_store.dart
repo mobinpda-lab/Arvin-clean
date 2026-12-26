@@ -1,51 +1,50 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'prayer_completion_projection.dart';
+import 'task_store.dart';
 
-/// Persists only user-owned prayer completion state.
-///
-/// Calculated prayer times remain read-only official Calendar data and are
-/// never copied into Task storage.
+/// Canonical SQLite adapter for user-owned prayer completion state.
+/// Calculated prayer times remain read-only official Calendar data.
 class PrayerCompletionStore {
   const PrayerCompletionStore();
 
-  static const key = 'arvin.prayer_completion.v1';
+  static const String legacyKey = 'arvin.prayer_completion.v1';
 
-  Future<List<PrayerCompletionRecord>> load() async {
-    final preferences = await SharedPreferences.getInstance();
-    return decode(preferences.getString(key));
-  }
+  TaskStore get _taskStore => TaskStore();
+
+  Future<List<PrayerCompletionRecord>> load() =>
+      _taskStore.loadPrayerCompletionRecords();
 
   Future<void> setStatus({
     required DateTime day,
     required String prayerId,
     required PrayerCompletionStatus status,
     DateTime? updatedAt,
-  }) async {
-    final records = await load();
-    final next = <PrayerCompletionRecord>[
-      ...records,
-      PrayerCompletionRecord(
-        day: DateTime(day.year, day.month, day.day),
-        prayerId: prayerId,
-        status: status,
-        updatedAt: updatedAt ?? DateTime.now(),
-      ),
-    ];
-    final latest = const PrayerCompletionProjection().latestRecords(next);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(key, encode(latest));
+  }) =>
+      _taskStore.upsertPrayerCompletionRecord(
+        PrayerCompletionRecord(
+          day: DateTime(day.year, day.month, day.day),
+          prayerId: prayerId,
+          status: status,
+          updatedAt: updatedAt ?? DateTime.now(),
+        ),
+      );
+
+  Future<void> replaceAll(Iterable<PrayerCompletionRecord> records) =>
+      _taskStore.replacePrayerCompletionRecords(records);
+
+  Future<void> mergeRecords(Iterable<PrayerCompletionRecord> incoming) async {
+    final existing = await load();
+    await replaceAll([...existing, ...incoming]);
   }
 
   String encode(Iterable<PrayerCompletionRecord> records) => jsonEncode([
-        for (final record in records)
+        for (final record in const PrayerCompletionProjection().latestRecords(records))
           {
-            'day': record.localDay.toIso8601String(),
+            'day': TaskDateTimeCodec.dateOnly(record.localDay, preserveDate: true),
             'prayerId': record.prayerId,
             'status': record.status.name,
-            'updatedAt': record.updatedAt.toIso8601String(),
+            'updatedAt': record.updatedAt.toUtc().toIso8601String(),
           },
       ]);
 
@@ -59,26 +58,17 @@ class PrayerCompletionStore {
         if (item is! Map) continue;
         final prayerId = item['prayerId'];
         final day = DateTime.tryParse(item['day']?.toString() ?? '');
-        final updatedAt =
-            DateTime.tryParse(item['updatedAt']?.toString() ?? '');
+        final updatedAt = DateTime.tryParse(item['updatedAt']?.toString() ?? '');
         final statusName = item['status']?.toString();
         PrayerCompletionStatus? status;
         for (final value in PrayerCompletionStatus.values) {
-          if (value.name == statusName) {
-            status = value;
-            break;
-          }
+          if (value.name == statusName) { status = value; break; }
         }
-        if (prayerId is! String ||
-            prayerId.isEmpty ||
-            day == null ||
-            updatedAt == null ||
-            status == null) {
-          continue;
-        }
+        if (prayerId is! String || prayerId.trim().isEmpty ||
+            day == null || updatedAt == null || status == null) continue;
         records.add(PrayerCompletionRecord(
-          day: day,
-          prayerId: prayerId,
+          day: DateTime(day.year, day.month, day.day),
+          prayerId: prayerId.trim(),
           status: status,
           updatedAt: updatedAt,
         ));

@@ -17,6 +17,9 @@ import 'sql_task_migration_writer.dart';
 import 'task_storage_lock.dart';
 import 'project_task_membership_sql_writer.dart';
 import 'arvin_async_trace.dart';
+import 'calendar_sync_plan_service.dart';
+import 'prayer_completion_projection.dart';
+import 'g1_domain_data_v11_migration.dart';
 
 typedef TaskMutation<T> = T Function(List<Task> tasks);
 
@@ -251,6 +254,150 @@ class TaskStore {
     }
     await savePeopleDirectory(merged.values);
   }
+
+
+  Future<List<ExternalCalendarEventLink>> loadExternalCalendarLinks() =>
+      TaskStorageLock.synchronized<List<ExternalCalendarEventLink>>(() async {
+        final executor = _database;
+        await _ensureReady();
+        final rows = await executor.runSelect(
+          '''SELECT reminder_id, calendar_id, event_id, last_synced_fingerprint
+             FROM external_calendar_links ORDER BY reminder_id''',
+          const [],
+        );
+        return List<ExternalCalendarEventLink>.unmodifiable(
+          rows.map(
+            (row) => ExternalCalendarEventLink(
+              reminderId: row['reminder_id'] as String,
+              calendarId: row['calendar_id'] as String,
+              eventId: row['event_id'] as String,
+              lastSyncedFingerprint: row['last_synced_fingerprint'] as String,
+            ),
+          ),
+        );
+      }, operationName: 'external_calendar_links.load');
+
+  Future<void> saveExternalCalendarLinks(
+    Iterable<ExternalCalendarEventLink> links,
+  ) =>
+      TaskStorageLock.synchronized<void>(() async {
+        final values = links.toList(growable: false)
+          ..sort((a, b) => a.reminderId.compareTo(b.reminderId));
+        final ids = values.map((link) => link.reminderId).toSet();
+        if (ids.length != values.length) {
+          throw ArgumentError('External Calendar Link identities must be unique.');
+        }
+        final executor = _database;
+        await _ensureReady();
+        await executor.runCustom('BEGIN');
+        try {
+          await executor.runCustom('DELETE FROM external_calendar_links');
+          for (final link in values) {
+            await executor.runInsert(
+              '''INSERT INTO external_calendar_links
+                 (reminder_id, calendar_id, event_id, last_synced_fingerprint)
+                 VALUES (?, ?, ?, ?)''',
+              <Object?>[
+                link.reminderId,
+                link.calendarId,
+                link.eventId,
+                link.lastSyncedFingerprint,
+              ],
+            );
+          }
+          await executor.runCustom('COMMIT');
+        } catch (_) {
+          try {
+            await executor.runCustom('ROLLBACK');
+          } catch (_) {}
+          rethrow;
+        }
+      }, operationName: 'external_calendar_links.save');
+
+  Future<List<PrayerCompletionRecord>> loadPrayerCompletionRecords() =>
+      TaskStorageLock.synchronized<List<PrayerCompletionRecord>>(() async {
+        final executor = _database;
+        await _ensureReady();
+        final rows = await executor.runSelect(
+          '''SELECT day, prayer_id, status, updated_at
+             FROM prayer_completions ORDER BY day, prayer_id''',
+          const [],
+        );
+        return List<PrayerCompletionRecord>.unmodifiable(
+          rows.map((row) {
+            final day = DateTime.parse(row['day'] as String);
+            final statusName = row['status'] as String;
+            final status = PrayerCompletionStatus.values.firstWhere(
+              (value) => value.name == statusName,
+              orElse: () => throw FormatException(
+                'Unknown prayer completion status: $statusName',
+              ),
+            );
+            return PrayerCompletionRecord(
+              day: DateTime(day.year, day.month, day.day),
+              prayerId: row['prayer_id'] as String,
+              status: status,
+              updatedAt: DateTime.parse(row['updated_at'] as String).toLocal(),
+            );
+          }),
+        );
+      }, operationName: 'prayer_completions.load');
+
+  Future<void> upsertPrayerCompletionRecord(
+    PrayerCompletionRecord record,
+  ) =>
+      TaskStorageLock.synchronized<void>(() async {
+        if (record.prayerId.trim().isEmpty) {
+          throw ArgumentError('Prayer identity must not be empty.');
+        }
+        final executor = _database;
+        await _ensureReady();
+        await executor.runInsert(
+          '''INSERT INTO prayer_completions (day, prayer_id, status, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(day, prayer_id) DO UPDATE SET
+               status = excluded.status,
+               updated_at = excluded.updated_at
+             WHERE excluded.updated_at >= prayer_completions.updated_at''',
+          <Object?>[
+            TaskDateTimeCodec.dateOnly(record.localDay, preserveDate: true),
+            record.prayerId.trim(),
+            record.status.name,
+            record.updatedAt.toUtc().toIso8601String(),
+          ],
+        );
+      }, operationName: 'prayer_completions.upsert');
+
+  Future<void> replacePrayerCompletionRecords(
+    Iterable<PrayerCompletionRecord> records,
+  ) =>
+      TaskStorageLock.synchronized<void>(() async {
+        final values = const PrayerCompletionProjection().latestRecords(records);
+        final executor = _database;
+        await _ensureReady();
+        await executor.runCustom('BEGIN');
+        try {
+          await executor.runCustom('DELETE FROM prayer_completions');
+          for (final record in values) {
+            await executor.runInsert(
+              '''INSERT INTO prayer_completions (day, prayer_id, status, updated_at)
+                 VALUES (?, ?, ?, ?)''',
+              <Object?>[
+                TaskDateTimeCodec.dateOnly(record.localDay, preserveDate: true),
+                record.prayerId,
+                record.status.name,
+                record.updatedAt.toUtc().toIso8601String(),
+              ],
+            );
+          }
+          await executor.runCustom('COMMIT');
+        } catch (_) {
+          try {
+            await executor.runCustom('ROLLBACK');
+          } catch (_) {}
+          rethrow;
+        }
+      }, operationName: 'prayer_completions.replace');
 
   Future<List<String>> loadTags() async {
     return TaskStorageLock.synchronized<List<String>>(() async {
@@ -656,6 +803,8 @@ class TaskStore {
     _logInitializationStage('START');
     await G1DriftSchema.install(executor);
     _logInitializationStage('SCHEMA_INSTALLED');
+    await G1DomainDataV11Migration.migrateLegacyPreferences(executor);
+    _logInitializationStage('DOMAIN_DATA_V11_MIGRATED');
     // Reconcile legacy rows on every open, including databases that already
     // carry the v9 completion marker. Older app builds could still write to
     // taxonomy_categories after that marker had been set.

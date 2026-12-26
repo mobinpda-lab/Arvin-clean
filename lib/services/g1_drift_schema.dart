@@ -8,13 +8,14 @@ import '../models/task_date_time_codec.dart';
 import 'g1_rev10_hierarchy_v9_migration.dart';
 import 'g1_person_directory_exclusion_v1_migration.dart';
 import 'g1_occurrence_mirror_v1_migration.dart';
+import 'g1_domain_data_v11_migration.dart';
 import 'arvin_async_trace.dart';
 
 /// G1-DRIFT relational schema foundation.
 class G1DriftSchema implements QueryExecutorUser {
   G1DriftSchema({this.failureInjector});
 
-  static const int version = 10;
+  static const int version = 11;
 
   final G1HierarchyFailureInjector? failureInjector;
   bool _migrationsCompleted = false;
@@ -195,6 +196,7 @@ class G1DriftSchema implements QueryExecutorUser {
     await const G1PersonDirectoryExclusionV1Migration().migrate(executor);
     await const G1OccurrenceMirrorV1Migration().migrate(executor);
     await const G1DateTimeV10Migration().migrate(executor);
+    await G1DomainDataV11Migration.createSchema(executor);
   }
 
   static Future<void> _installNow(
