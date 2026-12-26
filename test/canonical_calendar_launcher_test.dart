@@ -166,11 +166,22 @@ Future<void> _mockCalendarProvider({
         ];
       case 'listDeviceCalendarEvents':
         final args = Map<Object?, Object?>.from(call.arguments as Map);
-        if (args['startMillis'] == _conflictDayStart().millisecondsSinceEpoch &&
-            args['endMillis'] == _conflictDayStart().add(const Duration(days: 1)).millisecondsSinceEpoch) {
-          return events;
+        final startMillis = (args['startMillis'] as num?)?.toInt();
+        final endMillis = (args['endMillis'] as num?)?.toInt();
+        final calendarIds = (args['calendarIds'] as List<Object?>?)
+            ?.whereType<String>()
+            .toSet() ?? const <String>{};
+        if (startMillis == null || endMillis == null || endMillis <= startMillis) {
+          return <Object?>[];
         }
-        return <Object?>[];
+        return events.where((event) {
+          final eventStart = (event['startMillis'] as num?)?.toInt();
+          final eventCalendarId = event['calendarId'] as String?;
+          return eventStart != null &&
+              eventStart >= startMillis &&
+              eventStart < endMillis &&
+              calendarIds.contains(eventCalendarId);
+        }).toList(growable: false);
       default:
         return null;
     }
