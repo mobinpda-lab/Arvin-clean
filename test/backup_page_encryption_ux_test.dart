@@ -171,7 +171,7 @@ void main() {
       eventId: 'event-1',
       lastSyncedFingerprint: 'fingerprint-1',
     );
-    await _runAsyncAction(tester, () => ExternalCalendarLinkStore().save([link]));
+    await _pumpFutureVoid(tester, () => ExternalCalendarLinkStore().save([link]));
     final directoryLoaded = Completer<void>();
     await tester.pumpWidget(_app(
       service: service,
