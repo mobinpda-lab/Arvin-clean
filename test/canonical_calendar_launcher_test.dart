@@ -4,6 +4,7 @@ import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/follow_up_calendar_projection.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
+import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/task_next_action_page.dart';
 import 'package:arvin/task_timeline_page.dart';
 import 'package:arvin/widgets/canonical_calendar_launcher.dart';
@@ -49,6 +50,14 @@ Future<void> _pumpRouteTransition(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+Future<void> _waitForConflictAdviceStorage(WidgetTester tester) async {
+  // The popup callback starts only after its closing route animation. Wait for
+  // the callback's queued SQLite link lookup (and a second serialized read)
+  // before asserting on the advice sheet or its empty-state message.
+  await _pumpStorage(tester, () => ExternalCalendarLinkStore().load());
+  await tester.pump();
 }
 
 Future<void> _openMoreMenu(WidgetTester tester) async {
@@ -288,6 +297,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
     await _pumpRouteTransition(tester);
+    await _waitForConflictAdviceStorage(tester);
+    await _pumpRouteTransition(tester);
     expect(find.text('تداخل‌های زمانی'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsWidgets);
     expect(find.textContaining('اعمال ۰۹:۳۰'), findsWidgets);
@@ -310,6 +321,8 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
+    await _pumpRouteTransition(tester);
+    await _waitForConflictAdviceStorage(tester);
     await _pumpRouteTransition(tester);
     expect(find.text('یادآور مستقلی با پیوند معتبر به تقویم همگام‌شونده وجود ندارد؛ تداخل بررسی نشد.'), findsOneWidget);
     expect(find.text('تداخل‌های زمانی'), findsNothing);
@@ -334,6 +347,8 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
+    await _pumpRouteTransition(tester);
+    await _waitForConflictAdviceStorage(tester);
     await _pumpRouteTransition(tester);
     expect(find.text('تداخل زمانی پیدا نشد'), findsOneWidget);
     expect(find.text('یادآور جلسه مشتری'), findsNothing);
@@ -360,6 +375,8 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
+    await _pumpRouteTransition(tester);
+    await _waitForConflictAdviceStorage(tester);
     await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
     await _pumpRouteTransition(tester);
@@ -419,6 +436,8 @@ void main() {
     await _openMoreMenu(tester);
     await tester.scrollUntilVisible(find.text('تداخل‌ها', skipOffstage: false), 300, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('تداخل‌ها'));
+    await _pumpRouteTransition(tester);
+    await _waitForConflictAdviceStorage(tester);
     await _pumpRouteTransition(tester);
     await tester.tap(find.textContaining('اعمال ۰۹:۳۰').first);
     await _pumpRouteTransition(tester);

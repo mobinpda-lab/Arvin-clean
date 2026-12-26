@@ -312,8 +312,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('این کار مهم و قابل پیگیری است'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('recurrence-enabled')));
-    await tester.pump();
+    // RecurrenceRule defaults to active=true; do not toggle it off before
+    // editing the tracking level.
     await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
@@ -322,6 +322,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final normalTask = (await store.load()).single;
+    expect(normalTask.recurrence?.active, isTrue);
     expect(normalTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.normal);
 
     // The rule remains enabled after the first save. Scroll back to the
@@ -335,7 +336,16 @@ void main() {
       alignment: 0.35,
     );
     await tester.pumpAndSettle();
-    await tester.tap(trackingField);
+    final trackingDropdown = find.descendant(
+      of: trackingField,
+      matching: find.byType(DropdownButton<RecurrenceTrackingLevel>),
+    );
+    expect(trackingDropdown, findsOneWidget);
+    final dropdownWidget = tester.widget<DropdownButton<RecurrenceTrackingLevel>>(
+      trackingDropdown,
+    );
+    expect(dropdownWidget.onChanged, isNotNull);
+    await tester.tap(trackingDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('مهم و قابل پیگیری').last);
     await tester.pumpAndSettle();
