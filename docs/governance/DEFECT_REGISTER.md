@@ -1923,3 +1923,42 @@ Older exact-SHA workflows were left intact. Results from older SHAs are not tran
 - A-42 whole-product standard: **PARTIAL IMPLEMENTATION — WHOLE-PRODUCT AUDIT NOT COMPLETE**.
 - Merge / Release: **NO-GO** until Build, all quality shards, Device Smoke, COMMAND 20-E, SQLite persistence, Calendar, Governance, visual and owner acceptance evidence pass on one exact final SHA.
 - This is a state checkpoint, not product progress by itself. Any subsequent checkpoint must record actual code changes and same-SHA test evidence, not commit count.
+
+
+---
+
+## LIVE CHECKPOINT — 2026-12-27 — DEC-028 / A-43 — Home Task Card parity
+
+**Canonical route:** PR #3495 / recovery-02/main-based-integration.  
+**Baseline branch HEAD before this slice:** b0337bb9b549701970579fa206a7cfefeaec8b88.  
+**Source implementation commit:** f39087cd76c781584c76ce405932485c49e05567.  
+**Focused regression-test commit:** 03d17c8b4dce495dc38dd59057d1cfe1de62689b.  
+**Main:** 45e4202b03a434459e4c021a04efa7e8396359db — unchanged.
+
+### Source findings
+- Arvin already had DEC-019's five ordered information rows and conditional omission of missing due/follow-up/next-action values. Existing tests also prove hidden metadata remains in the canonical Task and is available in Task Details.
+- The current canonical Task model has no first-class Task type for medicine/call/meeting. FollowUp is a historical event attached to a Task, not a separate Task type. This slice therefore uses «عنوان کار» and does not infer a type from category, Project, notebookKind or FollowUp text.
+- The prior due row used the same font size as other metadata and a larger calendar icon; overdue status appeared inline in due text rather than as a distinct top-layer status box.
+
+### Implemented changes
+- lib/main.dart: title now carries the compact «عنوان کار» label while preserving the original Task title value/key; due date/time sits immediately below with 10sp metadata and a 12dp calendar icon; main status icon is 18dp; overdue status is rendered as a compact red text/background badge in a top Stack layer. The existing due-dismiss action, Task tap, selection, swipe, and canonical save behavior remain.
+- test/widgets/home_page_test.dart: regression assertions cover title label, compact icon/font sizes, top-layer overdue badge, dynamic omission of missing rows and preservation of Task Details data.
+- No model, schema, SQLite, reminder, recurrence, FollowUp, migration or Backup/Restore changes were made.
+- No early-consumption badge was added: Arvin has no canonical medicine-consumption event semantics in this Task model.
+
+### Baseline exact-SHA evidence — prior to this slice; not acceptance evidence for the new code
+For baseline SHA b0337bb9b549701970579fa206a7cfefeaec8b88:
+- Analyze and Debug/Release APK jobs: SUCCESS.
+- Test shards 1, 2, 3 and 5: SUCCESS.
+- Test shard 0: FAILURE — arvin_date_time_picker_test.dart expected a selected date-time outcome but received cancelled; projects_launcher_test.dart also failed.
+- Test shard 4: FAILURE — same date-time picker failure, projects_launcher_test.dart, and task_recurrence_page_test.dart expected two entries but received an empty list. These are pre-existing, unrelated to this card-only diff; their exact root causes remain to be diagnosed from the corresponding tests/logs.
+- Device Smoke, Calendar Provider, Follow-up Persistence and Governance: SUCCESS on that baseline SHA.
+- COMMAND 20-E: CANCELLED. No overall acceptance PASS exists for the baseline.
+
+### Current decision
+- DEC-028: APPROVED / BINDING.
+- A-43 source: IMPLEMENTED.
+- A-43 tests: ADDED; execution on the post-change exact SHA is PENDING.
+- The baseline Build was red and COMMAND 20-E was cancelled; do not transfer any baseline PASS to the new SHA.
+- Preserve all existing tests and workflow runs. Do not change unrelated date-time, Projects or Recurrence behavior as part of this bounded card slice.
+- PR #3495 remains the only authorized route; Main remains unchanged. Merge/Release remain BLOCKED until all required technical and product gates pass on one exact SHA.
