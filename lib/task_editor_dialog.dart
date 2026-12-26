@@ -1284,10 +1284,10 @@ Future<void> _pickDueDate() async {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          key: ValueKey('$keyPrefix-field'),
           onTap: onCustom,
           borderRadius: BorderRadius.circular(14),
           child: Container(
+            key: ValueKey('$keyPrefix-field'),
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(

@@ -186,17 +186,19 @@ void main() {
       onResult: (value) => result = value,
     );
 
-    final timeBox =
-        find.byKey(const ValueKey('task-editor-due-time-rollbox'));
-    await tester.ensureVisible(timeBox);
-    await tester.tap(timeBox);
+    final timeField =
+        find.byKey(const ValueKey('task-editor-due-time-field'));
+    await tester.ensureVisible(timeField);
+    await tester.tap(timeField);
     await tester.pumpAndSettle();
 
-    final customTime = find.text('ساعت سفارشی');
-    expect(customTime, findsOneWidget);
-    await tester.ensureVisible(customTime);
-    await tester.tap(customTime);
-    await tester.pumpAndSettle();
+    // The time field now opens the shared circular clock directly; the
+    // obsolete half-hour RollBox menu is intentionally absent.
+    expect(find.text('ساعت سفارشی'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('universal-time-selected-value')),
+      findsOneWidget,
+    );
 
     // The owner-accepted product contract uses Flutter's circular Clock Dial;
     // the old custom RollBox confirmation dialog must no longer be expected.
