@@ -287,9 +287,6 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  void _goToToday() {
-    _selectDay(DateUtils.dateOnly(IranClock.wallClockNow()));
-  }
 
   Future<void> _jumpToDate() async {
     final selected = await showPersianDatePicker(
@@ -749,11 +746,6 @@ class _CalendarPageState extends State<CalendarPage> {
         appBar: AppBar(
           title: const Text('تقویم پیگیری'),
           actions: [
-            TextButton(
-              key: const ValueKey('calendar-today'),
-              onPressed: _goToToday,
-              child: const Text('امروز'),
-            ),
             TextButton(
               key: const ValueKey('calendar-date-jump'),
               onPressed: _jumpToDate,

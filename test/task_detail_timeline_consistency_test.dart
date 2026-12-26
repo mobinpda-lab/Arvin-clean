@@ -39,6 +39,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final timeline = find.byKey(const ValueKey('task-detail-timeline'));
+      await tester.scrollUntilVisible(
+        timeline,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('سوابق پیگیری کار'), findsOneWidget);
       expect(find.text('آخرین پیگیری'), findsOneWidget);
       // The newest entry appears once as the latest-summary projection and

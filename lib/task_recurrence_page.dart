@@ -302,7 +302,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
           children: [
             const Text('وضعیت تکرار', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
             const SizedBox(height: 12),
-            if (_trackingLevel == RecurrenceTrackingLevel.tracking) ...[
+            if (lifecycleTask.recurrence?.trackingLevel == RecurrenceTrackingLevel.tracking) ...[
               const SizedBox(height: 12),
               const Text('این کار مهم و قابل پیگیری است', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),

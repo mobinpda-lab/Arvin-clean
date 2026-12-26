@@ -83,9 +83,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.tap(find.byKey(const ValueKey('calendar-today')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+      expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
     },
   );
 

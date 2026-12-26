@@ -2,12 +2,105 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// The single popup-menu interaction contract for Task Details.
-///
-/// Positions the menu below its invoking control when there is enough room,
-/// otherwise above it. The framework route then clamps the menu to the active
-/// display sub-screen and safe area, handles outside/back dismissal, focus,
-/// elevation and animation. Only one modal menu route can be active at a time.
+/// Shared anchored popup route used by every floating interaction surface.
+/// It enforces one active menu, safe-area-aware placement, viewport clamping,
+/// outside/back dismissal, and the same popup theme across the application.
+bool _arvinFloatingMenuRouteOpen = false;
+
+Future<T?> showArvinFloatingMenuAt<T>({
+  required BuildContext context,
+  required BuildContext anchorContext,
+  required List<PopupMenuEntry<T>> items,
+}) async {
+  if (!context.mounted ||
+      !anchorContext.mounted ||
+      items.isEmpty ||
+      _arvinFloatingMenuRouteOpen) {
+    return null;
+  }
+
+  _arvinFloatingMenuRouteOpen = true;
+  try {
+    final navigator = Navigator.of(context, rootNavigator: false);
+    final overlayObject = navigator.overlay?.context.findRenderObject();
+    final estimatedMenuHeight =
+        items.fold<double>(12, (height, item) => height + item.height);
+
+    return await showMenu<T>(
+      context: context,
+      positionBuilder: (routeContext, constraints) {
+        final overlaySize = constraints.biggest;
+        if (overlayObject is! RenderBox) {
+          return RelativeRect.fromLTRB(8, 8, 8, 8);
+        }
+
+        final anchorObject = anchorContext.findRenderObject();
+        Rect anchorRect;
+        if (anchorObject is! RenderBox) {
+          anchorRect = Rect.fromCenter(
+            center: Offset(overlaySize.width / 2, overlaySize.height / 2),
+            width: 48,
+            height: 48,
+          );
+        } else {
+          final anchorTopLeft = anchorObject.localToGlobal(
+            Offset.zero,
+            ancestor: overlayObject,
+          );
+          anchorRect = anchorTopLeft & anchorObject.size;
+          // A page-level context is not a useful visual anchor. In that case,
+          // use a compact viewport-centre anchor rather than pinning the menu
+          // to the bottom edge of the whole page.
+          if (anchorRect.height >= overlaySize.height * .8 ||
+              anchorRect.width >= overlaySize.width * .9) {
+            anchorRect = Rect.fromCenter(
+              center: Offset(overlaySize.width / 2, overlaySize.height / 2),
+              width: 48,
+              height: 48,
+            );
+          }
+        }
+
+        final media = MediaQuery.of(routeContext);
+        const edgeGap = 8.0;
+        final safeTop = media.padding.top + edgeGap;
+        final safeBottom = math.max(
+          safeTop,
+          overlaySize.height -
+              media.padding.bottom -
+              media.viewInsets.bottom -
+              edgeGap,
+        );
+        final availableHeight = math.max(0.0, safeBottom - safeTop);
+        final menuHeight = math.min(estimatedMenuHeight, availableHeight);
+        final spaceBelow = math.max(0.0, safeBottom - anchorRect.bottom);
+        final spaceAbove = math.max(0.0, anchorRect.top - safeTop);
+        final openBelow =
+            spaceBelow >= menuHeight || spaceBelow >= spaceAbove;
+        final desiredTop =
+            openBelow ? anchorRect.bottom : anchorRect.top - menuHeight;
+        final menuTop = desiredTop.clamp(safeTop, safeBottom).toDouble();
+
+        return RelativeRect.fromLTRB(
+          anchorRect.left,
+          menuTop,
+          overlaySize.width - anchorRect.right,
+          overlaySize.height - anchorRect.bottom,
+        );
+      },
+      items: items,
+      useRootNavigator: false,
+      constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
+      clipBehavior: Clip.antiAlias,
+    );
+  } finally {
+    _arvinFloatingMenuRouteOpen = false;
+  }
+}
+
+/// Canonical RTL action row with an anchored contextual preset menu.
+/// The row keeps the hit target larger than the WCAG minimum as required by
+/// Arvin's product-level 48dp interaction standard.
 class ArvinFloatingMenu<T> extends StatefulWidget {
   const ArvinFloatingMenu({
     super.key,
@@ -34,62 +127,13 @@ class _ArvinFloatingMenuState<T> extends State<ArvinFloatingMenu<T>> {
   final GlobalKey _anchorKey = GlobalKey();
   bool _menuOpen = false;
 
-  double get _estimatedMenuHeight =>
-      widget.items.fold<double>(12, (height, item) => height + item.height);
-
-  RelativeRect _positionForMenu(BuildContext routeContext, BoxConstraints constraints) {
-    final navigator = Navigator.of(context, rootNavigator: false);
-    final overlayObject = navigator.overlay?.context.findRenderObject();
-    final anchorObject = _anchorKey.currentContext?.findRenderObject();
-    if (overlayObject is! RenderBox || anchorObject is! RenderBox) {
-      return RelativeRect.fromLTRB(8, 8, 8, 8);
-    }
-
-    final overlaySize = constraints.biggest;
-    final anchorTopLeft = anchorObject.localToGlobal(
-      Offset.zero,
-      ancestor: overlayObject,
-    );
-    final anchorRect = anchorTopLeft & anchorObject.size;
-    final media = MediaQuery.of(context);
-    const edgeGap = 8.0;
-    final safeTop = media.padding.top + edgeGap;
-    final safeBottom = math.max(
-      safeTop,
-      overlaySize.height - media.padding.bottom - media.viewInsets.bottom - edgeGap,
-    );
-    final availableHeight = math.max(0.0, safeBottom - safeTop);
-    final estimatedHeight = math.min(_estimatedMenuHeight, availableHeight);
-    final spaceBelow = math.max(0.0, safeBottom - anchorRect.bottom);
-    final spaceAbove = math.max(0.0, anchorRect.top - safeTop);
-
-    // Prefer the natural downward opening; flip upward when it will fit there
-    // or when the upper side has more usable space.
-    final openBelow =
-        spaceBelow >= estimatedHeight || spaceBelow >= spaceAbove;
-    final desiredTop = openBelow
-        ? anchorRect.bottom
-        : anchorRect.top - estimatedHeight;
-    final menuTop = desiredTop.clamp(safeTop, safeBottom).toDouble();
-
-    return RelativeRect.fromLTRB(
-      anchorRect.left,
-      menuTop,
-      overlaySize.width - anchorRect.right,
-      overlaySize.height - anchorRect.bottom,
-    );
-  }
-
   Future<void> _openMenu() async {
     if (!widget.enabled || _menuOpen || widget.items.isEmpty) return;
     _menuOpen = true;
-    final selected = await showMenu<T>(
+    final selected = await showArvinFloatingMenuAt<T>(
       context: context,
-      positionBuilder: _positionForMenu,
+      anchorContext: _anchorKey.currentContext ?? context,
       items: widget.items,
-      useRootNavigator: false,
-      constraints: const BoxConstraints(minWidth: 184, maxWidth: 288),
-      clipBehavior: Clip.antiAlias,
     );
     if (!mounted) return;
     _menuOpen = false;
