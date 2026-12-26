@@ -1,10 +1,12 @@
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/services/task_store.dart';
 
 void main() {
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await TaskStore.resetTestDatabase();
   });
 
