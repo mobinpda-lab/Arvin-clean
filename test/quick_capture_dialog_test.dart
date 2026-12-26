@@ -447,6 +447,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
@@ -484,6 +488,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'تأیید'), findsOneWidget);
