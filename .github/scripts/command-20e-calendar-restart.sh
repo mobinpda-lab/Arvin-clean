@@ -84,7 +84,7 @@ if [[ -z "$db_path" ]]; then
   db_path="$(grep -E '\.(sqlite|db)$' "$EVIDENCE/sqlite-database-files-before-stop.txt" | head -n 1 | tr -d '\r' || true)"
 fi
 test -n "$db_path"
-printf 'SQLITE_DATABASE_PATH=%s\\n' "$db_path" | tee "$EVIDENCE/sqlite-database-before-stop.txt"
+printf 'SQLITE_DATABASE_PATH=%s\n' "$db_path" | tee "$EVIDENCE/sqlite-database-before-stop.txt"
 adb -s "$DEVICE" shell run-as "$APP_ID" ls -l "$db_path" | tee -a "$EVIDENCE/sqlite-database-before-stop.txt"
 magic="$(adb -s "$DEVICE" shell run-as "$APP_ID" sh -c "head -c 16 '$db_path' | od -An -tx1" | tr -d ' \r\n')"
 test "$magic" = "53514c69746520666f726d6174203300"
