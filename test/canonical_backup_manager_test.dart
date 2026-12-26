@@ -828,9 +828,7 @@ void main() {
     });
     final taskStore = TaskStore();
     final projectStore = ProjectStore();
-    final linkStore = ExternalCalendarLinkStore(
-      preferencesKey: 'restore-test.calendar-links',
-    );
+    final linkStore = ExternalCalendarLinkStore(taskStore: taskStore);
     final oldTask = Task(id: 'old-task', title: 'کار قبلی');
     final restoredTask = Task(id: 'restored-task', title: 'کار بازیابی‌شده');
     final oldProject = ProjectPlan(

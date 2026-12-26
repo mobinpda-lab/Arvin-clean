@@ -648,12 +648,8 @@ void main() {
     final centerA = CenterStore(executor: databaseA);
     final centerB = CenterStore(executor: databaseB);
     final categoryLinksB = ProjectCategoryStore(executor: databaseB);
-    final calendarLinksA = ExternalCalendarLinkStore(
-      preferencesKey: 'arvin.test.independent.restore.source.calendar',
-    );
-    final calendarLinksB = ExternalCalendarLinkStore(
-      preferencesKey: 'arvin.test.independent.restore.calendar',
-    );
+    final calendarLinksA = ExternalCalendarLinkStore(taskStore: taskA);
+    final calendarLinksB = ExternalCalendarLinkStore(taskStore: taskB);
 
     final service = _DirectoryBackupService(directory);
     final manager = ArvinBackupManager(service: service);
