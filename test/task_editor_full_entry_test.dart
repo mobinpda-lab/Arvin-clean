@@ -234,7 +234,7 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
-    final customDate = find.byKey(const ValueKey('task-editor-due-shortcut-custom'));
+    final customDate = find.text('تاریخ سفارشی');
     await tester.ensureVisible(customDate);
     await tester.tap(customDate);
     await tester.pumpAndSettle();
@@ -273,7 +273,7 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('task-editor-due-shortcut-custom')));
+    await tester.tap(find.text('تاریخ سفارشی'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
@@ -299,21 +299,15 @@ void main() {
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey('task-editor-due-shortcut-custom')),
-    );
-    await tester.pumpAndSettle();
-    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
-    await tester.ensureVisible(dateConfirm);
-    await tester.tap(dateConfirm);
+    final today = find.text('امروز');
+    expect(today, findsOneWidget);
+    await tester.ensureVisible(today);
+    await tester.tap(today);
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey('universal-time-without-time')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    // A quick date preset on a new Task is date-only; it must not open a
+    // clock picker or manufacture a midnight alarm.
+    expect(find.byKey(const ValueKey('universal-time-save')), findsNothing);
 
     final allDay = find.byKey(const ValueKey('task-editor-due-all-day'));
     await tester.ensureVisible(allDay);
