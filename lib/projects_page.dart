@@ -281,7 +281,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   spacing: 10,
                   runSpacing: 10,
                   children: ArvinColors.projectPalette.map((color) {
-                    final value = color.value;
+                    final value = color.toARGB32();
                     final selected = value == colorValue;
                     return InkWell(
                       key: ValueKey('project-color-$value'),
