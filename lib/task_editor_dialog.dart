@@ -1144,7 +1144,7 @@ Future<void> _pickDueDate() async {
         : allDay
             ? '${_dateText(value)} • تمام‌روز'
             : '${_dateText(value)} • ${_timeText(value)}';
-    final now = IranClock.wallClockNow();
+    final now = widget.now ?? ArvinDateTimeEngine.deviceNow();
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

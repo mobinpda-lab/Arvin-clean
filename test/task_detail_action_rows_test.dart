@@ -284,7 +284,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')));
     await tester.pumpAndSettle();
-    expect(persisted!.dueDate, DateTime(2026, 8, 28, 12, 30));
+    expect(persisted!.dueDate, DateTime(2026, 8, 28, 12));
     expect(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('task-detail-more')));
