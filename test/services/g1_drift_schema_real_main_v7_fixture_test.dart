@@ -204,8 +204,8 @@ void main() {
         expect(
           (await db.runSelect('PRAGMA user_version', const []))
               .single.values.first,
-          10,
-          reason: 'user_version advances only after the full v10 install succeeds.',
+          11,
+          reason: 'user_version advances only after the full canonical v11 install succeeds.',
         );
         expect(
           (await db.runSelect('PRAGMA integrity_check', const []))
