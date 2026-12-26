@@ -2863,6 +2863,63 @@ class _HomePageState extends State<HomePage> {
                               : null,
                         ),
                       ),
+                      if (const HomeListProjection().shouldProjectDueDate(task)) ...[
+                        const SizedBox(height: 3),
+                        Material(
+                          key: ValueKey('task-card-scheduled-${task.id}'),
+                          color: late ? ArvinColors.errorSoft : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                          child: Padding(
+                            padding: late
+                                ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+                                : EdgeInsets.zero,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  late ? Icons.warning_amber_rounded : Icons.calendar_today_outlined,
+                                  size: 13,
+                                  color: late ? ArvinColors.error : ArvinColors.textSecondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    late
+                                        ? 'موعد گذشته: ${_date(task.dueDate!)}${task.allDay ? '' : ' • ${_time(task.dueDate!)}'}'
+                                        : 'موعد: ${_date(task.dueDate!)}${task.allDay ? '' : ' • ${_time(task.dueDate!)}'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: late ? ArvinColors.error : ArvinColors.textSecondary,
+                                      fontSize: 11,
+                                      fontWeight: late ? FontWeight.w800 : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                if (_dismissedOverdueWarnings[task.id] != task.dueDate)
+                                  IconButton(
+                                    key: ValueKey('task-card-clear-due-${task.id}'),
+                                    tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    onPressed: () async {
+                                      final dueDate = task.dueDate;
+                                      if (dueDate == null) return;
+                                      if (late) {
+                                        setState(() => _dismissedOverdueWarnings[task.id] = dueDate);
+                                        return;
+                                      }
+                                      setState(() => task.dueDate = null);
+                                      await _save();
+                                    },
+                                    icon: const Icon(Icons.close_rounded, size: 15),
+                                    color: late ? ArvinColors.error : ArvinColors.textSecondary,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                       if (preview != null) ...[
                         const SizedBox(height: 3),
                         Text(
@@ -2903,51 +2960,6 @@ class _HomePageState extends State<HomePage> {
                               },
                               style: const TextStyle(color: ArvinColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
                             ),
-                          ],
-                        ),
-                      ],
-                      if (const HomeListProjection().shouldProjectDueDate(task)) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.calendar_today_outlined,
-                              size: 15,
-                              color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                late
-                                    ? 'موعد گذشته: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}'
-                                    : 'موعد: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}',
-                                style: TextStyle(
-                                  color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: late ? FontWeight.w800 : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (_dismissedOverdueWarnings[task.id] != task.dueDate)
-                              IconButton(
-                                key: ValueKey('task-card-clear-due-${task.id}'),
-                                tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                onPressed: () async {
-                                  final dueDate = task.dueDate;
-                                  if (dueDate == null) return;
-                                  if (late) {
-                                    setState(() => _dismissedOverdueWarnings[task.id] = dueDate);
-                                    return;
-                                  }
-                                  setState(() => task.dueDate = null);
-                                  await _save();
-                                },
-                                icon: const Icon(Icons.close_rounded, size: 17),
-                                color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                              ),
                           ],
                         ),
                       ],
