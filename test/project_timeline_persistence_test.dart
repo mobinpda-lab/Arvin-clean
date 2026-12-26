@@ -66,7 +66,8 @@ void main() {
       await FollowUpRepository(store: reopenedTasks).update('task-moving', FollowUp(
         id: 'stable-event',
         dateTime: DateTime(2026, 12, 26, 14),
-        note: 'ویرایش بدون metadata',
+        note: 'ویرایش با انتساب متناقض',
+        extensionData: const {'projectIdAtEvent': 'project-new'},
       ));
       final afterEdit = (await reopenedTasks.load()).single;
       expect(afterEdit.followUps.singleWhere((item) => item.id == 'stable-event').projectIdAtEvent,

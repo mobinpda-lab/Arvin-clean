@@ -67,6 +67,19 @@ class FollowUpRepository {
 
       // Preserve the original event-time Project snapshot and forward-compatible
       // metadata even if an older caller submits an edit without those fields.
+      final mergedExtensionData = <String, dynamic>{
+        ...existing[index].extensionData,
+        ...followUp.extensionData,
+      };
+      if (existing[index].hasProjectAtEventSnapshot) {
+        // Event-time Project ownership is immutable even if an older caller
+        // submits conflicting metadata while editing the event.
+        mergedExtensionData[FollowUp.projectIdAtEventKey] =
+            existing[index].extensionData[FollowUp.projectIdAtEventKey];
+      } else {
+        // Editing a legacy event must not invent historical attribution.
+        mergedExtensionData.remove(FollowUp.projectIdAtEventKey);
+      }
       final updatedFollowUp = FollowUp(
         id: followUp.id,
         dateTime: followUp.dateTime,
@@ -78,10 +91,7 @@ class FollowUpRepository {
         completed: followUp.completed,
         waitingForResponse: followUp.waitingForResponse,
         personIds: followUp.personIds,
-        extensionData: <String, dynamic>{
-          ...existing[index].extensionData,
-          ...followUp.extensionData,
-        },
+        extensionData: mergedExtensionData,
       );
       final updated = List<FollowUp>.of(existing)..[index] = updatedFollowUp;
       task.followUps = updated;

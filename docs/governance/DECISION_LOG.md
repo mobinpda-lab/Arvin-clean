@@ -157,7 +157,7 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 ### Owner-approved implementation resolution — 2026-12-26
 
 - Project timeline's first implementation slice is a read-only aggregation of Task-owned FollowUps only. The Persian UI title is **«خط زمانی پروژه»**; the Task history title is **«خط زمانی کار»**.
-- At FollowUp creation, `TaskStore.addFollowUp` captures the Task's current `projectId` as `projectIdAtEvent` in that FollowUp's existing `extension_json` / `extensionData`. This does not add a table, event copy, repository, or migration.
+- At FollowUp creation, both `TaskStore.addFollowUp` and `FollowUpRepository.add` capture the Task's current `projectId` as `projectIdAtEvent` in that FollowUp's existing `extension_json` / `extensionData`. Edits preserve this event-time value immutably, even if a caller submits conflicting metadata. This does not add a table, event copy, repository, or migration.
 - A present `projectIdAtEvent: null` means the event occurred while the Task had no Project. An absent key means an older/legacy event whose historical Project attribution is unknown. Never infer the missing value from the Task's current Project.
 - A Project timeline scans canonical FollowUps across all Tasks and shows only entries explicitly attributed to that Project, including entries whose Task has since moved away. It deduplicates by stable FollowUp ID and orders newest-first with ID-descending tie-break. Opening an entry opens the owning Task's one canonical «خط زمانی کار».
 - A Project referenced by any event-time FollowUp attribution cannot be permanently deleted after its Tasks move away; archive it instead. This prevents dangling historical Project identities.
