@@ -260,7 +260,7 @@ void main() {
         'PRAGMA user_version',
         const [],
       );
-      expect(installedVersion.single.values.first, 10);
+      expect(installedVersion.single.values.first, 11);
       await G1DriftSchema.install(fileDatabase);
       final duplicate = await fileDatabase.runSelect(
         'SELECT value FROM arvin_storage_meta WHERE key = ?',
