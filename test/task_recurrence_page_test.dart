@@ -347,8 +347,17 @@ void main() {
     expect(dropdownWidget.onChanged, isNotNull);
     await tester.tap(trackingDropdown);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مهم و قابل پیگیری').last);
+    final trackingOption = find
+        .text('مهم و قابل پیگیری')
+        .hitTestable();
+    expect(trackingOption, findsOneWidget);
+    await tester.tap(trackingOption);
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<RecurrenceTrackingLevelField>(trackingField).value,
+      RecurrenceTrackingLevel.tracking,
+      reason: 'Selecting the visible tracking menu item must update the form state before save.',
+    );
     await _ensureVisibleWhenReady(tester,
       find.byKey(const ValueKey('recurrence-save')),
     );
