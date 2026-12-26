@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'calendar_sync_plan_service.dart';
 import 'prayer_completion_projection.dart';
-import 'task_date_time_codec.dart';
+import '../models/task_date_time_codec.dart';
 
 /// One-time migration of domain records that historically lived in
 /// SharedPreferences into the canonical G1 SQLite database.

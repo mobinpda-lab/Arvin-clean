@@ -1,4 +1,6 @@
 
+import 'dart:convert';
+
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:flutter/foundation.dart';
@@ -31,7 +33,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Calendar Link uses real Android SharedPreferences across process restart',
+    'Calendar Link uses canonical SQLite across process restart',
     (_) async {
       final preferences = await SharedPreferences.getInstance();
       final store = ExternalCalendarLinkStore();

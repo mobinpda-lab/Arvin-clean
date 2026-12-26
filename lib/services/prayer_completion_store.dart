@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'prayer_completion_projection.dart';
-import 'task_date_time_codec.dart';
+import '../models/task_date_time_codec.dart';
 import 'task_store.dart';
 
 /// Canonical SQLite adapter for user-owned prayer completion state.

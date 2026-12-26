@@ -93,7 +93,7 @@ test -z "$pid_after_stop"
 echo "ANDROID_PROCESS_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 echo "ANDROID_PROCESS_ABSENT_AFTER_FORCE_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 
-stage="fresh launch and read from persisted SharedPreferences"
+stage="fresh launch and read from persisted SQLite"
 echo "CALENDAR_STAGE_B_BEGIN" | tee -a "$EVIDENCE/calendar_restart_stage_b.log"
 adb -s "$DEVICE" logcat -c
 adb -s "$DEVICE" shell monkey -p "$APP_ID" 1 >/dev/null
@@ -198,7 +198,7 @@ test -z "$pid_after_stop"
 echo "ANDROID_PROCESS_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 echo "ANDROID_PROCESS_ABSENT_AFTER_FORCE_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 
-stage="fresh launch and read from persisted SharedPreferences"
+stage="fresh launch and read from persisted SQLite"
 echo "CALENDAR_STAGE_B_BEGIN" | tee -a "$EVIDENCE/calendar_restart_stage_b.log"
 adb -s "$DEVICE" logcat -c
 adb -s "$DEVICE" shell monkey -p "$APP_ID" 1 >/dev/null
@@ -308,7 +308,7 @@ test -z "$pid_after_stop"
 echo "ANDROID_PROCESS_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 echo "ANDROID_PROCESS_ABSENT_AFTER_FORCE_STOP=PASS" | tee -a "$EVIDENCE/calendar_restart_stage_a.log"
 
-stage="fresh launch and read from persisted SharedPreferences"
+stage="fresh launch and read from persisted SQLite"
 echo "CALENDAR_STAGE_B_BEGIN" | tee -a "$EVIDENCE/calendar_restart_stage_b.log"
 adb -s "$DEVICE" logcat -c
 adb -s "$DEVICE" shell monkey -p "$APP_ID" 1 >/dev/null
