@@ -271,17 +271,17 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('task-detail-due-row')));
     await tester.pumpAndSettle();
-    expect(find.text('فردا · ۰۹:۰۰'), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')), findsOneWidget);
 
-    await tester.tap(find.text('فردا · ۰۹:۰۰'));
+    await tester.tap(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')));
     await tester.pumpAndSettle();
     expect(persisted!.dueDate, DateTime(2026, 8, 28, 9));
-    expect(find.text('فردا · ۰۹:۰۰'), findsNothing);
+    expect(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('task-detail-more')));
     await tester.pumpAndSettle();
     expect(find.text('PDF، چاپ و اشتراک‌گذاری'), findsOneWidget);
-    expect(find.text('فردا · ۰۹:۰۰'), findsNothing);
+    expect(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')), findsNothing);
     final reportIcon = tester.getRect(find.byIcon(Icons.picture_as_pdf_outlined));
     final reportTitle = tester.getRect(find.text('PDF، چاپ و اشتراک‌گذاری'));
     expect(reportIcon.center.dx, greaterThan(reportTitle.center.dx));
