@@ -343,6 +343,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 
+    // Separate persistence from presentation: canonical SQLite must contain
+    // the selected level before the page is remounted.
+    final persistedTrackingTask = (await store.load()).single;
+    expect(
+      persistedTrackingTask.recurrence?.trackingLevel,
+      RecurrenceTrackingLevel.tracking,
+    );
+
     await tester.pumpWidget(MaterialApp(
       home: KeyedSubtree(
         key: const ValueKey('tracking-level-second-mount'),
@@ -357,6 +365,8 @@ void main() {
     final card = find.byKey(const ValueKey('recurrence-lifecycle-card'));
     await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
     await _pumpUntilFound(tester, card);
+    await tester.ensureVisible(find.text('این کار مهم و قابل پیگیری است'));
+    await tester.pumpAndSettle();
     expect(find.text('این کار مهم و قابل پیگیری است'), findsOneWidget);
     final trackedTask = (await store.load()).single;
     expect(trackedTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.tracking);

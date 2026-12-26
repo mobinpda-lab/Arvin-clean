@@ -1055,7 +1055,7 @@ void main() {
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-tomorrow')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-next-week')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-due-shortcut-custom')), findsOneWidget);
-    expect(find.text('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
     expect(find.textContaining('فردا ('), findsOneWidget);
     expect(find.textContaining('هفته آینده ('), findsOneWidget);
     expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);

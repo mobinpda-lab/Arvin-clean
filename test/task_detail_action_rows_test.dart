@@ -225,6 +225,10 @@ void main() {
       lessThan(rowRect.top),
       reason: 'A bottom-edge menu must flip above its invoking row, not cover it.',
     );
+    // Exercise Back dismissal and avoid leaking a popup route into the next test.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('فردا'), findsNothing);
   });
 
   testWidgets('shared action row places its icon on the right in RTL', (tester) async {
@@ -245,7 +249,12 @@ void main() {
     final iconRect = tester.getRect(find.byIcon(Icons.event_outlined));
     final titleRect = tester.getRect(find.text('موعد انجام'));
     expect(iconRect.center.dx, greaterThan(titleRect.center.dx));
-    expect(tester.getSize(find.byType(ArvinActionRow)).height, greaterThanOrEqualTo(48));
+    final iconTarget = find.descendant(
+      of: find.byType(ArvinActionRow),
+      matching: find.byType(SizedBox),
+    ).first;
+    expect(tester.getSize(iconTarget).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(iconTarget).width, greaterThanOrEqualTo(48));
   });
 
   testWidgets('Task Details routes action rows and AppBar overflow through one floating menu', (tester) async {
