@@ -83,7 +83,7 @@ void main() {
       await G1DriftSchema.install(database);
 
       final version = await database.runSelect('PRAGMA user_version', const []);
-      expect(version.single.values.first, 10);
+      expect(version.single.values.first, 11);
       final marker = await database.runSelect(
         'SELECT value FROM arvin_storage_meta WHERE key = ?',
         const ['g1_datetime_v10'],
