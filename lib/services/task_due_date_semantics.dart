@@ -8,10 +8,10 @@ import '../models/task.dart';
 class TaskDueDateSemantics {
   const TaskDueDateSemantics._();
 
-  /// Normalizes a persisted due date to the device-local calendar day.
+  /// Normalizes a persisted due date to the fixed Iran calendar day.
   static DateTime day(DateTime value) {
-    final local = value.toLocal();
-    return DateTime(local.year, local.month, local.day);
+    final wall = IranClock.wallClockFromStored(value);
+    return DateTime(wall.year, wall.month, wall.day);
   }
 
   /// IranClock intentionally carries Tehran wall-clock fields in a UTC
@@ -37,7 +37,7 @@ class TaskDueDateSemantics {
     if (task.completed || due == null) return false;
 
     final localNow = _wallClockNow(now);
-    final localDue = due.toLocal();
+    final localDue = IranClock.wallClockFromStored(due);
     if (task.allDay) {
       final endOfDueDay = day(localDue).add(const Duration(days: 1));
       return !localNow.isBefore(endOfDueDay);

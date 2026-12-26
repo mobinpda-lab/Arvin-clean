@@ -80,7 +80,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   List<DateTime> _availableChecklistOccurrences([DateTime? reference]) {
     final rule = _task.recurrence;
     if (rule == null || !rule.active) return const <DateTime>[];
-    final now = reference ?? widget.now ?? DateTime.now();
+    final now = IranClock.wallClockFromStored(
+          reference ?? widget.now ?? IranClock.wallClockNow(),
+        );
     final anchor = rule.startDate ?? _task.dueDate ?? _task.reminderDate ?? now;
     late final Duration before;
     late final Duration after;
@@ -119,7 +121,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   }
 
   DateTime? _resolveSelectedOccurrence(DateTime? preferred, [DateTime? reference]) {
-    final now = reference ?? widget.now ?? DateTime.now();
+    final now = IranClock.wallClockFromStored(
+          reference ?? widget.now ?? IranClock.wallClockNow(),
+        );
     final occurrences = _availableChecklistOccurrences(now);
     if (occurrences.isEmpty) return null;
     if (preferred != null) {
@@ -375,7 +379,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           onSelected: _selectDuePreset,
           items: buildArvinDateTimePresetMenuItems(
             context,
-            now: widget.now ?? ArvinDateTimeEngine.deviceNow(),
+            now: IranClock.wallClockFromStored(
+              widget.now ?? ArvinDateTimeEngine.wallClockNow(),
+            ),
             keyPrefix: 'task-detail-due-preset',
             presetsEnabled: quickEnabled,
             customEnabled: customEnabled,
@@ -860,7 +866,9 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   Widget build(BuildContext context) {
     final latest = _task.lastFollowUp;
     final history = _task.orderedFollowUps;
-    final now = widget.now ?? DateTime.now();
+    final now = IranClock.wallClockFromStored(
+      widget.now ?? IranClock.wallClockNow(),
+    );
 
     return Directionality(
       textDirection: TextDirection.rtl,

@@ -1,3 +1,4 @@
+import 'iran_clock.dart';
 import 'persian_date_formatter.dart';
 
 /// Pure presentation helper for FollowUp elapsed/interval labels.
@@ -10,16 +11,20 @@ class FollowUpElapsedFormatter {
   static const _digits = PersianDateFormatter();
 
   String since(DateTime latest, {DateTime? now}) {
-    final current = now ?? DateTime.now();
-    if (latest.isAfter(current)) return 'زمان پیگیری در آینده است';
-    return '${format(current.difference(latest))} از آخرین پیگیری گذشته';
+    final current =
+        IranClock.wallClockFromStored(now ?? IranClock.wallClockNow());
+    final latestWall = IranClock.wallClockFromStored(latest);
+    if (latestWall.isAfter(current)) return 'زمان پیگیری در آینده است';
+    return '${format(current.difference(latestWall))} از آخرین پیگیری گذشته';
   }
 
   String interval(DateTime newer, DateTime older) {
-    if (newer.isBefore(older)) {
-      return format(older.difference(newer));
+    final newerWall = IranClock.wallClockFromStored(newer);
+    final olderWall = IranClock.wallClockFromStored(older);
+    if (newerWall.isBefore(olderWall)) {
+      return format(olderWall.difference(newerWall));
     }
-    return format(newer.difference(older));
+    return format(newerWall.difference(olderWall));
   }
 
   String format(Duration duration) {

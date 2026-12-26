@@ -21,6 +21,14 @@ String _presetTitle(String key) => switch (key) {
       _ => key,
     };
 
+Future<void> _tapVisibleDialogAction(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey<String>(key));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   Future<void> openPicker(
     WidgetTester tester,
@@ -110,8 +118,7 @@ void main() {
     await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-save');
     expect(result!.outcome, ArvinDateTimePickerOutcome.dateTime);
     expect(result!.selection!.hasTime, isTrue);
 
@@ -124,10 +131,8 @@ void main() {
     await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-without-time');
+    await _tapVisibleDialogAction(tester, 'universal-time-save');
     expect(result!.outcome, ArvinDateTimePickerOutcome.dateOnly);
     expect(result!.selection!.hasTime, isFalse);
 
@@ -209,11 +214,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('universal-time-without-time')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-without-time');
     expect(find.byKey(const ValueKey('universal-time-no-time-value')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-save');
 
     expect(result, isNotNull);
     expect(result!.date, expectedDate);
@@ -240,8 +243,7 @@ void main() {
     expect(find.byKey(const ValueKey('universal-time-save')), findsOneWidget);
     expect(find.byKey(const ValueKey('universal-time-no-time-value')), findsOneWidget);
     expect(find.textContaining(expectedLabel), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-save');
 
     expect(result, isNotNull);
     expect(result!.hasTime, isFalse);
@@ -257,15 +259,13 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await _tapVisibleDialogAction(tester, 'universal-time-manual-toggle');
+    final manualInput = find.byKey(const ValueKey('universal-time-manual-input'));
+    await tester.ensureVisible(manualInput);
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('universal-time-manual-input')),
-      '۰۹:۳۷',
-    );
+    await tester.enterText(manualInput, '۰۹:۳۷');
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-save');
 
     expect(result, isNotNull);
     expect(result!.hasTime, isTrue);
@@ -283,8 +283,7 @@ void main() {
     await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
-    await tester.pumpAndSettle();
+    await _tapVisibleDialogAction(tester, 'universal-time-cancel');
 
     expect(result, isNull);
   });

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/services/iran_clock.dart';
 
 void main() {
   group('TaskReminder legacy compatibility', () {
@@ -11,7 +12,8 @@ void main() {
         'dueDate': dueAt.toIso8601String(),
       });
 
-      expect(task.dueDate, dueAt);
+      expect(task.dueDate, IranClock.wallClockFromUtc(dueAt));
+      expect(IranClock.toDeviceLocalInstant(task.dueDate!).toUtc(), dueAt);
       expect(task.taskReminders, isEmpty);
       expect(task.legacyTaskReminderMigrationVersion, 0);
     });
@@ -51,14 +53,15 @@ void main() {
       expect(migrated.taskReminders.single.id, 'legacy-task-reminder');
       expect(migrated.taskReminders.single.date, legacyReminderAt);
       expect(migrated.taskReminders.single.isLegacyTaskReminder, isTrue);
-      expect(migrated.dueDate, dueAt);
+      expect(migrated.dueDate, IranClock.wallClockFromUtc(dueAt));
 
       final reloaded = Task.fromJson(migrated.toJson());
       expect(reloaded.taskReminders, hasLength(1));
       expect(reloaded.taskReminders.single.id, 'legacy-task-reminder');
       expect(reloaded.taskReminders.single.date, legacyReminderAt);
       expect(reloaded.taskReminders.single.isLegacyTaskReminder, isTrue);
-      expect(reloaded.dueDate!.isAtSameMomentAs(dueAt), isTrue);
+      expect(reloaded.dueDate, IranClock.wallClockFromUtc(dueAt));
+      expect(IranClock.toDeviceLocalInstant(reloaded.dueDate!).toUtc(), dueAt);
     });
   });
 }

@@ -108,7 +108,7 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
   bool presetsEnabled = true,
   bool customEnabled = true,
 }) {
-  final referenceNow = now ?? ArvinDateTimeEngine.deviceNow();
+  final referenceNow = now ?? ArvinDateTimeEngine.wallClockNow();
   final presets = <(String, String, DateTime)>[
     ('today-later', 'امروز بعداً', ArvinDateTimeEngine.todayLater(referenceNow)),
     ('one-hour-after', 'یک ساعت بعد', ArvinDateTimeEngine.oneHourAfter(referenceNow)),
@@ -162,7 +162,7 @@ Future<ArvinDateTimePickerResult> showArvinDateTimePickerResult({
   String timeHelpText = 'انتخاب ساعت',
   DateTime? now,
 }) async {
-  final referenceNow = now ?? ArvinDateTimeEngine.deviceNow();
+  final referenceNow = now ?? ArvinDateTimeEngine.wallClockNow();
 
   if (showQuickMenu) {
     final preset = await showArvinFloatingMenuAt<Object?>(

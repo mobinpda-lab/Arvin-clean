@@ -1,8 +1,18 @@
 import 'package:arvin/services/arvin_date_time_engine.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ArvinDateTimeEngine', () {
+    test('wallClockNow uses the canonical Iran clock', () {
+      final actual = ArvinDateTimeEngine.wallClockNow();
+      final expected = IranClock.wallClockNow();
+      expect(actual.isUtc, isFalse);
+      expect(
+        DateTime(actual.year, actual.month, actual.day, actual.hour, actual.minute),
+        DateTime(expected.year, expected.month, expected.day, expected.hour, expected.minute),
+      );
+    });
     test('today later uses +12h unless it crosses the local date', () {
       final sameDay = ArvinDateTimeEngine.todayLater(
         DateTime(2026, 8, 27, 8, 15),

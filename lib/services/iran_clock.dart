@@ -27,6 +27,23 @@ class IranClock {
 
   static DateTime wallClockNow() => wallClockFromUtc(DateTime.now().toUtc());
 
+  /// Normalizes persisted values to Iran wall-clock fields without consulting
+  /// the device timezone. UTC values are treated as instants; local values
+  /// are treated as already-normalized Iran wall-clock fields.
+  static DateTime wallClockFromStored(DateTime value) {
+    if (value.isUtc) return wallClockFromUtc(value);
+    return DateTime(
+      value.year,
+      value.month,
+      value.day,
+      value.hour,
+      value.minute,
+      value.second,
+      value.millisecond,
+      value.microsecond,
+    );
+  }
+
   /// Converts Iran wall-clock fields into the corresponding device-local
   /// DateTime instant. This keeps notification delivery on Iran time even
   /// when Android's system timezone is not Asia/Tehran.

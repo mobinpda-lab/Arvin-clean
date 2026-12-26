@@ -44,7 +44,11 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   void initState() {
     super.initState();
     final initial = widget.initialFollowUp;
-    _dateTime = initial?.dateTime ?? widget.initialDateTime ?? IranClock.wallClockNow();
+    _dateTime = initial != null
+        ? IranClock.wallClockFromStored(initial.dateTime)
+        : IranClock.wallClockFromStored(
+            widget.initialDateTime ?? IranClock.wallClockNow(),
+          );
     _titleController.text = initial?.title ?? '';
     _noteController.text = initial?.note ?? '';
     _waitingForResponse = initial?.waitingForResponse == true ||

@@ -211,7 +211,9 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
 
   DateTime _baseDateTime(DateTime? current) {
     if (current != null) return current;
-    final now = widget.now ?? ArvinDateTimeEngine.deviceNow();
+    final now = IranClock.wallClockFromStored(
+          widget.now ?? ArvinDateTimeEngine.wallClockNow(),
+        );
     return DateTime(now.year, now.month, now.day, now.hour, now.minute);
   }
 
@@ -276,7 +278,9 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
       allowNoTime: allowNoTime,
       showQuickMenu: showQuickMenu,
       helpText: helpText,
-      now: widget.now ?? ArvinDateTimeEngine.deviceNow(),
+      now: IranClock.wallClockFromStored(
+          widget.now ?? ArvinDateTimeEngine.wallClockNow(),
+        ),
     );
   }
 
@@ -1144,7 +1148,9 @@ Future<void> _pickDueDate() async {
         : allDay
             ? '${_dateText(value)} • تمام‌روز'
             : '${_dateText(value)} • ${_timeText(value)}';
-    final now = widget.now ?? ArvinDateTimeEngine.deviceNow();
+    final now = IranClock.wallClockFromStored(
+          widget.now ?? ArvinDateTimeEngine.wallClockNow(),
+        );
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

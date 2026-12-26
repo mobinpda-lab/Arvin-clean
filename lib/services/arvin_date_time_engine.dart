@@ -1,29 +1,44 @@
+import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/persian_date_formatter.dart';
 
 /// Canonical calculations for Arvin's relative date/time interactions.
 ///
-/// This class deliberately does not own persistence, alarm scheduling or
-/// timezone conversion for stored instants. Relative shortcuts are calculated
-/// from the device's local clock; persisted domain values continue through
-/// their existing canonical repositories and schedulers.
+/// This class deliberately does not own persistence or alarm scheduling.
+/// Relative shortcuts use Iran wall-clock fields, independently of the
+/// Android device timezone.
 abstract final class ArvinDateTimeEngine {
-  static DateTime deviceNow() => DateTime.now();
+  static DateTime wallClockNow() => IranClock.wallClockNow();
+
+  /// Backward-compatible alias. New call sites must use [wallClockNow].
+  @Deprecated('Use wallClockNow()')
+  static DateTime deviceNow() => wallClockNow();
+
+  static DateTime _shiftWallClock(DateTime value, Duration offset) {
+    final shifted = DateTime.utc(
+      value.year, value.month, value.day, value.hour, value.minute,
+      value.second, value.millisecond, value.microsecond,
+    ).add(offset);
+    return DateTime(
+      shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute,
+      shifted.second, shifted.millisecond, shifted.microsecond,
+    );
+  }
 
   /// Adds twelve elapsed hours. If the result lands on another local date,
   /// use tomorrow at 07:00 as the product's "later today" fallback.
   static DateTime todayLater(DateTime now) {
-    final result = now.add(const Duration(hours: 12));
+    final result = _shiftWallClock(now, const Duration(hours: 12));
     if (_sameDate(result, now)) return result;
     return DateTime(now.year, now.month, now.day + 1, 7);
   }
 
   /// Exactly one elapsed hour after [now].
   static DateTime oneHourAfter(DateTime now) =>
-      now.add(const Duration(hours: 1));
+      _shiftWallClock(now, const Duration(hours: 1));
 
   /// Exactly 24 elapsed hours after [now].
   static DateTime oneDayAfter(DateTime now) =>
-      now.add(const Duration(hours: 24));
+      _shiftWallClock(now, const Duration(hours: 24));
 
   /// The next local calendar day, preserving the wall-clock fields.
   static DateTime tomorrow(DateTime now) => _sameWallClockOnDate(
@@ -85,7 +100,7 @@ abstract final class ArvinDateTimeEngine {
   /// Applies a reminder offset to the Task's actual timed subject value.
   /// Callers must not invoke this for a missing or date-only subject.
   static DateTime reminderBefore(DateTime subjectDateTime, Duration offset) =>
-      subjectDateTime.subtract(offset);
+      _shiftWallClock(subjectDateTime, -offset);
 
   static String formatDateTime(DateTime value) =>
       const PersianDateFormatter().formatDateTime(value);

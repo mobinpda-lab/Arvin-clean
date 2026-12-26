@@ -394,6 +394,11 @@ void main() {
       RecurrenceTrackingLevel.tracking,
       reason: 'Scrolling away and back must not discard the selected tracking level.',
     );
+    await _ensureVisibleWhenReady(
+      tester,
+      find.byKey(const ValueKey('recurrence-save')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 

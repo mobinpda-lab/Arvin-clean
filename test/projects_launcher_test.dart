@@ -1,3 +1,4 @@
+import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/projects_launcher.dart';
 import 'package:arvin/services/project_plan_codec.dart';
@@ -69,13 +70,17 @@ void main() {
       find.byKey(const ValueKey('project-title-input')),
       'پروژه ویرایش‌شده',
     );
-    await tester.tap(find.byKey(const ValueKey('project-color-4281303277')));
+    await tester.tap(
+      find.byKey(
+        ValueKey('project-color-${ArvinColors.project.toARGB32()}'),
+      ),
+    );
     await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
     await tester.pumpAndSettle();
 
     restored = await store.load();
     final edited = restored.singleWhere((project) => project.title == 'پروژه ویرایش‌شده');
-    expect(edited.colorValue, 0xFF2F80ED);
+    expect(edited.colorValue, ArvinColors.project.toARGB32());
 
     // Reopen the management surface to prove it reads the durable state,
     // rather than merely retaining the previous widget's in-memory list.
