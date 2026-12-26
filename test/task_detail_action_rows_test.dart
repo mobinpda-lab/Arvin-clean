@@ -35,7 +35,9 @@ void main() {
     )));
     await tester.tap(find.byKey(const ValueKey('task-detail-due-row')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('فردا · ۰۹:۰۰'));
+    await tester.tap(
+      find.byKey(const ValueKey('task-detail-due-preset-tomorrow')),
+    );
     await tester.pumpAndSettle();
     expect(persisted!.dueDate, DateTime(2026, 8, 28, 9));
     expect(persisted!.allDay, isFalse);
@@ -71,14 +73,18 @@ void main() {
     final row = find.byKey(const ValueKey('task-detail-reminders-row'));
     await tester.tap(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('فردا · ۰۹:۰۰'));
+    await tester.tap(
+      find.byKey(const ValueKey('task-detail-reminders-preset-tomorrow')),
+    );
     await tester.pumpAndSettle();
     expect(persisted!.taskReminders, hasLength(1));
     expect(persisted!.taskReminders.single.date, DateTime(2026, 8, 28, 9));
     expect(persisted!.taskReminders.single.sequence, 1);
     await tester.tap(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('فردا · ۰۹:۰۰'));
+    await tester.tap(
+      find.byKey(const ValueKey('task-detail-reminders-preset-tomorrow')),
+    );
     await tester.pumpAndSettle();
     expect(persisted!.taskReminders, hasLength(1));
     expect(writes, 1);
@@ -94,7 +100,9 @@ void main() {
     )));
     await tester.tap(find.byKey(const ValueKey('task-detail-due-row')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('انتخاب سفارشی'));
+    await tester.tap(
+      find.byKey(const ValueKey('task-detail-due-preset-custom')),
+    );
     await tester.pumpAndSettle();
     expect(editCount, 1);
   });

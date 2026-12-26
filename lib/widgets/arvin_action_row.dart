@@ -5,7 +5,7 @@ import 'arvin_floating_menu.dart';
 /// Canonical RTL action row with an anchored contextual preset menu.
 /// The row keeps the hit target larger than the WCAG minimum as required by
 /// Arvin's product-level 48dp interaction standard.
-class ArvinActionRow extends StatelessWidget {
+class ArvinActionRow<T> extends StatelessWidget {
   const ArvinActionRow({
     super.key,
     required this.icon,
@@ -20,15 +20,15 @@ class ArvinActionRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
-  final List<PopupMenuEntry<String>> items;
-  final ValueChanged<String> onSelected;
+  final List<PopupMenuEntry<T>> items;
+  final ValueChanged<T> onSelected;
   final bool enabled;
   final Key? valueKey;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ArvinFloatingMenu<String>(
+    return ArvinFloatingMenu<T>(
       enabled: enabled,
       tooltip: '$title؛ تغییر',
       onSelected: onSelected,

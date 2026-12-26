@@ -15,6 +15,7 @@ import 'services/waiting_for_response_service.dart';
 import 'task_report_page.dart';
 import 'widgets/taxonomy_icon_row.dart';
 import 'widgets/arvin_action_row.dart';
+import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/arvin_floating_menu.dart';
 import 'widgets/expandable_text.dart';
 
@@ -233,28 +234,18 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     }
   }
 
-  DateTime _quickPresetDate(String preset) {
-    final now = widget.now ?? IranClock.wallClockNow();
-    final today = DateTime(now.year, now.month, now.day);
-    switch (preset) {
-      case 'today': return today.add(const Duration(hours: 17));
-      case 'tomorrow': return today.add(const Duration(days: 1, hours: 9));
-      case 'next-week': return today.add(const Duration(days: 7, hours: 9));
-      default: throw ArgumentError.value(preset, 'preset');
+  Future<void> _selectDuePreset(Object? selection) async {
+    if (selection == 'custom') {
+      await _edit();
+      return;
     }
-  }
-
-  Future<void> _selectDuePreset(String preset) async {
-    if (preset == 'custom') { await _edit(); return; }
-    if (widget.onQuickUpdate == null) return;
+    if (selection is! ArvinDateTimeSelection ||
+        widget.onQuickUpdate == null) {
+      return;
+    }
     final updated = _copyTaskForQuickUpdate();
-    if (preset == 'clear') {
-      updated.dueDate = null;
-      updated.allDay = false;
-    } else {
-      updated.dueDate = _quickPresetDate(preset);
-      updated.allDay = false;
-    }
+    updated.dueDate = selection.toLegacyDateTime();
+    updated.allDay = !selection.hasTime;
     await _commitQuickUpdate(updated);
   }
 
@@ -294,17 +285,25 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       a.year == b.year && a.month == b.month && a.day == b.day &&
       a.hour == b.hour && a.minute == b.minute;
 
-  Future<void> _selectReminderPreset(String preset) async {
-    if (preset == 'custom') { await _edit(); return; }
-    if (widget.onQuickUpdate == null) return;
+  Future<void> _selectReminderPreset(Object? selection) async {
+    if (selection == 'custom') {
+      await _edit();
+      return;
+    }
+    if (selection is! ArvinDateTimeSelection ||
+        widget.onQuickUpdate == null) {
+      return;
+    }
     final updated = _copyTaskForQuickUpdate();
-    final scheduledAt = _quickPresetDate(preset);
+    final scheduledAt = selection.toLegacyDateTime();
     final hasUnmigratedLegacyReminder =
         updated.legacyTaskReminderMigrationVersion < 1 &&
         updated.reminderDate != null &&
         !updated.taskReminders.any((item) => item.isLegacyTaskReminder);
     final duplicateReminder = updated.taskReminders.any(
-          (r) => !r.isAllDay && _sameReminderMinute(r.date, scheduledAt),
+          (r) => !r.isAllDay &&
+              selection.hasTime &&
+              _sameReminderMinute(r.date, scheduledAt),
         ) ||
         (hasUnmigratedLegacyReminder &&
             _sameReminderMinute(updated.reminderDate!, scheduledAt));
@@ -326,6 +325,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         id: 'task-reminder-${_task.id}-${DateTime.now().microsecondsSinceEpoch}',
         title: 'یادآور',
         date: scheduledAt,
+        isAllDay: !selection.hasTime,
         sequence: sequence,
       ),
     ];
@@ -364,22 +364,24 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _sectionTitle('زمان‌بندی و یادآورها', Icons.tune_rounded),
         const SizedBox(height: 8),
-        ArvinActionRow(
-          key: const ValueKey('task-detail-due-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.event_outlined,
-          title: 'موعد انجام', value: dueValue,
+        ArvinActionRow<Object?>(
+          key: const ValueKey('task-detail-due-row'),
+          enabled: widget.onQuickUpdate != null || widget.onEdit != null,
+          icon: Icons.event_outlined,
+          title: 'موعد انجام',
+          value: dueValue,
           valueKey: const ValueKey('task-detail-due-date'),
           onSelected: _selectDuePreset,
-          items: [
-            PopupMenuItem(value: 'today', enabled: quickEnabled, child: const Text('امروز · ۱۷:۰۰')),
-            PopupMenuItem(value: 'tomorrow', enabled: quickEnabled, child: const Text('فردا · ۰۹:۰۰')),
-            PopupMenuItem(value: 'next-week', enabled: quickEnabled, child: const Text('هفته آینده · ۰۹:۰۰')),
-            PopupMenuItem(value: 'clear', enabled: quickEnabled && _task.dueDate != null, child: const Text('حذف موعد')),
-            const PopupMenuDivider(),
-            PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('انتخاب سفارشی')),
-          ],
+          items: buildArvinDateTimePresetMenuItems(
+            context,
+            now: widget.now ?? IranClock.wallClockNow(),
+            keyPrefix: 'task-detail-due-preset',
+            presetsEnabled: quickEnabled,
+            customEnabled: customEnabled,
+          ),
         ),
         Divider(height: 1, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
-        ArvinActionRow(
+        ArvinActionRow<String>(
           key: const ValueKey('task-detail-recurrence-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.repeat_rounded,
           title: 'تکرار', value: _recurrenceSummary(),
           onSelected: _selectRecurrencePreset,
@@ -392,17 +394,20 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           ],
         ),
         Divider(height: 1, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
-        ArvinActionRow(
-          key: const ValueKey('task-detail-reminders-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.notifications_none_outlined,
-          title: 'یادآورها', value: _remindersSummary(),
+        ArvinActionRow<Object?>(
+          key: const ValueKey('task-detail-reminders-row'),
+          enabled: widget.onQuickUpdate != null || widget.onEdit != null,
+          icon: Icons.notifications_none_outlined,
+          title: 'یادآورها',
+          value: _remindersSummary(),
           onSelected: _selectReminderPreset,
-          items: [
-            PopupMenuItem(value: 'today', enabled: quickEnabled, child: const Text('امروز · ۱۷:۰۰')),
-            PopupMenuItem(value: 'tomorrow', enabled: quickEnabled, child: const Text('فردا · ۰۹:۰۰')),
-            PopupMenuItem(value: 'next-week', enabled: quickEnabled, child: const Text('هفته آینده · ۰۹:۰۰')),
-            const PopupMenuDivider(),
-            PopupMenuItem(value: 'custom', enabled: customEnabled, child: const Text('مدیریت یادآورها')),
-          ],
+          items: buildArvinDateTimePresetMenuItems(
+            context,
+            now: widget.now ?? IranClock.wallClockNow(),
+            keyPrefix: 'task-detail-reminders-preset',
+            presetsEnabled: quickEnabled,
+            customEnabled: customEnabled,
+          ),
         ),
       ]),
     );

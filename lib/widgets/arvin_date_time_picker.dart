@@ -39,16 +39,22 @@ PopupMenuItem<Object?> _dateTimePresetItem(
   required DateTime date,
   required TimeOfDay time,
   required PersianDateFormatter formatter,
+  bool enabled = true,
 }) {
   return PopupMenuItem<Object?>(
     key: ValueKey('$keyPrefix-$keySuffix'),
     value: ArvinDateTimeSelection(date: date, time: time),
+    enabled: enabled,
     height: 66,
     child: Text(
       '$title • ${formatter.formatDateLabel(date)}',
       key: ValueKey('$keyPrefix-date-$keySuffix'),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 }
@@ -62,6 +68,8 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
   BuildContext context, {
   DateTime? now,
   String keyPrefix = 'arvin-date-time-preset',
+  bool presetsEnabled = true,
+  bool customEnabled = true,
 }) {
   final today = DateUtils.dateOnly(now ?? IranClock.wallClockNow());
   final tomorrow = today.add(const Duration(days: 1));
@@ -77,6 +85,7 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
       context,
       keyPrefix: keyPrefix,
       keySuffix: 'today-later',
+      enabled: presetsEnabled,
       title: 'امروز بعداً (۱۷:۰۰)',
       date: today,
       time: const TimeOfDay(hour: 17, minute: 0),
@@ -86,6 +95,7 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
       context,
       keyPrefix: keyPrefix,
       keySuffix: 'tomorrow',
+      enabled: presetsEnabled,
       title: 'فردا (۰۹:۰۰)',
       date: tomorrow,
       time: const TimeOfDay(hour: 9, minute: 0),
@@ -95,6 +105,7 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
       context,
       keyPrefix: keyPrefix,
       keySuffix: 'next-week',
+      enabled: presetsEnabled,
       title: 'هفته آینده (۰۹:۰۰)',
       date: nextWeek,
       time: const TimeOfDay(hour: 9, minute: 0),
@@ -104,6 +115,7 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
     PopupMenuItem<Object?>(
       key: ValueKey('$keyPrefix-custom'),
       value: 'custom',
+      enabled: customEnabled,
       height: 52,
       child: const Text('تاریخ و ساعت را انتخاب کنید'),
     ),
