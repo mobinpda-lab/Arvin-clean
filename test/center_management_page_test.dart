@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:arvin/services/arvin_async_trace.dart';
 import 'package:arvin/center_management_page.dart';
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart' as domain;
+import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/services/center_store.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/task_storage_lock.dart';
@@ -169,6 +172,37 @@ void main() {
     expect((results[1] as List).map((center) => center.id), ['center-concurrent']);
     expect(results[2], isEmpty);
     expect(results[3], isEmpty);
+  });
+
+  testWidgets('Center details display canonical Persian Jalali Iran dates',
+      (tester) async {
+    installStorageRunner(tester);
+    final createdAt = DateTime.utc(2026, 8, 27, 12);
+    final updatedAt = DateTime.utc(2026, 8, 28, 12);
+    await pumpFutureVoid(
+      tester,
+      () => centers.upsert(<domain.Center>[
+        domain.Center(
+          id: 'center-date',
+          name: 'مرکز تاریخ',
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+        ),
+      ]),
+    );
+    await pumpPage(tester);
+    await tester.tap(find.text('مرکز تاریخ'));
+    await pumpCenterFrames(tester);
+
+    const formatter = PersianDateFormatter();
+    expect(
+      find.text('ایجاد: ${formatter.formatDateLabel(IranClock.wallClockFromUtc(createdAt))}'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('آخرین تغییر: ${formatter.formatDateLabel(IranClock.wallClockFromUtc(updatedAt))}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('creates, searches, edits and sorts Centers', (tester) async {

@@ -54,6 +54,34 @@ abstract final class ArvinDateTimeEngine {
     return _sameWallClockOnDate(now, targetDate);
   }
 
+  /// Returns a date-only value [days] calendar days from [source].
+  /// Reconstructing the local date avoids fixed-duration DST day shifts.
+  static DateTime calendarDayOffset(DateTime source, int days) =>
+      DateTime(source.year, source.month, source.day + days);
+
+  /// Final day of the current configured week (Friday for Saturday-start).
+  static DateTime endOfWeek(
+    DateTime now, {
+    int weekStartsOn = DateTime.saturday,
+  }) {
+    if (weekStartsOn < DateTime.monday ||
+        weekStartsOn > DateTime.sunday) {
+      throw RangeError.range(
+        weekStartsOn,
+        DateTime.monday,
+        DateTime.sunday,
+        'weekStartsOn',
+      );
+    }
+    final endWeekday =
+        ((weekStartsOn - 1 + DateTime.daysPerWeek - 1) %
+            DateTime.daysPerWeek) + 1;
+    final delta =
+        (endWeekday - now.weekday + DateTime.daysPerWeek) %
+            DateTime.daysPerWeek;
+    return calendarDayOffset(now, delta);
+  }
+
   /// Applies a reminder offset to the Task's actual timed subject value.
   /// Callers must not invoke this for a missing or date-only subject.
   static DateTime reminderBefore(DateTime subjectDateTime, Duration offset) =>
@@ -61,6 +89,9 @@ abstract final class ArvinDateTimeEngine {
 
   static String formatDateTime(DateTime value) =>
       const PersianDateFormatter().formatDateTime(value);
+
+  static String formatDateLabel(DateTime value) =>
+      const PersianDateFormatter().formatDateLabel(value);
 
   static bool _sameDate(DateTime left, DateTime right) =>
       left.year == right.year &&

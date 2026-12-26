@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/persian_date_formatter.dart';
+import '../services/arvin_date_time_engine.dart';
 import '../services/iran_clock.dart';
 
 /// Broad conversion bounds for Arvin's Jalali picker. These are technical
@@ -20,6 +21,7 @@ Future<DateTime?> showPersianDatePicker({
   String confirmText = 'تأیید',
   VoidCallback? onClear,
   String clearText = 'حذف تاریخ و ساعت',
+  DateTime? now,
 }) {
   final first = DateUtils.dateOnly(firstDate);
   final last = DateUtils.dateOnly(lastDate);
@@ -42,6 +44,7 @@ Future<DateTime?> showPersianDatePicker({
         confirmText: confirmText,
         onClear: onClear,
         clearText: clearText,
+        now: now ?? IranClock.now(),
       ),
     ),
   );
@@ -57,6 +60,7 @@ class _PersianDatePickerDialog extends StatefulWidget {
     required this.confirmText,
     this.onClear,
     required this.clearText,
+    required this.now,
   });
 
   final DateTime initialDate;
@@ -67,6 +71,7 @@ class _PersianDatePickerDialog extends StatefulWidget {
   final String confirmText;
   final VoidCallback? onClear;
   final String clearText;
+  final DateTime now;
 
   @override
   State<_PersianDatePickerDialog> createState() =>
@@ -312,6 +317,38 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     );
   }
 
+  void _selectGregorianDate(DateTime value) {
+    final date = DateUtils.dateOnly(value);
+    if (date.isBefore(widget.firstDate) || date.isAfter(widget.lastDate)) return;
+    final selected = _calendar.toJalali(date);
+    setState(() {
+      _selected = selected;
+      _visibleYear = selected.year;
+      _visibleMonth = selected.month;
+    });
+  }
+
+  Widget _quickDateButton({
+    required String key,
+    required String label,
+    required VoidCallback onPressed,
+    bool enabled = true,
+  }) {
+    return TextButton(
+      key: ValueKey(key),
+      onPressed: enabled ? onPressed : null,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -320,7 +357,16 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
         _calendar.fromJalali(JalaliDate(_visibleYear, _visibleMonth, 1));
     final firstOffset = (monthStart.weekday + 1) % 7;
     final daysInMonth = _calendar.monthLength(_visibleYear, _visibleMonth);
-    final today = _calendar.toJalali(IranClock.now());
+    final todayDate = DateUtils.dateOnly(widget.now);
+    final today = _calendar.toJalali(todayDate);
+    final yesterday = ArvinDateTimeEngine.calendarDayOffset(todayDate, -1);
+    final tomorrow = ArvinDateTimeEngine.calendarDayOffset(todayDate, 1);
+    final dayAfterTomorrow =
+        ArvinDateTimeEngine.calendarDayOffset(todayDate, 2);
+    final weekend = ArvinDateTimeEngine.endOfWeek(todayDate);
+    final nextWeek = DateUtils.dateOnly(
+      ArvinDateTimeEngine.nextWeek(todayDate),
+    );
 
     final dayCells = <Widget>[
       for (var index = 0; index < 42; index++)
@@ -366,6 +412,61 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 2,
+              runSpacing: 0,
+              children: [
+                _quickDateButton(
+                  key: 'persian-date-quick-yesterday',
+                  label: 'دیروز',
+                  onPressed: () => _selectGregorianDate(yesterday),
+                  enabled: !yesterday.isBefore(widget.firstDate) &&
+                      !yesterday.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-today',
+                  label: 'امروز',
+                  onPressed: () => _selectGregorianDate(todayDate),
+                  enabled: !todayDate.isBefore(widget.firstDate) &&
+                      !todayDate.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-tomorrow',
+                  label: 'فردا',
+                  onPressed: () => _selectGregorianDate(tomorrow),
+                  enabled: !tomorrow.isBefore(widget.firstDate) &&
+                      !tomorrow.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-day-after',
+                  label: 'پس‌فردا',
+                  onPressed: () => _selectGregorianDate(dayAfterTomorrow),
+                  enabled: !dayAfterTomorrow.isBefore(widget.firstDate) &&
+                      !dayAfterTomorrow.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-weekend',
+                  label: 'آخر هفته',
+                  onPressed: () => _selectGregorianDate(weekend),
+                  enabled: !weekend.isBefore(widget.firstDate) &&
+                      !weekend.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-next-week',
+                  label: 'هفته آینده',
+                  onPressed: () => _selectGregorianDate(nextWeek),
+                  enabled: !nextWeek.isBefore(widget.firstDate) &&
+                      !nextWeek.isAfter(widget.lastDate),
+                ),
+                _quickDateButton(
+                  key: 'persian-date-quick-custom',
+                  label: 'تاریخ دلخواه',
+                  onPressed: _showMonthYearSelector,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             Row(
               children: [
                 IconButton(

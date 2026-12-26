@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'models/center.dart' as domain;
 import 'models/goal_project.dart';
 import 'services/center_store.dart';
+import 'services/iran_clock.dart';
+import 'services/persian_date_formatter.dart';
 import 'services/project_store.dart';
 import 'services/arvin_async_trace.dart';
 
@@ -387,12 +389,10 @@ class _CenterManagementPageState extends State<CenterManagementPage> {
     }
   }
 
-  String _dateLabel(DateTime value) {
-    final local = value.toLocal();
-    return '${local.year.toString().padLeft(4, '0')}/'
-        '${local.month.toString().padLeft(2, '0')}/'
-        '${local.day.toString().padLeft(2, '0')}';
-  }
+  String _dateLabel(DateTime value) =>
+      const PersianDateFormatter().formatDateLabel(
+        IranClock.wallClockFromUtc(value),
+      );
 
   void _showMessage(String message) {
     if (!mounted) return;
