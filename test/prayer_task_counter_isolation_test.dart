@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/home_today_projection.dart';
 import 'package:arvin/services/prayer_completion_projection.dart';
@@ -8,6 +9,7 @@ import 'package:arvin/services/task_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
   test('prayer state never changes canonical Task storage or Task counters', () async {
     final now = DateTime(2026, 9, 15, 12);
     final tasks = <Task>[

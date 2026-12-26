@@ -744,12 +744,15 @@ void main() {
     await tester.ensureVisible(dateButton);
     await tester.tap(dateButton);
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
-    );
-    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
+    final reminderTimeButton = find.byKey(
+      const ValueKey('task-editor-reminder-time-independent-reminder'),
+    );
+    await tester.ensureVisible(reminderTimeButton);
+    await tester.tap(reminderTimeButton);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('universal-time-without-time')));
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
@@ -780,8 +783,17 @@ void main() {
       find.byKey(const ValueKey('task-editor-due-time-rollbox')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('۱۰:۳۰'));
-    await tester.tap(find.text('۱۰:۳۰'));
+    await selectTodayInCalendar(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    final manualTime = find.byKey(const ValueKey('universal-time-manual-input'));
+    await tester.ensureVisible(manualTime);
+    await tester.enterText(manualTime, '۱۰:۳۰');
+    await tester.ensureVisible(find.byKey(const ValueKey('universal-time-save')));
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('task-editor-header-save')));
@@ -810,11 +822,15 @@ void main() {
     await tester.ensureVisible(dateField);
     await tester.tap(dateField);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ سفارشی'));
-    await tester.pumpAndSettle();
-
     await selectTodayInCalendar(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    final reminderTimeField = find.byKey(
+      const ValueKey('task-editor-reminder-time-rollbox'),
+    );
+    await tester.ensureVisible(reminderTimeField);
+    await tester.tap(reminderTimeField);
     await tester.pumpAndSettle();
 
     expect(
@@ -860,8 +876,14 @@ void main() {
       find.byKey(const ValueKey('task-editor-due-time-rollbox')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('۱۱:۰۰'));
-    await tester.tap(find.text('۱۱:۰۰'));
+    await tester.ensureVisible(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    final manualTime = find.byKey(const ValueKey('universal-time-manual-input'));
+    await tester.ensureVisible(manualTime);
+    await tester.enterText(manualTime, '۱۱:۰۰');
+    await tester.ensureVisible(find.byKey(const ValueKey('universal-time-save')));
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('task-editor-header-save')));

@@ -324,14 +324,10 @@ void main() {
     final normalTask = (await store.load()).single;
     expect(normalTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.normal);
 
-    // Saving leaves the primary ListView at the lower save control. Bring the
-    // top switch back into the built viewport before interacting with it.
-    final recurrenceEnabled = find.byKey(const ValueKey('recurrence-enabled'));
-    await _ensureVisibleWhenReady(tester, recurrenceEnabled, reverse: true);
-    await tester.tap(recurrenceEnabled);
-    await tester.pump();
+    // The rule remains enabled after the first save. Scroll back to the
+    // tracking control without toggling recurrence off and disabling the field.
     final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
-    await _ensureVisibleWhenReady(tester,trackingField);
+    await _ensureVisibleWhenReady(tester, trackingField, reverse: true);
     await tester.tap(trackingField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('مهم و قابل پیگیری').last);
