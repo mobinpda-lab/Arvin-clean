@@ -1,4 +1,4 @@
-import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/arvin_date_time_engine.dart';
 import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/widgets/arvin_date_time_picker.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +28,7 @@ void main() {
               onPressed: () async {
                 final result = await showArvinDateTimePicker(
                   context: context,
-                  initialDate: DateUtils.dateOnly(IranClock.now()),
+                  initialDate: DateUtils.dateOnly(now ?? DateTime.now()),
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
                   initialTime: const TimeOfDay(hour: 9, minute: 30),
@@ -54,80 +54,41 @@ void main() {
     }
   }
 
-  testWidgets('floating quick menu shows exact presets and matching weekdays',
-      (tester) async {
+  testWidgets('floating quick menu uses dynamic presets and preserves every clock value', (tester) async {
     final now = DateTime(2026, 8, 27, 12, 30);
-    final today = DateUtils.dateOnly(now);
-    final tomorrow = today.add(const Duration(days: 1));
-    final daysUntilSaturday =
-        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
-            DateTime.daysPerWeek;
-    final nextWeek = today.add(
-      Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday),
-    );
+    final values = <String, (String, DateTime)>{
+      'today-later': ('امروز بعداً', ArvinDateTimeEngine.todayLater(now)),
+      'one-hour-after': ('یک ساعت بعد', ArvinDateTimeEngine.oneHourAfter(now)),
+      'one-day-after': ('یک روز بعد', ArvinDateTimeEngine.oneDayAfter(now)),
+      'tomorrow': ('فردا', ArvinDateTimeEngine.tomorrow(now)),
+      'next-week': ('هفته بعد', ArvinDateTimeEngine.nextWeek(now)),
+    };
     const formatter = PersianDateFormatter();
     ArvinDateTimeSelection? result;
+    await openPicker(tester, (value) => result = value, openCustom: false, now: now);
 
-    await openPicker(
-      tester,
-      (value) => result = value,
-      openCustom: false,
-      now: now,
-    );
-
-    for (final key in const [
-      'arvin-date-time-preset-today-later',
-      'arvin-date-time-preset-tomorrow',
-      'arvin-date-time-preset-next-week',
-      'arvin-date-time-preset-custom',
-    ]) {
-      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    for (final entry in values.entries) {
+      expect(find.byKey(ValueKey('arvin-date-time-preset-${entry.key}')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(ValueKey('arvin-date-time-preset-date-${entry.key}'))).data,
+        '${entry.value.$1} • ${formatter.formatDateTime(entry.value.$2)}',
+      );
     }
-    expect(
-      tester.widget<Text>(
-        find.byKey(const ValueKey('arvin-date-time-preset-date-today-later')),
-      ).data,
-      'امروز بعداً (۱۷:۰۰) • ${formatter.formatDateLabel(today)}',
-    );
-    expect(
-      tester.widget<Text>(
-        find.byKey(const ValueKey('arvin-date-time-preset-date-tomorrow')),
-      ).data,
-      'فردا (۰۹:۰۰) • ${formatter.formatDateLabel(tomorrow)}',
-    );
-    expect(
-      tester.widget<Text>(
-        find.byKey(const ValueKey('arvin-date-time-preset-date-next-week')),
-      ).data,
-      'هفته آینده (۰۹:۰۰) • ${formatter.formatDateLabel(nextWeek)}',
-    );
+    expect(find.byKey(const ValueKey('arvin-date-time-preset-custom')), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey('arvin-date-time-preset-tomorrow')),
-    );
-    await tester.pumpAndSettle();
-    expect(result!.date, tomorrow);
-    expect(result!.time, const TimeOfDay(hour: 9, minute: 0));
-
-    result = null;
-    await tester.tap(find.byKey(const ValueKey('open-date-time-picker')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('arvin-date-time-preset-today-later')),
-    );
-    await tester.pumpAndSettle();
-    expect(result!.date, today);
-    expect(result!.time, const TimeOfDay(hour: 17, minute: 0));
-
-    result = null;
-    await tester.tap(find.byKey(const ValueKey('open-date-time-picker')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('arvin-date-time-preset-next-week')),
-    );
-    await tester.pumpAndSettle();
-    expect(result!.date, nextWeek);
-    expect(result!.time, const TimeOfDay(hour: 9, minute: 0));
+    for (final key in values.keys) {
+      result = null;
+      await tester.tap(find.byKey(ValueKey('arvin-date-time-preset-$key')));
+      await tester.pumpAndSettle();
+      final expected = values[key]!.$2;
+      expect(result, isNotNull);
+      expect(result!.date, DateUtils.dateOnly(expected));
+      expect(result!.time, TimeOfDay.fromDateTime(expected));
+      if (key != values.keys.last) {
+        await tester.tap(find.byKey(const ValueKey('open-date-time-picker')));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   testWidgets('date-time flow can explicitly save a date without a time',
