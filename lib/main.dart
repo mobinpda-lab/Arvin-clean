@@ -3279,8 +3279,8 @@ class _HomePageState extends State<HomePage> {
     final dueText = dueDate == null
         ? ''
         : task.allDay
-            ? '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)}'
-            : '${late ? "موعد گذشته:" : "موعد:"} ${persianDateFormatter.formatDateTime(dueDate)}';
+            ? 'موعد: ${_date(dueDate)}'
+            : 'موعد: ${persianDateFormatter.formatDateTime(dueDate)}';
     return Dismissible(
       key: ValueKey(task.id),
       direction: selectionMode
@@ -3304,7 +3304,10 @@ class _HomePageState extends State<HomePage> {
           side: BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            InkWell(
           borderRadius: BorderRadius.circular(16),
           onLongPress: () => setState(() {
             selectionMode = true;
@@ -3325,7 +3328,12 @@ class _HomePageState extends State<HomePage> {
                 })
               : () => _openTaskDetail(task),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 1, 5, 1),
+            padding: EdgeInsets.fromLTRB(
+              5,
+              late && showDueDate && dueDate != null ? 23 : 1,
+              5,
+              1,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -3372,17 +3380,34 @@ class _HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        task.title,
-                        key: ValueKey('task-card-title-${task.id}'),
-                        style: TextStyle(
-                          color: ArvinColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          decoration: task.completed
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            'عنوان کار:',
+                            key: ValueKey('task-card-type-label-${task.id}'),
+                            style: const TextStyle(
+                              color: ArvinColors.textSecondary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              task.title,
+                              key: ValueKey('task-card-title-${task.id}'),
+                              style: TextStyle(
+                                color: ArvinColors.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                decoration: task.completed
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       if (showDueDate && dueDate != null) ...[
                         const SizedBox(height: 3),
@@ -3390,7 +3415,7 @@ class _HomePageState extends State<HomePage> {
                           children: [
                             Icon(
                               Icons.calendar_today_outlined,
-                              size: 15,
+                              size: 12,
                               color: late
                                   ? ArvinColors.error
                                   : ArvinColors.textSecondary,
@@ -3404,7 +3429,7 @@ class _HomePageState extends State<HomePage> {
                                   color: late
                                       ? ArvinColors.error
                                       : ArvinColors.textSecondary,
-                                  fontSize: 11,
+                                  fontSize: 10,
                                   fontWeight: late
                                       ? FontWeight.w700
                                       : FontWeight.w500,
@@ -3490,10 +3515,37 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
+            if (late && showDueDate && dueDate != null)
+              PositionedDirectional(
+                end: 8,
+                top: 3,
+                child: IgnorePointer(
+                  child: Container(
+                    key: ValueKey('task-card-status-${task.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ArvinColors.error,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'موعد گذشته',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final compactHome = MediaQuery.sizeOf(context).height < 700;
