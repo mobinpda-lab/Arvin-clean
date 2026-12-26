@@ -15,7 +15,6 @@ void main() {
       Task(id: 'overdue-open', title: 'کار عقب‌افتاده', dueDate: DateTime(2026, 9, 14, 9)),
       Task(id: 'completed', title: 'کار انجام‌شده', dueDate: DateTime(2026, 9, 15, 8), completed: true),
     ];
-    SharedPreferences.setMockInitialValues({});
     await TaskStore.resetTestDatabase();
     final store = TaskStore();
     await store.save(tasks);
@@ -26,7 +25,7 @@ void main() {
     final beforeCompleted = before.where((task) => task.completed).length;
     await const PrayerCompletionStore().setStatus(day: now, prayerId: 'prayer-tehran-2026-09-15-fajr', status: PrayerCompletionStatus.completed, updatedAt: DateTime(2026, 9, 15, 12, 1));
     await const PrayerCompletionStore().setStatus(day: now, prayerId: 'prayer-tehran-2026-09-15-dhuhr', status: PrayerCompletionStatus.notCompleted, updatedAt: DateTime(2026, 9, 15, 12, 2));
-        final after = await store.load();
+    final after = await store.load();
     expect(after.map((task) => task.toJson()).toList(), before.map((task) => task.toJson()).toList());
     expect(after.length, before.length);
     expect(const HomeTodayProjection().select(after, now: now).map((task) => task.id), beforeToday.map((task) => task.id));
