@@ -336,7 +336,7 @@ void main() {
         expect(
           (await migrated.runSelect('PRAGMA user_version', const []))
               .single.values.first,
-          10,
+          11,
         );
 
         expect(
