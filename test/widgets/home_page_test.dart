@@ -199,14 +199,24 @@ void main() {
     expect(toggle, findsOneWidget);
     expect(tester.getSize(toggle).height, lessThanOrEqualTo(42));
 
+    expect(
+      find.byKey(const ValueKey('task-card-type-label-compact-home')),
+      findsOneWidget,
+    );
     final title = tester.widget<Text>(find.text('کار فشرده'));
     expect(title.style?.fontSize, 14);
+
+    final dueIcon = find.descendant(
+      of: find.byKey(const ValueKey('compact-home')),
+      matching: find.byIcon(Icons.calendar_today_outlined),
+    );
+    expect(tester.widget<Icon>(dueIcon).size, 12);
 
     final dueLabel = find.byWidgetPredicate(
       (widget) => widget is Text && (widget.data?.startsWith('موعد:') ?? false),
     );
     expect(dueLabel, findsOneWidget);
-    expect(tester.widget<Text>(dueLabel).style?.fontSize, 11);
+    expect(tester.widget<Text>(dueLabel).style?.fontSize, 10);
     expect(tester.takeException(), isNull);
   });
 
@@ -221,12 +231,20 @@ void main() {
 
     await _pumpArvinApp(tester);
     expect(find.text('کار عقب‌افتادهٔ مهم'), findsOneWidget);
-    expect(find.textContaining('موعد گذشته:'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('task-card-status-overdue-preserved')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('موعد:'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('task-card-clear-due-overdue-preserved')));
     await _pumpStableFrames(tester);
 
     expect(find.text('کار عقب‌افتادهٔ مهم'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('task-card-status-overdue-preserved')),
+      findsNothing,
+    );
     expect(find.textContaining('موعد گذشته:'), findsNothing);
     expect(find.textContaining('موعد:'), findsOneWidget);
     expect(
@@ -754,14 +772,24 @@ void main() {
     );
 
     final card = find.byKey(ValueKey(task.id));
+    final typeLabel = find.byKey(ValueKey('task-card-type-label-${task.id}'));
     final title = find.byKey(ValueKey('task-card-title-${task.id}'));
     final due = find.byKey(ValueKey('task-card-due-${task.id}'));
     final latest = find.byKey(ValueKey('task-card-last-follow-up-${task.id}'));
     final latestDate = find.byKey(ValueKey('task-card-last-follow-up-date-${task.id}'));
     final nextAction = find.byKey(ValueKey('task-card-next-action-${task.id}'));
     expect(card, findsOneWidget);
+    expect(typeLabel, findsOneWidget);
     expect(title, findsOneWidget);
     expect(due, findsOneWidget);
+    expect(
+      find.byKey(ValueKey('task-card-status-${task.id}')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(ValueKey('task-card-status-${task.id}'))).dy,
+      lessThan(tester.getTopLeft(typeLabel).dy),
+    );
     expect(latest, findsOneWidget);
     expect(latestDate, findsOneWidget);
     expect(nextAction, findsOneWidget);
@@ -899,7 +927,12 @@ void main() {
 
     final card = find.byKey(ValueKey(task.id));
     expect(card, findsOneWidget);
+    expect(
+      find.byKey(ValueKey('task-card-type-label-${task.id}')),
+      findsOneWidget,
+    );
     expect(find.byKey(ValueKey('task-card-due-${task.id}')), findsNothing);
+    expect(find.byKey(ValueKey('task-card-status-${task.id}')), findsNothing);
     expect(find.byKey(ValueKey('task-card-last-follow-up-${task.id}')), findsNothing);
     expect(find.byKey(ValueKey('task-card-last-follow-up-date-${task.id}')), findsNothing);
     expect(find.byKey(ValueKey('task-card-next-action-${task.id}')), findsNothing);
