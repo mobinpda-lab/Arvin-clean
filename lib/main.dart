@@ -2840,6 +2840,7 @@ class _HomePageState extends State<HomePage> {
                               : late
                               ? Icons.warning_amber_rounded
                               : Icons.radio_button_unchecked_rounded,
+                          size: 19,
                           color: task.completed
                               ? ArvinColors.taskStatusGreen
                               : late
@@ -2964,7 +2965,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                       if (lastFollowUpDate != null) ...[
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 3),
                         Row(
                           children: [
                             Icon(
