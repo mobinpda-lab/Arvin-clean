@@ -236,10 +236,7 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
-    final customDate = find.text('تاریخ سفارشی');
-    await tester.ensureVisible(customDate);
-    await tester.tap(customDate);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
     final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     await tester.ensureVisible(dateConfirm);
     await tester.tap(dateConfirm);
@@ -275,8 +272,7 @@ void main() {
     await tester.ensureVisible(dateBox);
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ سفارشی'));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
