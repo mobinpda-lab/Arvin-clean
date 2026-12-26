@@ -1,8 +1,10 @@
+const int defaultProjectColorValue = 0xFF4169A1;
+
 class ProjectPlan {
   ProjectPlan({
     required this.id,
     required this.title,
-    this.colorValue = 0xFF4A4CAB,
+    this.colorValue = defaultProjectColorValue,
     this.isArchived = false,
     Iterable<String>? itemIds,
     bool? itemIdsSpecified,

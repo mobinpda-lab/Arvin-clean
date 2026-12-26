@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_colors.dart';
 import 'models/goal_project.dart';
+import 'theme/arvin_design_tokens.dart';
 import 'services/task_store.dart';
 
 class ProjectsPage extends StatefulWidget {
@@ -227,7 +229,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
       context: context,
       builder: (context) {
         final controller = TextEditingController(text: project?.title ?? '');
-        var colorValue = project?.colorValue ?? 0xFF4A4CAB;
+        var colorValue = project?.colorValue ?? defaultProjectColorValue;
         final chosenCategoryIds = <String>{...selectedCategoryIds};
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -273,32 +275,29 @@ class _ProjectsPageState extends State<ProjectsPage> {
                           .toList(),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: ArvinSpacing.md),
                 ],
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
-                  children: const [
-                    0xFF4A4CAB,
-                    0xFF2F80ED,
-                    0xFF27AE60,
-                    0xFFF2994A,
-                    0xFFEB5757,
-                    0xFF9B51E0,
-                  ].map((value) {
+                  children: ArvinColors.projectPalette.map((color) {
+                    final value = color.value;
                     final selected = value == colorValue;
                     return InkWell(
                       key: ValueKey('project-color-$value'),
                       onTap: () => setDialogState(() => colorValue = value),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(ArvinRadius.pill),
                       child: Container(
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: Color(value),
+                          color: color,
                           shape: BoxShape.circle,
                           border: selected
-                              ? Border.all(color: Colors.black87, width: 3)
+                              ? Border.all(
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                  width: 3,
+                                )
                               : null,
                         ),
                       ),
@@ -361,7 +360,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
       body: _projects.isEmpty
           ? const Center(child: Text('هنوز پروژه‌ای ساخته نشده است.'))
           : ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(ArvinSpacing.lg),
               itemCount: _projects.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {

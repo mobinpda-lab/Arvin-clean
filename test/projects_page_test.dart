@@ -1,3 +1,4 @@
+import 'package:arvin/arvin_colors.dart';
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/projects_page.dart';
 import 'package:arvin/services/task_store.dart';
@@ -99,13 +100,13 @@ void main() {
       find.byKey(const ValueKey('project-title-input')),
       'آروین',
     );
-    await tester.tap(find.byKey(const ValueKey('project-color-4281303277')));
+    await tester.tap(find.byKey(const ValueKey('project-color-${ArvinColors.project.value}')));
     await tester.tap(find.byKey(const ValueKey('project-dialog-save')));
     await tester.pumpAndSettle();
 
     expect(changed, hasLength(1));
     expect(changed.single.title, 'آروین');
-    expect(changed.single.colorValue, 0xFF2F80ED);
+    expect(changed.single.colorValue, ArvinColors.project.value);
     expect(changed.single.isArchived, isFalse);
   });
   testWidgets('edits multiple Category links without changing Project identity',

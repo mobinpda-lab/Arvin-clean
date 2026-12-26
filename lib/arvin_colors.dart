@@ -70,6 +70,14 @@ abstract final class ArvinColors {
   static const project = priorityP3;
   static const projectDark = Color(0xFF154596);
   static const projectSoft = Color(0xFFE5EDF8);
+  static const projectPalette = <Color>[
+    primary,
+    project,
+    statusGreen,
+    notebookOrange,
+    statusRed,
+    statusViolet,
+  ];
 
   static const category = notebookOrange;
   static const categoryDark = Color(0xFF9A4F12);

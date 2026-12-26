@@ -6,6 +6,9 @@ void main() {
   const codec = ProjectPlanCodec();
 
   test('round-trips canonical ProjectPlan fields losslessly', () {
+    expect(ProjectPlanCodec.defaultColorValue, 0xFF4169A1);
+    expect(ProjectPlan(id: 'default', title: 'پیش‌فرض').colorValue, 0xFF4169A1);
+
     final project = ProjectPlan(
       id: 'project-1',
       title: 'کاری',
