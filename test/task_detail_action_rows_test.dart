@@ -249,8 +249,8 @@ void main() {
     final iconRect = tester.getRect(find.byIcon(Icons.event_outlined));
     final titleRect = tester.getRect(find.text('موعد انجام'));
     expect(iconRect.center.dx, greaterThan(titleRect.center.dx));
-    final iconTarget = find.descendant(
-      of: find.byType(ArvinActionRow),
+    final iconTarget = find.ancestor(
+      of: find.byIcon(Icons.event_outlined),
       matching: find.byType(SizedBox),
     ).first;
     expect(tester.getSize(iconTarget).height, greaterThanOrEqualTo(48));
