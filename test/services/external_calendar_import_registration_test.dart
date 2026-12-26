@@ -1,17 +1,19 @@
 import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/calendar_sync_plan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:arvin/services/task_store.dart';
 
 void main() {
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    await TaskStore.resetTestDatabase();
+  });
+
+  tearDown(() async {
+    await TaskStore.resetTestDatabase();
   });
 
   test('restore preserves current-device links, fills missing links and filters absent Tasks', () async {
-    final store = ExternalCalendarLinkStore(
-      preferencesKey: 'test.externalCalendarLinks.restore',
-    );
+    final store = ExternalCalendarLinkStore();
     final currentTaskLink = ExternalCalendarEventLink(
       reminderId: 'task-due:task-1',
       calendarId: '42',
@@ -78,9 +80,7 @@ void main() {
   });
 
   test('legacy restore preserves current links for remaining Tasks without backup link metadata', () async {
-    final store = ExternalCalendarLinkStore(
-      preferencesKey: 'test.externalCalendarLinks.legacyRestore',
-    );
+    final store = ExternalCalendarLinkStore();
     await store.save([
       ExternalCalendarEventLink(
         reminderId: 'task-due:task-1',
@@ -105,9 +105,7 @@ void main() {
   });
 
   test('the same provider event instance can only be registered once', () async {
-    final store = ExternalCalendarLinkStore(
-      preferencesKey: 'test.externalCalendarLinks',
-    );
+    final store = ExternalCalendarLinkStore();
 
     final first = await store.registerImportedEvent(
       reminderId: 'external-calendar:calendar-7:instance-1',

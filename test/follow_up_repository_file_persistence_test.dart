@@ -8,6 +8,7 @@ import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
+import 'package:arvin/services/g1_domain_data_v11_migration.dart';
 import 'package:arvin/services/task_store.dart';
 
 final DateTime _actionAt = DateTime.utc(2026, 8, 15, 10, 15, 42, 123);
@@ -197,6 +198,11 @@ Future<_Harness> _openHarness(String databasePath) async {
   await G1DriftSchema.install(executor);
   // Mark the empty test database as already migrated so the production Store
   // uses only this file and never imports unrelated SharedPreferences state.
+  await G1DomainDataV11Migration.createSchema(executor);
+  await executor.runInsert(
+    'INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?)',
+    <Object?>[G1DomainDataV11Migration.markerKey, '${G1DomainDataV11Migration.targetSchemaVersion}'],
+  );
   await G1DriftSchema.markLegacyMigrationComplete(executor);
   final store = TaskStore(executor: executor);
   return _Harness(
