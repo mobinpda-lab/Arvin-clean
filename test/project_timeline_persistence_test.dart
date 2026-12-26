@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/services/project_store.dart';
 import 'package:arvin/services/project_timeline_service.dart';
 import 'package:arvin/services/task_project_assignment_service.dart';
@@ -33,10 +34,15 @@ void main() {
       await tasks.save([
         Task(id: 'task-moving', title: 'کار منتقل‌شونده', projectId: 'project-old'),
       ]);
-      await tasks.addFollowUp('task-moving', FollowUp(
+      await FollowUpRepository(store: tasks).add('task-moving', FollowUp(
         id: 'stable-event',
         dateTime: DateTime(2026, 12, 26, 12),
         note: 'اقدام انجام‌شده',
+      ));
+      await tasks.addFollowUp('task-moving', FollowUp(
+        id: 'task-store-event',
+        dateTime: DateTime(2026, 12, 26, 13),
+        note: 'اقدام از مسیر TaskStore',
       ));
       await first.close();
       first = null;
@@ -44,8 +50,9 @@ void main() {
       reopened = NativeDatabase(file);
       final reopenedTasks = TaskStore(executor: reopened);
       final beforeMove = (await reopenedTasks.load()).single;
-      expect(beforeMove.followUps.single.projectIdAtEvent, 'project-old');
-      expect(beforeMove.followUps.single.hasProjectAtEventSnapshot, isTrue);
+      expect(beforeMove.followUps.map((item) => item.projectIdAtEvent),
+          ['project-old', 'project-old']);
+      expect(beforeMove.followUps.every((item) => item.hasProjectAtEventSnapshot), isTrue);
 
       await TaskProjectAssignmentService(
         store: ProjectStore(executor: reopened),
@@ -53,14 +60,23 @@ void main() {
 
       final afterMove = (await reopenedTasks.load()).single;
       expect(afterMove.projectId, 'project-new');
-      expect(afterMove.followUps.single.id, 'stable-event');
-      expect(afterMove.followUps.single.projectIdAtEvent, 'project-old');
+      expect(afterMove.followUps.map((item) => item.id).toSet(),
+          {'stable-event', 'task-store-event'});
+      expect(afterMove.followUps.every((item) => item.projectIdAtEvent == 'project-old'), isTrue);
+      await FollowUpRepository(store: reopenedTasks).update('task-moving', FollowUp(
+        id: 'stable-event',
+        dateTime: DateTime(2026, 12, 26, 14),
+        note: 'ویرایش بدون metadata',
+      ));
+      final afterEdit = (await reopenedTasks.load()).single;
+      expect(afterEdit.followUps.singleWhere((item) => item.id == 'stable-event').projectIdAtEvent,
+          'project-old');
       final oldProjectTimeline = const ProjectTimelineService().build(
         project: ProjectPlan(id: 'project-old', title: 'پروژه قبلی'),
         tasks: [afterMove],
       );
       expect(oldProjectTimeline.entries.map((entry) => entry.followUp.id),
-          ['stable-event']);
+          ['task-store-event', 'stable-event']);
       await expectLater(
         ProjectStore(executor: reopened).upsert(const <ProjectPlan>[],
           deleteProjectIds: const ['project-old']),

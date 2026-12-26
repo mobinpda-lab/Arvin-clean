@@ -45,7 +45,13 @@ class FollowUpRepository {
       if (existing.any((item) => item.id == followUp.id)) {
         throw StateError('Duplicate FollowUp id for Task $taskId: ${followUp.id}');
       }
-      task.followUps = [...existing, followUp];
+      // This repository is also used by Follow-up Office. Capture attribution
+      // here as well as in TaskStore.addFollowUp so every canonical write path
+      // records the same event-time Project context.
+      task.followUps = [
+        ...existing,
+        followUp.withProjectAtEventSnapshot(task.projectId),
+      ];
       task.updatedAt = DateTime.now();
     });
   }
@@ -59,7 +65,25 @@ class FollowUpRepository {
         throw StateError('FollowUp not found: ${followUp.id}');
       }
 
-      final updated = List<FollowUp>.of(existing)..[index] = followUp;
+      // Preserve the original event-time Project snapshot and forward-compatible
+      // metadata even if an older caller submits an edit without those fields.
+      final updatedFollowUp = FollowUp(
+        id: followUp.id,
+        dateTime: followUp.dateTime,
+        title: followUp.title,
+        note: followUp.note,
+        result: followUp.result,
+        reminderDate: followUp.reminderDate,
+        nextFollowUp: followUp.nextFollowUp,
+        completed: followUp.completed,
+        waitingForResponse: followUp.waitingForResponse,
+        personIds: followUp.personIds,
+        extensionData: <String, dynamic>{
+          ...existing[index].extensionData,
+          ...followUp.extensionData,
+        },
+      );
+      final updated = List<FollowUp>.of(existing)..[index] = updatedFollowUp;
       task.followUps = updated;
       task.updatedAt = DateTime.now();
     });

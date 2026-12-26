@@ -567,6 +567,28 @@ class FollowUp {
 
   bool get hasProjectAtEventSnapshot => extensionData.containsKey(projectIdAtEventKey);
 
+  /// Returns this event with its event-time Project context if not already set.
+  /// Existing explicit or legacy attribution is never overwritten.
+  FollowUp withProjectAtEventSnapshot(String? projectId) {
+    if (hasProjectAtEventSnapshot) return this;
+    return FollowUp(
+      id: id,
+      dateTime: dateTime,
+      title: title,
+      note: note,
+      result: result,
+      reminderDate: reminderDate,
+      nextFollowUp: nextFollowUp,
+      completed: completed,
+      waitingForResponse: waitingForResponse,
+      personIds: personIds,
+      extensionData: <String, dynamic>{
+        ...extensionData,
+        projectIdAtEventKey: projectId,
+      },
+    );
+  }
+
   const FollowUp({
     required this.id,
     required this.dateTime,
