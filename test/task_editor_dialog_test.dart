@@ -744,6 +744,10 @@ void main() {
     await tester.ensureVisible(dateButton);
     await tester.tap(dateButton);
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));

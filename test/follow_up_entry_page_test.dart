@@ -293,6 +293,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('follow-up-entry-date')));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+      );
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('persian-date-day-18')));
       await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
