@@ -200,7 +200,7 @@ Future<_Harness> _openHarness(String databasePath) async {
   // uses only this file and never imports unrelated SharedPreferences state.
   await G1DomainDataV11Migration.createSchema(executor);
   await executor.runInsert(
-    'INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?)',
+    'INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     <Object?>[G1DomainDataV11Migration.markerKey, '${G1DomainDataV11Migration.targetSchemaVersion}'],
   );
   await G1DriftSchema.markLegacyMigrationComplete(executor);
