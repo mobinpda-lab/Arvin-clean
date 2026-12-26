@@ -37,6 +37,24 @@ Future<void> _ensureVisibleWhenReady(
   await tester.ensureVisible(finder);
 }
 
+class _CapturingTaskRecurrenceRepository extends TaskRecurrenceRepository {
+  _CapturingTaskRecurrenceRepository({
+    required super.store,
+    required super.now,
+  });
+
+  final List<RecurrenceRule?> submittedRules = <RecurrenceRule?>[];
+  final List<Task> returnedTasks = <Task>[];
+
+  @override
+  Future<Task> setRule(String taskId, RecurrenceRule? rule) async {
+    submittedRules.add(rule);
+    final saved = await super.setRule(taskId, rule);
+    returnedTasks.add(saved);
+    return saved;
+  }
+}
+
 void main() {
   setUp(() async {
     await TaskStore.resetTestDatabase();
@@ -301,7 +319,7 @@ void main() {
         recurrence: const RecurrenceRule(frequency: RecurrenceFrequency.daily),
       ),
     ]);
-    final repository = TaskRecurrenceRepository(
+    final repository = _CapturingTaskRecurrenceRepository(
       store: store,
       now: () => DateTime(2026, 10, 8, 8),
     );
@@ -363,15 +381,33 @@ void main() {
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<RecurrenceTrackingLevelField>(trackingField).value,
+      RecurrenceTrackingLevel.tracking,
+      reason: 'Scrolling to Save must not discard the selected tracking level.',
+    );
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 
-    // Separate persistence from presentation: canonical SQLite must contain
-    // the selected level before the page is remounted.
+    // Trace the exact value across the UI/repository/SQLite boundary so a
+    // regression identifies where the tracking metadata is lost.
+    expect(repository.submittedRules, hasLength(2));
+    expect(
+      repository.submittedRules.last?.trackingLevel,
+      RecurrenceTrackingLevel.tracking,
+      reason: 'The page must submit the selected tracking level to its repository.',
+    );
+    expect(
+      repository.returnedTasks.last.recurrence?.trackingLevel,
+      RecurrenceTrackingLevel.tracking,
+      reason: 'The repository mutation must return the updated canonical Task.',
+    );
+    expect(find.text('تکرار ذخیره شد'), findsOneWidget);
     final persistedTrackingTask = (await store.load()).single;
     expect(
       persistedTrackingTask.recurrence?.trackingLevel,
       RecurrenceTrackingLevel.tracking,
+      reason: 'SQLite reload must preserve recurrence tracking metadata.',
     );
 
     await tester.pumpWidget(MaterialApp(
