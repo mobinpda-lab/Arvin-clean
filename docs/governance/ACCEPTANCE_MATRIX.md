@@ -325,3 +325,20 @@ Older exact-SHA workflows were left intact. Results from older SHAs are not tran
 - A-42 whole-product standard: **PARTIAL IMPLEMENTATION — WHOLE-PRODUCT AUDIT NOT COMPLETE**.
 - Merge / Release: **NO-GO** until Build, all quality shards, Device Smoke, COMMAND 20-E, SQLite persistence, Calendar, Governance, visual and owner acceptance evidence pass on one exact final SHA.
 - This is a state checkpoint, not product progress by itself. Any subsequent checkpoint must record actual code changes and same-SHA test evidence, not commit count.
+
+
+## A-43 — کارت‌های فشرده صفحه اصلی و لایه وضعیت موعد (DEC-028)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-43 | کارت‌های Task در Home | برچسب «عنوان کار» کنار مقدار عنوان؛ موعد کوچک‌تر زیر عنوان؛ آیکون‌های کم‌حجم؛ کادر موعد گذشته در لایه بالایی؛ ردیف‌های اختیاری کاملاً پویا و بدون فضای خالی؛ حفظ ترتیب DEC-019، تعامل‌ها و تمام داده/قابلیت‌های Task Details | P1 | IMPLEMENTED — EXACT-SHA VALIDATION PENDING |
+
+### Required A-43 evidence
+- تست Widget برای برچسب عنوان و مقدار، قلم ۱۰ برای موعد، آیکون تقویم ۱۲ و آیکون وضعیت ۱۸؛ حفظ اندازه هدف‌های تعاملی.
+- تست کادر موعد گذشته: پس‌زمینه/متن در بالاترین لایه، عدم هم‌پوشانی با عنوان و حذف کادر پس از بستن هشدار بدون حذف موعد ذخیره‌شده.
+- سناریوهای موعد تنها، پیگیری تنها، داده کامل، داده کاملاً خالی و نبود اقدام بعدی؛ ردیف ناموجود و فاصله رزروشده نباید ساخته شود.
+- اثبات ترتیب عنوان → موعد → آخرین پیگیری → تاریخ آخرین پیگیری → اقدام بعدی در کارت کامل.
+- حفظ project/category/tag/reminder/checklist/priority/FollowUp و سایر داده‌ها در TaskStore و صفحه اختصاصی؛ هیچ مسیر ذخیره‌سازی جدیدی ایجاد نشود.
+- Analyze، تمام Shardها، Debug/Release APK، Device Smoke و COMMAND 20-E روی یک exact SHA؛ بازبینی RTL، تم روشن/تاریک و عرض فشرده Android.
+
+A-43 با تغییر کد یا یک Widget test به‌تنهایی VERIFIED نمی‌شود؛ تمام شواهد باید متعلق به یک SHA نهایی باشند.
