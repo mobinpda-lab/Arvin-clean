@@ -68,6 +68,7 @@ import 'task_next_action_page.dart';
 import 'task_report_page.dart';
 import 'widgets/persian_date_picker.dart';
 import 'theme/app_fonts.dart';
+import 'theme/arvin_design_tokens.dart';
 import 'widgets/arvin_primary_navigation.dart';
 import 'widgets/arvin_home_primary_add_button.dart';
 import 'widgets/canonical_calendar_launcher.dart';
@@ -230,11 +231,11 @@ class _ArvinAppState extends State<ArvinApp> {
         scaffoldBackgroundColor: ArvinColors.background,
         cardTheme: const CardThemeData(
           color: ArvinColors.surface,
-          elevation: 1,
+          elevation: ArvinElevation.card,
           shadowColor: ArvinColors.shadowSoft,
           margin: EdgeInsets.symmetric(vertical: 2),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(16)),
+            borderRadius: BorderRadius.all(Radius.circular(ArvinRadius.card)),
             side: BorderSide(color: ArvinColors.border),
           ),
         ),
@@ -246,9 +247,9 @@ class _ArvinAppState extends State<ArvinApp> {
           color: ArvinColors.surface,
           surfaceTintColor: Colors.transparent,
           shadowColor: ArvinColors.shadowSoft,
-          elevation: 8,
+          elevation: ArvinElevation.menu,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(ArvinRadius.menu),
             side: const BorderSide(color: ArvinColors.border),
           ),
           menuPadding: const EdgeInsets.symmetric(vertical: 6),
