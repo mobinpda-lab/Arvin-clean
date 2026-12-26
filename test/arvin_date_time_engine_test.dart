@@ -57,6 +57,17 @@ void main() {
       );
     });
 
+    test('weekend resolves to Friday for a Saturday-start week', () {
+      expect(
+        ArvinDateTimeEngine.endOfWeek(DateTime(2026, 8, 27)),
+        DateTime(2026, 8, 28),
+      );
+      expect(
+        ArvinDateTimeEngine.endOfWeek(DateTime(2026, 8, 28)),
+        DateTime(2026, 8, 28),
+      );
+    });
+
     test('reminder offsets are calculated from the timed subject value', () {
       final due = DateTime(2026, 8, 27, 17, 0);
       expect(

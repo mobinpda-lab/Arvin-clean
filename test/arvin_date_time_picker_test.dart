@@ -64,6 +64,92 @@ void main() {
     }
   }
 
+  Future<void> openTypedPicker(
+    WidgetTester tester,
+    ValueChanged<ArvinDateTimePickerResult> onSelected, {
+    bool allowClear = false,
+    bool initialHasTime = true,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              key: const ValueKey('open-typed-date-time-picker'),
+              onPressed: () async {
+                final result = await showArvinDateTimePickerResult(
+                  context: context,
+                  initialDate: DateUtils.dateOnly(IranClock.now()),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  initialTime: const TimeOfDay(hour: 9, minute: 30),
+                  initialHasTime: initialHasTime,
+                  allowClear: allowClear,
+                  helpText: 'موعد کار',
+                  now: DateTime(2026, 8, 27, 12, 30),
+                );
+                onSelected(result);
+              },
+              child: const Text('باز کردن نتیجه‌دار'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-typed-date-time-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('arvin-date-time-preset-custom')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('typed date-time result distinguishes selected, date-only, clear and cancel',
+      (tester) async {
+    ArvinDateTimePickerResult? result;
+
+    await openTypedPicker(tester, (value) => result = value);
+    await selectTodayInCalendar(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+    expect(result!.outcome, ArvinDateTimePickerOutcome.dateTime);
+    expect(result!.selection!.hasTime, isTrue);
+
+    result = null;
+    await openTypedPicker(
+      tester,
+      (value) => result = value,
+      initialHasTime: false,
+    );
+    await selectTodayInCalendar(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+    expect(result!.outcome, ArvinDateTimePickerOutcome.dateOnly);
+    expect(result!.selection!.hasTime, isFalse);
+
+    result = null;
+    await openTypedPicker(
+      tester,
+      (value) => result = value,
+      allowClear: true,
+    );
+    await tester.tap(find.byKey(const ValueKey('persian-date-clear')));
+    await tester.pumpAndSettle();
+    expect(result!.outcome, ArvinDateTimePickerOutcome.cleared);
+    expect(result!.selection, isNull);
+
+    result = null;
+    await openTypedPicker(tester, (value) => result = value);
+    await tester.tap(find.text('لغو'));
+    await tester.pumpAndSettle();
+    expect(result!.outcome, ArvinDateTimePickerOutcome.cancelled);
+    expect(result!.selection, isNull);
+  });
+
   testWidgets('relative presets retain exact local date and clock values',
       (tester) async {
     final now = DateTime(2026, 8, 27, 12, 30);

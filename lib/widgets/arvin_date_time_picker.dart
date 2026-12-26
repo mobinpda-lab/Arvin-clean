@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/arvin_date_time_engine.dart';
-import '../services/persian_date_formatter.dart';
 import 'arvin_floating_menu.dart';
 import 'persian_date_picker.dart';
 import 'universal_arvin_time_picker.dart';
@@ -31,13 +30,49 @@ class ArvinDateTimeSelection {
       );
 }
 
+enum ArvinDateTimePickerOutcome {
+  dateTime,
+  dateOnly,
+  cleared,
+  cancelled,
+}
+
+/// A typed transaction result: selection, explicit clear, and cancellation
+/// are distinct. A cancelled flow never changes the caller's previous value.
+class ArvinDateTimePickerResult {
+  const ArvinDateTimePickerResult._({
+    required this.outcome,
+    this.selection,
+  });
+
+  factory ArvinDateTimePickerResult.selected(
+    ArvinDateTimeSelection selection,
+  ) =>
+      ArvinDateTimePickerResult._(
+        outcome: selection.hasTime
+            ? ArvinDateTimePickerOutcome.dateTime
+            : ArvinDateTimePickerOutcome.dateOnly,
+        selection: selection,
+      );
+
+  const ArvinDateTimePickerResult.cleared()
+      : this._(outcome: ArvinDateTimePickerOutcome.cleared);
+
+  const ArvinDateTimePickerResult.cancelled()
+      : this._(outcome: ArvinDateTimePickerOutcome.cancelled);
+
+  final ArvinDateTimePickerOutcome outcome;
+  final ArvinDateTimeSelection? selection;
+
+  bool get isSelected => selection != null;
+}
+
 PopupMenuItem<Object?> _dateTimePresetItem(
   BuildContext context, {
   required String keyPrefix,
   required String keySuffix,
   required String title,
   required DateTime value,
-  required PersianDateFormatter formatter,
   bool enabled = true,
 }) {
   return PopupMenuItem<Object?>(
@@ -49,7 +84,7 @@ PopupMenuItem<Object?> _dateTimePresetItem(
     enabled: enabled,
     height: 72,
     child: Text(
-      '$title • ${formatter.formatDateTime(value)}',
+      '$title • ${ArvinDateTimeEngine.formatDateTime(value)}',
       key: ValueKey('$keyPrefix-date-$keySuffix'),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
@@ -74,7 +109,6 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
   bool customEnabled = true,
 }) {
   final referenceNow = now ?? ArvinDateTimeEngine.deviceNow();
-  const formatter = PersianDateFormatter();
   final presets = <(String, String, DateTime)>[
     ('today-later', 'امروز بعداً', ArvinDateTimeEngine.todayLater(referenceNow)),
     ('one-hour-after', 'یک ساعت بعد', ArvinDateTimeEngine.oneHourAfter(referenceNow)),
@@ -92,7 +126,6 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
         enabled: presetsEnabled,
         title: preset.$2,
         value: preset.$3,
-        formatter: formatter,
       ),
     const PopupMenuDivider(height: 12),
     PopupMenuItem<Object?>(
@@ -110,7 +143,11 @@ List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
 ///
 /// Callers that already present this same preset menu can set [showQuickMenu]
 /// to false to avoid showing duplicate nested menus.
-Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
+/// Canonical date/time transaction. This API preserves four distinct outcomes:
+/// date+time, date-only, explicit clear, and cancel. Relative shortcuts use
+/// device-local time; the Jalali calendar and stored legacy contracts remain
+/// owned by their existing canonical components.
+Future<ArvinDateTimePickerResult> showArvinDateTimePickerResult({
   required BuildContext context,
   required DateTime initialDate,
   required DateTime firstDate,
@@ -119,6 +156,8 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   bool initialHasTime = true,
   bool allowNoTime = true,
   bool showQuickMenu = true,
+  bool allowClear = false,
+  int weekStartsOn = DateTime.saturday,
   required String helpText,
   String timeHelpText = 'انتخاب ساعت',
   DateTime? now,
@@ -132,21 +171,33 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
       items: buildArvinDateTimePresetMenuItems(
         context,
         now: referenceNow,
+        weekStartsOn: weekStartsOn,
       ),
     );
-    if (preset == null || !context.mounted) return null;
-    if (preset is ArvinDateTimeSelection) return preset;
-    if (preset != 'custom') return null;
+    if (preset == null || !context.mounted) {
+      return const ArvinDateTimePickerResult.cancelled();
+    }
+    if (preset is ArvinDateTimeSelection) {
+      return ArvinDateTimePickerResult.selected(preset);
+    }
+    if (preset != 'custom') {
+      return const ArvinDateTimePickerResult.cancelled();
+    }
   }
 
+  var wasCleared = false;
   final date = await showPersianDatePicker(
     context: context,
     initialDate: initialDate,
     firstDate: firstDate,
     lastDate: lastDate,
     helpText: helpText,
+    onClear: allowClear ? () => wasCleared = true : null,
   );
-  if (date == null || !context.mounted) return null;
+  if (wasCleared) return const ArvinDateTimePickerResult.cleared();
+  if (date == null || !context.mounted) {
+    return const ArvinDateTimePickerResult.cancelled();
+  }
 
   final clock = await showUniversalArvinTimeSelectionPicker(
     context: context,
@@ -154,12 +205,47 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
     initialHasTime: initialHasTime,
     allowNoTime: allowNoTime,
     helpText:
-        '$timeHelpText • ${const PersianDateFormatter().formatDateLabel(date)}',
+        '$timeHelpText • ${ArvinDateTimeEngine.formatDateLabel(date)}',
   );
-  if (clock == null || !context.mounted) return null;
+  if (clock == null || !context.mounted) {
+    return const ArvinDateTimePickerResult.cancelled();
+  }
 
-  return ArvinDateTimeSelection(
-    date: DateTime(date.year, date.month, date.day),
-    time: clock.time,
+  return ArvinDateTimePickerResult.selected(
+    ArvinDateTimeSelection(
+      date: DateTime(date.year, date.month, date.day),
+      time: clock.time,
+    ),
   );
+}
+
+/// Backward-compatible selection-only facade. Existing callers continue to
+/// receive null for cancel/clear; new flows should use the typed result API.
+Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  required TimeOfDay initialTime,
+  bool initialHasTime = true,
+  bool allowNoTime = true,
+  bool showQuickMenu = true,
+  required String helpText,
+  String timeHelpText = 'انتخاب ساعت',
+  DateTime? now,
+}) async {
+  final result = await showArvinDateTimePickerResult(
+    context: context,
+    initialDate: initialDate,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    initialTime: initialTime,
+    initialHasTime: initialHasTime,
+    allowNoTime: allowNoTime,
+    showQuickMenu: showQuickMenu,
+    helpText: helpText,
+    timeHelpText: timeHelpText,
+    now: now,
+  );
+  return result.selection;
 }
