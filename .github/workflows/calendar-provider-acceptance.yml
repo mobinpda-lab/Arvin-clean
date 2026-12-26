@@ -4,25 +4,17 @@ on:
   push:
     branches: [main]
     paths:
-      - 'integration_test/android_calendar_provider_acceptance_test.dart'
-      - 'android/calendarProvisioner/**'
-      - '.github/workflows/calendar-provider-acceptance.yml'
-      - 'lib/services/calendar_provider_sync_executor.dart'
-      - 'lib/services/calendar_outbound_sync_service.dart'
-      - 'lib/services/app_settings_service.dart'
-      - 'lib/calendar_integration_settings_page.dart'
+      - 'test/calendar_integration_settings_page_test.dart'
       - 'test/services/calendar_outbound_sync_service_test.dart'
       - 'test/services/calendar_integration_settings_contract_test.dart'
-      - 'test/calendar_integration_settings_page_test.dart'
-      - 'lib/services/calendar_sync_plan_service.dart'
-      - 'lib/services/system_calendar_bridge.dart'
-      - 'android/app/src/main/kotlin/com/example/arvin/MainActivity.kt'
   pull_request:
     branches: [main]
     paths:
       - 'integration_test/android_calendar_provider_acceptance_test.dart'
       - 'android/calendarProvisioner/**'
       - '.github/workflows/calendar-provider-acceptance.yml'
+      - '.github/scripts/ensure-android-emulator-image.sh'
+      - '.github/scripts/test-ensure-android-emulator-image.sh'
       - 'lib/services/calendar_provider_sync_executor.dart'
       - 'lib/services/calendar_sync_plan_service.dart'
       - 'lib/services/system_calendar_bridge.dart'
@@ -187,6 +179,9 @@ jobs:
           set -euo pipefail
           flutter pub get --enforce-lockfile
           git diff --exit-code -- pubspec.lock
+
+      - name: Pre-provision exact Android 35 emulator image
+        run: bash .github/scripts/ensure-android-emulator-image.sh
 
       - name: Enable KVM
         run: |
@@ -400,7 +395,9 @@ jobs:
           adb shell pm grant com.example.arvin android.permission.READ_CALENDAR
           adb shell pm grant com.example.arvin android.permission.WRITE_CALENDAR
           set +e
-          flutter test integration_test/android_calendar_provider_acceptance_test.dart -d "emulator-${EMULATOR_PORT}" > "$evidence_dir/test-output.txt" 2>&1
+          # The integration test uses the device VM service directly; DDS is an optional proxy and can fail to start on ephemeral CI emulators.
+          # Use the existing integration_test driver: flutter test --no-dds still asks the VM service for the DDS-only golden stream.
+          flutter drive --no-dds --driver=test_driver/integration_test.dart --target=integration_test/android_calendar_provider_acceptance_test.dart -d "emulator-${EMULATOR_PORT}" > "$evidence_dir/test-output.txt" 2>&1
           flutter_rc=$?
           set -e
           cat "$evidence_dir/test-output.txt"
@@ -453,6 +450,7 @@ jobs:
           chmod 700 "$RUNNER_TEMP/calendar-provider-acceptance.sh"
 
       - name: Run Calendar Provisioner instrumentation and real Provider acceptance
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

@@ -27,7 +27,8 @@ void main() {
     final text = renderer.render(report);
 
     expect(text, contains('گزارش آزمایشی'));
-    expect(text, contains('تاریخ تولید:'));
+    expect(text, contains('تاریخ تولید: شنبه ۷ شهریور ۱۴۰۵ _ ۱۰:۰۵'));
+    expect(text, contains('یادآوری: یکشنبه ۸ شهریور ۱۴۰۵ _ ۰۹:۳۰'));
     expect(text, contains('1. تماس با مشتری'));
     expect(text, contains('وضعیت: باز'));
     expect(text, contains('توضیحات: پیگیری وضعیت قرارداد'));

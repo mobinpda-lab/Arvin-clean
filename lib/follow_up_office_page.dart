@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/expandable_text.dart';
 
 import 'arvin_colors.dart';
 
@@ -16,10 +17,12 @@ class FollowUpOfficePage extends StatefulWidget {
     super.key,
     this.repository = const FollowUpRepository(),
     this.writeCoordinator,
+    this.onLoadComplete,
   });
 
   final FollowUpRepository repository;
   final FollowUpWriteCoordinator? writeCoordinator;
+  final VoidCallback? onLoadComplete;
 
   @override
   State<FollowUpOfficePage> createState() => _FollowUpOfficePageState();
@@ -70,13 +73,15 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
         }
       }
     }
-    rows.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    rows.sort((a, b) =>
+        FollowUp.compareNewestFirst(a.followUp, b.followUp));
     if (!mounted) return;
     setState(() {
       _tasks = tasks;
       _rows = rows;
       _loading = false;
     });
+    widget.onLoadComplete?.call();
   }
 
   Future<_TaskOption?> _selectTask() async {
@@ -168,13 +173,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _dateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.toPersianDigits(
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-    );
-    return '$date • ساعت $time';
-  }
+  String _dateTime(DateTime value) => _dateFormatter.formatDateTime(value);
 
   String _resultLabel(String? result) {
     if (_waitingService.isWaitingResult(result)) return 'منتظر پاسخ';
@@ -186,7 +185,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     for (final row in _rows) {
       if (row.taskId.isEmpty) continue;
       final current = latestByTask[row.taskId];
-      if (current == null || row.dateTime.isAfter(current.dateTime)) {
+      if (current == null ||
+          FollowUp.compareNewestFirst(row.followUp, current.followUp) < 0) {
         latestByTask[row.taskId] = row;
       }
     }
@@ -194,7 +194,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     final waiting = latestByTask.values
         .where((row) => _waitingService.isWaitingResult(row.result))
         .toList();
-    waiting.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    waiting.sort((a, b) =>
+        FollowUp.compareNewestFirst(a.followUp, b.followUp));
     return waiting;
   }
 
@@ -208,8 +209,8 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
     return Scaffold(
       backgroundColor: ArvinColors.background,
       appBar: AppBar(
-        backgroundColor: ArvinColors.surface,
-        foregroundColor: ArvinColors.textPrimary,
+        backgroundColor: ArvinColors.homeHeader,
+        foregroundColor: Colors.white,
         title: const Text('دفتر پیگیری'),
         actions: [
           IconButton(
@@ -303,7 +304,7 @@ class _FollowUpOfficePageState extends State<FollowUpOfficePage> {
                              ),
                             if (row.note.trim().isNotEmpty) ...[
                               const SizedBox(height: 6),
-                              Text(row.note),
+                              ArvinExpandableText(text: row.note, maxLines: 3),
                             ],
                             if (resultLabel.isNotEmpty && !waiting) ...[
                               const SizedBox(height: 6),

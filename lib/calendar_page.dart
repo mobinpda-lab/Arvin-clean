@@ -8,7 +8,8 @@ import 'services/prayer_completion_projection.dart';
 import 'services/persian_date_formatter.dart';
 import 'services/iran_clock.dart';
 import 'services/calendar_swipe_settings_service.dart';
-import 'widgets/jalali_date_jump_dialog.dart';
+import 'widgets/persian_date_picker.dart';
+import 'widgets/expandable_text.dart';
 
 class CalendarReminder {
   const CalendarReminder({
@@ -286,27 +287,19 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  void _today() {
-    final now = IranClock.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final jalali = _dateFormatter.toJalali(today);
-    setState(() {
-      _month = _dateFormatter.fromJalali(JalaliDate(jalali.year, jalali.month, 1));
-      _selectedDay = today;
-    });
-  }
 
   Future<void> _jumpToDate() async {
-    final current = _dateFormatter.toJalali(_selectedDay);
-    final selection = await showJalaliDateJumpDialog(
-      context,
-      initialYear: current.year,
-      initialMonth: current.month,
-      initialDay: current.day,
-      daysInMonth: _daysInJalaliMonth,
+    final selected = await showPersianDatePicker(
+      context: context,
+      initialDate: _selectedDay,
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
+      helpText: 'برو به تاریخ',
+      cancelText: 'لغو',
+      confirmText: 'رفتن',
     );
-    if (!mounted || selection == null) return;
-    _selectDay(_dateFormatter.fromJalali(JalaliDate(selection.year, selection.month, selection.day)));
+    if (!mounted || selected == null) return;
+    _selectDay(DateUtils.dateOnly(selected));
   }
 
   void _showDailyContent(DailyContentItem item) {
@@ -419,7 +412,7 @@ class _CalendarPageState extends State<CalendarPage> {
           Text(
             _dateFormatter.toPersianDigits('${jalali.day}'),
             style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800),
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const Spacer(),
           Container(
@@ -758,15 +751,6 @@ class _CalendarPageState extends State<CalendarPage> {
               onPressed: _jumpToDate,
               child: const Text('برو به تاریخ'),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: TextButton.icon(
-                key: const ValueKey('calendar-today'),
-                onPressed: _today,
-                icon: const Icon(Icons.today_outlined, size: 18),
-                label: const Text('امروز'),
-              ),
-            ),
           ],
         ),
         body: Column(
@@ -839,7 +823,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     )
                   : ListView(
                       key: const ValueKey('calendar-selected-day-list'),
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
                       children: [
                         if (selectedDailyContent != null) ...[
                           _DailyContentCard(
@@ -928,10 +912,9 @@ class _DailyContentCard extends StatelessWidget {
         onTap: onTap,
         leading: const Icon(Icons.auto_awesome_outlined),
         title: Text('پیام روز • ${_dailyContentKindLabel(item.kind)}'),
-        subtitle: Text(
-          '${item.text}\n${item.source} — ${item.reference}',
+        subtitle: ArvinExpandableText(
+          text: '${item.text}\n${item.source} — ${item.reference}',
           maxLines: 4,
-          overflow: TextOverflow.ellipsis,
         ),
         isThreeLine: true,
         trailing: const Icon(Icons.chevron_left),
@@ -1303,7 +1286,7 @@ class _ReminderCardState extends State<_ReminderCard> {
     return GestureDetector(
       onHorizontalDragEnd: _handleHorizontalSwipe,
       child: Card(
-      key: ValueKey('calendar-pastel-card-${item.id}'),
+      key: ValueKey('reminder-card-${item.id}'),
       color: _calendarStatusBackground(item),
       elevation: 1,
       shadowColor: statusColor.withValues(alpha: 0.12),
@@ -1320,7 +1303,6 @@ class _ReminderCardState extends State<_ReminderCard> {
         child: Column(
         children: [
           ListTile(
-            key: ValueKey('reminder-card-${item.id}'),
             dense: true,
             visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
             minVerticalPadding: 2,
@@ -1398,11 +1380,10 @@ class _ReminderCardState extends State<_ReminderCard> {
                   if (item.description?.trim().isNotEmpty == true)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 3),
-                      child: Text(
-                        item.description!,
-                        key: ValueKey('calendar-item-parent-subtitle-${item.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: ArvinExpandableText(
+                        text: item.description!,
+                        textKey: ValueKey('calendar-item-parent-subtitle-${item.id}'),
+                        maxLines: 2,
                         style: const TextStyle(fontSize: 12, color: ArvinColors.textSecondary),
                       ),
                     ),

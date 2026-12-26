@@ -47,6 +47,51 @@ void main() {
     expect(item.events, hasLength(2));
   });
 
+  test('projects independent Task reminders and deduplicates legacy reminder', () {
+    final legacyAt = DateTime(2026, 8, 28, 8, 30);
+    final task = Task(
+      id: 'task-reminders',
+      title: 'چند یادآور',
+      reminderDate: legacyAt,
+      taskReminders: [
+        TaskReminder(
+          id: 'legacy-id',
+          title: 'یادآوری قدیمی',
+          date: legacyAt,
+          sequence: 1,
+          isLegacyTaskReminder: true,
+        ),
+        TaskReminder(
+          id: 'reminder-2',
+          title: 'تماس با مشتری',
+          date: DateTime(2026, 8, 28, 10),
+          sequence: 2,
+        ),
+        TaskReminder(
+          id: 'reminder-3',
+          title: 'ارسال گزارش',
+          date: DateTime(2026, 8, 29, 11),
+          sequence: 3,
+        ),
+      ],
+    );
+
+    final result = projection.forRange(
+      [task],
+      startDay: DateTime(2026, 8, 28),
+      endDay: DateTime(2026, 8, 29),
+    );
+
+    expect(result, hasLength(2));
+    final firstDayEvents = result.first.items.single.events;
+    expect(firstDayEvents, hasLength(2));
+    expect(firstDayEvents.map((event) => event.reminderId), ['legacy-id', 'reminder-2']);
+    expect(firstDayEvents.first.reminderTitle, 'یادآوری قدیمی');
+    expect(firstDayEvents.last.reminderTitle, 'تماس با مشتری');
+    expect(result.last.items.single.events.single.reminderId, 'reminder-3');
+    expect(result.last.items.single.events.single.reminderTitle, 'ارسال گزارش');
+  });
+
   test('inclusive range groups by local day and keeps deterministic order', () {
     final tasks = [
       Task(id: 'b', title: 'ب', dueDate: DateTime(2026, 8, 29, 9)),

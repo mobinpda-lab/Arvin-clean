@@ -5,11 +5,16 @@ import 'arvin_colors.dart';
 import 'follow_up_entry_page.dart';
 
 import 'models/goal_project.dart';
+import 'models/center.dart' as domain;
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/arvin_date_time_picker.dart';
+import 'widgets/arvin_floating_menu.dart';
 import 'widgets/arvin_roll_box.dart';
+import 'widgets/recurrence_tracking_level_field.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
 class ArvinTaskEditorDialog extends StatefulWidget {
@@ -20,6 +25,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
     this.initialTitle,
     this.initialDescription,
     this.projects = const [],
+    this.centers = const <domain.Center>[],
     this.selectedProjectId,
     this.onProjectChanged,
     this.onCreateProject,
@@ -38,6 +44,7 @@ class ArvinTaskEditorDialog extends StatefulWidget {
   /// The editor owns no Project persistence; callers persist the selected id
   /// through canonical ProjectPlan.itemIds after a successful Task save.
   final List<ProjectPlan> projects;
+  final List<domain.Center> centers;
   final String? selectedProjectId;
   final ValueChanged<String?>? onProjectChanged;
   final Future<String?> Function(String title)? onCreateProject;
@@ -80,9 +87,12 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   late List<String> _knownCategories;
   late List<String> _knownTags;
   late List<ProjectPlan> _projects;
+  late List<domain.Center> _centers;
+  late String? _selectedCenterId;
   late String? _category;
   late String? _selectedProjectId;
   late RecurrenceRule? _recurrence;
+  late RecurrenceTrackingLevel _recurrenceTrackingLevel;
   late bool _repeatEnabled;
   DateTime? _recurrenceStartDate;
   DateTime? _recurrenceEndDate;
@@ -138,9 +148,13 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     _knownCategories = List<String>.of(widget.knownCategories);
     _knownTags = List<String>.of(widget.knownTags);
     _projects = List<ProjectPlan>.of(widget.projects);
+    _centers = List<domain.Center>.of(widget.centers);
+    _selectedCenterId = task?.centerId;
     _category = task?.category;
-    _selectedProjectId = widget.selectedProjectId;
+    _selectedProjectId = widget.selectedProjectId ?? task?.projectId;
     _recurrence = task?.recurrence;
+    _recurrenceTrackingLevel =
+        task?.recurrence?.trackingLevel ?? RecurrenceTrackingLevel.normal;
     _repeatEnabled = task?.recurrence?.active ?? false;
     _recurrenceStartDate = task?.recurrence?.startDate;
     _recurrenceEndDate = task?.recurrence?.endDate;
@@ -194,23 +208,25 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
 
   DateTime _baseDateTime(DateTime? current) {
     if (current != null) return current;
-    final now = DateTime.now();
+    final now = IranClock.wallClockNow();
     return DateTime(now.year, now.month, now.day, now.hour, now.minute);
   }
 
   Future<DateTime?> _chooseDate(
     DateTime? current, {
     required String helpText,
+    VoidCallback? onClear,
   }) async {
     final base = _baseDateTime(current);
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: base,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: helpText,
       cancelText: 'لغو',
       confirmText: 'تأیید',
+      onClear: onClear,
     );
     if (picked == null) return null;
     // A new Task with a date but no explicit time is a true All-Day
@@ -239,8 +255,29 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
     return DateTime(base.year, base.month, base.day, picked.hour, picked.minute);
   }
 
+  Future<ArvinDateTimeSelection?> _chooseDateTime(
+    DateTime? current, {
+    required bool initialHasTime,
+    bool allowNoTime = true,
+    bool showQuickMenu = true,
+    required String helpText,
+  }) {
+    final base = _baseDateTime(current);
+    return showArvinDateTimePicker(
+      context: context,
+      initialDate: base,
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
+      initialTime: TimeOfDay.fromDateTime(base),
+      initialHasTime: initialHasTime,
+      allowNoTime: allowNoTime,
+      showQuickMenu: showQuickMenu,
+      helpText: helpText,
+    );
+  }
+
   void _addTaskReminder() {
-    final now = DateTime.now();
+    final now = IranClock.wallClockNow();
     final sequence = _nextReminderSequence;
     final localizedSequence = _dateFormatter.toPersianDigits(sequence.toString());
     final taskTitle = _titleController.text.trim();
@@ -271,35 +308,58 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   Future<void> _pickTaskReminderDate(int index) async {
     if (index < 0 || index >= _taskReminders.length) return;
     final current = _taskReminders[index];
+    // Date and clock are independent controls: opening the date field restores
+    // only the Jalali calendar and preserves an existing clock exactly.
     final picked = await showPersianDatePicker(
       context: context,
       initialDate: current.date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'انتخاب تاریخ یادآور',
       cancelText: 'لغو',
       confirmText: 'تأیید',
     );
     if (picked == null || !mounted) return;
-    _updateTaskReminder(index, current.copyWith(
-      date: DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        current.isAllDay ? 0 : current.date.hour,
-        current.isAllDay ? 0 : current.date.minute,
-      ),
-    ));
+    final latestIndex = _taskReminders.indexWhere((item) => item.id == current.id);
+    if (latestIndex < 0) return;
+    final nextDate = current.isAllDay
+        ? DateTime(picked.year, picked.month, picked.day)
+        : DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            current.date.hour,
+            current.date.minute,
+          );
+    _updateTaskReminder(latestIndex, current.copyWith(date: nextDate));
   }
 
   Future<void> _pickTaskReminderTime(int index) async {
     if (index < 0 || index >= _taskReminders.length) return;
     final current = _taskReminders[index];
-    final value = await _chooseTime(current.date, helpText: 'انتخاب ساعت یادآور');
-    if (value == null || !mounted) return;
+    final selection = await showUniversalArvinTimeSelectionPicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current.date),
+      initialHasTime: !current.isAllDay,
+      allowNoTime: true,
+      helpText: 'انتخاب ساعت یادآور',
+    );
+    if (selection == null || !mounted) return;
     final latestIndex = _taskReminders.indexWhere((item) => item.id == current.id);
     if (latestIndex < 0) return;
-    _updateTaskReminder(latestIndex, current.copyWith(date: value, isAllDay: false));
+    final nextDate = selection.hasTime
+        ? DateTime(
+            current.date.year,
+            current.date.month,
+            current.date.day,
+            selection.time!.hour,
+            selection.time!.minute,
+          )
+        : DateTime(current.date.year, current.date.month, current.date.day);
+    _updateTaskReminder(
+      latestIndex,
+      current.copyWith(date: nextDate, isAllDay: !selection.hasTime),
+    );
   }
 
   Widget _taskRemindersEditor() {
@@ -317,7 +377,7 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
           Row(
             children: [
               const Expanded(
-                child: Text('یادآورهای مستقل', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: Text('یادآورهای مستقل', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
               FilledButton.tonalIcon(
                 key: const ValueKey('task-editor-add-reminder'),
@@ -407,9 +467,10 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
                         final allDay = value ?? false;
                         _updateTaskReminder(index, reminder.copyWith(
                           isAllDay: allDay,
-                          date: allDay
-                              ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day)
-                              : reminder.date,
+                          // Keep the hidden clock components while the reminder is
+                          // All-Day. The UI suppresses clock display in that state;
+                          // toggling back to Timed restores the exact hour and minute.
+                          date: reminder.date,
                         ));
                       },
                       title: const Text('تمام‌روز (بدون ساعت)'),
@@ -425,43 +486,76 @@ class _ArvinTaskEditorDialogState extends State<ArvinTaskEditorDialog> {
   }
 
 Future<void> _pickDueDate() async {
-    final value = await _chooseDate(
+    final hadTime = _dueDateTime != null && !_dueAllDay;
+    final picked = await _chooseDate(
       _dueDateTime,
       helpText: 'انتخاب تاریخ انجام کار',
+      onClear: _clearDueTime,
     );
-    if (value != null && mounted) {
-      setState(() {
-        _dueDateTime = _dueDateTime == null
-            ? DateTime(value.year, value.month, value.day)
-            : DateTime(value.year, value.month, value.day, _dueDateTime!.hour, _dueDateTime!.minute);
-        if (_dueDateTime != null && widget.task == null) _dueAllDay = true;
-        _syncAutomaticReminder();
-      });
-    }
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dueDateTime = picked;
+      _dueAllDay = !hadTime;
+      _syncAutomaticReminder();
+    });
   }
 
   Future<void> _pickDueTime() async {
-    final value = await _chooseTime(
-      _dueDateTime,
+    if (_dueDateTime == null) {
+      await _pickDueDate();
+      if (!mounted || _dueDateTime == null) return;
+    }
+    final base = _dueDateTime!;
+    final selection = await showUniversalArvinTimeSelectionPicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(base),
+      initialHasTime: !_dueAllDay,
+      allowNoTime: true,
       helpText: 'انتخاب ساعت انجام کار',
     );
-    if (value != null && mounted) {
-      setState(() {
-        _dueDateTime = value;
+    if (selection == null || !mounted) return;
+    setState(() {
+      if (selection.hasTime) {
+        _dueDateTime = DateTime(
+          base.year,
+          base.month,
+          base.day,
+          selection.time!.hour,
+          selection.time!.minute,
+        );
         _dueAllDay = false;
-        _syncAutomaticReminder();
-      });
-    }
+      } else {
+        _dueDateTime = DateTime(base.year, base.month, base.day);
+        _dueAllDay = true;
+      }
+      _syncAutomaticReminder();
+    });
   }
 
   Future<void> _pickReminderDate() async {
-    final value = await _chooseDate(
-      _reminderDateTime,
+    // The legacy singular reminder remains time-bearing for compatibility;
+    // changing its date preserves the existing clock instead of reopening a
+    // combined date-and-time flow.
+    final base = _baseDateTime(_reminderDateTime);
+    final picked = await showPersianDatePicker(
+      context: context,
+      initialDate: base,
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'انتخاب تاریخ یادآوری',
+      cancelText: 'لغو',
+      confirmText: 'تأیید',
+      onClear: _clearReminderTime,
     );
-    if (value != null && mounted) {
+    if (picked != null && mounted) {
       setState(() {
-        _reminderDateTime = value;
+        _reminderDateTime = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          base.hour,
+          base.minute,
+        );
         _reminderFollowsDueTime = false;
         _reminderExplicitlyCleared = false;
       });
@@ -469,6 +563,10 @@ Future<void> _pickDueDate() async {
   }
 
   Future<void> _pickReminderTime() async {
+    if (_reminderDateTime == null) {
+      await _pickReminderDate();
+      if (!mounted || _reminderDateTime == null) return;
+    }
     final value = await _chooseTime(
       _reminderDateTime,
       helpText: 'انتخاب ساعت یادآوری',
@@ -480,6 +578,37 @@ Future<void> _pickDueDate() async {
         _reminderExplicitlyCleared = false;
       });
     }
+  }
+
+  Future<void> _pickDueDateTime() async {
+    final picked = await _chooseDateTime(
+      _dueDateTime,
+      initialHasTime: _dueDateTime != null && !_dueAllDay,
+      showQuickMenu: false,
+      helpText: 'انتخاب تاریخ و ساعت انجام کار',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dueDateTime = picked.toLegacyDateTime();
+      _dueAllDay = !picked.hasTime;
+      _syncAutomaticReminder();
+    });
+  }
+
+  Future<void> _pickReminderDateTime() async {
+    final picked = await _chooseDateTime(
+      _reminderDateTime,
+      initialHasTime: true,
+      allowNoTime: false,
+      showQuickMenu: false,
+      helpText: 'انتخاب تاریخ و ساعت یادآوری',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _reminderDateTime = picked.toLegacyDateTime();
+      _reminderFollowsDueTime = false;
+      _reminderExplicitlyCleared = false;
+    });
   }
 
   void _syncAutomaticReminder() {
@@ -502,10 +631,10 @@ Future<void> _pickDueDate() async {
   void _toggleDueAllDay(bool value) {
     if (_dueDateTime == null) return;
     setState(() {
+      // Keep the exact timestamp in SQL/backup while All-Day is active.
+      // The allDay flag controls presentation and scheduling; retaining the
+      // hidden clock makes Timed ↔ All-Day reversible across save/reopen.
       _dueAllDay = value;
-      if (value) {
-        _dueDateTime = DateTime(_dueDateTime!.year, _dueDateTime!.month, _dueDateTime!.day);
-      }
       _syncAutomaticReminder();
     });
   }
@@ -526,7 +655,7 @@ Future<void> _pickDueDate() async {
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'نام', border: OutlineInputBorder())),
             const SizedBox(height: 12),
@@ -596,7 +725,7 @@ Future<void> _pickDueDate() async {
       MaterialPageRoute<FollowUp>(
         builder: (_) => FollowUpEntryPage(
           initialFollowUp: existing,
-          initialDateTime: DateTime.now(),
+          initialDateTime: IranClock.wallClockNow(),
         ),
       ),
     );
@@ -609,6 +738,15 @@ Future<void> _pickDueDate() async {
         _followUps = List<FollowUp>.of(_followUps)..[index] = updated;
       }
     });
+  }
+
+  String get _selectedCenterLabel {
+    final selectedId = _selectedCenterId;
+    if (selectedId == null) return 'مرکز';
+    for (final center in _centers) {
+      if (center.id == selectedId) return center.name;
+    }
+    return 'مرکز نامشخص';
   }
 
   bool get _hasChanges {
@@ -625,6 +763,7 @@ Future<void> _pickDueDate() async {
           _checklist.isNotEmpty ||
           _checklistEnabled ||
           _category != null ||
+          _selectedCenterId != null ||
           _selectedProjectId != widget.selectedProjectId ||
           _dueDateTime != null ||
           _dueAllDay ||
@@ -643,6 +782,7 @@ Future<void> _pickDueDate() async {
         !listEquals(_checklist, existing.checklist) ||
         _checklistEnabled != existing.checklistEnabled ||
         _category != existing.category ||
+        _selectedCenterId != existing.centerId ||
         _selectedProjectId != widget.selectedProjectId ||
         _dueDateTime != existing.dueDate ||
         _dueAllDay != existing.allDay ||
@@ -752,7 +892,7 @@ Future<void> _pickDueDate() async {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: ArvinColors.projectSoft, borderRadius: BorderRadius.circular(20), border: Border.all(color: ArvinColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Row(children: [Icon(Icons.checklist_rounded, color: _brand), SizedBox(width: 8), Text('چک‌لیست', style: TextStyle(color: _brand, fontWeight: FontWeight.w800, fontSize: 16))]),
+        const Row(children: [Icon(Icons.checklist_rounded, color: _brand), SizedBox(width: 8), Text('چک‌لیست', style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 16))]),
         const SizedBox(height: 4),
         const Text('مواردی که باید برای این کار یکی‌یکی انجام شوند.'),
         const SizedBox(height: 10),
@@ -851,6 +991,7 @@ Future<void> _pickDueDate() async {
       startDate: _recurrenceStartDate,
       endDate: _recurrenceEndDate,
       count: parsedCount != null && parsedCount > 0 ? parsedCount : null,
+      trackingLevel: _recurrenceTrackingLevel,
       active: _repeatEnabled,
     );
   }
@@ -905,8 +1046,17 @@ Future<void> _pickDueDate() async {
         allDay: _dueDateTime != null && _dueAllDay,
         tags: List<String>.of(_tags),
         category: _category,
+        // Preserve canonical optional hierarchy links during unrelated edits.
+        // Explicit-null versus absent presence is retained in extensionData.
+        centerId: _selectedCenterId,
+        projectId: _selectedProjectId,
+        categoryId: existing?.categoryId,
+        extensionData: existing?.extensionData ?? const <String, dynamic>{},
         checklist: List<String>.of(_checklist),
         checklistEnabled: _checklistEnabled,
+        // Editing a Task must not erase execution state for prior recurrence occurrences.
+        checklistOccurrences: existing?.checklistOccurrences ?? const {},
+        occurrenceHistory: existing?.occurrenceHistory ?? const {},
         reminderDate: existing != null &&
                 existing.legacyTaskReminderMigrationVersion >= 1
             ? migratedLegacyReminderDate
@@ -933,7 +1083,7 @@ Future<void> _pickDueDate() async {
   }
 
   String _dateText(DateTime value) =>
-      _dateFormatter.format(value, usePersianDate: true);
+      _dateFormatter.formatDateLabel(value);
 
   String _timeText(DateTime value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
@@ -955,77 +1105,22 @@ Future<void> _pickDueDate() async {
     RecurrenceFrequency.hours => 'ساعتی',
   };
 
-  Widget _dateTimeRollBox({    required String keyPrefix,
-    required String label,
-    required DateTime? value,
-    required bool isDate,
-    required String target,
-    required VoidCallback onCustom,
-    required Color accent,
-  }) {
-    final now = _baseDateTime(null);
-    final base = value ?? now;
-    final items = isDate
-        ? <ArvinRollItem<String>>[
-            ArvinRollItem<String>(value: 'today', label: 'امروز', icon: Icons.today_outlined, color: accent),
-            ArvinRollItem<String>(value: 'tomorrow', label: 'فردا', icon: Icons.event_available_outlined, color: accent),
-          ]
-        : <ArvinRollItem<String>>[
-            for (final minutes in const [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570, 600, 630, 660, 690, 720, 750, 780, 810, 840, 870, 900, 930, 960, 990, 1020, 1050, 1080, 1110, 1140, 1170, 1200, 1230, 1260, 1290, 1320, 1350, 1380, 1410])
-              ArvinRollItem<String>(
-                value: '$minutes',
-                label: _timeText(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60)),
-                icon: Icons.schedule_outlined,
-                color: accent,
-              ),
-          ];
-    final currentLabel = isDate ? _dateText(base) : _timeText(base);
-    return KeyedSubtree(
-      key: ValueKey('$keyPrefix-rollbox'),
-      child: ArvinRollBox<String>(
-        label: label,
-        valueLabel: value == null ? 'انتخاب $label' : currentLabel,
-        icon: isDate ? Icons.calendar_month_outlined : Icons.schedule_outlined,
-        color: accent,
-        items: items,
-        onSelected: (selection) {
-          if (selection == null) return;
-          if (isDate) {
-            final picked = selection == 'today' ? now : DateTime(now.year, now.month, now.day + 1, now.hour, now.minute);
-            setState(() {
-              if (target.contains('reminder')) {
-                _reminderDateTime = DateTime(picked.year, picked.month, picked.day, base.hour, base.minute);
-                _reminderFollowsDueTime = false;
-              } else {
-                _dueDateTime = _dueAllDay || value == null
-                    ? DateTime(picked.year, picked.month, picked.day)
-                    : DateTime(picked.year, picked.month, picked.day, base.hour, base.minute);
-                if (value == null || _dueAllDay) _dueAllDay = true;
-                _syncAutomaticReminder();
-              }
-            });
-          } else {
-            final minutes = int.tryParse(selection) ?? 0;
-            setState(() {
-              final next = DateTime(base.year, base.month, base.day, minutes ~/ 60, minutes % 60);
-              if (target.contains('reminder')) {
-                _reminderDateTime = next;
-                _reminderFollowsDueTime = false;
-              } else {
-                _dueDateTime = next;
-                _dueAllDay = false;
-                _syncAutomaticReminder();
-              }
-            });
-          }
-        },
-        onCreate: () async {
-          onCustom();
-          return null;
-        },
-        createLabel: isDate ? 'تاریخ سفارشی' : 'ساعت سفارشی',
-      ),
-    );
+  void _applyDateTimeShortcut(
+    String keyPrefix,
+    ArvinDateTimeSelection selection,
+  ) {
+    final next = selection.toLegacyDateTime();
+    setState(() {
+      if (keyPrefix.contains('reminder')) {
+        _reminderDateTime = next;
+        _reminderFollowsDueTime = false;
+        _reminderExplicitlyCleared = false;
+      } else {
+        _dueDateTime = next;
+        _dueAllDay = !selection.hasTime;
+        _syncAutomaticReminder();
+      }
+    });
   }
 
   Widget _dateTimeEditor({
@@ -1034,11 +1129,18 @@ Future<void> _pickDueDate() async {
     required DateTime? value,
     required VoidCallback onPickDate,
     required VoidCallback onPickTime,
+    required VoidCallback onPickDateTime,
     required VoidCallback onClear,
     Color accent = ArvinColors.primary,
     bool allDay = false,
     ValueChanged<bool>? onToggleAllDay,
   }) {
+    final displayLabel = value == null
+        ? 'انتخاب تاریخ و ساعت'
+        : allDay
+            ? '${_dateText(value)} • تمام‌روز'
+            : '${_dateText(value)} • ${_timeText(value)}';
+    final now = IranClock.wallClockNow();
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1051,23 +1153,95 @@ Future<void> _pickDueDate() async {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
               if (value != null)
                 TextButton.icon(
                   key: ValueKey('$keyPrefix-clear'),
                   onPressed: onClear,
                   icon: const Icon(Icons.close, size: 16),
                   label: const Text('حذف'),
-                  style: TextButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 4), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 6),
+          ArvinFloatingMenu<Object?>(
+            buttonKey: ValueKey('$keyPrefix-date-time-shortcut-menu'),
+            tooltip: 'میانبرهای تاریخ و ساعت',
+            items: buildArvinDateTimePresetMenuItems(
+              context,
+              now: now,
+              keyPrefix: '$keyPrefix-shortcut',
+            ),
+            onSelected: (selection) {
+              if (selection == 'custom') {
+                onPickDateTime();
+              } else if (selection is ArvinDateTimeSelection) {
+                _applyDateTimeShortcut(keyPrefix, selection);
+              }
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                border: Border.all(color: accent.withValues(alpha: .55)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.event_available_outlined, color: accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      displayLabel,
+                      key: ValueKey('$keyPrefix-date-time-label'),
+                      textAlign: TextAlign.start,
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.expand_more, color: accent),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _dateTimeRollBox(keyPrefix: '$keyPrefix-date', label: 'تاریخ', value: value, isDate: true, target: keyPrefix, onCustom: onPickDate, accent: accent)),
+              Expanded(
+                child: _dateTimeRollBox(
+                  keyPrefix: '$keyPrefix-date',
+                  label: 'تاریخ',
+                  value: value,
+                  isDate: true,
+
+                  onCustom: onPickDate,
+                  accent: accent,
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: _dateTimeRollBox(keyPrefix: '$keyPrefix-time', label: 'ساعت', value: allDay ? null : value, isDate: false, target: keyPrefix, onCustom: onPickTime, accent: accent)),
+              Expanded(
+                child: _dateTimeRollBox(
+                  keyPrefix: '$keyPrefix-time',
+                  label: 'ساعت',
+                  value: allDay ? null : value,
+                  isDate: false,
+
+                  onCustom: onPickTime,
+                  accent: accent,
+                ),
+              ),
             ],
           ),
           if (onToggleAllDay != null && value != null) ...[
@@ -1081,15 +1255,74 @@ Future<void> _pickDueDate() async {
                 value: allDay,
                 onChanged: (next) => onToggleAllDay(next ?? false),
                 title: const Text('تمام‌روز'),
-                subtitle: const Text('بدون ساعت؛ ساعت جعلی مثل ۰۰:۰۰ نمایش داده نمی‌شود.'),
+                subtitle: const Text(
+                  'بدون ساعت؛ ساعت جعلی مثل ۰۰:۰۰ نمایش داده نمی‌شود.',
+                ),
               ),
             ),
-            ],
+          ],
         ],
       ),
     );
   }
 
+  Widget _dateTimeRollBox({
+    required String keyPrefix,
+    required String label,
+    required DateTime? value,
+    required bool isDate,
+    required VoidCallback onCustom,
+    required Color accent,
+  }) {
+    final valueLabel = value == null
+        ? 'انتخاب $label'
+        : isDate
+            ? _dateText(value)
+            : _timeText(value);
+    return KeyedSubtree(
+      key: ValueKey('$keyPrefix-rollbox'),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onCustom,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            key: ValueKey('$keyPrefix-field'),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: accent.withValues(alpha: .42)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isDate ? Icons.calendar_month_outlined : Icons.schedule_outlined,
+                  size: 19,
+                  color: accent,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    valueLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final editing = widget.task != null;
@@ -1122,7 +1355,7 @@ Future<void> _pickDueDate() async {
                       ),
                       const Expanded(
                         child: Center(
-                          child: Text('ویرایش کار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          child: Text('ویرایش کار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         ),
                       ),
                       FilledButton.icon(
@@ -1198,18 +1431,27 @@ Future<void> _pickDueDate() async {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ArvinRollBox<String>(
+                          key: const ValueKey('task-editor-project'),
                           label: 'پروژه',
                           valueLabel: _selectedProjectId == null ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).isEmpty ? 'پروژه' : _projects.where((p) => p.id == _selectedProjectId).map((p) => p.title).first,
                           icon: Icons.folder_outlined,
                           color: ArvinColors.project,
                           emptyLabel: 'بدون پروژه',
-                          items: _projects.where((project) => !project.isArchived || project.id == _selectedProjectId).map((project) => ArvinRollItem<String>(
+                          items: _projects.where((project) =>
+                            (!project.isArchived || project.id == _selectedProjectId) &&
+                            (_selectedCenterId == null ||
+                                project.centerIds.contains(_selectedCenterId) ||
+                                project.id == _selectedProjectId)
+                          ).map((project) => ArvinRollItem<String>(
                             value: project.id,
                             label: project.isArchived ? '${project.title} (بایگانی‌شده)' : project.title,
                             icon: Icons.folder_outlined,
                             color: project.isArchived ? ArvinColors.neutral : ArvinColors.project,
                           )).toList(),
-                          onSelected: (value) => setState(() => _selectedProjectId = value),
+                          onSelected: (value) {
+                            setState(() => _selectedProjectId = value);
+                            widget.onProjectChanged?.call(value);
+                          },
                           onCreate: () async {
                             final title = await _promptNewName('پروژه جدید');
                             if (title == null || widget.onCreateProject == null) return null;
@@ -1255,6 +1497,43 @@ Future<void> _pickDueDate() async {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  ArvinRollBox<String>(
+                    key: const ValueKey('task-editor-center'),
+                    label: 'مرکز',
+                    valueLabel: _selectedCenterLabel,
+                    icon: Icons.business_outlined,
+                    color: ArvinColors.primary,
+                    emptyLabel: 'بدون مرکز',
+                    items: _centers
+                        .where((center) => !center.isArchived || center.id == _selectedCenterId)
+                        .map((center) => ArvinRollItem<String>(
+                              value: center.id,
+                              label: center.isArchived
+                                  ? '${center.name} (بایگانی‌شده)'
+                                  : center.name,
+                              icon: Icons.business_outlined,
+                              color: center.isArchived
+                                  ? ArvinColors.neutral
+                                  : ArvinColors.primary,
+                            ))
+                        .toList(growable: false),
+                    onSelected: (value) {
+                      final selectedProject = _projects.where(
+                        (project) => project.id == _selectedProjectId,
+                      );
+                      final invalidatesProject = value != null &&
+                          selectedProject.isNotEmpty &&
+                          !selectedProject.single.centerIds.contains(value);
+                      setState(() {
+                        _selectedCenterId = value;
+                        if (invalidatesProject) _selectedProjectId = null;
+                      });
+                      if (invalidatesProject) {
+                        widget.onProjectChanged?.call(null);
+                      }
+                    },
+                  ),
                   if (_tags.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(
@@ -1276,7 +1555,7 @@ Future<void> _pickDueDate() async {
                     childrenPadding: const EdgeInsets.only(bottom: 8),
                     title: const Text(
                       'جزئیات بیشتر',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: const Text(
                       'تاریخ انجام، یادآوری، تکرار، اولویت و وضعیت',
@@ -1288,6 +1567,7 @@ Future<void> _pickDueDate() async {
                         value: _dueDateTime,
                         onPickDate: _pickDueDate,
                         onPickTime: _pickDueTime,
+                        onPickDateTime: _pickDueDateTime,
                         onClear: _clearDueTime,
                         accent: ArvinColors.time,
                         allDay: _dueAllDay,
@@ -1301,6 +1581,7 @@ Future<void> _pickDueDate() async {
                           value: _reminderDateTime,
                           onPickDate: _pickReminderDate,
                           onPickTime: _pickReminderTime,
+                          onPickDateTime: _pickReminderDateTime,
                           onClear: _clearReminderTime,
                           accent: ArvinColors.reminder,
                         ),
@@ -1343,6 +1624,7 @@ Future<void> _pickDueDate() async {
                                     startDate: _recurrenceStartDate,
                                     endDate: _recurrenceEndDate,
                                     count: int.tryParse(_recurrenceCountController.text.trim()),
+                                    trackingLevel: _recurrenceTrackingLevel,
                                     active: true,
                                   );
                                   _repeatEnabled = true;
@@ -1372,6 +1654,7 @@ Future<void> _pickDueDate() async {
                                   startDate: _recurrenceStartDate,
                                   endDate: _recurrenceEndDate,
                                   count: int.tryParse(_recurrenceCountController.text.trim()),
+                                  trackingLevel: _recurrenceTrackingLevel,
                                   active: _repeatEnabled,
                                 );
                               });
@@ -1445,6 +1728,17 @@ Future<void> _pickDueDate() async {
                                   ],
                                 ),
                                 const SizedBox(height: 10),
+                                if (_recurrence != null) ...[
+                                  RecurrenceTrackingLevelField(
+                                    key: const ValueKey('task-editor-recurrence-tracking-level'),
+                                    value: _recurrenceTrackingLevel,
+                                    onChanged: (value) => setState(() {
+                                      _recurrenceTrackingLevel = value;
+                                      _recurrence = _buildRecurrence();
+                                    }),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
                                 priority,
                                 const SizedBox(height: 6),
                                 repeatEnabled,
@@ -1474,6 +1768,17 @@ Future<void> _pickDueDate() async {
                                   Expanded(child: priority),
                                 ],
                               ),
+                              if (_recurrence != null) ...[
+                                const SizedBox(height: 10),
+                                RecurrenceTrackingLevelField(
+                                  key: const ValueKey('task-editor-recurrence-tracking-level'),
+                                  value: _recurrenceTrackingLevel,
+                                  onChanged: (value) => setState(() {
+                                    _recurrenceTrackingLevel = value;
+                                    _recurrence = _buildRecurrence();
+                                  }),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               repeatEnabled,
                               Row(
@@ -1525,7 +1830,7 @@ Future<void> _pickDueDate() async {
                             Expanded(
                               child: Text(
                                 'پیگیری‌ها',
-                                style: TextStyle(color: _brand, fontWeight: FontWeight.w800, fontSize: 16),
+                                style: TextStyle(color: _brand, fontWeight: FontWeight.w700, fontSize: 16),
                               ),
                             ),
                             Text('${_followUps.length}', style: const TextStyle(color: _brand, fontWeight: FontWeight.w700)),

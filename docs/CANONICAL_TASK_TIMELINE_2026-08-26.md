@@ -1,5 +1,7 @@
 # Canonical Task Timeline — 2026-08-26
 
+> **HISTORICAL / SUPERSEDED BY DEC-022 (2026-12-16):** This document describes the earlier broad projection that mixed Task creation, reminder, FollowUp and update timestamps. The current Task-level contract is only the canonical FollowUp history. Retain this file as historical evidence; do not implement conflicting semantics.
+
 ## Scope
 This slice advances the Timeline lane in Issue #92 using only timestamps already stored on the canonical `Task` model.
 

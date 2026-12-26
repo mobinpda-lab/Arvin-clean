@@ -238,6 +238,7 @@ void main() {
             'dateTime': '2026-09-21T10:00:00.000Z',
             'note': 'پیگیری اول',
             'result': 'منتظر پاسخ',
+            'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
             'completed': false,
           },
           {
@@ -275,8 +276,16 @@ void main() {
 
     final loaded = await TaskStore(executor: database).load();
     expect(loaded.map((task) => task.id), ['roundtrip-1', 'roundtrip-2']);
+    final expectedFirst = Task.fromJson(source[0]).toJson();
+    final generatedCategoryId = loaded.first.categoryId;
+    expect(generatedCategoryId, isNotNull);
+    expect(generatedCategoryId, isNotEmpty);
+    // Legacy category text is normalized into the canonical category graph
+    // during migration. Preserve and assert that generated stable identity
+    // instead of treating its presence as an unexpected serialization change.
+    expectedFirst['categoryId'] = generatedCategoryId;
     expect(loaded.map((task) => task.toJson()), [
-      Task.fromJson(source[0]).toJson(),
+      expectedFirst,
       Task.fromJson(source[1]).toJson(),
     ]);
     expect(loaded.first.followUps.map((item) => item.id), [
@@ -287,6 +296,9 @@ void main() {
       'پیگیری اول',
       'پیگیری دوم',
     ]);
+    expect(loaded.first.followUps.first.extensionData, {
+      'futureMetadata': {'revision': 2, 'flags': ['keep-through-sql']},
+    });
   });
 
   test('preserves complete Follow-up history across closing and reopening SQLite', () async {
@@ -373,7 +385,7 @@ void main() {
       Task(
         id: originalTaskId,
         title: 'Task آزمایش چرخه تکمیل',
-        dueDate: DateTime.utc(2026, 10, 1, 12),
+        dueDate: DateTime(2026, 10, 1, 12),
         followUps: [originalTarget, sibling],
         taskReminders: [
           TaskReminder(
@@ -412,7 +424,7 @@ void main() {
       final persistedTasks = await store.load();
       final persistedTask = persistedTasks.single;
       expect(persistedTask.id, originalTaskId);
-      expect(persistedTask.dueDate, DateTime.utc(2026, 10, 1, 12));
+      expect(persistedTask.dueDate, DateTime(2026, 10, 1, 12));
       expect(persistedTask.taskReminders, hasLength(1));
       expect(persistedTask.taskReminders.single.id, 'completion-cycle-reminder');
 
@@ -445,6 +457,112 @@ void main() {
     await database.close();
     database = NativeDatabase.memory();
     await directory.delete(recursive: true);
+  });
+
+
+  test('migration preserves explicit NULL optional Task fields and unknown metadata through TaskStore save', () async {
+    const raw = '''
+      [{
+        "id": "migration-explicit-null-task",
+        "title": "مهاجرت با NULL صریح",
+        "notebookKind": null,
+        "templateTaskId": null,
+        "focusDate": null,
+        "recurrence": null,
+        "futureField": {"preserve": true, "revision": 7}
+      }]
+    ''';
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('arvin.tasks', raw);
+
+    await const SqlTaskMigrationWriter().migrateFromPreferences(
+      executor: database,
+      preferences: preferences,
+    );
+
+    var row = (await database.runSelect(
+      'SELECT notebook_kind, recurrence_json, legacy_payload_json FROM tasks WHERE id = ?',
+      const ['migration-explicit-null-task'],
+    )).single;
+    expect(row['notebook_kind'], isNull);
+    expect(row['recurrence_json'], isNull);
+    var envelope = Map<String, dynamic>.from(
+      jsonDecode(row['legacy_payload_json'] as String) as Map,
+    );
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(envelope.containsKey(key), isTrue, reason: '$key lost during migration');
+      expect(envelope[key], isNull, reason: '$key changed during migration');
+    }
+    expect(envelope['futureField'], {'preserve': true, 'revision': 7});
+
+    final store = TaskStore(executor: database);
+    final loaded = await store.load();
+    expect(loaded.single.id, 'migration-explicit-null-task');
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(loaded.single.toJson().containsKey(key), isTrue, reason: '$key lost on load');
+      expect(loaded.single.toJson()[key], isNull, reason: '$key changed on load');
+    }
+
+    await store.save(loaded);
+    row = (await database.runSelect(
+      'SELECT legacy_payload_json FROM tasks WHERE id = ?',
+      const ['migration-explicit-null-task'],
+    )).single;
+    envelope = Map<String, dynamic>.from(
+      jsonDecode(row['legacy_payload_json'] as String) as Map,
+    );
+    for (final key in const ['notebookKind', 'templateTaskId', 'focusDate', 'recurrence']) {
+      expect(envelope.containsKey(key), isTrue, reason: '$key lost after canonical save');
+      expect(envelope[key], isNull, reason: '$key changed after canonical save');
+    }
+    expect(envelope['futureField'], {'preserve': true, 'revision': 7});
+  });
+
+  test('migrates timed, all-day, and absent Task due dates without changing their meaning', () async {
+    const raw = '''
+      [
+        {"id":"due-timed","title":"زمان‌دار","dueDate":"2026-09-22","dueTime":"14:35","allDay":false},
+        {"id":"due-all-day","title":"تمام‌روز","dueDate":"2026-09-23","dueTime":null,"allDay":true},
+        {"id":"due-absent","title":"بدون موعد"}
+      ]
+    ''';
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('arvin.tasks', raw);
+
+    await const SqlTaskMigrationWriter().migrateFromPreferences(
+      executor: database,
+      preferences: preferences,
+    );
+
+    final rows = await database.runSelect(
+      'SELECT id, due_date, due_time, legacy_payload_json FROM tasks ORDER BY id',
+      const [],
+    );
+    expect(rows, hasLength(3));
+    final timed = rows.singleWhere((row) => row['id'] == 'due-timed');
+    expect(timed['due_date'], '2026-09-22');
+    expect(timed['due_time'], '14:35');
+    final allDay = rows.singleWhere((row) => row['id'] == 'due-all-day');
+    expect(allDay['due_date'], '2026-09-23');
+    expect(allDay['due_time'], isNull);
+    final absent = rows.singleWhere((row) => row['id'] == 'due-absent');
+    expect(absent['due_date'], isNull);
+    expect(absent['due_time'], isNull);
+    final absentEnvelope = jsonDecode(absent['legacy_payload_json'] as String)
+        as Map<String, dynamic>;
+    expect(absentEnvelope.containsKey('dueDate'), isFalse);
+    expect(absentEnvelope.containsKey('dueTime'), isFalse);
+
+    final loaded = await TaskStore(executor: database).load();
+    final loadedTimed = loaded.singleWhere((task) => task.id == 'due-timed');
+    expect(loadedTimed.dueDate, DateTime(2026, 9, 22, 14, 35));
+    expect(loadedTimed.allDay, isFalse);
+    final loadedAllDay = loaded.singleWhere((task) => task.id == 'due-all-day');
+    expect(loadedAllDay.dueDate, DateTime(2026, 9, 23));
+    expect(loadedAllDay.allDay, isTrue);
+    final loadedAbsent = loaded.singleWhere((task) => task.id == 'due-absent');
+    expect(loadedAbsent.dueDate, isNull);
+    expect(loadedAbsent.allDay, isFalse);
   });
 
 }

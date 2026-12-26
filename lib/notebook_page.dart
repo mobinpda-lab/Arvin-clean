@@ -10,11 +10,14 @@ import 'services/canonical_notebook_repository.dart';
 import 'services/persian_date_formatter.dart';
 import 'task_report_page.dart';
 import 'widgets/arvin_radio_box.dart';
+import 'widgets/expandable_text.dart';
 import 'widgets/arvin_roll_box.dart';
 import 'widgets/task_bulk_selection_bar.dart';
 import 'widgets/taxonomy_icon_row.dart';
 
 enum _NotebookInlineTool { none, number, tick, checklist }
+
+enum _NotebookChecklistTemplate { blank, shopping, travel, today }
 
 class NotebookPage extends StatefulWidget {
   NotebookPage({
@@ -373,6 +376,70 @@ class _NotebookPageState extends State<NotebookPage> {
     await _open(note, startEditing: true);
   }
 
+  Future<void> _createChecklistTemplate() async {
+    final template = await showModalBottomSheet<_NotebookChecklistTemplate>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          children: [
+            Text('قالب چک‌لیست', style: Theme.of(sheetContext).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            ListTile(
+              key: const ValueKey('notebook-template-shopping'),
+              leading: const Icon(Icons.shopping_basket_outlined),
+              title: const Text('لیست خرید'),
+              subtitle: const Text('نان، شیر و میوه'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.shopping),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-travel'),
+              leading: const Icon(Icons.luggage_outlined),
+              title: const Text('وسایل سفر'),
+              subtitle: const Text('مدارک، شارژر و لباس'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.travel),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-today'),
+              leading: const Icon(Icons.today_outlined),
+              title: const Text('کارهای امروز'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.today),
+            ),
+            ListTile(
+              key: const ValueKey('notebook-template-blank'),
+              leading: const Icon(Icons.add_task_outlined),
+              title: const Text('چک‌لیست جدید'),
+              onTap: () => Navigator.pop(sheetContext, _NotebookChecklistTemplate.blank),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || template == null) return;
+
+    final (title, items) = switch (template) {
+      _NotebookChecklistTemplate.shopping => (
+          'لیست خرید',
+          <String>['[ ] نان', '[ ] شیر', '[ ] میوه'],
+        ),
+      _NotebookChecklistTemplate.travel => (
+          'وسایل سفر',
+          <String>['[ ] مدارک', '[ ] شارژر', '[ ] لباس'],
+        ),
+      _NotebookChecklistTemplate.today => ('کارهای امروز', <String>[]),
+      _NotebookChecklistTemplate.blank => ('چک‌لیست جدید', <String>[]),
+    };
+    final note = await widget.repository.createNote(
+      title: title,
+      checklist: items,
+      notebookKind: NotebookItemKind.checklist,
+      category: _activeCategory == 'همه' ? null : _activeCategory,
+    );
+    if (!mounted) return;
+    await _open(note, startEditing: true, focusChecklistOnOpen: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final visibleNotes = _visibleNotes;
@@ -524,8 +591,14 @@ class _NotebookPageState extends State<NotebookPage> {
                 const SizedBox(height: 6),
                 Expanded(
                   child: visibleNotes.isEmpty
-                      ? Center(
-                          child: Padding(
+                      ? LayoutBuilder(
+                          builder: (context, constraints) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: Center(
+                                child: Padding(
                             padding: const EdgeInsets.fromLTRB(28, 16, 28, 40),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -616,6 +689,9 @@ class _NotebookPageState extends State<NotebookPage> {
                                 ),
                               ],
                             ),
+                                ),
+                              ),
+                            ),
                           ),
                         )
                       : ListView.separated(
@@ -657,10 +733,10 @@ class _NotebookPageState extends State<NotebookPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     if (preview.isNotEmpty)
-                                      Text(
-                                        preview,
+                                      ArvinExpandableText(
+                                        key: ValueKey('notebook-description-preview-${note.id}'),
+                                        text: preview,
                                         maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     if (_notebookProjectTitle(note) != null || note.category?.trim().isNotEmpty == true || note.tags.isNotEmpty) ...[
                                       const SizedBox(height: 5),
@@ -740,11 +816,26 @@ class _NotebookPageState extends State<NotebookPage> {
           : null,
       floatingActionButton: _selectionMode || _showTrash
           ? null
-          : FloatingActionButton(
-              key: const ValueKey('notebook-create'),
-              onPressed: _loading ? null : _create,
-              tooltip: 'یادداشت جدید',
-              child: const Icon(Icons.add),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.small(
+                  key: const ValueKey('notebook-create-checklist-template'),
+                  heroTag: 'notebook-checklist-template',
+                  onPressed: _loading ? null : _createChecklistTemplate,
+                  tooltip: 'قالب چک‌لیست',
+                  child: const Icon(Icons.checklist_rounded),
+                ),
+                const SizedBox(height: 10),
+                FloatingActionButton(
+                  key: const ValueKey('notebook-create'),
+                  heroTag: 'notebook-create-note',
+                  onPressed: _loading ? null : _create,
+                  tooltip: 'یادداشت جدید',
+                  child: const Icon(Icons.add),
+                ),
+              ],
             ),
     );
   }
@@ -935,6 +1026,29 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
     _title.addListener(_scheduleAutosave);
     _description.addListener(_scheduleAutosave);
     setState(() => _loading = false);
+    if (widget.focusChecklistOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // Keep blank presets truly empty; focusing the editor is enough.
+        // Plain lines entered here are normalized into unchecked checklist
+        // entries by the canonical save path.
+        _descriptionFocus.requestFocus();
+      });
+    }
+  }
+
+  static List<String> _checklistFromEditorText(String value) {
+    final result = <String>[];
+    for (final rawLine in value.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('[x]') || line.startsWith('[ ]')) {
+        result.add(line);
+      } else {
+        result.add('[ ] $line');
+      }
+    }
+    return result;
   }
 
   void _scheduleAutosave() {
@@ -952,7 +1066,9 @@ class _NotebookEditorPageState extends State<NotebookEditorPage> {
         id: widget.noteId,
         title: _title.text,
         description: _description.text,
-        checklist: List<String>.of(_legacyChecklist),
+        checklist: _note?.isNotebookChecklist == true
+            ? _checklistFromEditorText(_description.text)
+            : List<String>.of(_legacyChecklist),
       );
     } finally {
       _saving = false;

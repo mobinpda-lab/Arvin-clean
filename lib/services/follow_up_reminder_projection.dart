@@ -42,7 +42,13 @@ class FollowUpReminderCandidate {
 /// alarm delivery can reuse the existing scheduler without introducing a
 /// second store, alarm engine, or notification model.
 class FollowUpReminderProjection {
-  const FollowUpReminderProjection();
+  const FollowUpReminderProjection({
+    this.allDayReminderHour = 9,
+    this.allDayReminderMinute = 0,
+  });
+
+  final int allDayReminderHour;
+  final int allDayReminderMinute;
 
   List<FollowUpReminderCandidate> pending(
     Iterable<Task> tasks, {
@@ -55,7 +61,7 @@ class FollowUpReminderProjection {
 
       for (final reminder in task.taskReminders) {
         final scheduledAt = reminder.isAllDay
-            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
+            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, allDayReminderHour, allDayReminderMinute)
             : reminder.date;
         if (scheduledAt.isBefore(now)) continue;
         result.add(

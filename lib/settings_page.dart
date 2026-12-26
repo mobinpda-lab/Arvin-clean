@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_colors.dart';
+
+import 'android_follow_up_reminder_scheduler.dart';
 import 'backup_schedule_page.dart';
 import 'calendar_integration_settings_page.dart';
+import 'center_management_page.dart';
 import 'projects_launcher.dart';
 import 'services/app_settings_service.dart';
 import 'services/calendar_swipe_settings_service.dart';
+import 'services/persian_date_formatter.dart';
 import 'task_taxonomy_management_page.dart';
+import 'person_directory_page.dart';
 import 'widgets/contextual_help.dart';
+import 'widgets/universal_arvin_time_picker.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.service, required this.onSettingsChanged, required this.onOpenBackup, this.onOpenBackupSchedule, this.onStartInteractiveGuide});
@@ -32,6 +39,31 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _setTheme(ThemeMode mode) async { final current = settings; if (current == null) return; await widget.service.saveThemeMode(mode); final next = current.copyWith(themeMode: mode); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setPersianDate(bool value) async { final current = settings; if (current == null) return; await widget.service.saveUsePersianDate(value); final next = current.copyWith(usePersianDate: value); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setFontSize(double size) async { final current = settings; if (current == null) return; await widget.service.saveFontSize(size); final next = current.copyWith(fontSize: size); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
+  Future<void> _setAllDayReminderTime() async {
+    final current = settings;
+    if (current == null) return;
+    final picked = await showUniversalArvinTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: current.allDayReminderHour,
+        minute: current.allDayReminderMinute,
+      ),
+      helpText: 'زمان پیش‌فرض یادآورهای بدون ساعت',
+    );
+    if (picked == null || !mounted) return;
+    await widget.service.saveAllDayReminderTime(
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    await AndroidFollowUpReminderScheduler().reschedule();
+    final next = current.copyWith(
+      allDayReminderHour: picked.hour,
+      allDayReminderMinute: picked.minute,
+    );
+    if (!mounted) return;
+    setState(() => settings = next);
+    widget.onSettingsChanged(next);
+  }
   Future<void> _setSwipeAction({required bool rightSide, required TaskSwipeAction action}) async { final current = settings; if (current == null) return; final next = rightSide ? current.copyWith(swipeRightAction: action) : current.copyWith(swipeLeftAction: action); await widget.service.saveSwipeActions(right: next.swipeRightAction, left: next.swipeLeftAction); if (!mounted) return; setState(() => settings = next); widget.onSettingsChanged(next); }
   Future<void> _setCalendarSwipeAction({required bool rightSide, required CalendarSwipeAction action}) async {
     final next = rightSide
@@ -58,11 +90,13 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _openBackupSchedule() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => BackupSchedulePage())); }
   Future<void> _openCalendarIntegrationSettings() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => CalendarIntegrationSettingsPage(service: widget.service))); await _load(); }
   Future<void> _openProjectsManagement() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const ProjectsLauncher())); }
+  Future<void> _openCentersManagement() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const CenterManagementPage())); }
   Future<void> _openTaxonomyManagement() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const TaskTaxonomyManagementPage())); }
+  Future<void> _openPeopleManagement() async { await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PersonDirectoryPage())); }
   Future<void> _showBackupHelp() => showContextualHelp(context, title: 'راهنمای پشتیبان‌گیری', steps: _backupHelpSteps);
   @override Widget build(BuildContext context) {
     final current = settings;
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(appBar: AppBar(title: const Text('تنظیمات')), body: current == null ? const Center(child: CircularProgressIndicator()) : ListView(key: const ValueKey('settings-page-scroll'), padding: const EdgeInsets.all(16), children: [
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(appBar: AppBar(backgroundColor: ArvinColors.homeHeader, foregroundColor: Colors.white, elevation: 0, title: const Text('تنظیمات')), body: current == null ? const Center(child: CircularProgressIndicator()) : ListView(key: const ValueKey('settings-page-scroll'), padding: const EdgeInsets.all(16), children: [
       const Text('ظاهر و نمایش', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
       SegmentedButton<ThemeMode>(segments: const [ButtonSegment(value: ThemeMode.system, label: Text('سیستم'), icon: Icon(Icons.settings_suggest_outlined)), ButtonSegment(value: ThemeMode.light, label: Text('روشن'), icon: Icon(Icons.light_mode_outlined)), ButtonSegment(value: ThemeMode.dark, label: Text('تیره'), icon: Icon(Icons.dark_mode_outlined))], selected: {current.themeMode}, onSelectionChanged: (selection) => _setTheme(selection.first)),
       const SizedBox(height: 16), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('نمایش تاریخ فارسی'), subtitle: const Text('تاریخ فارسی پیش‌فرض آروین است؛ انتخاب تاریخ پیگیری همیشه با تقویم شمسی انجام می‌شود.'), value: current.usePersianDate, onChanged: _setPersianDate),
@@ -70,11 +104,28 @@ class _SettingsPageState extends State<SettingsPage> {
       DropdownButtonFormField<TaskSwipeAction>(key: const ValueKey('swipe-right-action'), initialValue: current.swipeRightAction, decoration: const InputDecoration(labelText: 'کشیدن به راست', prefixIcon: Icon(Icons.swipe_right_outlined), border: OutlineInputBorder()), items: _swipeItems(), onChanged: (action) { if (action != null) _setSwipeAction(rightSide: true, action: action); }),
       const SizedBox(height: 12), DropdownButtonFormField<TaskSwipeAction>(key: const ValueKey('swipe-left-action'), initialValue: current.swipeLeftAction, decoration: const InputDecoration(labelText: 'کشیدن به چپ', prefixIcon: Icon(Icons.swipe_left_outlined), border: OutlineInputBorder()), items: _swipeItems(), onChanged: (action) { if (action != null) _setSwipeAction(rightSide: false, action: action); }),
       const SizedBox(height: 12), ListTile(key: const ValueKey('font-settings-entry'), contentPadding: EdgeInsets.zero, title: const Text('اندازه متن'), subtitle: Text(current.fontSize.toStringAsFixed(0)), leading: const Icon(Icons.format_size), trailing: SizedBox(width: 180, child: Slider(min: 12, max: 24, divisions: 12, value: current.fontSize.clamp(12, 24), label: current.fontSize.toStringAsFixed(0), onChanged: _setFontSize)),), const SizedBox(height: 20), const Text('پروژه و دسته‌بندی', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8), ListTile(key: const ValueKey('projects-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.account_tree_outlined), title: const Text('پروژه‌ها'), subtitle: const Text('ساخت، ویرایش، بایگانی و حذف امن پروژه‌ها'), trailing: const Icon(Icons.chevron_left), onTap: _openProjectsManagement),
+      const Divider(height: 24), ListTile(key: const ValueKey('centers-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.hub_outlined), title: const Text('مدیریت مراکز'), subtitle: const Text('ساخت، ویرایش، جست‌وجو، مرتب‌سازی و بایگانی مراکز'), trailing: const Icon(Icons.chevron_left), onTap: _openCentersManagement),
+      const Divider(height: 24), ListTile(key: const ValueKey('people-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.people_outline), title: const Text('اشخاص'), subtitle: const Text('مدیریت اشخاص با شناسه مستقل و حفظ ارتباطات تاریخی'), trailing: const Icon(Icons.chevron_left), onTap: _openPeopleManagement),
       const Divider(height: 24), ListTile(key: const ValueKey('taxonomy-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.sell_outlined), title: const Text('دسته‌ها و برچسب‌ها'), subtitle: const Text('تغییر نام و حذف امن روی همان کارها و یادداشت‌ها'), trailing: const Icon(Icons.chevron_left), onTap: _openTaxonomyManagement),
       const Divider(height: 32), const Text('حرکت کارت‌های تقویم', key: ValueKey('calendar-swipe-settings-title'), style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
       DropdownButtonFormField<CalendarSwipeAction>(key: const ValueKey('calendar-swipe-right-action'), initialValue: _calendarSwipeSettings.right, decoration: const InputDecoration(labelText: 'کشیدن کارت تقویم به راست', border: OutlineInputBorder()), items: _calendarSwipeItems(), onChanged: (action) { if (action != null) _setCalendarSwipeAction(rightSide: true, action: action); }),
       const SizedBox(height: 10),
       DropdownButtonFormField<CalendarSwipeAction>(key: const ValueKey('calendar-swipe-left-action'), initialValue: _calendarSwipeSettings.left, decoration: const InputDecoration(labelText: 'کشیدن کارت تقویم به چپ', border: OutlineInputBorder()), items: _calendarSwipeItems(), onChanged: (action) { if (action != null) _setCalendarSwipeAction(rightSide: false, action: action); }),
+      const SizedBox(height: 20), const Text('یادآورها', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
+      ListTile(
+        key: const ValueKey('all-day-reminder-time-setting'),
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.schedule_outlined),
+        title: const Text('زمان پیش‌فرض یادآورهای بدون ساعت'),
+        subtitle: Text(
+          const PersianDateFormatter().formatTime(
+            current.allDayReminderHour,
+            current.allDayReminderMinute,
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: _setAllDayReminderTime,
+      ),
       const SizedBox(height: 20), const Text('تقویم و همگام‌سازی', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8), ListTile(key: const ValueKey('calendar-integration-settings-entry'), contentPadding: EdgeInsets.zero, leading: const Icon(Icons.sync_outlined), title: const Text('تقویم و همگام‌سازی'), subtitle: Text(current.calendarIntegration.enabled ? 'اتصال تقویم دستگاه فعال است' : 'اتصال تقویم دستگاه خاموش است'), trailing: const Icon(Icons.chevron_left), onTap: _openCalendarIntegrationSettings),
       const SizedBox(height: 20), const Text('عمومی و پشتیبان‌گیری', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule_outlined), title: const Text('زمان‌بندی پشتیبان‌گیری'), subtitle: const Text('روزانه، هفتگی یا ماهانه'), trailing: const Icon(Icons.chevron_left), onTap: widget.onOpenBackupSchedule ?? _openBackupSchedule),

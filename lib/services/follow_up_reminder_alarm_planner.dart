@@ -5,10 +5,14 @@ class FollowUpReminderAlarmPlanner {
   const FollowUpReminderAlarmPlanner({
     this.stateService = const FollowUpReminderDeliveryState(),
     this.minimumDelay = const Duration(minutes: 1),
+    this.allDayReminderHour = 9,
+    this.allDayReminderMinute = 0,
   });
 
   final FollowUpReminderDeliveryState stateService;
   final Duration minimumDelay;
+  final int allDayReminderHour;
+  final int allDayReminderMinute;
 
   DateTime? nextAlarmAt(
     Iterable<Task> tasks, {
@@ -33,7 +37,7 @@ class FollowUpReminderAlarmPlanner {
 
       for (final reminder in task.taskReminders) {
         final scheduledAt = reminder.isAllDay
-            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
+            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, allDayReminderHour, allDayReminderMinute)
             : reminder.date;
         // The migrated legacy reminder must continue to use the old delivery
         // identity so already-delivered state remains effective after upgrade.

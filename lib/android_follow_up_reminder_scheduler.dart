@@ -4,8 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'automatic_follow_up_platform_stub.dart'
     if (dart.library.io) 'automatic_follow_up_platform_io.dart';
 import 'follow_up_reminder_background_runner.dart';
+import 'services/app_settings_service.dart';
 import 'services/follow_up_reminder_alarm_planner.dart';
+import 'services/follow_up_reminder_delivery_service.dart';
 import 'services/follow_up_reminder_delivery_state.dart';
+import 'services/iran_clock.dart';
 import 'services/task_store.dart';
 
 const int followUpReminderAlarmId = 42002;
@@ -49,19 +52,33 @@ class AndroidFollowUpReminderScheduler {
 
     final tasks = await (_taskStore ?? TaskStore()).load();
     final prefs = await SharedPreferences.getInstance();
-    final stateService = const FollowUpReminderDeliveryState();
+    final appSettings = await AppSettingsService().load();
+    final deliveryService = FollowUpReminderDeliveryService(
+      allDayReminderHour: appSettings.allDayReminderHour,
+      allDayReminderMinute: appSettings.allDayReminderMinute,
+    );
+    final stateService = FollowUpReminderDeliveryState(
+      deliveryService: deliveryService,
+    );
     final state = stateService.decode(
       prefs.getString(FollowUpReminderDeliveryState.storageKey),
     );
-    final next = (_planner ?? const FollowUpReminderAlarmPlanner()).nextAlarmAt(
+    final planner = _planner ??
+        FollowUpReminderAlarmPlanner(
+          stateService: stateService,
+          allDayReminderHour: appSettings.allDayReminderHour,
+          allDayReminderMinute: appSettings.allDayReminderMinute,
+        );
+    final next = planner.nextAlarmAt(
       tasks,
       deliveredState: state,
-      now: (_now ?? DateTime.now).call(),
+      now: (_now ?? IranClock.wallClockNow).call(),
     );
     if (next == null) return;
 
+    final deviceLocalNext = IranClock.toDeviceLocalInstant(next);
     await AndroidAlarmManager.oneShotAt(
-      next,
+      deviceLocalNext,
       followUpReminderAlarmId,
       arvinFollowUpReminderAlarmCallback,
       exact: true,

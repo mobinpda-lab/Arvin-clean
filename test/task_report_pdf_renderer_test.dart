@@ -2,13 +2,12 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_report_pdf_renderer.dart';
 import 'package:arvin/services/task_report_projection.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf/widgets.dart' as pw;
 
 void main() {
   test('report date/time is Jalali with Persian digits', () {
     expect(
       TaskReportPdfRenderer.formatDateTime(DateTime(2026, 8, 26, 10, 35)),
-      '۱۴۰۵/۰۶/۰۴ ۱۰:۳۵',
+      'چهارشنبه ۴ شهریور ۱۴۰۵ _ ۱۰:۳۵',
     );
   });
 
@@ -43,12 +42,8 @@ void main() {
       generatedAt: DateTime.utc(2026, 8, 26),
       title: 'Arvin Report',
     );
-    final renderer = TaskReportPdfRenderer(
-      fontLoader: () async => TaskReportFonts(
-        base: pw.Font.helvetica(),
-        bold: pw.Font.helveticaBold(),
-      ),
-    );
+    // Use the production Vazirmatn fonts for Persian report content.
+    final renderer = TaskReportPdfRenderer();
 
     final bytes = await renderer.build(report);
     expect(bytes.length, greaterThan(100));

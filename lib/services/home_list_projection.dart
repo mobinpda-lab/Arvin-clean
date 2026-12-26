@@ -1,4 +1,5 @@
 import '../models/task.dart';
+import 'task_due_date_semantics.dart';
 
 enum HomeListScope {
   all,
@@ -38,20 +39,11 @@ class HomeListProjection {
         case HomeListScope.hasFollowUps:
           return task.followUps.isNotEmpty;
         case HomeListScope.today:
-          final date = _effectiveDate(task);
-          return !task.completed &&
-              date != null &&
-              _sameLocalDay(date, reference);
+          return TaskDueDateSemantics.isDueToday(task, reference);
         case HomeListScope.future:
-          final date = _effectiveDate(task);
-          return !task.completed &&
-              date != null &&
-              _day(date).isAfter(_day(reference));
+          return TaskDueDateSemantics.isFuture(task, reference);
         case HomeListScope.overdue:
-          final date = _effectiveDate(task);
-          return !task.completed &&
-              date != null &&
-              _day(date).isBefore(_day(reference));
+          return TaskDueDateSemantics.isOverdue(task, reference);
       }
     }).toList();
 
@@ -118,12 +110,4 @@ class HomeListProjection {
     if (right == null) return -1;
     return left.compareTo(right);
   }
-
-  DateTime _day(DateTime value) {
-    final local = value.toLocal();
-    return DateTime(local.year, local.month, local.day);
-  }
-
-  bool _sameLocalDay(DateTime left, DateTime right) =>
-      _day(left) == _day(right);
 }

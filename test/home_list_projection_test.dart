@@ -13,6 +13,7 @@ void main() {
     DateTime? followUpDate,
     bool followUpEnabled = false,
     bool completed = false,
+    bool allDay = false,
     bool archived = false,
     bool trashed = false,
     DateTime? createdAt,
@@ -27,6 +28,7 @@ void main() {
         followUpDate: followUpDate,
         followUpEnabled: followUpEnabled,
         completed: completed,
+        allDay: allDay,
         archived: archived,
         trashed: trashed,
         createdAt: createdAt,
@@ -80,9 +82,11 @@ void main() {
     final tasks = [
       task(
         'today-due',
-        dueDate: DateTime(2026, 8, 28, 9),
+        dueDate: DateTime(2026, 8, 28, 23),
         followUpDate: DateTime(2026, 8, 30, 9),
       ),
+      task('all-day-today', dueDate: DateTime(2026, 8, 28), allDay: true),
+      task('timed-overdue-today', dueDate: DateTime(2026, 8, 28, 9)),
       task('future', dueDate: DateTime(2026, 8, 29, 9)),
       task('overdue', dueDate: DateTime(2026, 8, 27, 23)),
       task(
@@ -106,7 +110,7 @@ void main() {
             now: now,
           )
           .map((item) => item.id),
-      ['today-due'],
+      ['all-day-today', 'today-due'],
     );
     expect(
       projection
@@ -128,7 +132,7 @@ void main() {
             now: now,
           )
           .map((item) => item.id),
-      ['overdue'],
+      ['overdue', 'timed-overdue-today'],
     );
   });
 

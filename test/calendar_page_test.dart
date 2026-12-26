@@ -23,15 +23,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      (tester.widget<Card>(find.byKey(const ValueKey('calendar-pastel-card-planned'))).color),
+      (tester.widget<Card>(find.byKey(const ValueKey('reminder-card-planned'))).color),
       const Color(0xFFEFF6FF),
     );
     expect(
-      tester.widget<Card>(find.byKey(const ValueKey('calendar-pastel-card-task-followup:waiting'))).color,
+      tester.widget<Card>(find.byKey(const ValueKey('reminder-card-task-followup:waiting'))).color,
       const Color(0xFFFEFCE8),
     );
     expect(
-      tester.widget<Card>(find.byKey(const ValueKey('calendar-pastel-card-completed'))).color,
+      tester.widget<Card>(find.byKey(const ValueKey('reminder-card-completed'))).color,
       const Color(0xFFECFDF5),
     );
     expect(find.byIcon(Icons.hourglass_bottom_rounded), findsOneWidget);
@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<Card>(find.byKey(const ValueKey('calendar-pastel-card-overdue'))).color,
+      tester.widget<Card>(find.byKey(const ValueKey('reminder-card-overdue'))).color,
       const Color(0xFFFEF2F2),
     );
     expect(find.byIcon(Icons.warning_rounded), findsOneWidget);
@@ -284,7 +284,7 @@ void main() {
   });
 
 
-  testWidgets('calendar Today and period controls navigate the canonical selected day',
+  testWidgets('calendar period controls navigate and top quick-date shortcuts stay removed',
       (tester) async {
     final initial = DateTime(2026, 9, 15, 10);
     await tester.pumpWidget(
@@ -310,9 +310,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('calendar-today')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
+    expect(find.text('دیروز'), findsNothing);
+    expect(find.text('فردا'), findsNothing);
+    expect(find.text('هفته آینده'), findsNothing);
   });
 
   testWidgets('follow-up short tap opens its route and long press opens actions', (tester) async {
@@ -337,7 +339,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final card = find.byKey(const ValueKey('calendar-pastel-card-followup:task-1:fu-tap'));
+    final card = find.byKey(const ValueKey('reminder-card-followup:task-1:fu-tap'));
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(taskEdited, 0);
@@ -374,7 +376,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('calendar-pastel-card-external-calendar:event-tap')));
+    await tester.tap(find.byKey(const ValueKey('reminder-card-external-calendar:event-tap')));
     await tester.pumpAndSettle();
     expect(opened, 1);
     expect(find.byKey(const ValueKey('reminder-actions-external-calendar:event-tap')), findsNothing);
@@ -403,7 +405,7 @@ void main() {
     );
 
     await tester.longPress(
-      find.byKey(const ValueKey('calendar-pastel-card-followup:task-1:fu-1')),
+      find.byKey(const ValueKey('reminder-card-followup:task-1:fu-1')),
     );
     await tester.pumpAndSettle();
 
@@ -418,7 +420,7 @@ void main() {
     await tester.tap(completeAction);
     await tester.pumpAndSettle();
     await tester.longPress(
-      find.byKey(const ValueKey('calendar-pastel-card-followup:task-1:fu-1')),
+      find.byKey(const ValueKey('reminder-card-followup:task-1:fu-1')),
     );
     await tester.pumpAndSettle();
     final editAction =
@@ -484,7 +486,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.byKey(const ValueKey('calendar-pastel-card-task-due:task-1')));
+    await tester.longPress(find.byKey(const ValueKey('reminder-card-task-due:task-1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-due-delete-task-due:task-1')), findsOneWidget);
 
@@ -492,7 +494,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(deleted, 1);
 
-    await tester.tap(find.byKey(const ValueKey('calendar-pastel-card-external-calendar:event-1')));
+    await tester.tap(find.byKey(const ValueKey('reminder-card-external-calendar:event-1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('task-due-delete-external-calendar:event-1')), findsNothing);
   });
@@ -525,7 +527,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(
-      find.byKey(const ValueKey('calendar-pastel-card-task-due:interaction-task')),
+      find.byKey(const ValueKey('reminder-card-task-due:interaction-task')),
     );
     await tester.pumpAndSettle();
     expect(edited, 1);
@@ -533,7 +535,7 @@ void main() {
         findsNothing);
 
     await tester.longPress(
-      find.byKey(const ValueKey('calendar-pastel-card-task-due:interaction-task')),
+      find.byKey(const ValueKey('reminder-card-task-due:interaction-task')),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('reminder-actions-task-due:interaction-task')),
@@ -554,7 +556,7 @@ void main() {
     expect(deleted, 1);
 
     await tester.longPress(
-      find.byKey(const ValueKey('calendar-pastel-card-task-due:interaction-task')),
+      find.byKey(const ValueKey('reminder-card-task-due:interaction-task')),
     );
     await tester.pumpAndSettle();
     await tester.tap(
@@ -615,7 +617,7 @@ void main() {
 
     // Production swipe actions are velocity-gated; use a deterministic fling.
     await tester.fling(
-      find.byKey(const ValueKey('calendar-pastel-card-task-due:owned-task')),
+      find.byKey(const ValueKey('reminder-card-task-due:owned-task')),
       const Offset(240, 0),
       1000,
     );
@@ -623,7 +625,7 @@ void main() {
     expect(editCount, 1);
 
     await tester.fling(
-      find.byKey(const ValueKey('calendar-pastel-card-task-followup:owned-task:followup-1')),
+      find.byKey(const ValueKey('reminder-card-task-followup:owned-task:followup-1')),
       const Offset(-240, 0),
       1000,
     );
@@ -631,7 +633,7 @@ void main() {
     expect(deleteCount, 0);
 
     await tester.fling(
-      find.byKey(const ValueKey('calendar-pastel-card-external-calendar:device:external-event')),
+      find.byKey(const ValueKey('reminder-card-external-calendar:device:external-event')),
       const Offset(-240, 0),
       1000,
     );
@@ -663,7 +665,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.fling(
-      find.byKey(const ValueKey('calendar-pastel-card-task-reminder:sync-failure')),
+      find.byKey(const ValueKey('reminder-card-task-reminder:sync-failure')),
       const Offset(240, 0),
       1000,
     );

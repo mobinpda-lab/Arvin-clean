@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/quick_capture_dialog.dart';
 
 void main() {
@@ -245,13 +247,13 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    expect(find.text('امروز'), findsOneWidget);
-    expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    expect(find.textContaining('امروز بعداً (۱۷:۰۰)'), findsOneWidget);
+    expect(find.text('تاریخ و ساعت را انتخاب کنید'), findsOneWidget);
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب تاریخ'), findsWidgets);
+    expect(find.text('انتخاب موعد کار'), findsWidgets);
     expect(find.text('فروردین'), findsNothing);
-    final dateConfirm = find.widgetWithText(FilledButton, 'انتخاب تاریخ');
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
@@ -316,14 +318,14 @@ void main() {
     expect(find.text('موعد'), findsOneWidget);
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب تاریخ'), findsWidgets);
-    final dateConfirm = find.widgetWithText(FilledButton, 'انتخاب تاریخ');
+    expect(find.text('انتخاب موعد کار'), findsWidgets);
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
     expect(dateConfirm, findsOneWidget);
     await tester.tap(dateConfirm);
     await tester.pumpAndSettle();
-    expect(find.text('زمان انجام کار'), findsWidgets);
+    expect(find.textContaining('زمان انجام کار'), findsWidgets);
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
   });
 
@@ -352,12 +354,18 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('universal-time-manual-input')),
+      '۱۶:۳۵',
+    );
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
 
@@ -372,6 +380,93 @@ void main() {
     expect(captured.single.dueDate, DateTime(2026, 9, 27, 16, 35));
   });
 
+
+  testWidgets('Quick Add can save a date-only due date without creating a midnight alarm',
+      (tester) async {
+    final captured = <Task>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              now: () => DateTime(2026, 9, 27, 16, 35),
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با موعد بدون ساعت',
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.dueDate, isNotNull);
+    expect(captured.single.allDay, isTrue);
+    expect(captured.single.reminderDate, isNull);
+    expect(captured.single.taskReminders, isEmpty);
+  });
+
+  testWidgets('Quick Add can save an independent date-only reminder',
+      (tester) async {
+    final captured = <Task>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              now: () => DateTime(2026, 9, 27, 16, 35),
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با یادآور بدون ساعت',
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.reminderDate, isNull);
+    expect(captured.single.taskReminders, hasLength(1));
+    expect(captured.single.taskReminders.single.isAllDay, isTrue);
+    expect(captured.single.taskReminders.single.date.hour, 0);
+    expect(captured.single.taskReminders.single.date.minute, 0);
+  });
 
   testWidgets('Quick Add opens an independent Persian reminder date/time picker',
       (tester) async {
@@ -394,12 +489,16 @@ void main() {
     expect(find.text('تاریخ و ساعت سفارشی'), findsOneWidget);
     await tester.tap(find.text('تاریخ و ساعت سفارشی'));
     await tester.pumpAndSettle();
-
-    expect(find.widgetWithText(FilledButton, 'انتخاب تاریخ'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(
+      find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('زمان یادآوری'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'تأیید'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('زمان یادآوری'), findsWidgets);
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
   });
   testWidgets('Quick Add supports minute precision and all custom recurrence units', (tester) async {
@@ -418,15 +517,50 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تاریخ و ساعت سفارشی'));
+    await tester.tap(find.text('تاریخ و ساعت را انتخاب کنید'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'انتخاب تاریخ'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('universal-time-save')));
     await tester.pumpAndSettle();
   });
 
+
+
+  testWidgets('Quick Add next-week shortcut is the next Saturday at 09:00',
+      (tester) async {
+    final fixedNow = DateTime(2026, 8, 27, 12, 30);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(now: () => fixedNow),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-today-later')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-tomorrow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-capture-due-shortcut-custom')), findsOneWidget);
+    expect(find.textContaining('هفته آینده (۰۹:۰۰) • شنبه ۷ شهریور ۱۴۰۵'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-due-shortcut-next-week')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quick-capture-due-rollbox')),
+        matching: find.textContaining('شنبه ۷ شهریور ۱۴۰۵ _ ۰۹:۰۰'),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Quick Add shows the selected scheduling time and uses injected now',
       (tester) async {
@@ -446,9 +580,10 @@ void main() {
 
     await tester.tap(find.text('موعد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۴:۳۵'), findsNWidgets(2));
+    expect(find.textContaining('۱۷:۰۰'), findsNWidgets(2));
+    expect(find.text('یکشنبه ۵ مهر ۱۴۰۵ _ ۱۷:۰۰'), findsNWidgets(2));
 
     final reminderRollBox = find.byKey(const ValueKey('quick-capture-reminder-rollbox'));
     await tester.ensureVisible(reminderRollBox);
@@ -457,7 +592,7 @@ void main() {
     expect(find.text('۱۵ دقیقه قبل'), findsOneWidget);
     await tester.tap(find.text('۱۵ دقیقه قبل'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('۱۴:۲۰'), findsOneWidget);
+    expect(find.textContaining('۱۶:۴۵'), findsOneWidget);
   });
 
 
@@ -565,9 +700,10 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار زمان‌دار',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
@@ -576,8 +712,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, fixedNow);
-    expect(captured!.reminderDate, fixedNow);
+    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
+    expect(captured!.reminderDate, isNull);
+    expect(captured!.taskReminders, hasLength(1));
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 17));
+    expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
   testWidgets('Quick Add manual reminder remains independent from due time',
@@ -615,11 +754,13 @@ void main() {
       find.byKey(const ValueKey('quick-capture-input')),
       'کار با یادآوری دستی',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-due-rollbox')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('امروز'));
+    await tester.tap(find.textContaining('امروز بعداً (۱۷:۰۰)'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.tap(find.byKey(const ValueKey('quick-capture-reminder-rollbox')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('۱۵ دقیقه قبل'));
@@ -631,8 +772,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, fixedNow);
-    expect(captured!.reminderDate, fixedNow.subtract(const Duration(minutes: 15)));
+    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
+    expect(captured!.reminderDate, isNull);
+    expect(captured!.taskReminders, hasLength(1));
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 16, 45));
+    expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
 
@@ -728,6 +872,192 @@ void main() {
     expect(find.byKey(const ValueKey('quick-capture-follow-up-enabled')), findsNothing);
     expect(find.byKey(const ValueKey('quick-capture-follow-up-rollbox')), findsNothing);
     expect(find.text('دارای پیگیری'), findsNothing);
+  });
+
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task draft',
+      (tester) async {
+    Task? captured;
+    const centerId = 'quick-capture-center';
+    final center = domain.Center(
+      id: centerId,
+      name: 'مرکز آزمون',
+      createdAt: DateTime.utc(2026, 11, 30),
+      updatedAt: DateTime.utc(2026, 11, 30),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => FilledButton(
+                onPressed: () async {
+                  captured = await showModalBottomSheet<Task>(
+                    context: context,
+                    builder: (_) => QuickCaptureDialog(
+                      idFactory: () => 'quick-center-task',
+                      centers: <domain.Center>[center],
+                    ),
+                  );
+                },
+                child: const Text('باز کردن'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    final centerPicker = find.byKey(
+      const ValueKey('quick-capture-center-rollbox'),
+    );
+    expect(centerPicker, findsOneWidget);
+    await tester.ensureVisible(centerPicker);
+    await tester.tap(centerPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز آزمون'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز مشخص',
+    );
+    final submit = find.byKey(const ValueKey('quick-capture-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.id, 'quick-center-task');
+    expect(captured!.centerId, centerId);
+  });
+
+  testWidgets('Quick Capture assigns the selected canonical Center to the Task',
+      (tester) async {
+    final captured = <Task>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-center-task',
+              now: () => timestamp,
+              centers: <domain.Center>[
+                domain.Center(
+                  id: 'quick-center-a',
+                  name: 'مرکز فروش',
+                  createdAt: timestamp,
+                  updatedAt: timestamp,
+                ),
+              ],
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز فروش').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'تماس با مشتری مرکز فروش',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick-capture-submit')),
+    );
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.id, 'quick-center-task');
+    expect(captured.single.title, 'تماس با مشتری مرکز فروش');
+    expect(captured.single.centerId, 'quick-center-a');
+  });
+
+  testWidgets('changing Center clears and reports an incompatible Quick Capture Project', (tester) async {
+    final captured = <Task>[];
+    final reportedProjectIds = <String?>[];
+    final timestamp = DateTime(2026, 11, 30, 9);
+    final oldCenter = domain.Center(
+      id: 'quick-center-old',
+      name: 'مرکز قدیمی',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final newCenter = domain.Center(
+      id: 'quick-center-new',
+      name: 'مرکز جدید',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    );
+    final oldProject = ProjectPlan(
+      id: 'quick-project-old',
+      title: 'پروژه قدیمی',
+      centerIds: const ['quick-center-old'],
+    );
+    final newProject = ProjectPlan(
+      id: 'quick-project-new',
+      title: 'پروژه جدید',
+      centerIds: const ['quick-center-new'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: QuickCaptureDialog(
+              idFactory: () => 'quick-hierarchy-task',
+              now: () => timestamp,
+              centers: [oldCenter, newCenter],
+              projects: [oldProject, newProject],
+              initialCenterId: 'quick-center-old',
+              initialProjectId: 'quick-project-old',
+              onProjectChanged: reportedProjectIds.add,
+              onCaptured: (task) async => captured.add(task),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-center-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('مرکز جدید'), findsOneWidget);
+    await tester.tap(find.text('مرکز جدید').last);
+    await tester.pumpAndSettle();
+    expect(reportedProjectIds, contains(null));
+
+    await tester.tap(find.byKey(const ValueKey('quick-capture-project-rollbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('پروژه قدیمی'), findsNothing);
+    expect(find.text('پروژه جدید'), findsOneWidget);
+    await tester.tap(find.text('پروژه جدید'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-capture-input')),
+      'کار با مرکز و پروژه جدید',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.tap(find.byKey(const ValueKey('quick-capture-submit')));
+    await tester.pumpAndSettle();
+
+    expect(captured, hasLength(1));
+    expect(captured.single.centerId, 'quick-center-new');
+    expect(reportedProjectIds.last, 'quick-project-new');
   });
 
 }

@@ -21,6 +21,126 @@ void main() {
     expect(gregorian, DateTime(2026, 8, 27));
   });
 
+  testWidgets('calendar removes quick-date shortcuts and retains month/year navigation',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showPersianDatePicker(
+                context: context,
+                initialDate: DateTime(2026, 8, 27),
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+              ),
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+
+    for (final key in const [
+      'persian-date-quick-yesterday',
+      'persian-date-quick-today',
+      'persian-date-quick-tomorrow',
+      'persian-date-quick-day-after',
+      'persian-date-quick-weekend',
+      'persian-date-quick-next-week',
+      'persian-date-quick-custom',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
+    expect(find.byTooltip('ماه قبل'), findsOneWidget);
+    expect(find.byTooltip('ماه بعد'), findsOneWidget);
+    expect(find.byKey(const ValueKey('persian-date-month-year-trigger')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('persian-date-month-year-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-month-year-panel')), findsOneWidget);
+  });
+
+  testWidgets('month and year are selected together in one panel',
+      (tester) async {
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('persian-date-month-year-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-month-year-panel')), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(12));
+    await tester.tap(find.byKey(const ValueKey('persian-date-year-next')));
+    await tester.pump();
+    expect(find.text('۱۴۰۶'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('persian-date-panel-month-7')));
+    await tester.tap(find.byKey(const ValueKey('persian-date-panel-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('مهر'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('persian-date-day-10')));
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    expect(selected, formatter.fromJalali(JalaliDate(1406, 7, 10)));
+  });
+
+  testWidgets('clear action is below the calendar and invokes its clear callback', (tester) async {
+    var cleared = false;
+    DateTime? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                selected = await showPersianDatePicker(
+                  context: context,
+                  initialDate: DateTime(2026, 8, 27),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  onClear: () => cleared = true,
+                );
+              },
+              child: const Text('باز کردن'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('باز کردن'));
+    await tester.pumpAndSettle();
+    final grid = find.byType(Table);
+    final clear = find.byKey(const ValueKey('persian-date-clear'));
+    expect(grid, findsOneWidget);
+    expect(clear, findsOneWidget);
+    expect(tester.getTopLeft(clear).dy, greaterThan(tester.getBottomLeft(grid).dy));
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(cleared, isTrue);
+    expect(selected, isNull);
+  });
+
   testWidgets('picker is Persian Jalali and returns selected Gregorian value',
       (tester) async {
     DateTime? selected;
@@ -56,7 +176,7 @@ void main() {
     expect(find.text('انتخاب تاریخ پیگیری'), findsOneWidget);
     expect(find.text('شهریور'), findsOneWidget);
     expect(find.text('۱۴۰۵'), findsOneWidget);
-    expect(find.text('۵ شهریور ۱۴۰۵'), findsOneWidget);
+    expect(find.text('پنجشنبه ۵ شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.textContaining('Aug'), findsNothing);
     expect(find.textContaining('Thu'), findsNothing);
     expect(find.text('August'), findsNothing);

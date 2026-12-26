@@ -3,6 +3,13 @@ import 'package:flutter/material.dart';
 import '../services/persian_date_formatter.dart';
 import '../services/iran_clock.dart';
 
+/// Broad conversion bounds for Arvin's Jalali picker. These are technical
+/// calendar bounds, not product restrictions such as a 2000–2100 window.
+class ArvinPersianDateLimits {
+  static final DateTime firstDate = DateTime(1600, 1, 1);
+  static final DateTime lastDate = DateTime(9999, 12, 31);
+}
+
 Future<DateTime?> showPersianDatePicker({
   required BuildContext context,
   required DateTime initialDate,
@@ -11,6 +18,8 @@ Future<DateTime?> showPersianDatePicker({
   String helpText = 'انتخاب تاریخ',
   String cancelText = 'لغو',
   String confirmText = 'تأیید',
+  VoidCallback? onClear,
+  String clearText = 'حذف تاریخ و ساعت',
 }) {
   final first = DateUtils.dateOnly(firstDate);
   final last = DateUtils.dateOnly(lastDate);
@@ -31,6 +40,8 @@ Future<DateTime?> showPersianDatePicker({
         helpText: helpText,
         cancelText: cancelText,
         confirmText: confirmText,
+        onClear: onClear,
+        clearText: clearText,
       ),
     ),
   );
@@ -44,6 +55,8 @@ class _PersianDatePickerDialog extends StatefulWidget {
     required this.helpText,
     required this.cancelText,
     required this.confirmText,
+    this.onClear,
+    required this.clearText,
   });
 
   final DateTime initialDate;
@@ -52,6 +65,8 @@ class _PersianDatePickerDialog extends StatefulWidget {
   final String helpText;
   final String cancelText;
   final String confirmText;
+  final VoidCallback? onClear;
+  final String clearText;
 
   @override
   State<_PersianDatePickerDialog> createState() =>
@@ -114,6 +129,114 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     setState(() {
       _visibleYear = candidate.year;
       _visibleMonth = candidate.month;
+    });
+  }
+
+  bool _monthAllowed(int year, int month) {
+    final firstDay = _calendar.fromJalali(JalaliDate(year, month, 1));
+    final lastDay = _calendar.fromJalali(
+      JalaliDate(year, month, _calendar.monthLength(year, month)),
+    );
+    return !lastDay.isBefore(widget.firstDate) &&
+        !firstDay.isAfter(widget.lastDate);
+  }
+
+  bool _yearCanShift(int year) {
+    return List<int>.generate(12, (index) => index + 1)
+        .any((month) => _monthAllowed(year, month));
+  }
+
+  Future<void> _showMonthYearSelector() async {
+    var selectedYear = _visibleYear;
+    var selectedMonth = _visibleMonth;
+    final result = await showDialog<JalaliDate>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) {
+          final months = List<int>.generate(12, (index) => index + 1);
+          return AlertDialog(
+            key: const ValueKey('persian-date-month-year-panel'),
+            title: const Text('انتخاب ماه و سال'),
+            content: SizedBox(
+              width: 320,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        key: const ValueKey('persian-date-year-previous'),
+                        tooltip: 'سال قبل',
+                        onPressed: _yearCanShift(selectedYear - 1)
+                            ? () => updateDialog(() => selectedYear--)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                      Text(
+                        _calendar.toPersianDigits('$selectedYear'),
+                        key: const ValueKey('persian-date-panel-year'),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('persian-date-year-next'),
+                        tooltip: 'سال بعد',
+                        onPressed: _yearCanShift(selectedYear + 1)
+                            ? () => updateDialog(() => selectedYear++)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  GridView.count(
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 2.1,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      for (final month in months)
+                        ChoiceChip(
+                          key: ValueKey('persian-date-panel-month-$month'),
+                          label: Text(_calendar.monthName(month)),
+                          selected: selectedMonth == month,
+                          onSelected: _monthAllowed(selectedYear, month)
+                              ? (_) => updateDialog(() => selectedMonth = month)
+                              : null,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('لغو'),
+              ),
+              FilledButton(
+                key: const ValueKey('persian-date-panel-confirm'),
+                onPressed: _monthAllowed(selectedYear, selectedMonth)
+                    ? () => Navigator.of(dialogContext).pop(
+                          JalaliDate(selectedYear, selectedMonth, 1),
+                        )
+                    : null,
+                child: const Text('تأیید'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (result == null || !mounted) return;
+    _selectYear(result.year);
+    if (!mounted) return;
+    setState(() {
+      _visibleMonth = result.month;
     });
   }
 
@@ -199,14 +322,6 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
     final daysInMonth = _calendar.monthLength(_visibleYear, _visibleMonth);
     final today = _calendar.toJalali(IranClock.now());
 
-    final years = <DropdownMenuItem<int>>[
-      for (var year = _firstJalali.year; year <= _lastJalali.year; year++)
-        DropdownMenuItem<int>(
-          value: year,
-          child: Text(_calendar.toPersianDigits('$year')),
-        ),
-    ];
-
     final dayCells = <Widget>[
       for (var index = 0; index < 42; index++)
         _buildDayCell(
@@ -237,9 +352,7 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${_calendar.toPersianDigits('${_selected.day}')} '
-            '${_calendar.monthName(_selected.month)} '
-            '${_calendar.toPersianDigits('${_selected.year}')}',
+            _calendar.formatDateLabel(_calendar.fromJalali(_selected)),
             key: const ValueKey('persian-date-selected-label'),
             style: theme.textTheme.titleMedium?.copyWith(
               color: colorScheme.primary,
@@ -262,21 +375,39 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                 ),
                 Expanded(
                   child: Center(
-                    child: Text(
-                      _calendar.monthName(_visibleMonth),
-                      key: const ValueKey('persian-date-month-name'),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    child: InkWell(
+                      key: const ValueKey('persian-date-month-year-trigger'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _showMonthYearSelector,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _calendar.monthName(_visibleMonth),
+                              key: const ValueKey('persian-date-month-name'),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _calendar.toPersianDigits('$_visibleYear'),
+                              key: const ValueKey('persian-date-year'),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.expand_more, size: 18),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    key: const ValueKey('persian-date-year'),
-                    value: _visibleYear,
-                    items: years,
-                    onChanged: _selectYear,
                   ),
                 ),
                 IconButton(
@@ -316,6 +447,21 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   ),
               ],
             ),
+            if (widget.onClear != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.center,
+                child: TextButton.icon(
+                  key: const ValueKey('persian-date-clear'),
+                  onPressed: () {
+                    widget.onClear?.call();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.event_busy_outlined),
+                  label: Text(widget.clearText),
+                ),
+              ),
+            ],
           ],
         ),
       ),

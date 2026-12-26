@@ -1,5 +1,6 @@
 import '../models/recurrence.dart';
 import '../models/task.dart';
+import 'iran_clock.dart';
 import 'task_store.dart';
 
 /// Canonical write boundary for recurrence on existing Unified Tasks.
@@ -9,7 +10,7 @@ import 'task_store.dart';
 class TaskRecurrenceRepository {
   TaskRecurrenceRepository({TaskStore? store, DateTime Function()? now})
       : _store = store ?? TaskStore(),
-        _now = now ?? DateTime.now;
+        _now = now ?? IranClock.wallClockNow;
 
   final TaskStore _store;
   final DateTime Function() _now;

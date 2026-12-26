@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/waiting_for_response_service.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/arvin_date_time_picker.dart';
 import 'widgets/universal_arvin_time_picker.dart';
 
 class FollowUpEntryPage extends StatefulWidget {
@@ -42,7 +44,7 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   void initState() {
     super.initState();
     final initial = widget.initialFollowUp;
-    _dateTime = initial?.dateTime ?? widget.initialDateTime ?? DateTime.now();
+    _dateTime = initial?.dateTime ?? widget.initialDateTime ?? IranClock.wallClockNow();
     _titleController.text = initial?.title ?? '';
     _noteController.text = initial?.note ?? '';
     _waitingForResponse = initial?.waitingForResponse == true ||
@@ -64,24 +66,10 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   }
 
   String _formatDate(DateTime value) =>
-      _dateFormatter.format(value, usePersianDate: true);
+      _dateFormatter.formatDateLabel(value);
 
   String _formatTime(DateTime value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
-
-  Future<DateTime?> _pickPersianDate({
-    required DateTime initialDate,
-    required DateTime firstDate,
-    required String helpText,
-  }) {
-    return showPersianDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: firstDate,
-      lastDate: DateTime(2100),
-      helpText: helpText,
-    );
-  }
 
   Future<TimeOfDay?> _pickClock({
     required DateTime initialDate,
@@ -95,20 +83,20 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await _pickPersianDate(
+    final picked = await showArvinDateTimePicker(
+      context: context,
       initialDate: _dateTime,
-      firstDate: DateTime(2020),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
+      initialTime: TimeOfDay.fromDateTime(_dateTime),
+      initialHasTime: true,
+      allowNoTime: false,
       helpText: 'انتخاب تاریخ پیگیری',
+      timeHelpText: 'انتخاب ساعت پیگیری',
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _dateTime = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        _dateTime.hour,
-        _dateTime.minute,
-      );
+      _dateTime = picked.toLegacyDateTime();
     });
   }
 
@@ -194,6 +182,9 @@ class _FollowUpEntryPageState extends State<FollowUpEntryPage> {
       // Preserve legacy fields during edits without exposing retired scheduling UI.
       reminderDate: widget.initialFollowUp?.reminderDate,
       nextFollowUp: widget.initialFollowUp?.nextFollowUp,
+      // Preserve forward-compatible fields when editing an existing history entry.
+      extensionData: widget.initialFollowUp?.extensionData ??
+          const <String, dynamic>{},
     );
     widget.onSaved?.call(followUp);
     Navigator.of(context).pop(followUp);

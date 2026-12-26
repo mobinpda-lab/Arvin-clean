@@ -9,12 +9,58 @@ import '../services/persian_date_formatter.dart';
 ///
 /// The result is a [TimeOfDay] so callers can keep their existing canonical
 /// date, Task, reminder, recurrence, and scheduling models unchanged.
+/// A confirmed clock selection. A null [time] means the user explicitly
+/// chose a date without a clock time; a null dialog result still means cancel.
+class ArvinTimeSelection {
+  const ArvinTimeSelection.withTime(this.time) : hasTime = true;
+  const ArvinTimeSelection.withoutTime()
+      : time = null,
+        hasTime = false;
+
+  final TimeOfDay? time;
+  final bool hasTime;
+}
+
 Future<TimeOfDay?> showUniversalArvinTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
   required String helpText,
+}) async {
+  final selection = await _showUniversalArvinTimeSelectionPicker(
+    context: context,
+    initialTime: initialTime,
+    helpText: helpText,
+    allowNoTime: false,
+    initialHasTime: true,
+  );
+  return selection?.time;
+}
+
+/// Opens the shared 24-hour clock with an explicit date-only choice.
+Future<ArvinTimeSelection?> showUniversalArvinTimeSelectionPicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  required String helpText,
+  bool initialHasTime = true,
+  bool allowNoTime = true,
 }) {
-  return showDialog<TimeOfDay>(
+  return _showUniversalArvinTimeSelectionPicker(
+    context: context,
+    initialTime: initialTime,
+    helpText: helpText,
+    allowNoTime: allowNoTime,
+    initialHasTime: initialHasTime,
+  );
+}
+
+Future<ArvinTimeSelection?> _showUniversalArvinTimeSelectionPicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  required String helpText,
+  required bool allowNoTime,
+  required bool initialHasTime,
+}) {
+  return showDialog<ArvinTimeSelection>(
     context: context,
     builder: (dialogContext) => Directionality(
       textDirection: TextDirection.rtl,
@@ -25,6 +71,8 @@ Future<TimeOfDay?> showUniversalArvinTimePicker({
         child: _UniversalArvinTimePickerDialog(
           initialTime: initialTime,
           title: helpText,
+          allowNoTime: allowNoTime,
+          initialHasTime: initialHasTime,
         ),
       ),
     ),
@@ -35,10 +83,14 @@ class _UniversalArvinTimePickerDialog extends StatefulWidget {
   const _UniversalArvinTimePickerDialog({
     required this.initialTime,
     required this.title,
+    required this.allowNoTime,
+    required this.initialHasTime,
   });
 
   final TimeOfDay initialTime;
   final String title;
+  final bool allowNoTime;
+  final bool initialHasTime;
 
   @override
   State<_UniversalArvinTimePickerDialog> createState() =>
@@ -54,6 +106,7 @@ class _UniversalArvinTimePickerDialogState
   bool _choosingMinute = false;
   bool _manualEntry = false;
   bool _manualValid = true;
+  late bool _hasTime;
   late final TextEditingController _manualController;
 
   @override
@@ -61,7 +114,8 @@ class _UniversalArvinTimePickerDialogState
     super.initState();
     _hour = widget.initialTime.hour;
     _minute = widget.initialTime.minute;
-    _manualController = TextEditingController(text: _clockText);
+    _hasTime = widget.initialHasTime;
+    _manualController = TextEditingController(text: _hasTime ? _clockText : '');
   }
 
   @override
@@ -73,7 +127,8 @@ class _UniversalArvinTimePickerDialogState
   String get _clockText =>
       '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
 
-  String get _persianClockText => _formatter.toPersianDigits(_clockText);
+  String get _persianClockText =>
+      _hasTime ? _formatter.toPersianDigits(_clockText) : 'بدون ساعت';
 
   int? _readDigits(String value) {
     final normalized = value
@@ -103,6 +158,7 @@ class _UniversalArvinTimePickerDialogState
   void _selectHour(int value) {
     setState(() {
       _hour = value;
+      _hasTime = true;
       _choosingMinute = true;
       _manualController.text = _clockText;
     });
@@ -111,6 +167,7 @@ class _UniversalArvinTimePickerDialogState
   void _selectMinute(int value) {
     setState(() {
       _minute = value;
+      _hasTime = true;
       _manualController.text = _clockText;
     });
   }
@@ -130,6 +187,7 @@ class _UniversalArvinTimePickerDialogState
       if (valid) {
         _hour = hour;
         _minute = minute;
+        _hasTime = true;
       }
     });
   }
@@ -177,15 +235,55 @@ class _UniversalArvinTimePickerDialogState
                 child: Semantics(
                   key: const ValueKey('universal-time-selected-value'),
                   label: _persianClockText,
-                  child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  textDirection: TextDirection.ltr,
-                  children: [
-                    _digitalSegment(_formatter.toPersianDigits(_hour.toString().padLeft(2, '0')), segmentKey: 'universal-time-hour-value', selected: !_choosingMinute && !_manualEntry, onTap: () => setState(() { _choosingMinute = false; _manualEntry = false; })),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Text(':', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700))),
-                    _digitalSegment(_formatter.toPersianDigits(_minute.toString().padLeft(2, '0')), segmentKey: 'universal-time-minute-value', selected: _choosingMinute && !_manualEntry, onTap: () => setState(() { _choosingMinute = true; _manualEntry = false; })),
-                  ],
-                ),
+                  child: _hasTime
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          textDirection: TextDirection.ltr,
+                          children: [
+                            _digitalSegment(
+                              _formatter.toPersianDigits(
+                                _hour.toString().padLeft(2, '0'),
+                              ),
+                              segmentKey: 'universal-time-hour-value',
+                              selected: !_choosingMinute && !_manualEntry,
+                              onTap: () => setState(() {
+                                _choosingMinute = false;
+                                _manualEntry = false;
+                              }),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 3),
+                              child: Text(
+                                ':',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            _digitalSegment(
+                              _formatter.toPersianDigits(
+                                _minute.toString().padLeft(2, '0'),
+                              ),
+                              segmentKey: 'universal-time-minute-value',
+                              selected: _choosingMinute && !_manualEntry,
+                              onTap: () => setState(() {
+                                _choosingMinute = true;
+                                _manualEntry = false;
+                              }),
+                            ),
+                          ],
+                        )
+                      : const Text(
+                          'بدون ساعت',
+                          key: ValueKey('universal-time-no-time-value'),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -236,6 +334,7 @@ class _UniversalArvinTimePickerDialogState
                       .clamp(160.0, 240.0)
                       .toDouble(),
                   choosingMinute: _choosingMinute,
+                  hasTime: _hasTime,
                   hour: _hour,
                   minute: _minute,
                   onHourSelected: _selectHour,
@@ -248,13 +347,26 @@ class _UniversalArvinTimePickerDialogState
                   onPressed: () {
                     setState(() {
                       _manualEntry = !_manualEntry;
-                      _manualController.text = _clockText;
+                      _manualController.text = _hasTime ? _clockText : '';
                     });
                   },
                   icon: Icon(_manualEntry ? Icons.schedule : Icons.keyboard),
                   label: Text(_manualEntry ? 'صفحه ساعت' : 'ورود ساعت دقیق'),
                 ),
               ),
+              if (widget.allowNoTime) ...[
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  key: const ValueKey('universal-time-without-time'),
+                  onPressed: () => setState(() {
+                    _hasTime = false;
+                    _manualEntry = false;
+                    _manualController.clear();
+                  }),
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: Text(_hasTime ? 'بدون ساعت' : 'بدون ساعت · انتخاب‌شده'),
+                ),
+              ],
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -279,7 +391,11 @@ class _UniversalArvinTimePickerDialogState
                       onPressed: _manualEntry && !_manualValid
                           ? null
                           : () => Navigator.of(context).pop(
-                                TimeOfDay(hour: _hour, minute: _minute),
+                                _hasTime
+                                    ? ArvinTimeSelection.withTime(
+                                        TimeOfDay(hour: _hour, minute: _minute),
+                                      )
+                                    : const ArvinTimeSelection.withoutTime(),
                               ),
                       style: FilledButton.styleFrom(
                         backgroundColor: ArvinColors.primary,
@@ -340,6 +456,7 @@ class _ClockFace extends StatelessWidget {
   const _ClockFace({
     required this.size,
     required this.choosingMinute,
+    required this.hasTime,
     required this.hour,
     required this.minute,
     required this.onHourSelected,
@@ -348,6 +465,7 @@ class _ClockFace extends StatelessWidget {
 
   final double size;
   final bool choosingMinute;
+  final bool hasTime;
   final int hour;
   final int minute;
   final ValueChanged<int> onHourSelected;
@@ -376,9 +494,8 @@ class _ClockFace extends StatelessWidget {
     for (var index = 0; index < values.length; index++) {
       final value = values[index];
       final angle = (index * 2 * math.pi / 12) - math.pi / 2;
-      final isSelected = choosingMinute
-          ? minute == value
-          : hour == value;
+      final isSelected = hasTime &&
+          (choosingMinute ? minute == value : hour == value);
       const radius = 94.0;
       final x = center + radius * math.cos(angle);
       final y = center + radius * math.sin(angle);
@@ -439,9 +556,9 @@ class _ClockFace extends StatelessWidget {
         final angle = (index * 2 * math.pi / 12) - math.pi / 2;
         final x = center + 64 * math.cos(angle);
         final y = center + 64 * math.sin(angle);
-        final isSelected = hour == value;
+        final isSelected = hasTime && hour == value;
         final display = _formatter.toPersianDigits(
-          value == 0 ? '24' : value.toString(),
+          value.toString().padLeft(2, '0'),
         );
         children.add(
           Positioned(

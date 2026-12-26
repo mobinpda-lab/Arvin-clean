@@ -42,7 +42,17 @@ Category and Tag are distinct and must remain distinct in the model, serializati
 
 The product vocabulary is **Project → Category → Task**, with Tags describing Tasks across that structure. Project answers “which broad domain?”, Category answers “which main section?”, and Tag answers “which attributes apply?”.
 
-This semantic hierarchy does **not**, by itself, assert that the current database enforces a Category-to-Project foreign key. Current code inspection found Project membership represented through Project-to-canonical-Task membership, while the Category catalog is stored separately and `Task.category` is its own field. Whether Categories must be physically scoped to a Project, or remain a shared catalog assignable alongside a Project, is an explicit implementation-conformance question to resolve in the audit before any schema/query change. Do not silently claim that the current schema already enforces Project → Category → Task.
+The product owner approved an explicit Project↔Category relationship on 2026-11-28:
+
+- One Project may be linked to multiple Categories.
+- One Category may be linked to multiple Projects; the Category catalog remains shared and canonical.
+- The relationship is many-to-many and is stored only as edges in the existing schema-v9 `project_categories` table.
+- Project identity remains owned by `ProjectStore`; Category identity/catalog remains owned by `TaskStore`; edge CRUD is owned by the single `ProjectCategoryStore`.
+- Adding/removing an edge never creates, deletes, renames or duplicates either endpoint. Project edits preserve existing edges unless the user explicitly changes selected Categories.
+- This relationship does not implicitly rewrite `Task.category`, Task Project membership, or Task records. Existing Task cardinality remains 0/1 Project, 0/1 Category and 0..many Tags.
+- Backup/restore carries the stable Project↔Category edge set through the existing canonical backup document and restores it without regenerating endpoint IDs.
+
+This is a shared-catalog many-to-many relationship, not a Project-scoped duplicate Category catalog and not a new taxonomy entity.
 
 ### 2.4 Filters and queries
 

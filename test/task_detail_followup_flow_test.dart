@@ -49,7 +49,7 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('task-detail-due-date')), findsOneWidget);
-    expect(find.text('۱۴۰۵/۰۶/۰۸ • ۱۴:۳۰'), findsOneWidget);
+    expect(find.text('یکشنبه ۸ شهریور ۱۴۰۵ _ ۱۴:۳۰'), findsOneWidget);
     expect(find.textContaining('2026'), findsNothing);
   });
 
@@ -90,8 +90,15 @@ void main() {
     expect(task.followUps, hasLength(1));
     expect(task.followUps.single.title, isNull);
     expect(task.followUps.single.note, isEmpty);
-    expect(find.byKey(ValueKey('task-detail-followup-${task.followUps.single.id}')),
-        findsOneWidget);
+    final followUpCard =
+        find.byKey(ValueKey('task-detail-followup-${task.followUps.single.id}'));
+    await tester.scrollUntilVisible(
+      followUpCard,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(followUpCard, findsOneWidget);
     expect(find.text('پیگیری'), findsWidgets);
   });
 

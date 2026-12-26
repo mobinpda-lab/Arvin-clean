@@ -3,17 +3,41 @@ import 'package:flutter/material.dart';
 /// Canonical semantic palette used across Arvin. Owner-approved brand, surface,
 /// and text tokens stay aligned with the Home visual style lock.
 abstract final class ArvinColors {
-  static const primary = Color(0xFF4A4CAB);
-  static const primaryDark = Color(0xFF25286F);
-  static const primarySoft = Color(0xFFE9EAFF);
+  /// Owner-locked REV10 brand token. Do not change without a new owner decision.
+  static const String primaryName = 'Primary Blue';
+  static const primary = Color(0xFF4169A1);
+  static const primaryDark = Color(0xFF365780);
+  static const primarySoft = Color(0xFFE5EDF8);
 
-  static const background = Color(0xFFF8F8FB);
-  static const surface = Color(0xFFFDFDFE);
-  static const textPrimary = Color(0xFF232433);
-  static const textSecondary = Color(0xFF80829C);
-  static const border = Color(0xFFE5E7ED);
-  static const shadowSoft = Color(0x12000000);
+  // REV7.1 shared palette. Sampled #298AEF and #4B52B4 are reference
+  // accents only; neither replaces the owner-locked Primary Blue.
+  static const homeHeader = primary;
+  static const homeSummary = Color(0xFFE5EDF8);
+  static const background = Color(0xFFF0F5FC);
+  static const lightNeutral = Color(0xFFF4F6F9);
+  static const surface = Color(0xFFFFFFFF);
+  static const textPrimary = Color(0xFF27364B);
+  static const textSecondary = Color(0xFF66758A);
+  static const border = Color(0xFFDCE5F0);
+  static const homeHeaderShadow = Color(0x403A86EF);
+  static const shadowSoft = Color(0x183A86EF);
   static const shadowDark = Color(0x40000000);
+
+  // Semantic accents sampled from the supplied Home and Details references.
+  static const notebookOrange = Color(0xFFC76B16);
+  static const priorityP1 = Color(0xFFDC2626);
+  static const priorityP2 = Color(0xFFD97706);
+  static const priorityP3 = Color(0xFF2563EB);
+  static const priorityP4 = Color(0xFF80829C);
+  static const statusRed = Color(0xFFE85B5B);
+  static const statusAmber = Color(0xFFD99024);
+  static const statusGreen = Color(0xFF31CE9A);
+  static const statusViolet = Color(0xFF7976F1);
+  static const detailVioletSoft = Color(0xFFE1E4FC);
+  static const detailTealSoft = Color(0xFFDDF1EE);
+  static const detailAmberSoft = Color(0xFFFDF0D5);
+  static const detailRedSoft = Color(0xFFF9D7D8);
+  static const timelineLine = Color(0xFFBCBED0);
 
   // Dark theme semantic tokens.
   static const darkPrimary = Color(0xFFB7BCFF);
@@ -32,32 +56,32 @@ abstract final class ArvinColors {
   static const groupingTomorrowSoft = Color(0xFFEAF9F4);
   static const groupingFutureSoft = Color(0xFFF0EEFF);
   static const groupingNoDateSoft = Color(0xFFF3F4F7);
-  static const taskStatusGreen = Color(0xFF409B51);
-  static const taskStatusAmber = Color(0xFFDB8B23);
+  static const taskStatusGreen = statusGreen;
+  static const taskStatusAmber = statusAmber;
 
-  static const time = Color(0xFF008C74);
-  static const timeDark = Color(0xFF006653);
-  static const timeSoft = Color(0xFFD8F5EC);
+  static const time = statusGreen;
+  static const timeDark = Color(0xFF188D69);
+  static const timeSoft = detailTealSoft;
 
-  static const reminder = Color(0xFFB96A00);
-  static const reminderDark = Color(0xFF794400);
-  static const reminderSoft = Color(0xFFFFE9C2);
+  static const reminder = statusAmber;
+  static const reminderDark = Color(0xFF9B620F);
+  static const reminderSoft = detailAmberSoft;
 
-  static const project = Color(0xFF185CC7);
+  static const project = priorityP3;
   static const projectDark = Color(0xFF154596);
-  static const projectSoft = Color(0xFFDDEAFF);
+  static const projectSoft = Color(0xFFE5EDF8);
 
-  static const category = Color(0xFFD84D0C);
-  static const categoryDark = Color(0xFF9E3505);
+  static const category = notebookOrange;
+  static const categoryDark = Color(0xFF9A4F12);
   static const categorySoft = Color(0xFFFFE5D8);
 
-  static const tag = Color(0xFF7133C6);
-  static const tagDark = Color(0xFF542296);
-  static const tagSoft = Color(0xFFEBDDFF);
+  static const tag = statusViolet;
+  static const tagDark = Color(0xFF5149B5);
+  static const tagSoft = detailVioletSoft;
 
-  static const error = Color(0xFFC62828);
+  static const error = priorityP1;
   static const errorDark = Color(0xFF922020);
-  static const errorSoft = Color(0xFFFFE0E2);
+  static const errorSoft = detailRedSoft;
 
   static const neutral = Color(0xFF454D63);
   static const neutralDark = Color(0xFF30374B);

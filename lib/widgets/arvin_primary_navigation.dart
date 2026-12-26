@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../arvin_colors.dart';
+
 enum ArvinPrimaryDestination {
   home,
   calendar,
@@ -21,9 +23,9 @@ class ArvinPrimaryNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = const Color(0xFF4A4CAB);
-    const background = Color(0xFFFDFDFE);
-    const muted = Color(0xFF80829C);
+    final primary = ArvinColors.primary;
+    const background = ArvinColors.surface;
+    const muted = ArvinColors.textSecondary;
 
     const destinations = [
       (
@@ -45,10 +47,10 @@ class ArvinPrimaryNavigation extends StatelessWidget {
         'دفترچه',
       ),
       (
-        ArvinPrimaryDestination.reports,
-        Icons.assessment_outlined,
-        Icons.assessment_rounded,
-        'گزارش‌ها',
+        ArvinPrimaryDestination.nextAction,
+        Icons.next_plan_outlined,
+        Icons.next_plan_outlined,
+        'اقدام بعدی',
       ),
       (
         ArvinPrimaryDestination.more,
@@ -62,7 +64,7 @@ class ArvinPrimaryNavigation extends StatelessWidget {
       decoration: const BoxDecoration(
         color: background,
         border: Border(
-          top: BorderSide(color: Color(0xFFE7E7F0), width: 1),
+          top: BorderSide(color: ArvinColors.border, width: 1),
         ),
       ),
       child: SafeArea(
@@ -76,9 +78,7 @@ class ArvinPrimaryNavigation extends StatelessWidget {
               for (final destination in destinations)
                 Expanded(
                   child: _NavigationItem(
-                    key: destination.$1 == ArvinPrimaryDestination.more
-                        ? const ValueKey('primary-nav-more')
-                        : null,
+                    key: ValueKey('primary-nav-${destination.$1.name}'),
                     selected: selected == destination.$1,
                     icon: selected == destination.$1
                         ? destination.$3
@@ -128,7 +128,7 @@ class _NavigationItem extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 3),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFE9EAFF) : Colors.transparent,
+            color: selected ? ArvinColors.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -147,7 +147,7 @@ class _NavigationItem extends StatelessWidget {
                 style: TextStyle(
                   color: selected ? primary : muted,
                   fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],

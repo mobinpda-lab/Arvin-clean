@@ -1,84 +1,7 @@
 import 'person_reference.dart';
 import 'recurrence.dart';
+import 'task_date_time_codec.dart';
 
-enum TaskPriority { none, low, medium, high }
-
-enum NotebookItemKind { note, checklist }
-
-class FollowUp {
-  final String id;
-  final DateTime dateTime;
-  final String? title;
-  final String note;
-  final String? result;
-  final DateTime? reminderDate;
-  final DateTime? nextFollowUp;
-  final bool completed;
-  final bool waitingForResponse;
-  final List<String> personIds;
-
-  const FollowUp({
-    required this.id,
-    required this.dateTime,
-    this.title,
-    this.note = '',
-    this.result,
-    this.reminderDate,
-    this.nextFollowUp,
-    this.completed = false,
-    this.waitingForResponse = false,
-    this.personIds = const <String>[],
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'dateTime': dateTime.toIso8601String(),
-        if (title?.trim().isNotEmpty == true) 'title': title!.trim(),
-        'note': note,
-        'result': result,
-        'reminderDate': reminderDate?.toIso8601String(),
-        'nextFollowUp': nextFollowUp?.toIso8601String(),
-        'completed': completed,
-        'waitingForResponse': waitingForResponse,
-        if (personIds.isNotEmpty) 'personIds': personIds,
-      };
-
-  factory FollowUp.fromJson(Map<String, dynamic> json) {
-    return FollowUp(
-      id: json['id'] as String? ?? '',
-      dateTime: DateTime.parse(json['dateTime'] as String),
-      title: (json['title'] as String?)?.trim().isEmpty == true
-          ? null
-          : (json['title'] as String?)?.trim(),
-      note: json['note'] as String? ?? '',
-      result: json['result'] as String?,
-      reminderDate: json['reminderDate'] == null
-          ? null
-          : DateTime.tryParse(json['reminderDate'] as String),
-      nextFollowUp: json['nextFollowUp'] == null
-          ? null
-          : DateTime.tryParse(json['nextFollowUp'] as String),
-      completed: json['completed'] as bool? ?? false,
-      waitingForResponse: json['waitingForResponse'] as bool? ?? false,
-      personIds: (json['personIds'] as List<dynamic>? ?? const [])
-          .whereType<String>()
-          .map((id) => id.trim())
-          .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList(growable: false),
-    );
-  }
-}
-
-/// Temporary compatibility alias for the legacy Home load-only boundary.
-/// Remove when HomePage stops using the legacy view model.
-extension FollowUpLegacyDate on FollowUp {
-  DateTime get date => dateTime;
-}
-
-/// Unified product model foundation:
-/// an Item can behave as a simple note until follow-up is enabled.
-/// These fields are additive and remain backward-compatible with legacy data.
 class TaskReminder {
   const TaskReminder({
     required this.id,
@@ -87,6 +10,7 @@ class TaskReminder {
     this.isAllDay = false,
     required this.sequence,
     this.isLegacyTaskReminder = false,
+    this.extensionData = const <String, dynamic>{},
   });
 
   final String id;
@@ -99,10 +23,14 @@ class TaskReminder {
   /// It retains the old Calendar identity during migration.
   final bool isLegacyTaskReminder;
 
+  /// Forward-compatible fields retained across SQLite and backup round-trips.
+  final Map<String, dynamic> extensionData;
+
   TaskReminder copyWith({
     String? title,
     DateTime? date,
     bool? isAllDay,
+    Map<String, dynamic>? extensionData,
   }) => TaskReminder(
         id: id,
         title: title ?? this.title,
@@ -110,25 +38,55 @@ class TaskReminder {
         isAllDay: isAllDay ?? this.isAllDay,
         sequence: sequence,
         isLegacyTaskReminder: isLegacyTaskReminder,
+        extensionData: extensionData ?? this.extensionData,
       );
 
   Map<String, dynamic> toJson() => {
+        ...extensionData,
         'id': id,
         'title': title,
-        'date': date.toIso8601String(),
+        'date': TaskDateTimeCodec.dateOnly(date, preserveDate: isAllDay),
+        'time': isAllDay ? null : TaskDateTimeCodec.clockTime(date),
         'isAllDay': isAllDay,
         'sequence': sequence,
         if (isLegacyTaskReminder) 'isLegacyTaskReminder': true,
       };
 
-  factory TaskReminder.fromJson(Map<String, dynamic> json) => TaskReminder(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        date: DateTime.parse(json['date'] as String),
-        isAllDay: json['isAllDay'] as bool? ?? false,
-        sequence: (json['sequence'] as num?)?.toInt() ?? 1,
-        isLegacyTaskReminder: json['isLegacyTaskReminder'] as bool? ?? false,
-      );
+  factory TaskReminder.fromJson(Map<String, dynamic> json) {
+    const knownKeys = <String>{
+      'id',
+      'title',
+      'date',
+      'time',
+      'isAllDay',
+      'sequence',
+      'isLegacyTaskReminder',
+    };
+    final hasSeparateTime = json.containsKey('time');
+    final rawTime = json['time'];
+    final legacyAllDay = json['isAllDay'] as bool? ?? false;
+    final decodedDate = TaskDateTimeCodec.decode(
+      json['date'],
+      rawTime,
+      hasSeparateTime: hasSeparateTime,
+      legacyAllDay: legacyAllDay,
+    );
+    if (decodedDate == null) {
+      throw const FormatException('Task reminder date is required');
+    }
+    return TaskReminder(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      date: decodedDate,
+      isAllDay: hasSeparateTime ? rawTime == null : legacyAllDay,
+      sequence: (json['sequence'] as num?)?.toInt() ?? 1,
+      isLegacyTaskReminder: json['isLegacyTaskReminder'] as bool? ?? false,
+      extensionData: <String, dynamic>{
+        for (final entry in json.entries)
+          if (!knownKeys.contains(entry.key)) entry.key: entry.value,
+      },
+    );
+  }
 }
 
 class Task {
@@ -144,6 +102,9 @@ class Task {
     this.followUpDate,
     this.tags = const [],
     this.category,
+    this.centerId,
+    this.projectId,
+    this.categoryId,
     this.checklist = const [],
     bool? checklistEnabled,
     this.checklistOccurrences = const {},
@@ -161,10 +122,14 @@ class Task {
     this.followUps = const [],
     this.recurrence,
     Iterable<PersonReference> people = const [],
+    Map<String, dynamic> extensionData = const <String, dynamic>{},
   }) : checklistEnabled = checklistEnabled ??
             (checklist.isNotEmpty || notebookKind == NotebookItemKind.checklist),
         people = _normalizePeople(people),
-        taskReminders = List<TaskReminder>.of(taskReminders);
+        taskReminders = List<TaskReminder>.of(taskReminders),
+        extensionData = Map<String, dynamic>.unmodifiable(
+          Map<String, dynamic>.from(extensionData),
+        );
 
   final String id;
   String title;
@@ -173,12 +138,17 @@ class Task {
   DateTime? updatedAt;
   DateTime? dueDate;
   /// True when the due date is intentionally date-only (All-Day).
-  /// The timestamp remains for date identity; consumers must not present its time.
+  /// Storage persists the date without a clock value; the in-memory DateTime
+  /// carries only the calendar-day identity and must not be shown as midnight.
   bool allDay;
   bool followUpEnabled;
   DateTime? followUpDate;
   List<String> tags;
   String? category;
+  /// Optional direct REV10 hierarchy links; independent from legacy project_items.
+  String? centerId;
+  String? projectId;
+  final String? categoryId;
   List<String> checklist;
   /// Whether the Task editor checklist mode is enabled. Disabled checklists
   /// retain their rows so toggling the feature off never deletes user data.
@@ -207,6 +177,62 @@ class Task {
   List<FollowUp> followUps;
   RecurrenceRule? recurrence;
   final List<PersonReference> people;
+  /// Unknown and explicitly omitted optional JSON fields retained for forward compatibility.
+  final Map<String, dynamic> extensionData;
+
+  /// Canonical Task JSON keys. TaskStore uses this same contract when retaining
+  /// fields from an older SQLite envelope, preventing stale known values from
+  /// being mistaken for unknown metadata after an edit.
+  static const Set<String> jsonFieldNames = <String>{
+    'id', 'title', 'description', 'createdAt', 'updatedAt', 'dueDate', 'dueTime', 'allDay',
+    'followUpEnabled', 'followUpDate', 'tags', 'category',
+    'centerId', 'projectId', 'categoryId', 'checklist',
+    'checklistEnabled', 'checklistOccurrences', 'occurrenceHistory',
+    'notebookKind', 'reminderDate', 'taskReminders', 'nextReminderSequence',
+    'legacyTaskReminderMigrationVersion', 'priority', 'archived', 'trashed',
+    'completed', 'completedAt', 'followUps', 'recurrence', 'people',
+  };
+
+  static bool _isOmittedOptionalJsonField(String key, Object? value) {
+    switch (key) {
+      case 'centerId':
+      case 'projectId':
+      case 'categoryId':
+        // Nullable hierarchy links still carry presence semantics: an explicit
+        // JSON null must survive decoding and the next canonical save.
+        return value == null;
+      case 'notebookKind':
+        return value == null || value is! String ||
+            !NotebookItemKind.values.any((item) => item.name == value);
+      case 'recurrence':
+        return value == null || value is! Map;
+      case 'taskReminders':
+        return value == null || value is! List || value.isEmpty;
+      case 'people':
+        return value == null || (value is List && value.isEmpty);
+      case 'checklistOccurrences':
+      case 'occurrenceHistory':
+        return value == null || (value is Map && value.isEmpty);
+      case 'nextReminderSequence':
+        return value == null || value is! num || value.toInt() <= 1;
+      case 'legacyTaskReminderMigrationVersion':
+        return value == null || value is! num || value.toInt() <= 0;
+      case 'priority':
+        return value == null || value == 'none' ||
+            !TaskPriority.values.any((item) => item.name == value);
+      default:
+        return false;
+    }
+  }
+
+  static Map<String, dynamic> _decodeExtensionData(
+    Map<String, dynamic> json,
+  ) => <String, dynamic>{
+        for (final entry in json.entries)
+          if (!jsonFieldNames.contains(entry.key) ||
+              _isOmittedOptionalJsonField(entry.key, entry.value))
+            entry.key: entry.value,
+      };
 
   /// First completion records a timestamp; repeated completion is idempotent.
   /// Explicit reopening clears it so the next completion records a fresh time.
@@ -311,17 +337,26 @@ class Task {
   }
 
   Map<String, dynamic> toJson() => {
+        ...extensionData,
         'id': id,
         'title': title,
         'description': description,
         'createdAt': createdAt?.toIso8601String(),
         'updatedAt': updatedAt?.toIso8601String(),
-        'dueDate': dueDate?.toIso8601String(),
-        if (allDay) 'allDay': true,
+        'dueDate': dueDate == null
+            ? null
+            : TaskDateTimeCodec.dateOnly(dueDate!, preserveDate: allDay),
+        'dueTime': dueDate == null || allDay
+            ? null
+            : TaskDateTimeCodec.clockTime(dueDate!),
+        'allDay': dueDate != null && allDay,
         'followUpEnabled': followUpEnabled,
         'followUpDate': followUpDate?.toIso8601String(),
         'tags': tags,
         'category': category,
+        if (centerId != null) 'centerId': centerId,
+        if (projectId != null) 'projectId': projectId,
+        if (categoryId != null) 'categoryId': categoryId,
         'checklist': checklist,
         'checklistEnabled': checklistEnabled,
         if (checklistOccurrences.isNotEmpty)
@@ -413,6 +448,17 @@ class Task {
     final legacyFollowUpDate = json['followUpDate'] == null
         ? null
         : DateTime.tryParse(json['followUpDate'] as String);
+    final hasSeparateDueTime = json.containsKey('dueTime');
+    final rawDueTime = json['dueTime'];
+    final legacyAllDay = json['allDay'] as bool? ?? false;
+    final loadedDueDate = TaskDateTimeCodec.decode(
+      json['dueDate'],
+      rawDueTime,
+      hasSeparateTime: hasSeparateDueTime,
+      legacyAllDay: legacyAllDay,
+    );
+    final loadedAllDay = loadedDueDate != null &&
+        (hasSeparateDueTime ? rawDueTime == null : legacyAllDay);
     final priorityName = json['priority'] as String?;
     final loadedPriority = TaskPriority.values.firstWhere(
       (value) => value.name == priorityName,
@@ -429,10 +475,8 @@ class Task {
       updatedAt: json['updatedAt'] == null
           ? null
           : DateTime.tryParse(json['updatedAt'] as String),
-      dueDate: json['dueDate'] == null
-          ? null
-          : DateTime.tryParse(json['dueDate'] as String),
-      allDay: json['allDay'] as bool? ?? false,
+      dueDate: loadedDueDate,
+      allDay: loadedAllDay,
       followUpEnabled: json['followUpEnabled'] as bool? ??
           loadedFollowUps.isNotEmpty || legacyFollowUpDate != null,
       followUpDate: legacyFollowUpDate,
@@ -440,6 +484,9 @@ class Task {
           .whereType<String>()
           .toList(),
       category: json['category'] as String?,
+      centerId: json['centerId'] as String?,
+      projectId: json['projectId'] as String?,
+      categoryId: json['categoryId'] as String?,
       checklist: (json['checklist'] as List<dynamic>? ?? const [])
           .whereType<String>()
           .toList(),
@@ -472,20 +519,116 @@ class Task {
             )
           : null,
       people: loadedPeople,
+      extensionData: _decodeExtensionData(json),
     );
   }
 
-  FollowUp? get lastFollowUp {
-    if (followUps.isEmpty) return null;
-    return followUps.reduce(
-      (latest, candidate) => candidate.dateTime.isAfter(latest.dateTime)
-          ? candidate
-          : latest,
-    );
+  /// Canonical deterministic ordering shared by every Task history surface.
+  /// A copy is sorted so callers cannot mutate the persisted source list.
+  List<FollowUp> get orderedFollowUps {
+    final ordered = List<FollowUp>.of(followUps)
+      ..sort(FollowUp.compareNewestFirst);
+    return List<FollowUp>.unmodifiable(ordered);
   }
+
+  FollowUp? get lastFollowUp =>
+      orderedFollowUps.isEmpty ? null : orderedFollowUps.first;
 
   DateTime? get lastFollowUpDate => lastFollowUp?.dateTime;
 
   DateTime? get legacyHomeFollowUpDate =>
       followUps.isEmpty ? followUpDate : lastFollowUpDate;
 }
+enum TaskPriority { none, low, medium, high }
+
+enum NotebookItemKind { note, checklist }
+
+class FollowUp {
+  final String id;
+  final DateTime dateTime;
+  final String? title;
+  final String note;
+  final String? result;
+  final DateTime? reminderDate;
+  final DateTime? nextFollowUp;
+  final bool completed;
+  final bool waitingForResponse;
+  final List<String> personIds;
+  final Map<String, dynamic> extensionData;
+
+  const FollowUp({
+    required this.id,
+    required this.dateTime,
+    this.title,
+    this.note = '',
+    this.result,
+    this.reminderDate,
+    this.nextFollowUp,
+    this.completed = false,
+    this.waitingForResponse = false,
+    this.personIds = const <String>[],
+    this.extensionData = const <String, dynamic>{},
+  });
+
+  /// Newest first; stable ID descending breaks equal-timestamp ties.
+  static int compareNewestFirst(FollowUp a, FollowUp b) {
+    final byDate = b.dateTime.compareTo(a.dateTime);
+    if (byDate != 0) return byDate;
+    return b.id.compareTo(a.id);
+  }
+
+  Map<String, dynamic> toJson() => {
+        ...extensionData,
+        'id': id,
+        'dateTime': dateTime.toIso8601String(),
+        if (title?.trim().isNotEmpty == true) 'title': title!.trim(),
+        'note': note,
+        'result': result,
+        'reminderDate': reminderDate?.toIso8601String(),
+        'nextFollowUp': nextFollowUp?.toIso8601String(),
+        'completed': completed,
+        'waitingForResponse': waitingForResponse,
+        if (personIds.isNotEmpty) 'personIds': personIds,
+      };
+
+  factory FollowUp.fromJson(Map<String, dynamic> json) {
+    return FollowUp(
+      id: json['id'] as String? ?? '',
+      dateTime: DateTime.parse(json['dateTime'] as String),
+      title: (json['title'] as String?)?.trim().isEmpty == true
+          ? null
+          : (json['title'] as String?)?.trim(),
+      note: json['note'] as String? ?? '',
+      result: json['result'] as String?,
+      reminderDate: json['reminderDate'] == null
+          ? null
+          : DateTime.tryParse(json['reminderDate'] as String),
+      nextFollowUp: json['nextFollowUp'] == null
+          ? null
+          : DateTime.tryParse(json['nextFollowUp'] as String),
+      completed: json['completed'] as bool? ?? false,
+      waitingForResponse: json['waitingForResponse'] as bool? ?? false,
+      personIds: (json['personIds'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList(growable: false),
+      extensionData: <String, dynamic>{
+        for (final entry in json.entries)
+          if (!const <String>{
+            'id', 'dateTime', 'title', 'note', 'result', 'reminderDate',
+            'nextFollowUp', 'completed', 'waitingForResponse', 'personIds',
+          }.contains(entry.key))
+            entry.key: entry.value,
+      },
+    );
+  }
+}
+
+/// Temporary compatibility alias for the legacy Home load-only boundary.
+/// Remove when HomePage stops using the legacy view model.
+extension FollowUpLegacyDate on FollowUp {
+  DateTime get date => dateTime;
+}
+

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arvin/calendar_official_reminders.dart';
 import 'package:arvin/calendar_page.dart';
@@ -40,6 +41,7 @@ class _FakeAppSettingsService extends AppSettingsService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   testWidgets(
     'Calendar release acceptance exposes all four views and period navigation',
@@ -83,9 +85,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tester.tap(find.byKey(const ValueKey('calendar-today')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+      expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
     },
   );
 

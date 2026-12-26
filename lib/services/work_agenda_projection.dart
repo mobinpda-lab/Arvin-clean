@@ -10,14 +10,19 @@ class WorkAgendaEvent {
     required this.kind,
     required this.at,
     this.followUpId,
+    this.reminderId,
+    this.reminderTitle,
   });
 
   final WorkAgendaEventKind kind;
   final DateTime at;
   final String? followUpId;
+  final String? reminderId;
+  final String? reminderTitle;
 
-  String get stableKey =>
-      '${kind.name}:${followUpId ?? ''}:${at.toIso8601String()}';
+  String get stableKey => reminderId == null
+      ? '${kind.name}:${followUpId ?? ''}:${at.toIso8601String()}'
+      : '${kind.name}:$reminderId:${at.toIso8601String()}';
 }
 
 class WorkAgendaItem {
@@ -94,6 +99,8 @@ class WorkAgendaProjection {
         DateTime? value,
         WorkAgendaEventKind kind, {
         String? followUpId,
+        String? reminderId,
+        String? reminderTitle,
       }) {
         if (value == null) return;
         final local = value.toLocal();
@@ -117,14 +124,41 @@ class WorkAgendaProjection {
             kind: kind,
             at: value,
             followUpId: followUpId,
+            reminderId: reminderId,
+            reminderTitle: reminderTitle,
           ),
         );
       }
 
       addEvent(task.dueDate, WorkAgendaEventKind.taskDue);
-      addEvent(task.reminderDate, WorkAgendaEventKind.taskReminder);
+      final legacyReminder = task.taskReminders.where((reminder) =>
+          reminder.isLegacyTaskReminder &&
+          task.reminderDate != null &&
+          reminder.date.isAtSameMomentAs(task.reminderDate!),
+      );
+      final legacyReminderRecord = legacyReminder.isEmpty ? null : legacyReminder.first;
+      addEvent(
+        task.reminderDate,
+        WorkAgendaEventKind.taskReminder,
+        reminderId: legacyReminderRecord?.id,
+        reminderTitle: legacyReminderRecord?.title,
+      );
+      for (final reminder in task.taskReminders) {
+        if (reminder.isLegacyTaskReminder &&
+            task.reminderDate != null &&
+            reminder.date.isAtSameMomentAs(task.reminderDate!)) {
+          continue;
+        }
+        addEvent(
+          reminder.date,
+          WorkAgendaEventKind.taskReminder,
+          reminderId: reminder.id,
+          reminderTitle: reminder.title,
+        );
+      }
 
-      // Independent reminders belong to their exact canonical FollowUp.
+      // Historical Follow-up reminder/nextFollowUp fields are intentionally
+      // excluded: only canonical Task reminders create independent schedule events.
     }
 
     final days = grouped.keys.toList()..sort();

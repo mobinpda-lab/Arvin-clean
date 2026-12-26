@@ -18,6 +18,16 @@ void main() {
     expect(settings.usePersianDate, isTrue);
     expect(settings.swipeRightAction, TaskSwipeAction.trash);
     expect(settings.swipeLeftAction, TaskSwipeAction.archive);
+    expect(settings.allDayReminderHour, 9);
+    expect(settings.allDayReminderMinute, 0);
+  });
+
+  test('persists configurable all-day reminder delivery time', () async {
+    final service = AppSettingsService();
+    await service.saveAllDayReminderTime(hour: 14, minute: 35);
+    final settings = await service.load();
+    expect(settings.allDayReminderHour, 14);
+    expect(settings.allDayReminderMinute, 35);
   });
 
   test('persists theme and Persian-date preferences without a second store', () async {
@@ -52,6 +62,8 @@ void main() {
       usePersianDate: true,
       swipeRightAction: TaskSwipeAction.archive,
       swipeLeftAction: TaskSwipeAction.trash,
+      allDayReminderHour: 13,
+      allDayReminderMinute: 45,
     );
 
     final json = service.toPortableJson(source);
@@ -59,6 +71,8 @@ void main() {
     expect(json['usePersianDate'], isTrue);
     expect(json['swipeRightAction'], 'archive');
     expect(json['swipeLeftAction'], 'trash');
+    expect(json['allDayReminderHour'], 13);
+    expect(json['allDayReminderMinute'], 45);
     expect(json.containsKey('fontFamily'), isFalse);
     expect(json['calendarIntegration'], isA<Map<String, dynamic>>());
 
@@ -67,6 +81,8 @@ void main() {
     expect(decoded.usePersianDate, isTrue);
     expect(decoded.swipeRightAction, TaskSwipeAction.archive);
     expect(decoded.swipeLeftAction, TaskSwipeAction.trash);
+    expect(decoded.allDayReminderHour, 13);
+    expect(decoded.allDayReminderMinute, 45);
   });
 
   test('portable restore saves settings through existing preference keys', () async {
@@ -77,6 +93,8 @@ void main() {
       'usePersianDate': true,
       'swipeRightAction': 'archive',
       'swipeLeftAction': 'none',
+      'allDayReminderHour': 11,
+      'allDayReminderMinute': 20,
     });
 
     expect(restored.themeMode, ThemeMode.light);
@@ -89,6 +107,8 @@ void main() {
     expect(loaded.usePersianDate, isTrue);
     expect(loaded.swipeRightAction, TaskSwipeAction.archive);
     expect(loaded.swipeLeftAction, TaskSwipeAction.none);
+    expect(loaded.allDayReminderHour, 11);
+    expect(loaded.allDayReminderMinute, 20);
   });
 
   test('legacy font preference in a backup is ignored and never persisted', () async {
@@ -127,6 +147,14 @@ void main() {
       () => service.decodePortableJson({'swipeLeftAction': 'explode'}),
       throwsA(isA<FormatException>()),
     );
+    expect(
+      () => service.decodePortableJson({'allDayReminderHour': 24}),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => service.decodePortableJson({'allDayReminderMinute': 60}),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('portable decoder keeps missing optional keys backward compatible', () {
@@ -136,6 +164,8 @@ void main() {
     expect(settings.usePersianDate, isTrue);
     expect(settings.swipeRightAction, TaskSwipeAction.trash);
     expect(settings.swipeLeftAction, TaskSwipeAction.archive);
+    expect(settings.allDayReminderHour, 9);
+    expect(settings.allDayReminderMinute, 0);
   });
 
   test('retired Convert to FollowUp preference normalizes to none', () async {

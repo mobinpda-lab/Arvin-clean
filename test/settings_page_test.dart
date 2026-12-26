@@ -119,4 +119,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(backupOpened, isTrue);
   });
+  testWidgets('settings allow changing the default time for date-only reminders',
+      (tester) async {
+    final service = AppSettingsService();
+    AppSettings? changed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          service: service,
+          onSettingsChanged: (value) => changed = value,
+          onOpenBackup: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final setting = find.byKey(const ValueKey('all-day-reminder-time-setting'));
+    await tester.scrollUntilVisible(
+      setting,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('زمان پیش‌فرض یادآورهای بدون ساعت'), findsOneWidget);
+
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-manual-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('universal-time-manual-input')),
+      '۱۴:۳۵',
+    );
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+
+    final saved = await service.load();
+    expect(saved.allDayReminderHour, 14);
+    expect(saved.allDayReminderMinute, 35);
+    expect(changed?.allDayReminderHour, 14);
+    expect(changed?.allDayReminderMinute, 35);
+  });
+
 }

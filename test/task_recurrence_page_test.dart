@@ -16,6 +16,26 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
   expect(finder, findsOneWidget);
 }
 
+Future<void> _ensureVisibleWhenReady(
+  WidgetTester tester,
+  Finder finder, {
+  bool reverse = false,
+}) async {
+  final pageList = find.byKey(const ValueKey('recurrence-page-list'));
+  await _pumpUntilFound(tester, pageList);
+  expect(pageList, findsOneWidget);
+
+  // Drag the actual page ListView. This avoids resolving a transient
+  // DropdownButton overlay Scrollable after the popup has been dismissed.
+  await tester.dragUntilVisible(
+    finder,
+    pageList,
+    reverse ? const Offset(0, 400) : const Offset(0, -400),
+  );
+  await _pumpUntilFound(tester, finder);
+  await tester.ensureVisible(finder);
+}
+
 void main() {
   setUp(() async {
     await TaskStore.resetTestDatabase();
@@ -49,6 +69,10 @@ void main() {
       find.byKey(const ValueKey('recurrence-interval')),
       '2',
     );
+    await _ensureVisibleWhenReady(tester,
+      find.byKey(const ValueKey('recurrence-save')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 
@@ -195,18 +219,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final lifecycleCard = find.byKey(const ValueKey('recurrence-lifecycle-card'));
-    await tester.scrollUntilVisible(lifecycleCard, 500, scrollable: find.byType(Scrollable).first);
-    await _pumpUntilFound(tester, lifecycleCard);
+    await _ensureVisibleWhenReady(tester, lifecycleCard);
     expect(lifecycleCard, findsOneWidget);
     expect(find.textContaining('انجام‌شده: 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('recurrence-next')), findsOneWidget);
     expect(find.byKey(const ValueKey('recurrence-last')), findsOneWidget);
     expect(find.byKey(ValueKey('recurrence-history-${occurrence.toIso8601String()}')), findsOneWidget);
+    expect(find.text('پنجشنبه ۱۶ مهر ۱۴۰۵ _ ۰۹:۰۰'), findsNWidgets(2));
     expect(find.text('انجام‌شده'), findsWidgets);
 
     final next = find.byKey(const ValueKey('recurrence-complete-next'));
     expect(next, findsOneWidget);
-    await tester.ensureVisible(next);
+    await _ensureVisibleWhenReady(tester,next);
     await tester.pumpAndSettle();
     await tester.tap(next);
     await tester.pumpAndSettle();
@@ -219,6 +243,49 @@ void main() {
       updated.occurrenceHistory[DateTime(2026, 10, 9, 9).toIso8601String()]?['status'],
       RecurrenceOccurrenceStatus.completed.name,
     );
+    final nextDate = tester.widget<Text>(
+      find.byKey(const ValueKey('recurrence-next-date')),
+    );
+    expect(nextDate.data, contains('۱۸ مهر ۱۴۰۵'));
+  });
+
+  testWidgets('bounded recurrence does not offer a next occurrence after its count is exhausted', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = TaskStore();
+    final first = DateTime(2026, 10, 8, 9);
+    final second = DateTime(2026, 10, 9, 9);
+    await store.save([
+      Task(
+        id: 'bounded-repeat-exhausted',
+        title: 'تکرار محدود',
+        reminderDate: first,
+        recurrence: RecurrenceRule(
+          frequency: RecurrenceFrequency.daily,
+          count: 2,
+          startDate: first,
+          active: true,
+        ),
+        occurrenceHistory: {
+          first.toIso8601String(): {'status': RecurrenceOccurrenceStatus.completed.name},
+          second.toIso8601String(): {'status': RecurrenceOccurrenceStatus.completed.name},
+        },
+      ),
+    ]);
+    final repository = TaskRecurrenceRepository(
+      store: store,
+      now: () => DateTime(2026, 10, 10, 8),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: TaskRecurrencePage(initialTaskId: 'bounded-repeat-exhausted', repository: repository),
+    ));
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const ValueKey('recurrence-lifecycle-card'));
+    await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
+    await _pumpUntilFound(tester, card);
+    expect(find.byKey(const ValueKey('recurrence-next')), findsNothing);
+    expect(find.byKey(const ValueKey('recurrence-complete-next')), findsNothing);
   });
 
   testWidgets('Tracking Level persists and is visible on the existing Repeat lifecycle card', (tester) async {
@@ -245,19 +312,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('این کار مهم و قابل پیگیری است'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('recurrence-enabled')));
-    await tester.pump();
+    // RecurrenceRule defaults to active=true; do not toggle it off before
+    // editing the tracking level.
+    await _ensureVisibleWhenReady(tester,
+      find.byKey(const ValueKey('recurrence-save')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 
     final normalTask = (await store.load()).single;
+    expect(normalTask.recurrence?.active, isTrue);
     expect(normalTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.normal);
 
-    final trackedRule = RecurrenceRule(
-      frequency: RecurrenceFrequency.daily,
-      trackingLevel: RecurrenceTrackingLevel.tracking,
+    // The rule remains enabled after the first save. Scroll back to the
+    // tracking control without toggling recurrence off and disabling the field.
+    final trackingField = find.byKey(const ValueKey('recurrence-tracking-level'));
+    await _ensureVisibleWhenReady(tester, trackingField, reverse: true);
+    // Keep the dropdown below the pinned app bar; ensureVisible's default
+    // top alignment can place its hit target underneath the system inset.
+    await Scrollable.ensureVisible(
+      tester.element(trackingField),
+      alignment: 0.35,
     );
-    await repository.setRule('tracking-level-ui', trackedRule);
+    await tester.pumpAndSettle();
+    final trackingDropdown = find.descendant(
+      of: trackingField,
+      matching: find.byType(DropdownButton<RecurrenceTrackingLevel>),
+    );
+    expect(trackingDropdown, findsOneWidget);
+    final dropdownWidget = tester.widget<DropdownButton<RecurrenceTrackingLevel>>(
+      trackingDropdown,
+    );
+    expect(dropdownWidget.onChanged, isNotNull);
+    await tester.tap(trackingDropdown);
+    await tester.pumpAndSettle();
+    final trackingOption = find
+        .text('مهم و قابل پیگیری')
+        .hitTestable();
+    expect(trackingOption, findsOneWidget);
+    await tester.tap(trackingOption);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<RecurrenceTrackingLevelField>(trackingField).value,
+      RecurrenceTrackingLevel.tracking,
+      reason: 'Selecting the visible tracking menu item must update the form state before save.',
+    );
+    await _ensureVisibleWhenReady(tester,
+      find.byKey(const ValueKey('recurrence-save')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recurrence-save')));
+    await tester.pumpAndSettle();
+
+    // Separate persistence from presentation: canonical SQLite must contain
+    // the selected level before the page is remounted.
+    final persistedTrackingTask = (await store.load()).single;
+    expect(
+      persistedTrackingTask.recurrence?.trackingLevel,
+      RecurrenceTrackingLevel.tracking,
+    );
 
     await tester.pumpWidget(MaterialApp(
       home: KeyedSubtree(
@@ -273,6 +387,8 @@ void main() {
     final card = find.byKey(const ValueKey('recurrence-lifecycle-card'));
     await tester.scrollUntilVisible(card, 500, scrollable: find.byType(Scrollable).first);
     await _pumpUntilFound(tester, card);
+    await tester.ensureVisible(find.text('این کار مهم و قابل پیگیری است'));
+    await tester.pumpAndSettle();
     expect(find.text('این کار مهم و قابل پیگیری است'), findsOneWidget);
     final trackedTask = (await store.load()).single;
     expect(trackedTask.recurrence?.trackingLevel, RecurrenceTrackingLevel.tracking);
@@ -301,6 +417,10 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('recurrence-interval')), '2');
     await tester.enterText(find.byKey(const ValueKey('recurrence-count')), '5');
+    await _ensureVisibleWhenReady(tester,
+      find.byKey(const ValueKey('recurrence-save')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();
 

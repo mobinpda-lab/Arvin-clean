@@ -28,10 +28,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('invalid background backup configuration reports failure', () async {
+  test('removes malformed legacy snapshot without notifying when disabled', () async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(BackupBackgroundRunner.directoryUriKey, 'content://backup');
-    await prefs.setString(BackupBackgroundRunner.payloadKey, '{invalid');
+    await prefs.setString('arvin.backup.payload', '{invalid');
 
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(
@@ -39,8 +38,8 @@ void main() {
     ).run();
 
     expect(result, isFalse);
-    expect(notifications.failureCount, 1);
-    expect(notifications.failureMessage, contains('پشتیبان‌گیری'));
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
+    expect(notifications.failureCount, 0);
     expect(notifications.successCount, 0);
   });
 

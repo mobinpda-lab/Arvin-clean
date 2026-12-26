@@ -1,22 +1,33 @@
-import 'package:arvin/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/canonical_sqlite_fixture.dart';
+import 'support/async_page_harness.dart';
+
+
+
+// Avoid waiting for global ticker idleness: the app shell may keep cursor and
+// repeating animation tickers active after the requested UI work is complete.
+Future<void> _pumpStableFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({
+  setUp(() async {
+    await setCanonicalSqliteFixture({
       'arvin.tasks': '[\n        {"id":"active","title":"کار فعال","category":"اداری","tags":["مهم"],"completed":false},\n        {"id":"done","title":"کار انجام شده","category":"شخصی","completed":true},\n        {"id":"late","title":"کار عقب افتاده","completed":false,"dueDate":"2020-01-01T08:00:00.000"},\n        {"id":"archived","title":"کار بایگانی","archived":true}\n      ]',
     });
   });
 
-  testWidgets('Home exposes the four final grouping controls', (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+  testWidgets('Home exposes all five final filter dimensions', (tester) async {
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('زمان'), findsOneWidget);
+    expect(find.text('مرکز'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
     expect(find.text('دسته'), findsOneWidget);
     expect(find.text('برچسب‌ها'), findsOneWidget);
@@ -34,8 +45,7 @@ void main() {
 
   testWidgets('Home notification remains physically left of menu in RTL',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final notificationCenter = tester.getCenter(
       find.byKey(const ValueKey('home-notifications')),
@@ -52,13 +62,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     expect(find.text('بسم الله الرحمن الرحیم'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-canonical-search')), findsOneWidget);
     expect(find.text('زمان'), findsOneWidget);
     expect(find.text('پروژه'), findsOneWidget);
+    expect(find.text('مرکز'), findsOneWidget);
     expect(find.text('دسته'), findsOneWidget);
     expect(find.text('برچسب‌ها'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-canonical-add')), findsOneWidget);
@@ -67,26 +77,26 @@ void main() {
 
   testWidgets('Home grouping does not mutate canonical task storage',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString('arvin.tasks');
 
     await tester.tap(find.text('دسته'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
+    await tester.tap(find.byTooltip('بستن').last);
+    await _pumpStableFrames(tester);
     await tester.tap(find.text('برچسب‌ها'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     expect(prefs.getString('arvin.tasks'), before);
   });
   testWidgets('Home time filter exposes precise date and time range controls',
       (tester) async {
-    await tester.pumpWidget(const ArvinApp());
-    await tester.pumpAndSettle();
+    await pumpArvinAppAndWaitForHomeLoad(tester);
 
     await tester.tap(find.text('زمان'));
-    await tester.pumpAndSettle();
+    await _pumpStableFrames(tester);
 
     final sheetScrollable = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(find.text('از تاریخ'), 300, scrollable: sheetScrollable);

@@ -1,20 +1,30 @@
+import 'dart:async';
 // ignore_for_file: curly_braces_in_flow_control_structures, deprecated_member_use, unused_field
 
 import 'package:flutter/material.dart';
 
+import 'category_management_page.dart';
+
+import 'services/reminder_notification_router.dart';
+
 import 'arvin_colors.dart';
+import 'services/arvin_async_trace.dart';
 
 import 'android_follow_up_reminder_scheduler.dart';
 import 'backup_manager.dart';
 import 'backup_schedule_page.dart';
 import 'backup_schedule.dart';
 import 'calendar_page.dart';
+import 'center_management_page.dart';
+import 'person_directory_page.dart';
 import 'calendar_integration_settings_page.dart';
+import 'models/center.dart' as arvin_center;
 import 'models/goal_project.dart';
 import 'models/person_reference.dart';
 import 'models/task.dart';
 import 'home/grouping/home_group.dart';
 import 'home/home_filter_ui.dart';
+import 'home/home_filter_membership.dart';
 import 'services/iran_clock.dart';
 import 'notebook_page.dart';
 import 'quick_capture_dialog.dart';
@@ -33,16 +43,20 @@ import 'services/external_calendar_link_store.dart';
 import 'services/home_list_projection.dart';
 import 'services/home_search_projection.dart';
 import 'services/task_due_scope_service.dart';
+import 'services/task_due_date_semantics.dart';
 import 'services/task_list_scope_service.dart';
 import 'services/task_list_sort_service.dart';
 import 'services/task_move_to_today_service.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/center_store.dart';
 import 'services/project_store.dart';
+import 'services/project_category_store.dart';
 import 'services/arvin_route_observer.dart';
 import 'services/task_edit_apply_service.dart';
 import 'services/task_bulk_mutation_service.dart';
 import 'services/task_bulk_selection_service.dart';
 import 'services/task_store.dart';
+import 'services/task_recurrence_repository.dart';
 import 'services/startup_permission_service.dart';
 import 'services/wave2_product_fast_track.dart';
 import 'services/widget_task_bridge.dart';
@@ -59,7 +73,8 @@ import 'widgets/arvin_home_primary_add_button.dart';
 import 'widgets/canonical_calendar_launcher.dart';
 import 'widgets/home_my_tasks_sheet.dart';
 import 'widgets/task_bulk_selection_bar.dart';
-import 'widgets/taxonomy_icon_row.dart';
+
+const String _noCenterFilter = '__no_center__';
 
 class _SettingsTextScaler extends TextScaler {
   const _SettingsTextScaler({
@@ -101,10 +116,17 @@ class _SettingsTextScaler extends TextScaler {
   int get hashCode => Object.hash(systemScaler, userScale);
 }
 
-void main() => runApp(const ArvinApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ReminderNotificationRouter.initialize();
+  runApp(const ArvinApp());
+}
 
 class ArvinApp extends StatefulWidget {
-  const ArvinApp({super.key});
+  const ArvinApp({super.key, this.onHomeLoadComplete});
+
+  /// Test synchronization seam for the canonical Home SQLite initialization.
+  final VoidCallback? onHomeLoadComplete;
 
   @override
   State<ArvinApp> createState() => _ArvinAppState();
@@ -124,6 +146,7 @@ class _ArvinAppState extends State<ArvinApp> {
     _loadSettings();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       StartupPermissionService().requestOnStartup();
+      ReminderNotificationRouter.openPending();
     });
   }
 
@@ -149,37 +172,43 @@ class _ArvinAppState extends State<ArvinApp> {
       fontFamily: AppFonts.vazirmatnFamily,
     );
     final readableLightTextTheme = lightBaseTextTheme.copyWith(
-      bodyLarge: lightBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-      bodyMedium: lightBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w500),
-      bodySmall: lightBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+      bodyLarge: lightBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w400),
+      bodyMedium: lightBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w400),
+      bodySmall: lightBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w300),
       titleLarge: lightBaseTextTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
       titleMedium: lightBaseTextTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
       titleSmall: lightBaseTextTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-      labelLarge: lightBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+      labelLarge: lightBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
     );
     final readableDarkTextTheme = darkBaseTextTheme.copyWith(
-      bodyLarge: darkBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-      bodyMedium: darkBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w500),
-      bodySmall: darkBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+      bodyLarge: darkBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w400),
+      bodyMedium: darkBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w400),
+      bodySmall: darkBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w300),
       titleLarge: darkBaseTextTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
       titleMedium: darkBaseTextTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
       titleSmall: darkBaseTextTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-      labelLarge: darkBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+      labelLarge: darkBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
     );
     return MaterialApp(
+      navigatorKey: ReminderNotificationRouter.navigatorKey,
       debugShowCheckedModeBanner: false,
       navigatorObservers: [arvinRouteObserver],
       title: 'مدیریت کارها و پیگیری آروین',
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
-        return MediaQuery(
-          data: mediaQuery.copyWith(
-            textScaler: _SettingsTextScaler(
-              systemScaler: mediaQuery.textScaler,
-              userScale: settings.fontSize / 16.0,
+        return Directionality(
+          // Keep Navigator overlays (including showMenu routes) RTL as well as
+          // page content; page-local Directionality alone does not reach them.
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: mediaQuery.copyWith(
+              textScaler: _SettingsTextScaler(
+                systemScaler: mediaQuery.textScaler,
+                userScale: settings.fontSize / 16.0,
+              ),
             ),
+            child: child ?? const SizedBox.shrink(),
           ),
-          child: child ?? const SizedBox.shrink(),
         );
       },
       theme: ThemeData(
@@ -213,9 +242,25 @@ class _ArvinAppState extends State<ArvinApp> {
         textTheme: readableLightTextTheme,
         iconTheme: const IconThemeData(color: ArvinColors.neutral, size: 24),
         dividerTheme: const DividerThemeData(color: ArvinColors.border, thickness: 1),
+        popupMenuTheme: PopupMenuThemeData(
+          color: ArvinColors.surface,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: ArvinColors.shadowSoft,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: ArvinColors.border),
+          ),
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
+          textStyle: readableLightTextTheme.bodyMedium?.copyWith(
+            color: ArvinColors.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: ArvinColors.background,
-          foregroundColor: ArvinColors.textPrimary,
+          backgroundColor: ArvinColors.homeHeader,
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
@@ -260,6 +305,21 @@ class _ArvinAppState extends State<ArvinApp> {
         fontFamily: AppFonts.vazirmatnFamily,
         textTheme: readableDarkTextTheme,
         dividerTheme: const DividerThemeData(color: ArvinColors.darkDivider, thickness: 1),
+        popupMenuTheme: PopupMenuThemeData(
+          color: ArvinColors.darkSurface,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: ArvinColors.shadowDark,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: ArvinColors.darkBorder),
+          ),
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
+          textStyle: readableDarkTextTheme.bodyMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         appBarTheme: const AppBarTheme(),
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
@@ -284,6 +344,7 @@ class _ArvinAppState extends State<ArvinApp> {
         child: HomePage(
           settings: settings,
           onSettingsChanged: _updateSettings,
+          onLoadComplete: widget.onHomeLoadComplete,
         ),
       ),
     );
@@ -298,6 +359,7 @@ class HomePage extends StatefulWidget {
       usePersianDate: true,
       ),
     this.onSettingsChanged,
+    this.onLoadComplete,
     this.enableFirstRunGuide = false,
     this.backupManager,
     this.restoreStageHook,
@@ -305,6 +367,8 @@ class HomePage extends StatefulWidget {
 
   final AppSettings settings;
   final ValueChanged<AppSettings>? onSettingsChanged;
+  /// Signals completion of the page's single canonical Store load.
+  final VoidCallback? onLoadComplete;
   final bool enableFirstRunGuide;
 
   /// Optional seam for exercising the existing Home restore flow in tests.
@@ -320,6 +384,7 @@ class _HomePageState extends State<HomePage> {
   final TaskEditApplyService taskEditApplyService = TaskEditApplyService();
   final TaskStore taskStore = TaskStore();
   final ProjectStore projectStore = ProjectStore();
+  final CenterStore centerStore = CenterStore();
   final Wave2ProductFastTrack wave2ProductFastTrack = Wave2ProductFastTrack();
   late final ArvinBackupManager backupManager =
       widget.backupManager ?? ArvinBackupManager();
@@ -345,6 +410,7 @@ class _HomePageState extends State<HomePage> {
 
   List<Task> tasks = [];
   List<ProjectPlan> projects = [];
+  List<arvin_center.Center> centers = [];
   final Set<String> selected = <String>{};
   bool loading = true;
   Object? loadFailure;
@@ -353,8 +419,9 @@ class _HomePageState extends State<HomePage> {
   String filter = 'کل';
   TaskListScope _listScope = TaskListScope.all;
   TaskDueScope? _dueScope;
-  String? _categoryFilter;
-  String? _projectFilter;
+  final Set<String> _categoryFilters = <String>{};
+  final Set<String> _projectFilters = <String>{};
+  final Set<String> _centerFilters = <String>{};
   final Set<String> _tagFilters = <String>{};
   String _timeFilter = 'all';
   DateTime? _specificDateFilter;
@@ -375,11 +442,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    widgetTaskBridge.listen(_openWidgetTask);
-    _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _consumeInitialWidgetTask();
-    });
+    unawaited(arvinTraceOperation<void>('home.init', () async {
+      widgetTaskBridge.listen(_openWidgetTask);
+      _load();
+      WidgetsBinding.instance.addPostFrameCallback((_) async { await _consumeInitialWidgetTask(); });
+    }));
   }
 
   @override
@@ -408,25 +475,30 @@ class _HomePageState extends State<HomePage> {
     await _openTaskDetail(task);
   }
 
-  Future<void> _load() async {
-    try {
-      final value = await taskStore.load();
-      final loadedProjects = await projectStore.load();
-      if (!mounted) return;
-      setState(() {
-        tasks = List<Task>.of(value);
-        projects = List<ProjectPlan>.of(loadedProjects);
-        loadFailure = null;
-        loading = false;
+  Future<void> _load() => arvinTraceOperation<void>('home.load', () async {
+        try {
+          final value = await arvinTraceFutureFactory('home.task_store_load', () => taskStore.load());
+          final loadedProjects = await arvinTraceFutureFactory('home.project_store_load', () => projectStore.load());
+          final loadedCenters = await arvinTraceFutureFactory('home.center_store_load', () => centerStore.load(includeArchived: true));
+          if (!mounted) return;
+          await arvinTraceOperation<void>('home.state_update', () async {
+            if (!mounted) return;
+            setState(() { tasks = List<Task>.of(value); projects = List<ProjectPlan>.of(loadedProjects); centers = List<arvin_center.Center>.of(loadedCenters); loadFailure = null; loading = false; });
+          });
+          await _notifyHomeLoadComplete();
+        } catch (error) {
+          if (!mounted) return;
+          await arvinTraceOperation<void>('home.state_update', () async {
+            if (!mounted) return;
+            setState(() { loadFailure = error; loading = false; });
+          });
+          await _notifyHomeLoadComplete();
+        }
       });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        loadFailure = error;
-        loading = false;
+
+  Future<void> _notifyHomeLoadComplete() => arvinTraceOperation<void>('home.on_load_complete', () async {
+        if (mounted) widget.onLoadComplete?.call();
       });
-    }
-  }
 
   List<Task> get _searchSource => List<Task>.of(tasks);
 
@@ -544,14 +616,15 @@ class _HomePageState extends State<HomePage> {
     final date = task.dueDate;
     if (date == null || task.completed) return false;
     if (_dismissedOverdueWarnings[task.id] == date) return false;
-    return date.isBefore(DateTime.now());
+    return TaskDueDateSemantics.isOverdue(task, IranClock.now());
   }
 
   bool get _homeFilterActive =>
       query.trim().isNotEmpty ||
       _timeFilter != 'all' ||
-      _projectFilter != null ||
-      _categoryFilter != null ||
+      _centerFilters.isNotEmpty ||
+      _projectFilters.isNotEmpty ||
+      _categoryFilters.isNotEmpty ||
       _tagFilters.isNotEmpty;
 
   String get _timeFilterLabel {
@@ -577,6 +650,14 @@ class _HomePageState extends State<HomePage> {
       if (project.id == id) return project.title.trim();
     }
     return null;
+  }
+
+  String _centerTitle(String id) {
+    if (id == _noCenterFilter) return 'بدون مرکز';
+    for (final center in centers) {
+      if (center.id == id) return center.name;
+    }
+    return 'مرکز حذف‌شده';
   }
 
   bool _matchesTimeFilter(Task task) {
@@ -637,26 +718,29 @@ class _HomePageState extends State<HomePage> {
 
     if (filter != 'بایگانی' && filter != 'سطل زباله') {
       scoped = scoped.where(_matchesTimeFilter);
-      if (_categoryFilter != null) scoped = scoped.where((task) => task.category?.trim() == _categoryFilter);
-      if (_projectFilter != null) {
-        if (_projectFilter == '__no_project__') {
-          final assigned = projects.expand((item) => item.itemIds).toSet();
-          scoped = scoped.where((task) => !assigned.contains(task.id));
-        } else {
-          ProjectPlan? project;
-          for (final item in projects) {
-            if (item.id == _projectFilter) { project = item; break; }
-          }
-          if (project != null) {
-            final ids = project.itemIds.toSet();
-            scoped = scoped.where((task) => ids.contains(task.id));
-          }
-        }
+      if (_centerFilters.isNotEmpty) {
+        scoped = scoped.where((task) => _centerFilters.contains(task.centerId ?? _noCenterFilter));
+      }
+      if (_categoryFilters.isNotEmpty) {
+        scoped = scoped.where((task) => HomeFilterMembership.matchesCategoryDimension(
+          taskCategory: task.category,
+          selectedCategoryNames: _categoryFilters,
+        ));
+      }
+      if (_projectFilters.isNotEmpty) {
+        scoped = scoped.where((task) => HomeFilterMembership.matchesProjectDimension(
+          taskId: task.id,
+          taskProjectId: task.projectId,
+          projects: projects,
+          selectedProjectIds: _projectFilters,
+        ));
       }
       if (_tagFilters.isNotEmpty) {
         scoped = scoped.where((task) {
           final tags = task.tags.map((value) => value.trim()).where((value) => value.isNotEmpty).toSet();
-          return _tagFilters.every(tags.contains);
+          // Tags are one filter dimension: any selected Tag may match.
+          // Different dimensions remain AND-combined by the surrounding projection.
+          return _tagFilters.any(tags.contains);
         });
       }
     }
@@ -681,12 +765,16 @@ class _HomePageState extends State<HomePage> {
         grouped['no_date']!.add(task);
       } else {
         final day = dayOf(due);
-        if (!task.completed && day.isBefore(today)) grouped['overdue']!.add(task);
+        if (day.isBefore(today)) grouped['overdue']!.add(task);
         else if (day == today) grouped['today']!.add(task);
         else if (day == tomorrow) grouped['tomorrow']!.add(task);
         else grouped['future']!.add(task);
       }
     }
+    grouped['overdue']!.sort((a, b) {
+      if (a.completed != b.completed) return a.completed ? 1 : -1;
+      return a.dueDate!.compareTo(b.dueDate!);
+    });
     return [
       HomeGroup<Task>(id: 'overdue', title: 'تاریخ‌گذشته', items: grouped['overdue']!),
       HomeGroup<Task>(id: 'today', title: 'امروز', items: grouped['today']!),
@@ -698,22 +786,28 @@ class _HomePageState extends State<HomePage> {
 
 
   Widget _homeFilterCards() {
-    final projectLabel = _projectFilter == null ? 'همه' : (_projectTitle(_projectFilter) ?? 'بدون پروژه');
-    final categoryLabel = _categoryFilter ?? 'همه';
+    final centerLabel = _centerFilters.isEmpty ? 'همه' : '${_centerFilters.length} مورد';
+    final projectLabel = _projectFilters.isEmpty ? 'همه' : '${_projectFilters.length} مورد';
+    final categoryLabel = _categoryFilters.isEmpty ? 'همه' : '${_categoryFilters.length} مورد';
     final tagLabel = _tagFilters.isEmpty ? 'همه' : '${_tagFilters.length} مورد';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Row(
-        textDirection: TextDirection.rtl,
-        children: [
-          HomeFilterCard(dimension: HomeFilterDimension.time, title: 'زمان', value: _timeFilterLabel, accent: ArvinColors.time, soft: ArvinColors.timeSoft, icon: Icons.schedule_rounded, onTap: _showTimeFilterSheet),
-          const SizedBox(width: 8),
-          HomeFilterCard(dimension: HomeFilterDimension.project, title: 'پروژه', value: projectLabel, accent: ArvinColors.project, soft: ArvinColors.projectSoft, icon: Icons.folder_rounded, onTap: _showProjectFilterSheet),
-          const SizedBox(width: 8),
-          HomeFilterCard(dimension: HomeFilterDimension.category, title: 'دسته', value: categoryLabel, accent: ArvinColors.category, soft: ArvinColors.categorySoft, icon: Icons.layers_rounded, onTap: _showCategoryFilterSheet),
-          const SizedBox(width: 8),
-          HomeFilterCard(dimension: HomeFilterDimension.tags, title: 'برچسب‌ها', value: tagLabel, accent: ArvinColors.tag, soft: ArvinColors.tagSoft, icon: Icons.sell_rounded, onTap: _showTagFilterSheet),
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          textDirection: TextDirection.rtl,
+          children: [
+            HomeFilterCard(dimension: HomeFilterDimension.time, title: 'زمان', value: _timeFilterLabel, accent: ArvinColors.time, soft: ArvinColors.timeSoft, icon: Icons.schedule_rounded, onTap: _showTimeFilterSheet),
+            const SizedBox(width: 8),
+            HomeFilterCard(dimension: HomeFilterDimension.center, title: 'مرکز', value: centerLabel, accent: ArvinColors.primary, soft: ArvinColors.primarySoft, icon: Icons.business_outlined, onTap: _showCenterFilterSheet),
+            const SizedBox(width: 8),
+            HomeFilterCard(dimension: HomeFilterDimension.project, title: 'پروژه', value: projectLabel, accent: ArvinColors.project, soft: ArvinColors.projectSoft, icon: Icons.folder_rounded, onTap: _showProjectFilterSheet),
+            const SizedBox(width: 8),
+            HomeFilterCard(dimension: HomeFilterDimension.category, title: 'دسته', value: categoryLabel, accent: ArvinColors.category, soft: ArvinColors.categorySoft, icon: Icons.layers_rounded, onTap: _showCategoryFilterSheet),
+            const SizedBox(width: 8),
+            HomeFilterCard(dimension: HomeFilterDimension.tags, title: 'برچسب‌ها', value: tagLabel, accent: ArvinColors.tag, soft: ArvinColors.tagSoft, icon: Icons.sell_rounded, onTap: _showTagFilterSheet),
+          ],
+        ),
       ),
     );
   }
@@ -733,8 +827,29 @@ class _HomePageState extends State<HomePage> {
         }),
       ));
     }
-    if (_projectFilter != null) chips.add(HomeFilterChip(label: _projectTitle(_projectFilter) ?? 'بدون پروژه', accent: ArvinColors.project, soft: ArvinColors.projectSoft, icon: Icons.folder_rounded, onRemove: () => setState(() => _projectFilter = null)));
-    if (_categoryFilter != null) chips.add(HomeFilterChip(label: _categoryFilter!, accent: ArvinColors.category, soft: ArvinColors.categorySoft, icon: Icons.layers_rounded, onRemove: () => setState(() => _categoryFilter = null)));
+    for (final centerId in _centerFilters) {
+      chips.add(HomeFilterChip(label: _centerTitle(centerId), accent: ArvinColors.primary, soft: ArvinColors.primarySoft, icon: Icons.business_outlined, onRemove: () => setState(() => _centerFilters.remove(centerId))));
+    }
+    for (final projectId in _projectFilters) {
+      chips.add(HomeFilterChip(
+        label: projectId == HomeFilterMembership.noProjectId
+            ? 'بدون پروژه'
+            : (_projectTitle(projectId) ?? 'پروژه حذف‌شده'),
+        accent: ArvinColors.project,
+        soft: ArvinColors.projectSoft,
+        icon: Icons.folder_rounded,
+        onRemove: () => setState(() => _projectFilters.remove(projectId)),
+      ));
+    }
+    for (final category in _categoryFilters) {
+      chips.add(HomeFilterChip(
+        label: category,
+        accent: ArvinColors.category,
+        soft: ArvinColors.categorySoft,
+        icon: Icons.layers_rounded,
+        onRemove: () => setState(() => _categoryFilters.remove(category)),
+      ));
+    }
     for (final tag in _tagFilters) chips.add(HomeFilterChip(label: tag, accent: ArvinColors.tag, soft: ArvinColors.tagSoft, icon: Icons.sell_rounded, onRemove: () => setState(() => _tagFilters.remove(tag))));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -756,8 +871,9 @@ class _HomePageState extends State<HomePage> {
       _toDateFilter = null;
       _fromTimeFilter = null;
       _toTimeFilter = null;
-      _projectFilter = null;
-      _categoryFilter = null;
+      _projectFilters.clear();
+      _centerFilters.clear();
+      _categoryFilters.clear();
       _tagFilters.clear();
     });
   }
@@ -788,8 +904,8 @@ class _HomePageState extends State<HomePage> {
             final picked = await showPersianDatePicker(
               context: sheetContext,
               initialDate: fromDate ?? DateTime.now(),
-              firstDate: DateTime(2020),
-              lastDate: DateTime(2100),
+              firstDate: ArvinPersianDateLimits.firstDate,
+              lastDate: ArvinPersianDateLimits.lastDate,
               helpText: 'از تاریخ',
             );
             if (picked != null) setSheetState(() => fromDate = picked);
@@ -798,8 +914,8 @@ class _HomePageState extends State<HomePage> {
             final picked = await showPersianDatePicker(
               context: sheetContext,
               initialDate: toDate ?? fromDate ?? DateTime.now(),
-              firstDate: DateTime(2020),
-              lastDate: DateTime(2100),
+              firstDate: ArvinPersianDateLimits.firstDate,
+              lastDate: ArvinPersianDateLimits.lastDate,
               helpText: 'تا تاریخ',
             );
             if (picked != null) setSheetState(() => toDate = picked);
@@ -830,8 +946,8 @@ class _HomePageState extends State<HomePage> {
                       final picked = await showPersianDatePicker(
                         context: sheetContext,
                         initialDate: _specificDateFilter ?? DateTime.now(),
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2100),
+                        firstDate: ArvinPersianDateLimits.firstDate,
+                        lastDate: ArvinPersianDateLimits.lastDate,
                         helpText: 'تاریخ مشخص',
                       );
                       if (picked == null) return;
@@ -925,37 +1041,204 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _showCenterFilterSheet() async {
+    String search = '';
+    final selected = <String>{..._centerFilters};
+    await HomeFilterSheet.show<void>(
+      context,
+      title: 'انتخاب مرکز',
+      accent: ArvinColors.primary,
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final filteredCenters = centers
+              .where((center) => center.name.toLowerCase().contains(search.trim().toLowerCase()))
+              .toList(growable: false);
+          return SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * .58,
+            child: Column(
+              children: [
+                TextField(
+                  key: const ValueKey('home-center-filter-search'),
+                  onChanged: (value) => setSheetState(() => search = value),
+                  decoration: const InputDecoration(
+                    hintText: 'جستجو در مراکز...',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.all_inclusive_rounded, color: ArvinColors.primary),
+                  title: const Text('همه مراکز'),
+                  trailing: Icon(selected.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.primary),
+                  onTap: () => setSheetState(selected.clear),
+                ),
+                CheckboxListTile(
+                  value: selected.contains(_noCenterFilter),
+                  activeColor: ArvinColors.primary,
+                  title: const Text('بدون مرکز'),
+                  onChanged: (checked) => setSheetState(() {
+                    if (checked == true) selected.add(_noCenterFilter);
+                    else selected.remove(_noCenterFilter);
+                  }),
+                ),
+                Expanded(
+                  child: filteredCenters.isEmpty
+                      ? const Center(child: Text('مرکزی پیدا نشد'))
+                      : ListView(
+                          children: [
+                            for (final center in filteredCenters)
+                              CheckboxListTile(
+                                key: ValueKey('home-center-filter-option-${center.id}'),
+                                value: selected.contains(center.id),
+                                activeColor: ArvinColors.primary,
+                                title: Text(center.name),
+                                secondary: const Icon(Icons.business_outlined, color: ArvinColors.primary),
+                                onChanged: (checked) => setSheetState(() {
+                                  if (checked == true) selected.add(center.id);
+                                  else selected.remove(center.id);
+                                }),
+                              ),
+                          ],
+                        ),
+                ),
+                FilledButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _centerFilters
+                        ..clear()
+                        ..addAll(selected);
+                    });
+                    Navigator.of(sheetContext).pop();
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('اعمال فیلتر'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _showProjectFilterSheet() async {
     String search = '';
-    final result = await HomeFilterSheet.show<String?>(context, title: 'انتخاب پروژه', accent: ArvinColors.project, child: StatefulBuilder(
-      builder: (sheetContext, setSheetState) {
-        final values = projects.where((p) => !p.isArchived).toList()..sort((a, b) => a.title.compareTo(b.title));
-        final filtered = values.where((p) => p.title.toLowerCase().contains(search.toLowerCase())).toList();
-        return SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * .58,
-          child: Column(children: [
-            TextField(onChanged: (v) => setSheetState(() => search = v), decoration: const InputDecoration(hintText: 'جستجو در پروژه‌ها...', prefixIcon: Icon(Icons.search_rounded))),
-            Expanded(child: ListView(children: [
-              ListTile(leading: const Icon(Icons.folder_open_rounded, color: ArvinColors.project), title: const Text('همه پروژه‌ها'), trailing: Icon(_projectFilter == null ? Icons.radio_button_checked : Icons.radio_button_off, color: ArvinColors.project), onTap: () => Navigator.of(sheetContext).pop('__all__')),
-              for (final project in filtered)
-                RadioListTile<String?>(value: project.id, groupValue: _projectFilter, activeColor: ArvinColors.project, title: Text(project.title), secondary: const Icon(Icons.folder_rounded), onChanged: (value) => Navigator.of(sheetContext).pop(value)),
-            ])),
-          ]),
-        );
-      },
-    ));
-    if (!mounted) return;
-    setState(() => _projectFilter = result == '__all__' ? null : result);
+    final selected = <String>{..._projectFilters};
+    await HomeFilterSheet.show<void>(
+      context,
+      title: 'انتخاب پروژه‌ها',
+      accent: ArvinColors.project,
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final values = projects.where((p) => !p.isArchived).toList()
+            ..sort((a, b) => a.title.compareTo(b.title));
+          final filtered = values.where((p) =>
+            p.title.toLowerCase().contains(search.toLowerCase())).toList();
+          return SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * .58,
+            child: Column(children: [
+              TextField(
+                onChanged: (value) => setSheetState(() => search = value),
+                decoration: const InputDecoration(
+                  hintText: 'جستجو در پروژه‌ها...',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+              Expanded(child: ListView(children: [
+                ListTile(
+                  leading: const Icon(Icons.folder_open_rounded, color: ArvinColors.project),
+                  title: const Text('همه پروژه‌ها'),
+                  trailing: Icon(selected.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.project),
+                  onTap: () => setSheetState(selected.clear),
+                ),
+                CheckboxListTile(
+                  value: selected.contains(HomeFilterMembership.noProjectId),
+                  activeColor: ArvinColors.project,
+                  title: const Text('بدون پروژه'),
+                  secondary: const Icon(Icons.folder_off_outlined, color: ArvinColors.project),
+                  onChanged: (checked) => setSheetState(() {
+                    if (checked == true) {
+                      selected.add(HomeFilterMembership.noProjectId);
+                    } else {
+                      selected.remove(HomeFilterMembership.noProjectId);
+                    }
+                  }),
+                ),
+                for (final project in filtered)
+                  CheckboxListTile(
+                    value: selected.contains(project.id),
+                    activeColor: ArvinColors.project,
+                    title: Text(project.title),
+                    secondary: const Icon(Icons.folder_rounded, color: ArvinColors.project),
+                    onChanged: (checked) => setSheetState(() {
+                      if (checked == true) selected.add(project.id);
+                      else selected.remove(project.id);
+                    }),
+                  ),
+              ])),
+              FilledButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _projectFilters
+                      ..clear()
+                      ..addAll(selected);
+                  });
+                  Navigator.of(sheetContext).pop();
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('اعمال فیلتر'),
+              ),
+            ]),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _showCategoryFilterSheet() async {
-    final result = await HomeFilterSheet.show<String?>(context, title: 'انتخاب دسته', accent: ArvinColors.category, child: ListView(shrinkWrap: true, children: [
-      ListTile(leading: const Icon(Icons.layers_rounded, color: ArvinColors.category), title: const Text('همه دسته‌ها'), trailing: Icon(_categoryFilter == null ? Icons.radio_button_checked : Icons.radio_button_off, color: ArvinColors.category), onTap: () => Navigator.of(context).pop('__all__')),
-      for (final category in _homeCategories)
-        RadioListTile<String?>(value: category, groupValue: _categoryFilter, activeColor: ArvinColors.category, title: Text(category), secondary: const Icon(Icons.layers_rounded), onChanged: (value) => Navigator.of(context).pop(value)),
-    ]));
-    if (!mounted) return;
-    setState(() => _categoryFilter = result == '__all__' ? null : result);
+    final selected = <String>{..._categoryFilters};
+    await HomeFilterSheet.show<void>(
+      context,
+      title: 'انتخاب دسته‌ها',
+      accent: ArvinColors.category,
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .58,
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.layers_rounded, color: ArvinColors.category),
+              title: const Text('همه دسته‌ها'),
+              trailing: Icon(selected.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.category),
+              onTap: () => setSheetState(selected.clear),
+            ),
+            Expanded(child: ListView(children: [
+              for (final category in _homeCategories)
+                CheckboxListTile(
+                  value: selected.contains(category),
+                  activeColor: ArvinColors.category,
+                  title: Text(category),
+                  secondary: const Icon(Icons.layers_rounded, color: ArvinColors.category),
+                  onChanged: (checked) => setSheetState(() {
+                    if (checked == true) selected.add(category);
+                    else selected.remove(category);
+                  }),
+                ),
+            ])),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _categoryFilters
+                    ..clear()
+                    ..addAll(selected);
+                });
+                Navigator.of(sheetContext).pop();
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('اعمال فیلتر'),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _showTagFilterSheet() async {
@@ -974,7 +1257,7 @@ class _HomePageState extends State<HomePage> {
                 leading: const Icon(Icons.sell_outlined, color: ArvinColors.tag),
                 title: const Text('همه برچسب‌ها'),
                 trailing: Icon(selectedTags.isEmpty ? Icons.check_circle : Icons.circle_outlined, color: ArvinColors.tag),
-                onTap: () => setSheetState(() { selectedTags.clear(); setState(() { _tagFilters.clear(); }); }),
+                onTap: () => setSheetState(selectedTags.clear),
               ),
               for (final tag in filtered)
                 CheckboxListTile(
@@ -983,11 +1266,23 @@ class _HomePageState extends State<HomePage> {
                   title: Text(tag),
                   secondary: const Icon(Icons.sell_rounded, color: ArvinColors.tag),
                   onChanged: (checked) => setSheetState(() {
-                    if (checked == true) selectedTags.add(tag); else selectedTags.remove(tag);
-                    setState(() { _tagFilters..clear()..addAll(selectedTags); });
+                    if (checked == true) selectedTags.add(tag);
+                    else selectedTags.remove(tag);
                   }),
                 ),
             ])),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _tagFilters
+                    ..clear()
+                    ..addAll(selectedTags);
+                });
+                Navigator.of(sheetContext).pop();
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('اعمال فیلتر'),
+            ),
           ]),
         );
       },
@@ -1036,22 +1331,60 @@ class _HomePageState extends State<HomePage> {
         .where((group) => group.items.isNotEmpty || (!_homeFilterActive && !compactHome))
         .toList(growable: false);
     if (groups.isEmpty || groups.every((group) => group.items.isEmpty)) {
-      return Center(child: Padding(
-        padding: EdgeInsets.all(compactHome ? 16 : 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.search_off_rounded, size: compactHome ? 32 : 38, color: ArvinColors.neutral),
-          SizedBox(height: compactHome ? 6 : 10),
-          Text(
-            (filter == 'سطل زباله' || filter == 'بایگانی')
-                ? _emptyVisibleLabel
-                : (_timeFilter == 'today' && filter == 'فعال'
-                    ? 'کاری برای امروز وجود ندارد'
-                    : (_homeFilterActive ? 'کاری با این فیلترها پیدا نشد' : 'کاری برای نمایش وجود ندارد')),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          if (_homeFilterActive) TextButton(onPressed: _clearHomeFilters, child: const Text('پاک کردن فیلترها')),
-        ]),
-      ));
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // The available Home viewport can be much shorter than the full
+          // screen (for example with the persistent bottom navigation).
+          // Size the empty state from its actual constraints to avoid a
+          // RenderFlex overflow on compact layouts.
+          final compactEmptyState =
+              compactHome || constraints.maxHeight < 140;
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compactEmptyState ? 12 : 24,
+                vertical: compactEmptyState ? 6 : 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    size: compactEmptyState ? 26 : 38,
+                    color: ArvinColors.neutral,
+                  ),
+                  SizedBox(height: compactEmptyState ? 4 : 10),
+                  Text(
+                    (filter == 'سطل زباله' || filter == 'بایگانی')
+                        ? _emptyVisibleLabel
+                        : (_timeFilter == 'today' && filter == 'فعال'
+                            ? 'کاری برای امروز وجود ندارد'
+                            : (_homeFilterActive
+                                ? 'کاری با این فیلترها پیدا نشد'
+                                : 'کاری برای نمایش وجود ندارد')),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (_homeFilterActive)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 28),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _clearHomeFilters,
+                      child: const Text('پاک کردن فیلترها'),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
     }
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, 5, 16, MediaQuery.sizeOf(context).height < 700 ? 12 : 96),
@@ -1074,12 +1407,12 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(width: 5),
                   Icon(_groupIcon(group.id), size: 18, color: accent),
                   const SizedBox(width: 7),
-                  Expanded(child: Text(group.title, style: TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(group.title, style: TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.w700))),
                   Container(
                     constraints: const BoxConstraints(minWidth: 28),
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(color: ArvinColors.surface.withAlpha(190), borderRadius: BorderRadius.circular(12)),
-                    child: Text(persianDateFormatter.toPersianDigits('${group.items.length}'), textAlign: TextAlign.center, style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    child: Text(persianDateFormatter.toPersianDigits('${group.items.length}'), textAlign: TextAlign.center, style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
                 ]),
               ),
@@ -1134,6 +1467,8 @@ class _HomePageState extends State<HomePage> {
       tasks: tasks,
     );
     if (!mounted) return null;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return null;
     String? selectedProjectId = editorContext.selectedProjectId;
     final rawTitle = reminder.title.split(' • ').first.trim();
     final task = await showDialog<Task>(
@@ -1143,6 +1478,7 @@ class _HomePageState extends State<HomePage> {
         initialDescription: reminder.description,
         initialDueDate: reminder.date,
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1195,12 +1531,15 @@ class _HomePageState extends State<HomePage> {
       tasks: tasks,
     );
     if (!mounted) return null;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return null;
     String? selectedProjectId = editorContext.selectedProjectId;
     final task = await showDialog<Task>(
       context: context,
       builder: (_) => ArvinTaskEditorDialog(
         initialDueDate: DateTime(date.year, date.month, date.day),
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1260,6 +1599,8 @@ class _HomePageState extends State<HomePage> {
 
     final editorContext = await wave2ProductFastTrack.prepareEditor(tasks: tasks);
     if (!mounted) return;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return;
     String? selectedProjectId = editorContext.selectedProjectId;
 
     await showModalBottomSheet<void>(
@@ -1269,6 +1610,7 @@ class _HomePageState extends State<HomePage> {
       useSafeArea: true,
       builder: (_) => QuickCaptureDialog(
         projects: editorContext.projects,
+        centers: availableCenters,
         knownCategories: editorContext.knownCategories,
         knownTags: editorContext.knownTags,
         onCreateCategory: _createCategory,
@@ -1286,6 +1628,7 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => ArvinTaskEditorDialog(
               task: draft,
               projects: editedContext.projects,
+              centers: availableCenters,
               selectedProjectId: selectedProjectId ?? editedContext.selectedProjectId,
               onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1351,12 +1694,15 @@ class _HomePageState extends State<HomePage> {
       task: old,
     );
     if (!mounted) return;
+    final availableCenters = await centerStore.load(includeArchived: true);
+    if (!mounted) return;
     String? selectedProjectId = editorContext.selectedProjectId;
     final edited = await showDialog<Task>(
       context: context,
       builder: (_) => ArvinTaskEditorDialog(
         task: old,
         projects: editorContext.projects,
+        centers: availableCenters,
         selectedProjectId: editorContext.selectedProjectId,
         onProjectChanged: (value) => selectedProjectId = value,
         onCreateProject: (title) => wave2ProductFastTrack.createProject(title),
@@ -1408,6 +1754,32 @@ class _HomePageState extends State<HomePage> {
     return task;
   }
 
+  Future<Task?> _quickUpdateFromDetail(Task edited) async {
+    final index = tasks.indexWhere((item) => item.id == edited.id);
+    if (index < 0) throw StateError('Task not found: ${edited.id}');
+    final target = tasks[index];
+    final before = Task.fromJson(Map<String, dynamic>.from(target.toJson()));
+    setState(() => taskEditApplyService.apply(target, edited));
+    try {
+      await _save();
+    } catch (_) {
+      taskEditApplyService.apply(target, before);
+      target.updatedAt = before.updatedAt;
+      rethrow;
+    }
+    if (!mounted) return target;
+    try {
+      await _syncLinkedCalendarAfterTaskEdit(List<Task>.of(tasks));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('به‌روزرسانی رویداد پیوندخورده تقویم انجام نشد.')));
+      }
+    }
+    return target;
+  }
+
   Future<Task?> _checklistChangedFromDetail(
     Task task,
     List<String> checklist,
@@ -1416,16 +1788,25 @@ class _HomePageState extends State<HomePage> {
     target.checklist = List<String>.of(checklist);
     target.updatedAt = DateTime.now();
     await taskStore.save(List<Task>.of(tasks));
-    try {
-      await AndroidFollowUpReminderScheduler().reschedule();
-    } catch (_) {
-      // Canonical Task storage already succeeded; the existing alarm foundation
-      // can retry on the next lifecycle/scheduler trigger.
-    }
+    // Checklist-only edits do not change any reminder schedule.
     final refreshed = await taskStore.load();
     if (!mounted) return target;
     setState(() => tasks = List<Task>.of(refreshed));
     return refreshed.firstWhere((item) => item.id == task.id);
+  }
+
+  Future<Task?> _occurrenceChecklistChangedFromDetail(
+    Task task,
+    DateTime occurrence,
+    List<String> checklist,
+  ) async {
+    final repository = TaskRecurrenceRepository(store: taskStore);
+    await repository.setChecklistForOccurrence(task.id, occurrence, checklist);
+    final refreshed = await taskStore.load();
+    final updated = refreshed.firstWhere((item) => item.id == task.id);
+    if (!mounted) return updated;
+    setState(() => tasks = List<Task>.of(refreshed));
+    return updated;
   }
 
   Future<Task?> _completeFromDetail(Task task) async {
@@ -1520,15 +1901,37 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _openTaskDetail(Task task) async {
     if (!mounted) return;
+    // Re-read the canonical Task before opening Details. Home cards are a
+    // projection surface; the detail page must receive the latest complete
+    // record, including reminder/checklist/tag relations that are not shown
+    // on the card.
+    final latestTasks = await taskStore.load();
+    var detailTask = task;
+    for (final candidate in latestTasks) {
+      if (candidate.id == task.id) {
+        detailTask = candidate;
+        break;
+      }
+    }
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => TaskDetailPage(
-          task: task,
+          task: detailTask,
           projectTitle: _projectTitleForTask(task),
+          centerTitleForId: (centerId) {
+            if (centerId == null) return null;
+            for (final center in centers) {
+              if (center.id == centerId) return center.name;
+            }
+            return 'مرکز حذف‌شده';
+          },
           onEdit: _editFromDetail,
+          onQuickUpdate: _quickUpdateFromDetail,
           onAddFollowUp: _addFollowUpFromDetail,
           onComplete: _completeFromDetail,
           onChecklistChanged: _checklistChangedFromDetail,
+          onOccurrenceChecklistChanged: _occurrenceChecklistChangedFromDetail,
         ),
       ),
     );
@@ -1724,7 +2127,7 @@ class _HomePageState extends State<HomePage> {
       filter = 'کل';
       _listScope = TaskListScope.all;
       _dueScope = null;
-      _categoryFilter = null;
+      _categoryFilters.clear();
       selected.clear();
       selectionMode = false;
     });
@@ -1734,8 +2137,8 @@ class _HomePageState extends State<HomePage> {
   void _selectHomeStat(String nextFilter) {
     setState(() {
       _listScope = TaskListScope.all;
-      _categoryFilter = null;
-      _projectFilter = null;
+      _categoryFilters.clear();
+      _projectFilters.clear();
       _tagFilters.clear();
       _specificDateFilter = null;
       if (nextFilter == 'امروز') {
@@ -1761,7 +2164,7 @@ class _HomePageState extends State<HomePage> {
       filter = 'کل';
       _listScope = scope;
       _dueScope = null;
-      _categoryFilter = null;
+      _categoryFilters.clear();
       selected.clear();
       selectionMode = false;
     });
@@ -1772,7 +2175,7 @@ class _HomePageState extends State<HomePage> {
       filter = 'کل';
       _listScope = TaskListScope.all;
       _dueScope = scope;
-      _categoryFilter = null;
+      _categoryFilters.clear();
       selected.clear();
       selectionMode = false;
     });
@@ -1783,7 +2186,9 @@ class _HomePageState extends State<HomePage> {
       filter = 'کل';
       _listScope = TaskListScope.all;
       _dueScope = null;
-      _categoryFilter = category;
+      _categoryFilters
+        ..clear()
+        ..add(category);
       selected.clear();
       selectionMode = false;
     });
@@ -1879,8 +2284,13 @@ class _HomePageState extends State<HomePage> {
         projects: await ProjectStore().load(),
         calendarLinks: await ExternalCalendarLinkStore().load(),
         categories: await taskStore.loadCategories(),
+        categoryRecords: await taskStore.loadCategoryOptions(includeArchived: true),
+        projectCategoryLinks: await ProjectCategoryStore().loadAllLinks(),
+        centers: await CenterStore().load(),
+        centerProjectLinks: await CenterStore().loadAllProjectLinks(),
         tags: await taskStore.loadTags(),
         people: await taskStore.loadPeopleDirectory(),
+        personDirectoryExclusions: await taskStore.loadPeopleDirectoryExclusions(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1906,8 +2316,13 @@ class _HomePageState extends State<HomePage> {
     List<ProjectPlan>? previousProjects;
     List<ExternalCalendarEventLink>? previousCalendarLinks;
     List<String>? previousCategories;
+    List<TaskCategoryOption>? previousCategoryRecords;
+    List<ProjectCategoryLink>? previousProjectCategoryLinks;
+    List<arvin_center.Center>? previousCenters;
+    List<Map<String,String>>? previousCenterProjectLinks;
     List<String>? previousTags;
     List<PersonReference>? previousPeople;
+    List<Map<String, String>>? previousPeopleExclusions;
     Map<String, dynamic>? previousSettings;
     try {
       final candidate = await backupManager.restoreCanonicalBackup();
@@ -1944,8 +2359,14 @@ class _HomePageState extends State<HomePage> {
       final calendarLinksBeforeRestore = await ExternalCalendarLinkStore().load();
       previousCalendarLinks = calendarLinksBeforeRestore;
       previousCategories = await taskStore.loadCategories();
+      previousCategoryRecords =
+          await taskStore.loadCategoryOptions(includeArchived: true);
+      previousProjectCategoryLinks = await ProjectCategoryStore().loadAllLinks();
+      previousCenters = await CenterStore().load();
+      previousCenterProjectLinks = await CenterStore().loadAllProjectLinks();
       previousTags = await taskStore.loadTags();
       previousPeople = await taskStore.loadPeopleDirectory();
+      previousPeopleExclusions = await taskStore.loadPeopleDirectoryExclusions();
       final settingsBeforeRestore = await _portableBackupSettings();
       previousSettings = settingsBeforeRestore;
       final emergencyBackup = await backupManager.backupCanonicalTasks(
@@ -1954,8 +2375,13 @@ class _HomePageState extends State<HomePage> {
         projects: projectsBeforeRestore,
         calendarLinks: calendarLinksBeforeRestore,
         categories: previousCategories,
+        categoryRecords: previousCategoryRecords,
+        projectCategoryLinks: previousProjectCategoryLinks,
+        centers: previousCenters,
+        centerProjectLinks: previousCenterProjectLinks,
         tags: previousTags,
         people: previousPeople,
+        personDirectoryExclusions: previousPeopleExclusions,
       );
       if (emergencyBackup == null) {
         if (mounted) {
@@ -2011,28 +2437,54 @@ class _HomePageState extends State<HomePage> {
               localOnlyTaskIds: localOnlyTaskIds,
             )
           : projectsBeforeRestore;
+      final reconciledCenters = candidate.hasCenters ? ArvinBackupManager.reconcileCentersById(current:previousCenters,backup:candidate.centers!) : previousCenters;
       final reconciledPeople = candidate.hasPeople
           ? ArvinBackupManager.reconcilePeopleById(
               current: previousPeople,
               backup: candidate.people ?? const <PersonReference>[],
             )
           : previousPeople;
+      final reconciledPeopleExclusions = candidate.hasPersonDirectoryExclusions
+          ? ArvinBackupManager.reconcilePeopleDirectoryExclusionsById(
+              current: previousPeopleExclusions,
+              backup: candidate.personDirectoryExclusions ?? const <Map<String, String>>[],
+              activePeople: reconciledPeople,
+            )
+          : previousPeopleExclusions;
 
       await runRestoreWithRollback<void>(
         recoveryBackup: emergencyBackup,
         apply: () async {
-          await taskStore.save(List<Task>.of(reconciledTasks));
-          await widget.restoreStageHook?.call('tasks');
-          try {
-            await AndroidFollowUpReminderScheduler().reschedule();
-          } catch (_) {
-            // Canonical Task storage already succeeded; the existing alarm foundation
-            // can retry on the next lifecycle/scheduler trigger.
+          if (candidate.hasCenters) {
+            await CenterStore().upsert(reconciledCenters);
           }
+          // Materialize all referenced endpoints and graph edges before Task
+          // writes; TaskStore validates the complete Center/Project/Category path.
+          await taskStore.mergeCategoryRecords(
+            candidate.categoryRecords ?? const <TaskCategoryOption>[],
+          );
           if (candidate.hasProjects) {
-            await ProjectStore().save(reconciledProjects);
+            await ProjectStore().upsert(
+              reconciledProjects.map(
+                (project) => project.copyWith(itemIdsSpecified: false),
+              ),
+            );
+          }
+          if (candidate.projectCategoryLinks != null) {
+            await ProjectCategoryStore().mergeLinks(candidate.projectCategoryLinks!);
+          }
+          if (candidate.centerProjectLinks != null) {
+            await CenterStore().mergeProjectLinks(candidate.centerProjectLinks!);
           }
           await widget.restoreStageHook?.call('projects');
+          await taskStore.save(List<Task>.of(reconciledTasks));
+          await widget.restoreStageHook?.call('tasks');
+          // project_items references Task rows; apply the full membership
+          // snapshot only after the canonical Task rows have been written.
+          if (candidate.hasProjects) {
+            await ProjectStore().replaceAll(reconciledProjects);
+          }
+          await widget.restoreStageHook?.call('project-membership');
           await ExternalCalendarLinkStore().restoreForTasks(
             restoredTaskIds: list.map((task) => task.id),
             backupLinks: candidate.calendarLinks ?? const [],
@@ -2062,22 +2514,71 @@ class _HomePageState extends State<HomePage> {
             if (mounted) widget.onSettingsChanged?.call(appliedSettings);
           }
           await widget.restoreStageHook?.call('settings');
+          // Tasks and their imported settings must both be committed before
+          // rebuilding alarms; otherwise restored all-day reminders use the
+          // device's pre-restore default clock time.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // Restored data is durable; a later lifecycle/scheduler pass retries.
+          }
           // Catalog writes are last and transactional within TaskStore.
           await taskStore.mergeCatalogs(
-            categories: candidate.categories ?? const <String>[],
+            categories: candidate.categoryRecords == null
+                ? candidate.categories ?? const <String>[]
+                : const <String>[],
             tags: candidate.tags ?? const <String>[],
           );
           await widget.restoreStageHook?.call('catalogs');
           if (candidate.hasPeople) {
             await taskStore.savePeopleDirectory(reconciledPeople);
           }
+          if (candidate.hasPersonDirectoryExclusions) {
+            await taskStore.restorePeopleDirectoryExclusions(
+              reconciledPeopleExclusions,
+            );
+          }
           await widget.restoreStageHook?.call('people-directory');
         },
         rollback: () async {
+          // Clear Project↔Task join rows before replacing the Task snapshot;
+          // otherwise newly imported project_items can block FK-safe rollback.
+          final currentProjects = await ProjectStore().load();
+          await ProjectStore().upsert(
+            currentProjects.map(
+              (project) => project.copyWith(
+                itemIds: const <String>[],
+                itemIdsSpecified: true,
+              ),
+            ),
+          );
           await taskStore.save(previousTasks!);
-          await ProjectStore().save(previousProjects!);
+          if(previousCenters!=null&&previousCenterProjectLinks!=null) await CenterStore().restoreGraph(centers:previousCenters,projectLinks:previousCenterProjectLinks);
+          // Remove imported edges before deleting any imported Project
+          // endpoints; ProjectStore correctly blocks deletion while referenced.
+          await ProjectCategoryStore().replaceAllLinks(previousProjectCategoryLinks!);
+          await ProjectStore().replaceAll(previousProjects!);
+          await taskStore.restoreCategoryRecords(
+            previousCategoryRecords!,
+            importedIds: candidate.categoryRecords?.map((category) => category.id) ?? const <String>[],
+            importedNames: <String>[
+              ...(candidate.categories ?? const <String>[]),
+              ...?candidate.categoryRecords?.expand((category) => <String>[
+                    category.name,
+                    if (category.legacyName != null) category.legacyName!,
+                  ]),
+            ],
+          );
+          await widget.restoreStageHook?.call('rollback:category-records');
           await ExternalCalendarLinkStore().save(previousCalendarLinks!);
           await appSettingsService.restorePortableJson(previousSettings!);
+          // Restore the old alarm schedule only after both the old Tasks and
+          // their matching settings have been put back.
+          try {
+            await AndroidFollowUpReminderScheduler().reschedule();
+          } catch (_) {
+            // Rollback data is durable; a later lifecycle/scheduler pass retries.
+          }
           final oldSchedule = previousSettings!['backupSchedule'];
           if (oldSchedule is Map) {
             await BackupSchedule.decodePortableJson(
@@ -2102,10 +2603,15 @@ class _HomePageState extends State<HomePage> {
               await taskStore.deleteTagCatalog(tag);
             }
           }
+          await widget.restoreStageHook?.call('rollback:legacy-category-cleanup');
           await taskStore.savePeopleDirectory(previousPeople ?? const <PersonReference>[]);
+          await taskStore.restorePeopleDirectoryExclusions(
+            previousPeopleExclusions ?? const <Map<String, String>>[],
+          );
           final appliedSettings = await appSettingsService.load();
           if (mounted) widget.onSettingsChanged?.call(appliedSettings);
           await _load();
+          await widget.restoreStageHook?.call('rollback:reload');
         },
       );
       await _load();
@@ -2303,10 +2809,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _primaryNextActionShell() {
+    // Next Action is opened from More; keep More selected because it is not
+    // one of the five owner-approved primary destinations.
     return ArvinPrimaryPageShell(
-      selected: ArvinPrimaryDestination.nextAction,
+      selected: ArvinPrimaryDestination.more,
       onSelected: (destination) => _onPrimaryChildDestinationSelected(
         destination,
+        // The visible More destination must remain actionable even though
+        // Next Action is a subpage reached from More.
         current: ArvinPrimaryDestination.nextAction,
       ),
       child: TaskNextActionPage(tasks: _searchSource),
@@ -2328,6 +2838,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => ReportCenterPage(
           tasks: List<Task>.of(tasks),
           projects: List<ProjectPlan>.of(projects),
+          centers: List<arvin_center.Center>.of(centers),
           people: people,
         ),
       ),
@@ -2352,15 +2863,7 @@ class _HomePageState extends State<HomePage> {
         Navigator.of(context).popUntil((route) => route.isFirst);
         return;
       case ArvinPrimaryDestination.calendar:
-        Navigator.of(context).pushReplacement<void, void>(
-          MaterialPageRoute<void>(
-            builder: (_) => CanonicalCalendarLauncher(
-              tasks: _searchSource,
-              onCreateTaskForDate: _addForDate,
-              onCreateTaskFromCalendarEvent: _addFromCalendarEvent,
-            ),
-          ),
-        );
+        _openPrimaryCalendar();
         return;
       case ArvinPrimaryDestination.notebook:
         Navigator.of(context).pushReplacement<void, void>(
@@ -2400,11 +2903,7 @@ class _HomePageState extends State<HomePage> {
                 if (!mounted) return;
                 Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
-                    builder: (_) => BackupSchedulePage(
-                      loadTasks: () async => (await TaskStore().load())
-                          .map((task) => task.toJson())
-                          .toList(growable: false),
-                    ),
+                    builder: (_) => const BackupSchedulePage(),
                   ),
                 );
               },
@@ -2482,8 +2981,8 @@ class _HomePageState extends State<HomePage> {
               ListTile(
                 key: const ValueKey('home-more-task-filters'),
                 leading: const Icon(Icons.filter_list_outlined),
-                title: const Text('فیلتر کارها'),
-                subtitle: const Text('امروز، پیگیری، وضعیت و دسته‌ها'),
+                title: const Text('فیلتر نوع موضوع'),
+                subtitle: const Text('همه موضوع‌ها، پیگیری‌دار، بدون پیگیری و دسته‌ها'),
                 onTap: () => Navigator.of(sheetContext).pop(_HomeMoreAction.myTasks),
               ),
               ListTile(
@@ -2535,6 +3034,30 @@ class _HomePageState extends State<HomePage> {
                     .pop(_HomeMoreAction.report),
               ),
               ListTile(
+                key: const ValueKey('home-more-categories'),
+                leading: const Icon(Icons.category_outlined),
+                title: const Text('مدیریت دسته‌ها'),
+                subtitle: const Text('ساخت، ویرایش و بایگانی دسته‌ها'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.categories),
+              ),
+              ListTile(
+                key: const ValueKey('home-more-centers'),
+                leading: const Icon(Icons.business_outlined),
+                title: const Text('مدیریت مراکز'),
+                subtitle: const Text('مراکز و ارتباط آن‌ها با پروژه‌ها'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.centers),
+              ),
+              ListTile(
+                key: const ValueKey('home-more-people'),
+                leading: const Icon(Icons.people_outline),
+                title: const Text('دفترچه اشخاص'),
+                subtitle: const Text('مدیریت اشخاص و سوابق ارتباط'),
+                onTap: () => Navigator.of(sheetContext)
+                    .pop(_HomeMoreAction.people),
+              ),
+              ListTile(
                 leading: const Icon(Icons.settings_outlined),
                 title: const Text('تنظیمات'),
                 onTap: () =>
@@ -2578,6 +3101,21 @@ class _HomePageState extends State<HomePage> {
         return;
       case _HomeMoreAction.backup:
         await _backupMenu();
+        return;
+      case _HomeMoreAction.categories:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CategoryManagementPage()),
+        );
+        return;
+      case _HomeMoreAction.centers:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CenterManagementPage()),
+        );
+        return;
+      case _HomeMoreAction.people:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const PersonDirectoryPage()),
+        );
         return;
       case _HomeMoreAction.settings:
         await _openPrimarySettings();
@@ -2718,50 +3256,30 @@ class _HomePageState extends State<HomePage> {
   String? _latestFollowUpPreview(Task task) {
     final followUp = task.lastFollowUp;
     if (followUp == null) return null;
+    final title = (followUp.title ?? '').trim();
     final note = followUp.note.trim();
     final result = (followUp.result ?? '').trim();
-    if (result.isNotEmpty) return result;
-    if (note.isNotEmpty) return note;
-    return 'پیگیری ثبت‌شده';
+    final text = note.isNotEmpty ? note : result;
+    if (title.isEmpty && text.isEmpty) return null;
+    if (title.isEmpty) return text;
+    if (text.isEmpty) return title;
+    return '$title: $text';
   }
 
-  Widget _homeChecklistProgress(Task task) {
-    final total = task.checklist.length;
-    final completed = task.checklist
-        .where((item) => item.trimLeft().startsWith('[x]'))
-        .length;
-    final progress = total == 0 ? 0.0 : completed / total;
-    return Column(
-      key: ValueKey('task-card-checklist-progress-${task.id}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.checklist_rounded, size: 15, color: ArvinColors.primary),
-            const SizedBox(width: 4),
-            Text(
-              'چک‌لیست: ${persianDateFormatter.toPersianDigits('$completed از $total')}',
-              style: const TextStyle(color: ArvinColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: ArvinColors.primarySoft),
-        ),
-      ],
-    );
-  }
   Widget _taskCard(Task task) {
+    final lastFollowUp = task.lastFollowUp;
     final lastFollowUpDate = _homeLastFollowUpDate(task);
-    final projectedReminders = const HomeListProjection().projectReminders(
-      task.taskReminders,
-      followUpDate: lastFollowUpDate,
-    );
+    final nextActionDate = lastFollowUp?.nextFollowUp;
+    final dueDate = task.dueDate;
+    final showDueDate = const HomeListProjection().shouldProjectDueDate(task);
     final late = _overdue(task);
     final colors = Theme.of(context).colorScheme;
     final preview = _latestFollowUpPreview(task);
+    final dueText = dueDate == null
+        ? ''
+        : task.allDay
+            ? '${late ? "موعد گذشته:" : "موعد:"} ${_date(dueDate)}'
+            : '${late ? "موعد گذشته:" : "موعد:"} ${persianDateFormatter.formatDateTime(dueDate)}';
     return Dismissible(
       key: ValueKey(task.id),
       direction: selectionMode
@@ -2775,9 +3293,11 @@ class _HomePageState extends State<HomePage> {
           ? _swipeBackground(TaskSwipeAction.trash)
           : _swipeBackground(widget.settings.swipeRightAction),
       child: Material(
+        // DEC-019: do not infer Eisenhower quadrants from linear TaskPriority.
+        // The approved quadrant-to-color mapping is still awaiting owner definition.
         color: ArvinColors.surface,
-        elevation: 0,
-        shadowColor: Colors.transparent,
+        elevation: 2,
+        shadowColor: ArvinColors.shadowSoft,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide.none,
@@ -2804,8 +3324,7 @@ class _HomePageState extends State<HomePage> {
                 })
               : () => _openTaskDetail(task),
           child: Padding(
-            // Compact vertical rhythm: save 4 px per card without shrinking text.
-            padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
+            padding: const EdgeInsets.fromLTRB(5, 1, 5, 1),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2838,13 +3357,13 @@ class _HomePageState extends State<HomePage> {
                           task.completed
                               ? Icons.check_circle_rounded
                               : late
-                              ? Icons.warning_amber_rounded
-                              : Icons.radio_button_unchecked_rounded,
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.radio_button_unchecked_rounded,
                           color: task.completed
                               ? ArvinColors.taskStatusGreen
                               : late
-                              ? ArvinColors.taskStatusAmber
-                              : colors.primary,
+                                  ? ArvinColors.taskStatusAmber
+                                  : colors.primary,
                         ),
                       ),
                 const SizedBox(width: 4),
@@ -2854,6 +3373,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text(
                         task.title,
+                        key: ValueKey('task-card-title-${task.id}'),
                         style: TextStyle(
                           color: ArvinColors.textPrimary,
                           fontWeight: FontWeight.w700,
@@ -2863,10 +3383,65 @@ class _HomePageState extends State<HomePage> {
                               : null,
                         ),
                       ),
-                      if (preview != null) ...[
+                      if (showDueDate && dueDate != null) ...[
                         const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 15,
+                              color: late
+                                  ? ArvinColors.error
+                                  : ArvinColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                dueText,
+                                key: ValueKey('task-card-due-${task.id}'),
+                                style: TextStyle(
+                                  color: late
+                                      ? ArvinColors.error
+                                      : ArvinColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: late
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (_dismissedOverdueWarnings[task.id] != dueDate)
+                              IconButton(
+                                key: ValueKey('task-card-clear-due-${task.id}'),
+                                tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                onPressed: () async {
+                                  final currentDueDate = task.dueDate;
+                                  if (currentDueDate == null) return;
+                                  if (late) {
+                                    setState(() => _dismissedOverdueWarnings[task.id] = currentDueDate);
+                                    return;
+                                  }
+                                  setState(() => task.dueDate = null);
+                                  await _save();
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 17),
+                                color: late
+                                    ? ArvinColors.error
+                                    : ArvinColors.textSecondary,
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (preview != null) ...[
                         Text(
                           preview,
+                          key: ValueKey('task-card-last-follow-up-${task.id}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -2875,135 +3450,31 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ],
-                      if (task.checklistEnabled && task.checklist.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        _homeChecklistProgress(task),
-                      ],
-                      if (_projectTitleForTask(task) != null || task.category?.trim().isNotEmpty == true || task.tags.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        TaxonomyIconRow(
-                          project: _projectTitleForTask(task),
-                          category: task.category,
-                          tags: task.tags,
-                          maxTags: 2,
-                        ),
-                      ],
-                      if (task.priority != TaskPriority.none) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.flag_rounded, size: 13, color: ArvinColors.reminder),
-                            const SizedBox(width: 4),
-                            Text(
-                              switch (task.priority) {
-                                TaskPriority.high => 'اهمیت زیاد',
-                                TaskPriority.medium => 'اهمیت متوسط',
-                                TaskPriority.low => 'اهمیت کم',
-                                TaskPriority.none => '',
-                              },
-                              style: const TextStyle(color: ArvinColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (const HomeListProjection().shouldProjectDueDate(task)) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.calendar_today_outlined,
-                              size: 15,
-                              color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                late
-                                    ? 'موعد گذشته: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}'
-                                    : 'موعد: ${_date(task.dueDate!)} • ${_time(task.dueDate!)}',
-                                style: TextStyle(
-                                  color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: late ? FontWeight.w800 : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (_dismissedOverdueWarnings[task.id] != task.dueDate)
-                              IconButton(
-                                key: ValueKey('task-card-clear-due-${task.id}'),
-                                tooltip: late ? 'بستن هشدار تاریخ گذشته' : 'حذف موعد',
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                onPressed: () async {
-                                  final dueDate = task.dueDate;
-                                  if (dueDate == null) return;
-                                  if (late) {
-                                    setState(() => _dismissedOverdueWarnings[task.id] = dueDate);
-                                    return;
-                                  }
-                                  setState(() => task.dueDate = null);
-                                  await _save();
-                                },
-                                icon: const Icon(Icons.close_rounded, size: 17),
-                                color: late ? ArvinColors.error : ArvinColors.textSecondary,
-                              ),
-                          ],
-                        ),
-                      ],
                       if (lastFollowUpDate != null) ...[
-                        const SizedBox(height: 7),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.event_outlined,
-                              size: 15,
-                              color: late
-                                  ? ArvinColors.taskStatusAmber
-                                  : ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                'آخرین پیگیری: ${_date(lastFollowUpDate)} • ${_time(lastFollowUpDate)}',
-                                style: TextStyle(
-                                  color: late
-                                      ? ArvinColors.taskStatusAmber
-                                      : ArvinColors.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: late
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 2),
+                        Text(
+                          'آخرین اقدام / پیگیری: ${_date(lastFollowUpDate)} • ${_time(lastFollowUpDate)}',
+                          key: ValueKey('task-card-last-follow-up-date-${task.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ArvinColors.textSecondary,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
-                      for (final reminder in projectedReminders) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          key: ValueKey('task-card-reminder-${task.id}-${reminder.id}'),
-                          children: [
-                            const Icon(
-                              Icons.notifications_active_outlined,
-                              size: 14,
-                              color: ArvinColors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                "${reminder.title.trim().isEmpty ? 'یادآور' : reminder.title.trim()}: ${_date(reminder.date)} • ${_time(reminder.date)}",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: ArvinColors.textSecondary,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
+                      if (nextActionDate != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'اقدام بعدی: ${_date(nextActionDate)} • ${_time(nextActionDate)}',
+                          key: ValueKey('task-card-next-action-${task.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ArvinColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                       if (task.trashed || task.archived)
@@ -3029,35 +3500,76 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: ArvinColors.background,
       body: SafeArea(
         child: Column(children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, compactHome ? 4 : 8, 16, 5),
-            child: Row(children: [
-              IconButton(key: const ValueKey('home-notifications'), tooltip: 'اعلان‌ها', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اعلان‌ها در بخش اعلان‌های برنامه مدیریت می‌شوند'))), icon: const Icon(Icons.notifications_none_rounded)),
-              Expanded(child: Column(children: const [
-                Text('بسم الله الرحمن الرحیم', key: ValueKey('home-bismillah'), style: TextStyle(color: ArvinColors.primary, fontSize: 17, fontWeight: FontWeight.w800)),
-                SizedBox(height: 2),
-                Text('مدیریت کارها و پیگیری آروین', key: ValueKey('home-title-block'), textAlign: TextAlign.center, style: TextStyle(color: ArvinColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              ])),
-              IconButton(key: const ValueKey('home-menu'), tooltip: 'منو', onPressed: _openPrimaryMore, icon: const Icon(Icons.menu_rounded)),
-            ]),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, compactHome ? 6 : 8),
-            child: TextField(
-              key: const ValueKey('home-canonical-search'),
-              onChanged: (value) => setState(() => query = value),
-              decoration: InputDecoration(
-                hintText: 'جستجو در کارها، پروژه‌ها، دسته‌ها و برچسب‌ها...',
-                hintStyle: const TextStyle(color: ArvinColors.textSecondary, fontSize: 12),
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true, fillColor: ArvinColors.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: ArvinColors.primary, width: 1.2)),
-              ),
+          Container(
+            key: const ValueKey('home-reference-header'),
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(12, compactHome ? 2 : 8, 12, 16),
+            decoration: const BoxDecoration(
+              color: ArvinColors.homeHeader,
+              boxShadow: [
+                BoxShadow(
+                  color: ArvinColors.homeHeaderShadow,
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  IconButton(
+                    key: const ValueKey('home-notifications'),
+                    tooltip: 'اعلان‌ها',
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('اعلان‌ها در بخش اعلان‌های برنامه مدیریت می‌شوند')),
+                    ),
+                    color: Colors.white,
+                    icon: const Icon(Icons.notifications_none_rounded),
+                  ),
+                  Expanded(child: Column(children: const [
+                    Text(
+                      'بسم الله الرحمن الرحیم',
+                      key: ValueKey('home-bismillah'),
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'مدیریت کارها و پیگیری آروین',
+                      key: ValueKey('home-title-block'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFEAF4FF), fontSize: 11, fontWeight: FontWeight.w500),
+                    ),
+                  ])),
+                  IconButton(
+                    key: const ValueKey('home-menu'),
+                    tooltip: 'منو',
+                    onPressed: _openPrimaryMore,
+                    color: Colors.white,
+                    icon: const Icon(Icons.menu_rounded),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('home-canonical-search'),
+                  onChanged: (value) => setState(() => query = value),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو در کارها، پروژه‌ها، دسته‌ها و برچسب‌ها...',
+                    hintStyle: const TextStyle(color: ArvinColors.textSecondary, fontSize: 12),
+                    prefixIcon: const Icon(Icons.search_rounded, color: ArvinColors.primary),
+                    filled: true,
+                    fillColor: ArvinColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: ArvinColors.primary, width: 1.4)),
+                  ),
+                ),
+              ],
             ),
           ),
+          SizedBox(height: compactHome ? 8 : 12),
           _homeFilterCards(),
           _homeActiveFilterChips(),
           Expanded(child: SizedBox.expand(key: const ValueKey('home-task-list-viewport'), child: loading ? Center(child: CircularProgressIndicator(color: ArvinColors.primary)) : loadFailure != null
@@ -3114,6 +3626,9 @@ enum _HomeMoreAction {
   archive,
   trash,
   backup,
+  categories,
+  centers,
+  people,
   settings,
   nextAction,
   about,
