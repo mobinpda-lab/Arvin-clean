@@ -236,7 +236,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   Future<void> _chooseEndDate() async {
     final picked = await showPersianDatePicker(
       context: context,
-      initialDate: _endDate ?? _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
+      initialDate: _endDate ?? _startDate ?? _selectedTask?.reminderDate ?? IranClock.wallClockNow(),
       firstDate: ArvinPersianDateLimits.firstDate,
       lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ پایان تکرار',

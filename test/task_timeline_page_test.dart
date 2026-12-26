@@ -62,7 +62,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TaskTimelinePage(task: task)));
     await tester.pumpAndSettle();
 
-    expect(find.text('سوابق پیگیری کار'), findsOneWidget);
+    expect(find.text('خط زمانی کار'), findsOneWidget);
     expect(
       find.textContaining('هنوز رویدادی برای «کار بدون تاریخچه» ثبت نشده است'),
       findsOneWidget,

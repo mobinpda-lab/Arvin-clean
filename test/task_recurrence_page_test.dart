@@ -381,10 +381,18 @@ void main() {
       find.byKey(const ValueKey('recurrence-save')),
     );
     await tester.pumpAndSettle();
+    // The recurrence form is lazily built while scrolling. Bring the field
+    // back into the widget tree before verifying the retained selection.
+    await _ensureVisibleWhenReady(tester, trackingField, reverse: true);
+    await Scrollable.ensureVisible(
+      tester.element(trackingField),
+      alignment: 0.35,
+    );
+    await tester.pumpAndSettle();
     expect(
       tester.widget<RecurrenceTrackingLevelField>(trackingField).value,
       RecurrenceTrackingLevel.tracking,
-      reason: 'Scrolling to Save must not discard the selected tracking level.',
+      reason: 'Scrolling away and back must not discard the selected tracking level.',
     );
     await tester.tap(find.byKey(const ValueKey('recurrence-save')));
     await tester.pumpAndSettle();

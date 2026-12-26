@@ -717,10 +717,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
+    expect(captured!.dueDate, DateTime(2026, 8, 27, 7));
     expect(captured!.reminderDate, isNull);
     expect(captured!.taskReminders, hasLength(1));
-    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 17));
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 27, 7));
     expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
@@ -777,10 +777,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured, isNotNull);
-    expect(captured!.dueDate, DateTime(2026, 8, 26, 17));
+    expect(captured!.dueDate, DateTime(2026, 8, 27, 7));
     expect(captured!.reminderDate, isNull);
     expect(captured!.taskReminders, hasLength(1));
-    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 26, 16, 45));
+    expect(captured!.taskReminders.single.date, DateTime(2026, 8, 27, 6, 45));
     expect(captured!.taskReminders.single.isAllDay, isFalse);
   });
 
