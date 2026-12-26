@@ -59,7 +59,12 @@ void main() {
     final now = DateTime(2026, 8, 27, 12, 30);
     final today = DateUtils.dateOnly(now);
     final tomorrow = today.add(const Duration(days: 1));
-    final nextWeek = today.add(const Duration(days: 7));
+    final daysUntilSaturday =
+        (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
+            DateTime.daysPerWeek;
+    final nextWeek = today.add(
+      Duration(days: daysUntilSaturday == 0 ? 7 : daysUntilSaturday),
+    );
     const formatter = PersianDateFormatter();
     ArvinDateTimeSelection? result;
 
@@ -82,19 +87,19 @@ void main() {
       tester.widget<Text>(
         find.byKey(const ValueKey('arvin-date-time-preset-date-today-later')),
       ).data,
-      formatter.formatDateLabel(today),
+      'امروز بعداً (۱۷:۰۰) • ${formatter.formatDateLabel(today)}',
     );
     expect(
       tester.widget<Text>(
         find.byKey(const ValueKey('arvin-date-time-preset-date-tomorrow')),
       ).data,
-      formatter.formatDateLabel(tomorrow),
+      'فردا (۰۹:۰۰) • ${formatter.formatDateLabel(tomorrow)}',
     );
     expect(
       tester.widget<Text>(
         find.byKey(const ValueKey('arvin-date-time-preset-date-next-week')),
       ).data,
-      formatter.formatDateLabel(nextWeek),
+      'هفته آینده (۰۹:۰۰) • ${formatter.formatDateLabel(nextWeek)}',
     );
 
     await tester.tap(

@@ -12,6 +12,7 @@ import 'services/quick_capture_service.dart';
 import 'services/task_project_assignment_service.dart';
 import 'widgets/arvin_roll_box.dart';
 import 'widgets/arvin_date_time_picker.dart';
+import 'widgets/arvin_floating_menu.dart';
 import 'widgets/persian_date_picker.dart';
 
 /// Compact Persian quick-capture surface backed by the canonical parser.
@@ -301,36 +302,6 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
 
   DateTime _now() => widget.now?.call() ?? IranClock.now();
 
-  DateTime _dateTimeShortcut(String shortcut) {
-    final now = _now();
-    final today = DateTime(now.year, now.month, now.day);
-    if (shortcut == 'today-later') {
-      return DateTime(today.year, today.month, today.day, 17);
-    }
-    if (shortcut == 'tomorrow') {
-      return DateTime(today.year, today.month, today.day + 1, 9);
-    }
-    if (shortcut == 'next-week') {
-      final daysUntilSaturday =
-          (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
-              DateTime.daysPerWeek;
-      final daysToNextWeek = daysUntilSaturday == 0 ? 7 : daysUntilSaturday;
-      return DateTime(today.year, today.month, today.day + daysToNextWeek, 9);
-    }
-    throw ArgumentError.value(shortcut, 'shortcut');
-  }
-
-  String _dateTimeShortcutLabel(String shortcut) {
-    final value = _dateTimeShortcut(shortcut);
-    final label = switch (shortcut) {
-      'today-later' => 'امروز بعداً',
-      'tomorrow' => 'فردا',
-      'next-week' => 'هفته آینده',
-      _ => throw ArgumentError.value(shortcut, 'shortcut'),
-    };
-    return '$label (${const PersianDateFormatter().formatTime(value.hour, value.minute)})'
-        ' • ${const PersianDateFormatter().formatDateLabel(value)}';
-  }
 
   Future<ArvinDateTimeSelection?> _pickCustomDue() {
     final initial = _dueDate ?? _now();
@@ -341,8 +312,10 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       lastDate: ArvinPersianDateLimits.lastDate,
       initialTime: TimeOfDay.fromDateTime(initial),
       initialHasTime: _dueDate != null && !_dueAllDay,
+      showQuickMenu: false,
       helpText: 'انتخاب موعد کار',
       timeHelpText: 'زمان انجام کار',
+      now: _now(),
     );
   }
 
@@ -357,6 +330,7 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
       initialHasTime: _reminderDate != null && !_reminderAllDay,
       helpText: 'انتخاب زمان یادآور',
       timeHelpText: 'زمان یادآوری',
+      now: _now(),
     );
   }
 
@@ -745,43 +719,30 @@ class _QuickCaptureDialogState extends State<QuickCaptureDialog> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: PopupMenuButton<Object?>(
-                                key: const ValueKey('quick-capture-due-rollbox'),
+                              child: ArvinFloatingMenu<Object?>(
+                                buttonKey: const ValueKey('quick-capture-due-rollbox'),
                                 tooltip: 'میانبرهای تاریخ و ساعت',
-                                onSelected: (value) async {
+                                items: buildArvinDateTimePresetMenuItems(
+                                  context,
+                                  now: _now(),
+                                  keyPrefix: 'quick-capture-due-shortcut',
+                                ),
+                                onSelected: (value) {
                                   if (value == 'custom') {
-                                    final selected = await _pickCustomDue();
-                                    if (!mounted || selected == null) return;
+                                    _pickCustomDue().then((selected) {
+                                      if (!mounted || selected == null) return;
+                                      _setDueDate(
+                                        selected.toLegacyDateTime(),
+                                        allDay: !selected.hasTime,
+                                      );
+                                    });
+                                  } else if (value is ArvinDateTimeSelection) {
                                     _setDueDate(
-                                      selected.toLegacyDateTime(),
-                                      allDay: !selected.hasTime,
+                                      value.toLegacyDateTime(),
+                                      allDay: !value.hasTime,
                                     );
-                                  } else if (value is DateTime) {
-                                    _setDueDate(value);
                                   }
                                 },
-                                itemBuilder: (context) => [
-                                  PopupMenuItem<Object?>(
-                                    key: const ValueKey('quick-capture-due-shortcut-today-later'),
-                                    value: _dateTimeShortcut('today-later'),
-                                    child: Text(_dateTimeShortcutLabel('today-later')),
-                                  ),
-                                  PopupMenuItem<Object?>(
-                                    key: const ValueKey('quick-capture-due-shortcut-tomorrow'),
-                                    value: _dateTimeShortcut('tomorrow'),
-                                    child: Text(_dateTimeShortcutLabel('tomorrow')),
-                                  ),
-                                  PopupMenuItem<Object?>(
-                                    key: const ValueKey('quick-capture-due-shortcut-next-week'),
-                                    value: _dateTimeShortcut('next-week'),
-                                    child: Text(_dateTimeShortcutLabel('next-week')),
-                                  ),
-                                  const PopupMenuItem<Object?>(
-                                    key: ValueKey('quick-capture-due-shortcut-custom'),
-                                    value: 'custom',
-                                    child: Text('تاریخ و ساعت را انتخاب کنید'),
-                                  ),
-                                ],
                                 child: Container(
                                   height: 48,
                                   padding: const EdgeInsets.symmetric(horizontal: 10),

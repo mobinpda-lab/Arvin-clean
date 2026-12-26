@@ -31,43 +31,90 @@ class ArvinDateTimeSelection {
       );
 }
 
-PopupMenuItem<String> _dateTimePresetItem(
+PopupMenuItem<Object?> _dateTimePresetItem(
   BuildContext context, {
-  required String value,
+  required String keyPrefix,
+  required String keySuffix,
   required String title,
   required DateTime date,
+  required TimeOfDay time,
   required PersianDateFormatter formatter,
 }) {
-  return PopupMenuItem<String>(
-    key: ValueKey('arvin-date-time-preset-$value'),
-    value: value,
+  return PopupMenuItem<Object?>(
+    key: ValueKey('$keyPrefix-$keySuffix'),
+    value: ArvinDateTimeSelection(date: date, time: time),
     height: 66,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(
-          formatter.formatDateLabel(date),
-          key: ValueKey('arvin-date-time-preset-date-$value'),
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+    child: Text(
+      '$title • ${formatter.formatDateLabel(date)}',
+      key: ValueKey('$keyPrefix-date-$keySuffix'),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
     ),
   );
 }
 
-/// One shared flow: a four-option floating quick menu, then the Jalali date
+/// Builds the one canonical four-option date/time preset menu.
+///
+/// Arvin's current calendar week begins on Saturday, matching the existing
+/// calendar and Quick Capture convention. If a configurable week-start setting
+/// is introduced, this calculation is the single integration point to update.
+List<PopupMenuEntry<Object?>> buildArvinDateTimePresetMenuItems(
+  BuildContext context, {
+  DateTime? now,
+  String keyPrefix = 'arvin-date-time-preset',
+}) {
+  final today = DateUtils.dateOnly(now ?? IranClock.wallClockNow());
+  final tomorrow = today.add(const Duration(days: 1));
+  final daysUntilSaturday =
+      (DateTime.saturday - today.weekday + DateTime.daysPerWeek) %
+          DateTime.daysPerWeek;
+  final daysToNextWeek = daysUntilSaturday == 0 ? 7 : daysUntilSaturday;
+  final nextWeek = today.add(Duration(days: daysToNextWeek));
+  const formatter = PersianDateFormatter();
+
+  return [
+    _dateTimePresetItem(
+      context,
+      keyPrefix: keyPrefix,
+      keySuffix: 'today-later',
+      title: 'امروز بعداً (۱۷:۰۰)',
+      date: today,
+      time: const TimeOfDay(hour: 17, minute: 0),
+      formatter: formatter,
+    ),
+    _dateTimePresetItem(
+      context,
+      keyPrefix: keyPrefix,
+      keySuffix: 'tomorrow',
+      title: 'فردا (۰۹:۰۰)',
+      date: tomorrow,
+      time: const TimeOfDay(hour: 9, minute: 0),
+      formatter: formatter,
+    ),
+    _dateTimePresetItem(
+      context,
+      keyPrefix: keyPrefix,
+      keySuffix: 'next-week',
+      title: 'هفته آینده (۰۹:۰۰)',
+      date: nextWeek,
+      time: const TimeOfDay(hour: 9, minute: 0),
+      formatter: formatter,
+    ),
+    const PopupMenuDivider(height: 12),
+    PopupMenuItem<Object?>(
+      key: ValueKey('$keyPrefix-custom'),
+      value: 'custom',
+      height: 52,
+      child: const Text('تاریخ و ساعت را انتخاب کنید'),
+    ),
+  ];
+}
+
+/// One shared flow: the canonical floating preset menu, then the Jalali date
 /// picker and shared 24-hour clock when the user chooses a custom value.
 ///
-/// The quick presets always use the Iran wall-clock date. «هفته آینده» means
-/// the same weekday seven calendar days later. The displayed weekday is
-/// generated from the exact selected date, not hard-coded text.
+/// Callers that already present this same preset menu can set [showQuickMenu]
+/// to false to avoid showing duplicate nested menus.
 Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   required BuildContext context,
   required DateTime initialDate,
@@ -76,72 +123,25 @@ Future<ArvinDateTimeSelection?> showArvinDateTimePicker({
   required TimeOfDay initialTime,
   bool initialHasTime = true,
   bool allowNoTime = true,
+  bool showQuickMenu = true,
   required String helpText,
   String timeHelpText = 'انتخاب ساعت',
   DateTime? now,
 }) async {
   final referenceNow = now ?? IranClock.wallClockNow();
-  final today = DateUtils.dateOnly(referenceNow);
-  final tomorrow = today.add(const Duration(days: 1));
-  final nextWeek = today.add(const Duration(days: 7));
-  const formatter = PersianDateFormatter();
 
-  final preset = await showArvinFloatingMenuAt<String>(
-    context: context,
-    anchorContext: context,
-    items: [
-      _dateTimePresetItem(
+  if (showQuickMenu) {
+    final preset = await showArvinFloatingMenuAt<Object?>(
+      context: context,
+      anchorContext: context,
+      items: buildArvinDateTimePresetMenuItems(
         context,
-        value: 'today-later',
-        title: 'امروز بعداً (۱۷:۰۰)',
-        date: today,
-        formatter: formatter,
+        now: referenceNow,
       ),
-      _dateTimePresetItem(
-        context,
-        value: 'tomorrow',
-        title: 'فردا (۰۹:۰۰)',
-        date: tomorrow,
-        formatter: formatter,
-      ),
-      _dateTimePresetItem(
-        context,
-        value: 'next-week',
-        title: 'هفته آینده (۰۹:۰۰)',
-        date: nextWeek,
-        formatter: formatter,
-      ),
-      const PopupMenuDivider(height: 12),
-      const PopupMenuItem<String>(
-        key: ValueKey('arvin-date-time-preset-custom'),
-        value: 'custom',
-        height: 52,
-        child: Text('تاریخ و ساعت را انتخاب کنید'),
-      ),
-    ],
-  );
-  if (preset == null || !context.mounted) return null;
-
-  switch (preset) {
-    case 'today-later':
-      return ArvinDateTimeSelection(
-        date: today,
-        time: const TimeOfDay(hour: 17, minute: 0),
-      );
-    case 'tomorrow':
-      return ArvinDateTimeSelection(
-        date: tomorrow,
-        time: const TimeOfDay(hour: 9, minute: 0),
-      );
-    case 'next-week':
-      return ArvinDateTimeSelection(
-        date: nextWeek,
-        time: const TimeOfDay(hour: 9, minute: 0),
-      );
-    case 'custom':
-      break;
-    default:
-      return null;
+    );
+    if (preset == null || !context.mounted) return null;
+    if (preset is ArvinDateTimeSelection) return preset;
+    if (preset != 'custom') return null;
   }
 
   final date = await showPersianDatePicker(
