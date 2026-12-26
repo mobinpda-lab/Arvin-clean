@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('floating quick menu shows exact presets and matching weekdays',
       (tester) async {
-    const now = DateTime(2026, 8, 27, 12, 30);
+    final now = DateTime(2026, 8, 27, 12, 30);
     final today = DateUtils.dateOnly(now);
     final tomorrow = today.add(const Duration(days: 1));
     final nextWeek = today.add(const Duration(days: 7));
