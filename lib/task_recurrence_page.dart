@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'arvin_colors.dart';
 
@@ -150,7 +151,25 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
 
   Future<void> _saveRule() async {
     final task = _selectedTask;
-    if (task == null || _saving) return;
+    assert(() {
+      debugPrint('RECURRENCE_SAVE_TRACE=entry taskId=${task?.id} taskCount=${_tasks.length} selectedId=${_selectedTaskId} enabled=$_enabled saving=$_saving interval=${_interval.text} count=${_count.text}');
+      return true;
+    }());
+    if (task == null) {
+      _message('کار معتبری برای ذخیره تکرار انتخاب نشده است');
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=early_return reason=no_selected_task');
+        return true;
+      }());
+      return;
+    }
+    if (_saving) {
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=early_return reason=already_saving');
+        return true;
+      }());
+      return;
+    }
     final interval = int.tryParse(_interval.text.trim());
     final count = int.tryParse(_count.text.trim());
     final startDate = _startDate ?? task.reminderDate;
@@ -168,6 +187,10 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     }
     setState(() => _saving = true);
     try {
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=before_repository taskId=${task.id}');
+        return true;
+      }());
       final existing = task.recurrence;
       final rule = _enabled
           ? RecurrenceRule(
@@ -189,9 +212,14 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
               trackingLevel: existing.trackingLevel,
             ));
       await widget.repository.setRule(task.id, rule);
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=repository_completed taskId=${task.id}');
+        return true;
+      }());
       await _reload(keepSelected: task.id);
       _message(_enabled ? 'تکرار ذخیره شد' : 'تکرار غیرفعال شد');
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('RECURRENCE_SAVE_TRACE=exception error=$error stack=$stackTrace');
       _message('ذخیره تکرار انجام نشد');
     } finally {
       if (mounted) setState(() => _saving = false);
