@@ -333,11 +333,18 @@ void main() {
     expect(find.text('این کار مهم و قابل پیگیری است'), findsNothing);
     // RecurrenceRule defaults to active=true; do not toggle it off before
     // editing the tracking level.
-    await _ensureVisibleWhenReady(tester,
-      find.byKey(const ValueKey('recurrence-save')),
-    );
+    final saveFinder = find.byKey(const ValueKey('recurrence-save'));
+    await _ensureVisibleWhenReady(tester, saveFinder);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('recurrence-save')));
+    expect(saveFinder.hitTestable(), findsOneWidget);
+    expect(tester.widget<FilledButton>(saveFinder).onPressed, isNotNull);
+    await tester.tap(saveFinder);
+    await tester.pump();
+    expect(
+      repository.submittedRules,
+      hasLength(1),
+      reason: 'The first save must invoke the injected repository exactly once.',
+    );
     await tester.pumpAndSettle();
 
     final normalTask = (await store.load()).single;
@@ -394,12 +401,17 @@ void main() {
       RecurrenceTrackingLevel.tracking,
       reason: 'Scrolling away and back must not discard the selected tracking level.',
     );
-    await _ensureVisibleWhenReady(
-      tester,
-      find.byKey(const ValueKey('recurrence-save')),
-    );
+    await _ensureVisibleWhenReady(tester, saveFinder);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('recurrence-save')));
+    expect(saveFinder.hitTestable(), findsOneWidget);
+    expect(tester.widget<FilledButton>(saveFinder).onPressed, isNotNull);
+    await tester.tap(saveFinder);
+    await tester.pump();
+    expect(
+      repository.submittedRules,
+      hasLength(2),
+      reason: 'The tracking-level save must invoke the same injected repository.',
+    );
     await tester.pumpAndSettle();
 
     // Trace the exact value across the UI/repository/SQLite boundary so a
