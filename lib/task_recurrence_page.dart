@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'arvin_colors.dart';
 
@@ -152,7 +151,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   Future<void> _saveRule() async {
     final task = _selectedTask;
     assert(() {
-      debugPrint('RECURRENCE_SAVE_TRACE=entry taskId=${task?.id} taskCount=${_tasks.length} selectedId=${_selectedTaskId} enabled=$_enabled saving=$_saving interval=${_interval.text} count=${_count.text}');
+      debugPrint('RECURRENCE_SAVE_TRACE=entry taskId=${task?.id} taskCount=${_tasks.length} selectedId=$_selectedTaskId enabled=$_enabled saving=$_saving interval=${_interval.text} count=${_count.text}');
       return true;
     }());
     if (task == null) {
