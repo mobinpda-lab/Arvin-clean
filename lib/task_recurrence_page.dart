@@ -392,8 +392,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                           final selected = _tasks.where((item) => item.id == value).firstOrNull;
                           setState(() {
                             _selectedTaskId = value;
-                            _selectedTaskState = selected;
-                                                  final rule = selected?.recurrence;
+                            final rule = selected?.recurrence;
                             _enabled = rule != null && rule.active;
                             _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
                             _trackingLevel = rule?.trackingLevel ?? RecurrenceTrackingLevel.normal;
