@@ -27,7 +27,6 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   final _count = TextEditingController();
   List<Task> _tasks = const [];
   String? _selectedTaskId;
-  Task? _selectedTaskState;
   bool _loading = true;
   bool _saving = false;
   bool _enabled = false;
@@ -66,7 +65,6 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     setState(() {
       _tasks = active;
       _selectedTaskId = nextSelected?.id;
-      _selectedTaskState = nextSelected;
       _loading = false;
       _enabled = rule != null && rule.active;
       _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
@@ -137,7 +135,18 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     });
   }
 
-  Task? get _selectedTask => _selectedTaskState;
+  // Keep the selected Task derived from the canonical active list and ID.
+  // A separately cached Task object could become stale across reloads or test
+  // database resets and make an enabled Save action silently return early.
+  Task? get _selectedTask {
+    final selectedId = _selectedTaskId;
+    if (selectedId != null) {
+      for (final task in _tasks) {
+        if (task.id == selectedId) return task;
+      }
+    }
+    return _tasks.firstOrNull;
+  }
 
   Future<void> _saveRule() async {
     final task = _selectedTask;
