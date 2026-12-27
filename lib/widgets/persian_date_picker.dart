@@ -548,21 +548,6 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
                   ),
               ],
             ),
-            if (widget.onClear != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.center,
-                child: TextButton.icon(
-                  key: const ValueKey('persian-date-clear'),
-                  onPressed: () {
-                    widget.onClear?.call();
-                    Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.event_busy_outlined),
-                  label: Text(widget.clearText),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -577,6 +562,16 @@ class _PersianDatePickerDialogState extends State<_PersianDatePickerDialog> {
           ),
           child: Text(widget.confirmText),
         ),
+        if (widget.onClear != null)
+          TextButton.icon(
+            key: const ValueKey('persian-date-clear'),
+            onPressed: () {
+              widget.onClear?.call();
+              Navigator.of(context).pop();
+            },
+            icon: const Icon(Icons.event_busy_outlined),
+            label: Text(widget.clearText),
+          ),
       ],
     );
   }
