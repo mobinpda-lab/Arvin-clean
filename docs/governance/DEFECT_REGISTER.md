@@ -1995,3 +1995,11 @@ For baseline SHA b0337bb9b549701970579fa206a7cfefeaec8b88:
 - Exact candidate SHA is 149863425b85352fa1d49d5afa1e4f5e23a8648c; Build/Analyze, all quality shards, Debug/Release, Device Smoke and applicable persistence/calendar/governance gates must be observed on this exact SHA.
 - A-44 remains **IMPLEMENTED — NOT VERIFIED** until exact-SHA CI and real Android visual/interaction review pass.
 - PR #3495 remains the only authorized integration route. Main is unchanged. Merge and Release remain **NO-GO** pending all existing P0/P1 acceptance gates and the new A-44 evidence.
+
+
+### Follow-up implementation hardening — 2026-12-28
+
+- Source hardening commit f7e6d5aa901f6b5e66ff7c371a978ef5f6bd533b localizes recurrence intervals through the existing Persian formatter.
+- Focused test hardening commit ed345e22d52115dd26b85d069b4d51c80a0b1e20 adds RTL left/right placement and 48dp clear-target assertions, verifies reminder title/sequence/extensionData preservation, and adds a real legacy-reminder clear → Task JSON reopen tombstone regression.
+- The current source candidate before this checkpoint update is ed345e22d52115dd26b85d069b4d51c80a0b1e20. Its Build (52295798426), Device Smoke (52295798406), COMMAND 20-E (52295798741), Calendar Provider (52295798767), Follow-up Persistence (52295798433), Governance (52295798506), all-test-files diagnostic (52295791780) and Zero Dollar (52295791667) runs were QUEUED at the last live observation; none is PASS.
+- A-44 remains IMPLEMENTED — NOT VERIFIED. No merge, release or APK distribution is claimed.
