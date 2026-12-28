@@ -1962,3 +1962,36 @@ For baseline SHA b0337bb9b549701970579fa206a7cfefeaec8b88:
 - The baseline Build was red and COMMAND 20-E was cancelled; do not transfer any baseline PASS to the new SHA.
 - Preserve all existing tests and workflow runs. Do not change unrelated date-time, Projects or Recurrence behavior as part of this bounded card slice.
 - PR #3495 remains the only authorized route; Main remains unchanged. Merge/Release remain BLOCKED until all required technical and product gates pass on one exact SHA.
+
+
+---
+
+## LIVE CHECKPOINT — 2026-12-28 — DEC-029 / A-44 — State-Morphing Action Rows
+
+**Canonical route:** PR #3495 / recovery-02/main-based-integration.  
+**Baseline HEAD before this implementation slice:** 2a5c52a3d0702b4120ea6bf5e7244d3b9f0cc07d.  
+**Source commits:** 07bd390fbfcb6570f37853bea45d17b268dc88ac (shared Action Row); 730ade47e7f1c21ac3e5a40771d07f25eed05267 and b8c1e4bee530282d62be5c1e5c1350460e827d88 (Task Details integration and interpolation/no-op corrections).  
+**Focused test commit:** e060203590a5b58265ffd60293044f6fd9d79fd9.  
+**Governance commits:** da07580b63eb9eac38ce99ce5a9a4d17b9c8415b (detail architecture); 2f5245d7a1b0f401d8dbc9a8e9435b1e10ee2c5b (DEC-029); 149863425b85352fa1d49d5afa1e4f5e23a8648c (A-44 matrix).  
+**Current candidate at this checkpoint:** 149863425b85352fa1d49d5afa1e4f5e23a8648c.  
+**Main:** 45e4202b03a434459e4c021a04efa7e8396359db — unchanged.
+
+### Source changes
+- lib/widgets/arvin_action_row.dart: one content slot now renders an action-first empty label or the active value in place; optional Jalali caption; semantic icon remains right in RTL; a 48dp clear affordance appears on the left only for a configured value with a clear callback. The row body still opens the existing anchored ArvinFloatingMenu.
+- lib/task_detail_page.dart: due date, recurrence and reminders use the morphing row. Due value shows time with a Jalali date caption (or date-only value); recurrence is empty when inactive; reminders show count/next occurrence. Due clear resets dueDate and allDay. Recurrence clear disables the existing rule while retaining its configuration. Reminder quick presets edit the next reminder in place and preserve identity/sequence/other reminders; duplicate or unchanged selection is rejected without a write. Reminder clear removes canonical and legacy-visible reminders, sets migration version 1 to prevent legacy resurrection, and preserves nextReminderSequence.
+- No new model, schema, picker, Store, scheduler or attachment capability was added. The existing Task quick-update callback persists through TaskStore save, alarm rescheduling and linked Calendar reconciliation.
+
+### Focused regression coverage added
+- Empty action labels and no duplicate visible field titles.
+- Filled due value, active color, clear behavior and return to empty state.
+- Next reminder edited in place with stable ID and other reminders retained; clear migration tombstone and monotonic sequence.
+- Recurrence clear preserves frequency, interval, count and tracking level.
+- RTL icon/value order adjusted to the new single-slot contract.
+- Existing menu, preset, duplicate reminder, recurrence, dark theme and 48dp tests remain in the suite.
+
+### Verification status
+- Source changes and focused tests are **COMMITTED**.
+- No local Flutter execution was available through the connected GitHub repository interface; no test result is claimed from source edits alone.
+- Exact candidate SHA is 149863425b85352fa1d49d5afa1e4f5e23a8648c; Build/Analyze, all quality shards, Debug/Release, Device Smoke and applicable persistence/calendar/governance gates must be observed on this exact SHA.
+- A-44 remains **IMPLEMENTED — NOT VERIFIED** until exact-SHA CI and real Android visual/interaction review pass.
+- PR #3495 remains the only authorized integration route. Main is unchanged. Merge and Release remain **NO-GO** pending all existing P0/P1 acceptance gates and the new A-44 evidence.
