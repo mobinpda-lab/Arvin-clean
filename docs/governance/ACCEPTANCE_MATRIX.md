@@ -342,3 +342,23 @@ Older exact-SHA workflows were left intact. Results from older SHAs are not tran
 - Analyze، تمام Shardها، Debug/Release APK، Device Smoke و COMMAND 20-E روی یک exact SHA؛ بازبینی RTL، تم روشن/تاریک و عرض فشرده Android.
 
 A-43 با تغییر کد یا یک Widget test به‌تنهایی VERIFIED نمی‌شود؛ تمام شواهد باید متعلق به یک SHA نهایی باشند.
+
+
+## A-44 — State-Morphing Action Rows (DEC-029)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-44 | Task Details Action Rows | Unified content slot; verb-first empty labels; filled value replaces label in place with active tint and optional Jalali caption; RTL icon right / 48dp clear action left; body tap reopens anchored presets; due/recurrence/reminder clear semantics preserve canonical data; next reminder edits in place without changing identity or other reminders | P1 | IMPLEMENTED — EXACT-SHA VALIDATION PENDING |
+
+### Required A-44 evidence
+1. Empty due, recurrence and reminder rows show «افزودن ...» and do not render duplicate visible field titles.
+2. Filled values replace the empty labels in the same slot; active text/icon use the theme primary color; optional Jalali date/time caption is readable.
+3. Clear affordance appears only for configured values, is at least 48×48 dp, sits on the left in RTL and does not open the parent menu.
+4. Due clear sets dueDate = null and allDay = false; recurrence clear preserves its rule fields and tracking metadata while setting active = false.
+5. Reminder preset edits the next reminder in place and preserves ID, title, sequence, extension data and all other reminder records. An unchanged or colliding schedule performs no write and reports the duplicate.
+6. Reminder clear removes canonical and legacy-visible reminders, persists migration version 1 to prevent legacy resurrection, and preserves monotonic nextReminderSequence.
+7. Reopen/edit/custom/cancel, menu re-entry, legacy reminder display, all-day dates, Jalali date/time, dark/light theme, compact RTL and 48dp hit targets.
+8. Existing follow-up/timeline, checklist, recurrence, report, completion, TaskStore persistence, alarm rescheduling and linked Calendar reconciliation remain intact.
+9. Analyze, focused Widget tests, all six quality shards, Debug/Release build and applicable Device Smoke / COMMAND 20-E / Governance evidence must refer to the same exact candidate SHA. Real-device visual acceptance remains required.
+
+A-44 is not VERIFIED by source inspection or a successful focused test alone. Prior-SHA PASS evidence is not transferable.
