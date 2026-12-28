@@ -69,7 +69,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
       _enabled = rule != null && rule.active;
       _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
       _trackingLevel = rule?.trackingLevel ?? RecurrenceTrackingLevel.normal;
-      _interval.text = '\${rule?.interval ?? 1}';
+      _interval.text = '${rule?.interval ?? 1}';
       _startDate = rule?.startDate;
       _endDate = rule?.endDate;
       _count.text = rule?.count?.toString() ?? '';
@@ -423,7 +423,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                             _enabled = rule != null && rule.active;
                             _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
                             _trackingLevel = rule?.trackingLevel ?? RecurrenceTrackingLevel.normal;
-                            _interval.text = '\${rule?.interval ?? 1}';
+                            _interval.text = '${rule?.interval ?? 1}';
                             _startDate = rule?.startDate;
                             _endDate = rule?.endDate;
                             _count.text = rule?.count?.toString() ?? '';
