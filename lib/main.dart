@@ -67,7 +67,7 @@ import 'task_editor_dialog.dart';
 import 'task_next_action_page.dart';
 import 'task_report_page.dart';
 import 'widgets/persian_date_picker.dart';
-import 'theme/app_fonts.dart';
+import 'theme/arvin_theme.dart';
 import 'theme/arvin_design_tokens.dart';
 import 'widgets/arvin_primary_navigation.dart';
 import 'widgets/arvin_home_primary_add_button.dart';
@@ -164,32 +164,6 @@ class _ArvinAppState extends State<ArvinApp> {
 
   @override
   Widget build(BuildContext context) {
-    final lightBaseTextTheme = ThemeData.light().textTheme.apply(
-      fontFamily: AppFonts.vazirmatnFamily,
-      bodyColor: ArvinColors.textPrimary,
-      displayColor: ArvinColors.textPrimary,
-    );
-    final darkBaseTextTheme = ThemeData.dark().textTheme.apply(
-      fontFamily: AppFonts.vazirmatnFamily,
-    );
-    final readableLightTextTheme = lightBaseTextTheme.copyWith(
-      bodyLarge: lightBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w400),
-      bodyMedium: lightBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w400),
-      bodySmall: lightBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w300),
-      titleLarge: lightBaseTextTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
-      titleMedium: lightBaseTextTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
-      titleSmall: lightBaseTextTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-      labelLarge: lightBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
-    );
-    final readableDarkTextTheme = darkBaseTextTheme.copyWith(
-      bodyLarge: darkBaseTextTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w400),
-      bodyMedium: darkBaseTextTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w400),
-      bodySmall: darkBaseTextTheme.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w300),
-      titleLarge: darkBaseTextTheme.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
-      titleMedium: darkBaseTextTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
-      titleSmall: darkBaseTextTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-      labelLarge: darkBaseTextTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
-    );
     return MaterialApp(
       navigatorKey: ReminderNotificationRouter.navigatorKey,
       debugShowCheckedModeBanner: false,
@@ -212,133 +186,8 @@ class _ArvinAppState extends State<ArvinApp> {
           ),
         );
       },
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: ArvinColors.primary,
-          brightness: Brightness.light,
-        ).copyWith(
-          primary: ArvinColors.primary,
-          onPrimary: ArvinColors.surface,
-          secondary: ArvinColors.project,
-          onSecondary: ArvinColors.surface,
-          error: ArvinColors.error,
-          onError: ArvinColors.surface,
-          surface: ArvinColors.surface,
-          onSurface: ArvinColors.textPrimary,
-          outline: ArvinColors.border,
-        ),
-        scaffoldBackgroundColor: ArvinColors.background,
-        cardTheme: const CardThemeData(
-          color: ArvinColors.surface,
-          elevation: ArvinElevation.card,
-          shadowColor: ArvinColors.shadowSoft,
-          margin: EdgeInsets.symmetric(vertical: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(ArvinRadius.card)),
-            side: BorderSide(color: ArvinColors.border),
-          ),
-        ),
-        fontFamily: AppFonts.vazirmatnFamily,
-        textTheme: readableLightTextTheme,
-        iconTheme: const IconThemeData(color: ArvinColors.neutral, size: 24),
-        dividerTheme: const DividerThemeData(color: ArvinColors.border, thickness: 1),
-        popupMenuTheme: PopupMenuThemeData(
-          color: ArvinColors.surface,
-          surfaceTintColor: Colors.transparent,
-          shadowColor: ArvinColors.shadowSoft,
-          elevation: ArvinElevation.menu,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(ArvinRadius.menu),
-            side: const BorderSide(color: ArvinColors.border),
-          ),
-          menuPadding: const EdgeInsets.symmetric(vertical: 6),
-          textStyle: readableLightTextTheme.bodyMedium?.copyWith(
-            color: ArvinColors.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: ArvinColors.homeHeader,
-          foregroundColor: Colors.white,
-          elevation: 0,
-        ),
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: ArvinColors.surface,
-          labelStyle: TextStyle(color: ArvinColors.textSecondary, fontWeight: FontWeight.w600),
-          hintStyle: TextStyle(color: ArvinColors.textSecondary),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.border, width: 1.2),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.border, width: 1.2),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.primary, width: 1.8),
-          ),
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: ArvinColors.primary,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: ArvinColors.darkPrimary,
-          onPrimary: ArvinColors.darkOnPrimary,
-          secondary: ArvinColors.darkSecondary,
-          error: ArvinColors.darkError,
-        ),
-        cardTheme: const CardThemeData(
-          color: ArvinColors.darkSurface,
-          elevation: 1,
-          shadowColor: ArvinColors.shadowDark,
-          margin: EdgeInsets.symmetric(vertical: 4),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(16)),
-            side: BorderSide(color: ArvinColors.darkBorder),
-          ),
-        ),
-        fontFamily: AppFonts.vazirmatnFamily,
-        textTheme: readableDarkTextTheme,
-        dividerTheme: const DividerThemeData(color: ArvinColors.darkDivider, thickness: 1),
-        popupMenuTheme: PopupMenuThemeData(
-          color: ArvinColors.darkSurface,
-          surfaceTintColor: Colors.transparent,
-          shadowColor: ArvinColors.shadowDark,
-          elevation: 8,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: ArvinColors.darkBorder),
-          ),
-          menuPadding: const EdgeInsets.symmetric(vertical: 6),
-          textStyle: readableDarkTextTheme.bodyMedium?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        appBarTheme: const AppBarTheme(),
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: ArvinColors.darkSurface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.darkOutline, width: 1.2),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.darkOutline, width: 1.2),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: ArvinColors.darkPrimary, width: 1.8),
-          ),
-        ),
-      ),
+      theme: ArvinTheme.light,
+      darkTheme: ArvinTheme.dark,
       themeMode: settings.themeMode,
       home: Directionality(
         textDirection: TextDirection.rtl,
