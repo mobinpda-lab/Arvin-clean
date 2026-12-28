@@ -72,22 +72,26 @@ void main() {
   });
 
   test('global light and dark themes apply the approved Vazirmatn role weights', () async {
-    final source = await File('lib/main.dart').readAsString();
+    final source = await File('lib/theme/arvin_theme.dart').readAsString();
+    expect(source, contains('ThemeData.light().textTheme.apply('));
+    expect(source, contains('ThemeData.dark().textTheme.apply('));
+    expect(source, contains('static TextTheme _readableTextTheme'));
+
     final roleContracts = <RegExp>[
-      RegExp(r'bodyLarge: (?:light|dark)BaseTextTheme\.bodyLarge\?\.copyWith\(fontSize: 18, fontWeight: FontWeight\.w400\)'),
-      RegExp(r'bodyMedium: (?:light|dark)BaseTextTheme\.bodyMedium\?\.copyWith\(fontSize: 16, fontWeight: FontWeight\.w400\)'),
-      RegExp(r'bodySmall: (?:light|dark)BaseTextTheme\.bodySmall\?\.copyWith\(fontSize: 14, fontWeight: FontWeight\.w300\)'),
-      RegExp(r'labelLarge: (?:light|dark)BaseTextTheme\.labelLarge\?\.copyWith\(fontSize: 14, fontWeight: FontWeight\.w500\)'),
-      RegExp(r'titleLarge: (?:light|dark)BaseTextTheme\.titleLarge\?\.copyWith\(fontSize: 22, fontWeight: FontWeight\.w700\)'),
-      RegExp(r'titleMedium: (?:light|dark)BaseTextTheme\.titleMedium\?\.copyWith\(fontSize: 18, fontWeight: FontWeight\.w700\)'),
-      RegExp(r'titleSmall: (?:light|dark)BaseTextTheme\.titleSmall\?\.copyWith\(fontSize: 16, fontWeight: FontWeight\.w700\)'),
+      RegExp(r'bodyLarge: source\.bodyLarge\?\.copyWith\(\s*fontSize: 18,\s*fontWeight: FontWeight\.w400,'),
+      RegExp(r'bodyMedium: source\.bodyMedium\?\.copyWith\(\s*fontSize: 16,\s*fontWeight: FontWeight\.w400,'),
+      RegExp(r'bodySmall: source\.bodySmall\?\.copyWith\(\s*fontSize: 14,\s*fontWeight: FontWeight\.w300,'),
+      RegExp(r'labelLarge: source\.labelLarge\?\.copyWith\(\s*fontSize: 14,\s*fontWeight: FontWeight\.w500,'),
+      RegExp(r'titleLarge: source\.titleLarge\?\.copyWith\(\s*fontSize: 22,\s*fontWeight: FontWeight\.w700,'),
+      RegExp(r'titleMedium: source\.titleMedium\?\.copyWith\(\s*fontSize: 18,\s*fontWeight: FontWeight\.w700,'),
+      RegExp(r'titleSmall: source\.titleSmall\?\.copyWith\(\s*fontSize: 16,\s*fontWeight: FontWeight\.w700,'),
     ];
 
     for (final contract in roleContracts) {
       expect(
         contract.allMatches(source),
-        hasLength(2),
-        reason: 'Both light and dark themes must honor ${contract.pattern}.',
+        hasLength(1),
+        reason: 'The shared light/dark text theme must honor \${contract.pattern}.',
       );
     }
     expect(

@@ -16,7 +16,7 @@ void main() {
       expect(theme.scaffoldBackgroundColor, ArvinColors.background);
       expect(theme.colorScheme.surface, ArvinColors.surface);
       expect(theme.colorScheme.onSurface, ArvinColors.textPrimary);
-      expect(theme.fontFamily, AppFonts.vazirmatnFamily);
+      expect(theme.textTheme.bodyLarge?.fontFamily, AppFonts.vazirmatnFamily);
       expect(theme.textTheme.bodyLarge?.fontSize, 18);
       expect(theme.textTheme.titleLarge?.fontWeight, FontWeight.w700);
     });
@@ -50,7 +50,7 @@ void main() {
       expect(theme.colorScheme.onPrimary, ArvinColors.darkOnPrimary);
       expect(theme.colorScheme.secondary, ArvinColors.darkSecondary);
       expect(theme.colorScheme.error, ArvinColors.darkError);
-      expect(theme.fontFamily, AppFonts.vazirmatnFamily);
+      expect(theme.textTheme.bodyLarge?.fontFamily, AppFonts.vazirmatnFamily);
       expect(theme.textTheme.bodyLarge?.fontSize, 18);
       expect(theme.cardTheme.color, ArvinColors.darkSurface);
       expect(theme.cardTheme.shadowColor, ArvinColors.shadowDark);

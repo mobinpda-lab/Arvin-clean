@@ -5,12 +5,16 @@ import 'package:arvin/theme/app_fonts.dart';
 
 void main() {
   test('canonical app theme locks typography to bundled Vazirmatn', () {
-    final mainSource = File('lib/main.dart').readAsStringSync();
+    final themeSource = File('lib/theme/arvin_theme.dart').readAsStringSync();
     final settingsSource = File('lib/settings_page.dart').readAsStringSync();
 
     expect(AppFonts.vazirmatnFamily, 'Vazirmatn');
-    expect(mainSource, contains("import 'theme/app_fonts.dart';"));
-    expect(mainSource, contains('fontFamily: AppFonts.vazirmatnFamily'));
+    expect(themeSource, contains("import 'app_fonts.dart';"));
+    expect(themeSource, contains('fontFamily: AppFonts.vazirmatnFamily'));
+    expect(
+      RegExp(r'fontFamily: AppFonts\.vazirmatnFamily').allMatches(themeSource),
+      hasLength(4),
+    );
     expect(settingsSource, contains("ValueKey('font-settings-entry')"));
     expect(settingsSource, contains("Text('اندازه متن')"));
     expect(settingsSource, isNot(contains('font-option-')));
