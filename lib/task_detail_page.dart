@@ -319,9 +319,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           reminder.date.day == scheduledAt.day;
     }
 
-    final duplicateReminder = updated.taskReminders.any(
-      (reminder) => reminder.id != target?.id && sameSchedule(reminder),
-    );
+    final duplicateReminder =
+        (target != null && sameSchedule(target)) ||
+        updated.taskReminders.any(
+          (reminder) => reminder.id != target?.id && sameSchedule(reminder),
+        );
     if (duplicateReminder) {
       if (mounted) {
         ScaffoldMessenger.of(context)
