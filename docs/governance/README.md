@@ -144,3 +144,15 @@ The stale dispatcher assertions are fixed; no product test was deleted. Remainin
 - تصمیم مادر طراحی: DEC-027؛ سند `PRODUCT_UI_DESIGN_STANDARD.md`.
 - A-42: APPROVED / IMPLEMENTATION IN PROGRESS / NOT VERIFIED.
 - این SHA نامزد اجرایی است، نه نسخه انتشار. تمام گیت‌های exact-SHA باید روی HEAD نهایی پس از Checkpoint دوباره اجرا شوند.
+
+
+## ادامه کار زنده — 2026-12-28 — DEC-029 / A-44
+
+- مسیر واحد همچنان PR #3495 و شاخه recovery-02/main-based-integration است؛ هیچ شاخه یا PR موازی ساخته نشده است.
+- DEC-029 الگوی State-Morphing Action Rows را تصویب و در TASK_DETAIL_INTERACTION_ARCHITECTURE.md ثبت کرده است.
+- A-44 در ACCEPTANCE_MATRIX.md افزوده شده است.
+- پیاده‌سازی فعلی در Action Row مشترک و صفحه Task Details انجام شده؛ تست‌های چرخه خالی/پر/پاک‌سازی، ویرایش یادآور بعدی و حفظ metadata تکرار اضافه شده‌اند.
+- Checkpoint تفصیلی در انتهای DEFECT_REGISTER.md قرار دارد.
+- وضعیت پیاده‌سازی: COMMITTED. وضعیت تأیید: NOT VERIFIED تا اجرای CI دقیق SHA و بازبینی واقعی Android.
+- قبل از ادامه، HEAD زنده شاخه و وضعیت اجرای workflowها را دوباره از GitHub بخوان؛ PASS هیچ SHA قبلی به نامزد جدید منتقل نمی‌شود.
+- Main تغییر نکرده است؛ Merge/Release همچنان NO-GO تا پذیرش همه گیت‌های P0/P1.
