@@ -247,8 +247,9 @@ void main() {
       ),
     ));
     final iconRect = tester.getRect(find.byIcon(Icons.event_outlined));
-    final titleRect = tester.getRect(find.text('موعد انجام'));
-    expect(iconRect.center.dx, greaterThan(titleRect.center.dx));
+    final valueRect = tester.getRect(find.text('فردا'));
+    expect(iconRect.center.dx, greaterThan(valueRect.center.dx));
+    expect(find.text('موعد انجام'), findsNothing);
     final iconTarget = find.ancestor(
       of: find.byIcon(Icons.event_outlined),
       matching: find.byType(SizedBox),
@@ -299,6 +300,163 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('PDF، چاپ و اشتراک‌گذاری'), findsNothing);
+  });
+
+
+  testWidgets('empty action rows use action-first labels without fixed field titles', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: TaskDetailPage(
+        task: Task(id: 'empty-state-rows', title: 'کار خالی'),
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async => value,
+      ),
+    ));
+
+    expect(find.text('افزودن موعد'), findsOneWidget);
+    expect(find.text('افزودن تکرار'), findsOneWidget);
+    expect(find.text('افزودن یادآور'), findsOneWidget);
+    expect(find.text('موعد انجام'), findsNothing);
+    expect(find.text('یادآورها'), findsNothing);
+    expect(find.byKey(const ValueKey('task-detail-clear-due-date')), findsNothing);
+  });
+
+  testWidgets('due row replaces its empty action in place and clears without opening menu', (tester) async {
+    Task? persisted;
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: TaskDetailPage(
+        task: Task(
+          id: 'morph-due',
+          title: 'موعد درون‌خطی',
+          dueDate: DateTime(2026, 8, 27, 14),
+        ),
+        now: DateTime(2026, 8, 27, 12),
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async {
+          persisted = value;
+          return value;
+        },
+      ),
+    ));
+
+    expect(find.text('ساعت ۱۴:۰۰'), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-detail-clear-due-date')), findsOneWidget);
+    final activeText = tester.widget<Text>(
+      find.byKey(const ValueKey('task-detail-due-date')),
+    );
+    expect(activeText.style?.color, Theme.of(tester.element(find.byType(TaskDetailPage))).colorScheme.primary);
+
+    await tester.tap(find.byKey(const ValueKey('task-detail-clear-due-date')));
+    await tester.pumpAndSettle();
+
+    expect(persisted?.dueDate, isNull);
+    expect(persisted?.allDay, isFalse);
+    expect(find.text('افزودن موعد'), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-detail-clear-due-date')), findsNothing);
+    expect(find.byKey(const ValueKey('task-detail-due-preset-tomorrow')), findsNothing);
+  });
+
+  testWidgets('filled reminder row edits the next reminder in place and clear preserves migration safety', (tester) async {
+    Task? persisted;
+    final task = Task(
+      id: 'morph-reminders',
+      title: 'چند یادآور',
+      nextReminderSequence: 4,
+      taskReminders: [
+        TaskReminder(
+          id: 'reminder-next',
+          title: 'یادآور اول',
+          date: DateTime(2026, 8, 27, 9),
+          sequence: 1,
+        ),
+        TaskReminder(
+          id: 'reminder-later',
+          title: 'یادآور دوم',
+          date: DateTime(2026, 8, 30, 10),
+          sequence: 2,
+        ),
+      ],
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: TaskDetailPage(
+        task: task,
+        now: DateTime(2026, 8, 27, 12),
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async {
+          persisted = value;
+          return value;
+        },
+      ),
+    ));
+
+    expect(find.text('۲ یادآور'), findsOneWidget);
+    expect(find.byKey(const ValueKey('task-detail-clear-reminders')), findsOneWidget);
+    final row = find.byKey(const ValueKey('task-detail-reminders-row'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(
+      const ValueKey('task-detail-reminders-preset-tomorrow'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(persisted!.taskReminders, hasLength(2));
+    expect(persisted!.taskReminders.first.id, 'reminder-next');
+    expect(persisted!.taskReminders.first.date, DateTime(2026, 8, 28, 12));
+    expect(persisted!.taskReminders.last.id, 'reminder-later');
+    expect(persisted!.taskReminders.last.date, DateTime(2026, 8, 30, 10));
+
+    await tester.tap(find.byKey(const ValueKey('task-detail-clear-reminders')));
+    await tester.pumpAndSettle();
+    expect(persisted!.taskReminders, isEmpty);
+    expect(persisted!.reminderDate, isNull);
+    expect(persisted!.legacyTaskReminderMigrationVersion, 1);
+    expect(persisted!.nextReminderSequence, 4);
+    expect(find.text('افزودن یادآور'), findsOneWidget);
+  });
+
+  testWidgets('clearing recurrence disables it but preserves its configuration', (tester) async {
+    Task? persisted;
+    final task = Task(
+      id: 'morph-recurrence',
+      title: 'تکرار قابل پاک‌سازی',
+      recurrence: const RecurrenceRule(
+        frequency: RecurrenceFrequency.weekly,
+        interval: 2,
+        count: 8,
+        trackingLevel: RecurrenceTrackingLevel.tracking,
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: TaskDetailPage(
+        task: task,
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async {
+          persisted = value;
+          return value;
+        },
+      ),
+    ));
+
+    expect(find.text('هر ۲ هفته'), findsOneWidget);
+    await tester.tap(find.byKey(
+      const ValueKey('task-detail-clear-recurrence'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(persisted!.recurrence, isNotNull);
+    expect(persisted!.recurrence!.active, isFalse);
+    expect(persisted!.recurrence!.frequency, RecurrenceFrequency.weekly);
+    expect(persisted!.recurrence!.interval, 2);
+    expect(persisted!.recurrence!.count, 8);
+    expect(persisted!.recurrence!.trackingLevel, RecurrenceTrackingLevel.tracking);
+    expect(find.text('افزودن تکرار'), findsOneWidget);
   });
 
 }
