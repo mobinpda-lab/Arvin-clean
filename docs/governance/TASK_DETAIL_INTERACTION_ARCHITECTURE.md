@@ -60,3 +60,19 @@ Required evidence:
 **Decision status:** APPROVED / BINDING.  
 **Code status at initial audit:** PARTIAL — the current page is already single-column and has floating cards, but does not yet implement the complete Action Row + contextual Quick Preset composition.  
 **Verification:** NOT VERIFIED. This document does not claim implementation or acceptance.
+
+
+## 5. State-Morphing Action Rows — DEC-029
+
+The operational Action Row uses one unified content slot; the field name is semantic/accessibility metadata, not a second visible title beside the value.
+
+- **Empty:** show a verb-first action label (for example «افزودن موعد» or «افزودن یادآور») in the secondary text color.
+- **Filled:** replace that exact label in place with the selected value in the Arvin primary/accent color. A secondary caption may show the full Jalali date or the next scheduled occurrence.
+- **Trailing/right in RTL:** retain the semantic category icon; its active tint follows the filled state.
+- **Leading/left in RTL:** show a 48×48 dp clear action only when a value exists and the row has a safe canonical clear callback. Clearing restores the empty action label.
+- **Re-edit:** tapping the row body in either state opens the same anchored contextual menu. Selecting a quick preset updates the canonical value; custom selection reuses the existing editor/picker. Dismissing custom selection preserves the previous value.
+- **Reminder plurality:** the Task Details reminder row summarizes the next reminder and count. A quick preset edits the next reminder in place, preserving its stable ID, sequence, title, extension data and all other reminder records. The full editor remains the route for managing additional reminders.
+- **Safe clear:** clearing reminders removes the selected Task's reminder collection and legacy compatibility date through the canonical Task update path, persists the migration tombstone (legacyTaskReminderMigrationVersion = 1) to prevent resurrection, and never resets the monotonic next sequence. Due-date clear also resets allDay; recurrence clear disables the existing rule while retaining its configuration/history metadata.
+- No attachment row is introduced without a canonical attachment model and SQLite ownership.
+
+The clear affordance must not trigger the parent row menu. Every clear and preset operation must preserve unrelated Task fields and pass through the existing TaskStore save, alarm rescheduling and linked-calendar reconciliation path.
