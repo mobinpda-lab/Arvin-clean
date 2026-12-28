@@ -66,6 +66,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Home omits the scheduled row entirely when a Task has no due date', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': '[{"id":"undated-card","title":"کار بدون موعد"}]',
+    });
+
+    await tester.pumpWidget(const ArvinApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('کار بدون موعد'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('task-card-scheduled-undated-card')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home places an all-day scheduled date directly below the title without inventing a time', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks':
+          '[{"id":"all-day-card","title":"کار تمام‌روز","allDay":true,"dueDate":"2030-09-20T00:00:00.000"}]',
+    });
+
+    await tester.pumpWidget(const ArvinApp());
+    await tester.pumpAndSettle();
+
+    final scheduled = find.byKey(const ValueKey('task-card-scheduled-all-day-card'));
+    expect(scheduled, findsOneWidget);
+    expect(find.textContaining('موعد:'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Text &&
+            (widget.data?.startsWith('موعد:') ?? false) &&
+            (widget.data?.contains(' • ') ?? false),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('closing overdue warning preserves the Task and its due date', (tester) async {
     final past = IranClock.now().subtract(const Duration(days: 2));
     final dueDate = DateTime(past.year, past.month, past.day, 10).toIso8601String();
