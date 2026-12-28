@@ -49,7 +49,10 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('task-detail-due-date')), findsOneWidget);
-    expect(find.text('یکشنبه ۸ شهریور ۱۴۰۵ _ ۱۴:۳۰'), findsOneWidget);
+    // The canonical action row intentionally keeps the clock in its primary
+    // value and the Jalali date in its supporting subtitle.
+    expect(find.text('ساعت ۱۴:۳۰'), findsOneWidget);
+    expect(find.text('یکشنبه ۸ شهریور ۱۴۰۵'), findsOneWidget);
     expect(find.textContaining('2026'), findsNothing);
   });
 
