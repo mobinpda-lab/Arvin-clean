@@ -301,17 +301,27 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     }
     final updated = _copyTaskForQuickUpdate();
     final scheduledAt = selection.toLegacyDateTime();
-    final hasUnmigratedLegacyReminder =
-        updated.legacyTaskReminderMigrationVersion < 1 &&
-        updated.reminderDate != null &&
-        !updated.taskReminders.any((item) => item.isLegacyTaskReminder);
+    final existing = List<TaskReminder>.of(_detailReminders)
+      ..sort((a, b) {
+        final byDate = a.date.compareTo(b.date);
+        return byDate != 0 ? byDate : a.sequence.compareTo(b.sequence);
+      });
+    // The detail row edits the next reminder in place. Additional reminders
+    // remain independently manageable in the full editor.
+    final target = existing.isEmpty ? null : existing.first;
+    bool sameSchedule(TaskReminder reminder) {
+      if (reminder.isAllDay != !selection.hasTime) return false;
+      if (selection.hasTime) {
+        return _sameReminderMinute(reminder.date, scheduledAt);
+      }
+      return reminder.date.year == scheduledAt.year &&
+          reminder.date.month == scheduledAt.month &&
+          reminder.date.day == scheduledAt.day;
+    }
+
     final duplicateReminder = updated.taskReminders.any(
-          (r) => !r.isAllDay &&
-              selection.hasTime &&
-              _sameReminderMinute(r.date, scheduledAt),
-        ) ||
-        (hasUnmigratedLegacyReminder &&
-            _sameReminderMinute(updated.reminderDate!, scheduledAt));
+      (reminder) => reminder.id != target?.id && sameSchedule(reminder),
+    );
     if (duplicateReminder) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -320,21 +330,77 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       }
       return;
     }
-    var sequence = updated.nextReminderSequence;
-    for (final item in updated.taskReminders) {
-      if (item.sequence >= sequence) sequence = item.sequence + 1;
+
+    if (target != null) {
+      final targetIndex = updated.taskReminders.indexWhere(
+        (reminder) => reminder.id == target.id,
+      );
+      if (targetIndex >= 0) {
+        updated.taskReminders[targetIndex] = target.copyWith(
+          date: scheduledAt,
+          isAllDay: !selection.hasTime,
+        );
+      } else if (target.isLegacyTaskReminder &&
+          updated.reminderDate != null) {
+        // Preserve the legacy calendar/alarm identity while its compatibility
+        // record is still the canonical visible reminder.
+        updated.reminderDate = scheduledAt;
+      }
+    } else {
+      var sequence = updated.nextReminderSequence;
+      for (final item in updated.taskReminders) {
+        if (item.sequence >= sequence) sequence = item.sequence + 1;
+      }
+      updated.taskReminders = <TaskReminder>[
+        ...updated.taskReminders,
+        TaskReminder(
+          id: 'task-reminder-\${_task.id}-\${DateTime.now().microsecondsSinceEpoch}',
+          title: 'یادآور',
+          date: scheduledAt,
+          isAllDay: !selection.hasTime,
+          sequence: sequence,
+        ),
+      ];
+      updated.nextReminderSequence = sequence + 1;
     }
-    updated.taskReminders = <TaskReminder>[
-      ...updated.taskReminders,
-      TaskReminder(
-        id: 'task-reminder-${_task.id}-${DateTime.now().microsecondsSinceEpoch}',
-        title: 'یادآور',
-        date: scheduledAt,
-        isAllDay: !selection.hasTime,
-        sequence: sequence,
-      ),
-    ];
-    updated.nextReminderSequence = sequence + 1;
+    await _commitQuickUpdate(updated);
+  }
+
+  Future<void> _clearDueDate() async {
+    if (widget.onQuickUpdate == null || _task.dueDate == null) return;
+    final updated = _copyTaskForQuickUpdate();
+    updated.dueDate = null;
+    updated.allDay = false;
+    await _commitQuickUpdate(updated);
+  }
+
+  Future<void> _clearRecurrence() async {
+    final existing = _task.recurrence;
+    if (widget.onQuickUpdate == null || existing == null || !existing.active) {
+      return;
+    }
+    final updated = _copyTaskForQuickUpdate();
+    updated.recurrence = RecurrenceRule(
+      frequency: existing.frequency,
+      interval: existing.interval,
+      startDate: existing.startDate,
+      endDate: existing.endDate,
+      count: existing.count,
+      active: false,
+      trackingLevel: existing.trackingLevel,
+    );
+    await _commitQuickUpdate(updated);
+  }
+
+  Future<void> _clearReminders() async {
+    if (widget.onQuickUpdate == null || _detailReminders.isEmpty) return;
+    final updated = _copyTaskForQuickUpdate();
+    updated.taskReminders = <TaskReminder>[];
+    updated.reminderDate = null;
+    // Keep the migration tombstone so a legacy reminder cannot reappear.
+    updated.legacyTaskReminderMigrationVersion = 1;
+    // The monotonic sequence is intentionally retained; removed IDs/sequences
+    // are never reused by a later reminder.
     await _commitQuickUpdate(updated);
   }
 
@@ -352,18 +418,59 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     }
   }
 
-  String _remindersSummary() {
-    final reminders = List<TaskReminder>.of(_detailReminders)..sort((a,b)=>a.date.compareTo(b.date));
-    if (reminders.isEmpty) return 'ثبت نشده';
+  String _dueRowValue() {
+    final due = _task.dueDate;
+    if (due == null) return '';
+    if (_task.allDay) return _date(due);
+    return 'ساعت \${_formatter.formatTime(due.hour, due.minute)}';
+  }
+
+  String? _dueRowSubtitle() {
+    final due = _task.dueDate;
+    if (due == null) return null;
+    return _task.allDay ? 'تمام‌روز' : _formatter.formatDateLabel(due);
+  }
+
+  List<TaskReminder> _sortedDetailReminders() =>
+      List<TaskReminder>.of(_detailReminders)
+        ..sort((a, b) {
+          final byDate = a.date.compareTo(b.date);
+          return byDate != 0 ? byDate : a.sequence.compareTo(b.sequence);
+        });
+
+  String _remindersRowValue() {
+    final reminders = _sortedDetailReminders();
+    if (reminders.isEmpty) return '';
+    if (reminders.length > 1) {
+      return '\${_formatter.toPersianDigits('\${reminders.length}')} یادآور';
+    }
     final next = reminders.first;
-    return '${reminders.length} مورد · بعدی: ${next.isAllDay ? _date(next.date) : _dateTime(next.date)}';
+    return next.isAllDay
+        ? _date(next.date)
+        : 'ساعت \${_formatter.formatTime(next.date.hour, next.date.minute)}';
+  }
+
+  String? _remindersRowSubtitle() {
+    final reminders = _sortedDetailReminders();
+    if (reminders.isEmpty) return null;
+    final next = reminders.first;
+    final date = _formatter.formatDateLabel(next.date);
+    if (reminders.length > 1) {
+      final time = next.isAllDay
+          ? 'تمام‌روز'
+          : _formatter.formatTime(next.date.hour, next.date.minute);
+      return 'نوبت بعدی: $date · $time';
+    }
+    return next.isAllDay ? 'تمام‌روز' : date;
   }
 
   Widget _operationalActionsCard() {
-    final dueValue = _task.dueDate == null ? 'بدون موعد انجام'
-        : _task.allDay ? _date(_task.dueDate!) : _dateTime(_task.dueDate!);
     final quickEnabled = widget.onQuickUpdate != null;
     final customEnabled = widget.onEdit != null;
+    final recurrenceActive =
+        _task.recurrence != null && _task.recurrence!.active;
+    final recurrenceValue =
+        recurrenceActive ? _recurrenceSummary() : '';
     return _card(
       key: const ValueKey('task-detail-action-rows'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -374,8 +481,14 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           enabled: widget.onQuickUpdate != null || widget.onEdit != null,
           icon: Icons.event_outlined,
           title: 'موعد انجام',
-          value: dueValue,
+          value: _dueRowValue(),
+          emptyLabel: 'افزودن موعد',
+          subtitle: _dueRowSubtitle(),
           valueKey: const ValueKey('task-detail-due-date'),
+          clearKey: const ValueKey('task-detail-clear-due-date'),
+          onClear: _task.dueDate != null && quickEnabled
+              ? _clearDueDate
+              : null,
           onSelected: _selectDuePreset,
           items: buildArvinDateTimePresetMenuItems(
             context,
@@ -389,11 +502,24 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
         ),
         Divider(height: 1, color: Theme.of(context).dividerTheme.color ?? ArvinColors.border),
         ArvinActionRow<String>(
-          key: const ValueKey('task-detail-recurrence-row'), enabled: widget.onQuickUpdate != null || widget.onEdit != null, icon: Icons.repeat_rounded,
-          title: 'تکرار', value: _recurrenceSummary(),
+          key: const ValueKey('task-detail-recurrence-row'),
+          enabled: widget.onQuickUpdate != null || widget.onEdit != null,
+          icon: Icons.repeat_rounded,
+          title: 'تکرار',
+          value: recurrenceValue,
+          emptyLabel: 'افزودن تکرار',
+          valueKey: const ValueKey('task-detail-recurrence-value'),
+          clearKey: const ValueKey('task-detail-clear-recurrence'),
+          onClear: recurrenceActive && quickEnabled
+              ? _clearRecurrence
+              : null,
           onSelected: _selectRecurrencePreset,
           items: [
-            PopupMenuItem(value: 'off', enabled: quickEnabled && _task.recurrence != null, child: const Text('بدون تکرار')),
+            PopupMenuItem(
+              value: 'off',
+              enabled: quickEnabled && recurrenceActive,
+              child: const Text('بدون تکرار'),
+            ),
             PopupMenuItem(value: 'daily', enabled: quickEnabled, child: const Text('روزانه')),
             PopupMenuItem(value: 'weekly', enabled: quickEnabled, child: const Text('هفتگی')),
             const PopupMenuDivider(),
@@ -405,8 +531,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           key: const ValueKey('task-detail-reminders-row'),
           enabled: widget.onQuickUpdate != null || widget.onEdit != null,
           icon: Icons.notifications_none_outlined,
-          title: 'یادآورها',
-          value: _remindersSummary(),
+          title: 'یادآور',
+          value: _remindersRowValue(),
+          emptyLabel: 'افزودن یادآور',
+          subtitle: _remindersRowSubtitle(),
+          valueKey: const ValueKey('task-detail-reminders-value'),
+          clearKey: const ValueKey('task-detail-clear-reminders'),
+          onClear: _detailReminders.isNotEmpty && quickEnabled
+              ? _clearReminders
+              : null,
           onSelected: _selectReminderPreset,
           items: buildArvinDateTimePresetMenuItems(
             context,
