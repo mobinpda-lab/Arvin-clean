@@ -2003,3 +2003,23 @@ For baseline SHA b0337bb9b549701970579fa206a7cfefeaec8b88:
 - Focused test hardening commit ed345e22d52115dd26b85d069b4d51c80a0b1e20 adds RTL left/right placement and 48dp clear-target assertions, verifies reminder title/sequence/extensionData preservation, and adds a real legacy-reminder clear → Task JSON reopen tombstone regression.
 - The current source candidate before this checkpoint update is ed345e22d52115dd26b85d069b4d51c80a0b1e20. Its Build (52295798426), Device Smoke (52295798406), COMMAND 20-E (52295798741), Calendar Provider (52295798767), Follow-up Persistence (52295798433), Governance (52295798506), all-test-files diagnostic (52295791780) and Zero Dollar (52295791667) runs were QUEUED at the last live observation; none is PASS.
 - A-44 remains IMPLEMENTED — NOT VERIFIED. No merge, release or APK distribution is claimed.
+
+
+## P1-10 — تکمیل چرخه‌عمر و اتصال رابط کاربری چک‌لیست‌های تکرارشونده — 2026-12-28
+
+**Scope:** A-45 / DEC-030 — Arvin Task Checklist, Recurring Occurrence Checklist and Notebook Checklist.
+
+### Live source audit findings (Main at audit time)
+- Task model contains `checklist`, `checklistEnabled`, `checklistOccurrences` and `occurrenceHistory`; Notebook uses `NotebookItemKind.checklist`.
+- `TaskRecurrenceRepository` contains `checklistForOccurrence` and `setChecklistForOccurrence`; focused repository tests prove independent tick state and persistence through TaskStore for the tested path.
+- Repository search found the occurrence-specific methods in the repository and its tests, but no production UI call site. End-to-end user access is therefore not established by this audit.
+- When an occurrence has no stored checklist snapshot, `checklistForOccurrence` currently returns the Task's current checklist template. The product contract requires proof that past occurrence snapshots are frozen before later template edits; otherwise a past occurrence first opened after a template edit could observe the newer template. Treat this as a lifecycle risk requiring a regression test/root-cause resolution, not as a verified user-facing failure.
+- Notebook checklist has separate existing semantics and historical UI defect records #850/#1139; current behavior must be tested rather than inferred from the old report.
+
+### Required correction / evidence
+1. Trace and connect actual Task Details/recurrence UI actions to the canonical occurrence repository and TaskStore; no parallel persistence.
+2. Define and test the exact snapshot-creation boundary so past occurrences never inherit later template edits.
+3. Verify general Task checklist CRUD/reorder/toggle, recurring per-occurrence independence, recurrence stop/edit semantics, Notebook checkbox interaction, reopen and real Backup/Restore.
+4. Preserve all valid assertions and existing data. Do not mark the checklist feature complete from repository-only tests.
+
+**Status:** ROOT-CAUSE / INTEGRATION AUDIT REQUIRED; IMPLEMENTATION AND VERIFICATION NOT CLAIMED. PR #3495 remains the only authorized integration route. No new PR or parallel branch is created by this record.

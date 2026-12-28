@@ -362,3 +362,23 @@ A-43 با تغییر کد یا یک Widget test به‌تنهایی VERIFIED ن�
 9. Analyze, focused Widget tests, all six quality shards, Debug/Release build and applicable Device Smoke / COMMAND 20-E / Governance evidence must refer to the same exact candidate SHA. Real-device visual acceptance remains required.
 
 A-44 is not VERIFIED by source inspection or a successful focused test alone. Prior-SHA PASS evidence is not transferable.
+
+
+## A-45 — تفکیک و پذیرش سراسری انواع چک‌لیست (DEC-030)
+
+| ID | Scope | Acceptance contract | Priority | Status |
+|---|---|---|---|---|
+| A-45 | Task Checklist / Recurring Occurrence Checklist / Notebook Checklist | سه مفهوم مستقل با هویت و چرخه‌عمر روشن؛ Task checklist روی Task canonical؛ snapshot و تیک مستقل هر occurrence تکرار؛ Notebook checklist با نوع و مسیر Notebook موجود؛ بدون Store/Task/Reminder/History موازی؛ حفظ persistence و Backup/Restore | P1 | PARTIAL IMPLEMENTATION — UI / LIFECYCLE / EXACT-SHA ACCEPTANCE NOT VERIFIED |
+
+### Required A-45 evidence
+1. Task checklist: افزودن، ویرایش، حذف، reorder و toggle از Create/Edit و Task Details؛ حالت خالی/غیرفعال؛ حفظ checked/unchecked پس از ذخیره، restart و Backup/Restore.
+2. Task checklist روی Task عادی، دارای FollowUp، Reminder و Recurrence قابل استفاده باشد؛ بدون ساخت Task type، Reminder یا occurrence جدید.
+3. Recurring checklist: دو یا چند occurrence با شناسه canonical مستقل؛ toggle در یک نوبت روی نوبت دیگر اثر نگذارد؛ وضعیت پس از reload/restart حفظ شود.
+4. Snapshot هر occurrence در زمان معتبر ایجاد آن تثبیت شود؛ ویرایش قالب فقط بر occurrenceهای آینده اثر بگذارد، حتی اگر occurrence گذشته برای اولین بار دیرتر باز شود.
+5. توقف/پایان/تغییر قانون تکرار، occurrenceHistory و checklist snapshots گذشته را حفظ کند؛ زمان‌بندی، timezone، DST و مرز نیمه‌شب با هویت occurrence canonical آزموده شوند.
+6. Notebook checklist: ایجاد/ویرایش/حذف/toggle و نمایش checkbox در RTL؛ ممیزی دوباره سابقه #850/#1139 و اثبات عدم اختلاط با Task checklist.
+7. Backup/Restore واقعی A→B، reopen و سازگاری JSON قدیمی؛ حفظ ID، ترتیب، وضعیت‌ها و unknown fields بدون duplicate یا data loss.
+8. فراخوانی‌های production از UI تا repository/TaskStore ردیابی شوند؛ وجود متد و تست repository به‌تنهایی پذیرش end-to-end نیست.
+9. تست‌های Unit/Widget/Integration/Persistence و Analyze، همه Shardها، Debug/Release Build، Device Smoke و Gateهای مرتبط روی یک exact final SHA؛ RTL و اندازه فشرده Android نیز بررسی شوند.
+
+A-45 با وجود فیلد مدل، متد repository، تست منفرد یا ثبت تصمیم VERIFIED نمی‌شود. وضعیت هر سه کاربرد جداگانه گزارش شود؛ prior-SHA PASS قابل انتقال نیست.

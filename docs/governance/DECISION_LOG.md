@@ -360,3 +360,35 @@ The current Task/FollowUp model has no separate free-text next-action descriptio
 - ردیف فایل/پیوست تا زمان وجود مالکیت canonical و SQLite-backed همچنان ممنوع است.
 
 **Acceptance:** A-44 در ACCEPTANCE_MATRIX.md. پیاده‌سازی، اجرای تست روی SHA دقیق و بررسی واقعی دستگاه سه وضعیت مستقل‌اند؛ این تصمیم به‌تنهایی VERIFIED ایجاد نمی‌کند.
+
+
+## DEC-030 — مرزبندی معنایی و چرخه‌عمر انواع چک‌لیست — 2026-12-28
+
+**Authority:** شفاف‌سازی مالک محصول در گفتگوی 2026-12-28، با حفظ تصمیمات و قابلیت‌های canonical پیشین.  
+**Status:** APPROVED / BINDING برای مرزبندی Task Checklist و Recurring Task Checklist.  
+**Scope:** Task checklist، checklist هر occurrence تکرار، و Notebook checklist موجود.
+
+### 1. چک‌لیست عمومی متصل به Task
+- چک‌لیست یک ویژگی اختیاری روی همان Task موجود است، نه نوع مستقل Task و نه Reminder.
+- افزودن، ویرایش، حذف، مرتب‌سازی و تغییر وضعیت موارد باید از فرم ایجاد/ویرایش و جزئیات همان Task در دسترس باشد.
+- وضعیت باید از مسیر TaskStore/SQLite canonical ذخیره و پس از بستن/بازکردن برنامه و Backup/Restore حفظ شود.
+- این چک‌لیست می‌تواند کنار Task عادی یا Task دارای FollowUp/Reminder/Recurrence وجود داشته باشد؛ اما وجود آن به‌تنهایی Reminder، زمان‌بندی یا occurrence نمی‌سازد.
+
+### 2. چک‌لیست اجرای Task تکرارشونده
+- تعریف/قالب موارد از وضعیت اجرای هر occurrence جداست.
+- هر occurrence شناسه زمان‌بندی canonical و وضعیت تیک مستقل دارد؛ نوبت جدید از وضعیت تیک نوبت قبلی ارث نمی‌برد.
+- snapshot موارد هر occurrence باید در مرز معتبر ایجاد/ثبت آن occurrence تثبیت شود؛ بازکردن دیرهنگام یک occurrence گذشته نباید قالب جدید را به گذشته تعمیم دهد.
+- ویرایش قالب فقط بر occurrenceهای آینده اثر دارد؛ snapshot و نتیجه occurrenceهای گذشته تغییر نمی‌کنند.
+- خاموش‌کردن یا پایان تکرار، تاریخچه occurrence و checklist آن را حذف نمی‌کند.
+- از Recurrence/Occurrence، TaskStore و Backup/Restore canonical موجود استفاده شود؛ Task کپی، Reminder engine، scheduler، repository یا history موازی ساخته نشود.
+
+### 3. چک‌لیست Notebook
+- Notebook checklist با `NotebookItemKind.checklist` یک نوع آیتم Notebook موجود است؛ با Task checklist و snapshot چک‌لیست occurrence یکی نیست.
+- رفتار، شناسه و مسیر Notebook فعلی حفظ شود؛ اصلاح UI نباید باعث انتقال/کپی ناخواسته داده بین این سه مفهوم شود.
+- سابقه #850 و #1139 درباره نمایش و تعامل checkbox در Notebook باید در ممیزی فعلی دوباره بررسی شود؛ سابقه قدیمی به‌تنهایی اثبات نمی‌کند نقص هنوز وجود دارد.
+
+### مرزهای معماری و وضعیت
+- این سه کاربرد از نظر معنا و چرخه‌عمر جدا هستند، اما تا حد امکان زیرساخت و ذخیره‌سازی canonical موجود را استفاده می‌کنند.
+- حفظ داده‌های قدیمی، IDها، ترتیب، وضعیت‌های خالی/غیرفعال، JSON ناشناخته و سازگاری Backup/Restore الزامی است؛ Migration مخرب یا حذف داده بدون اثبات parity ممنوع است.
+- ثبت این تصمیم به‌تنهایی IMPLEMENTED یا VERIFIED ایجاد نمی‌کند. معیارهای پذیرش در A-45 ثبت شده‌اند.
+- سابقه اصلی Task checklist: PR #2197 (MERGED). تصمیم معماری موجود: DEC-012. سابقه Notebook: #850 و #1139. این شماره‌ها متعلق به Arvin-clean هستند؛ Issueهای #2701 و #2706 متعلق به YadNegar هستند و مرجع آروین نیستند.
