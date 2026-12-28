@@ -354,7 +354,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       updated.taskReminders = <TaskReminder>[
         ...updated.taskReminders,
         TaskReminder(
-          id: 'task-reminder-\${_task.id}-\${DateTime.now().microsecondsSinceEpoch}',
+          id: 'task-reminder-${_task.id}-${DateTime.now().microsecondsSinceEpoch}',
           title: 'یادآور',
           date: scheduledAt,
           isAllDay: !selection.hasTime,
@@ -422,7 +422,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     final due = _task.dueDate;
     if (due == null) return '';
     if (_task.allDay) return _date(due);
-    return 'ساعت \${_formatter.formatTime(due.hour, due.minute)}';
+    return 'ساعت ${_formatter.formatTime(due.hour, due.minute)}';
   }
 
   String? _dueRowSubtitle() {
@@ -442,12 +442,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     final reminders = _sortedDetailReminders();
     if (reminders.isEmpty) return '';
     if (reminders.length > 1) {
-      return '\${_formatter.toPersianDigits('\${reminders.length}')} یادآور';
+      final count = _formatter.toPersianDigits(reminders.length.toString());
+      return '$count یادآور';
     }
     final next = reminders.first;
     return next.isAllDay
         ? _date(next.date)
-        : 'ساعت \${_formatter.formatTime(next.date.hour, next.date.minute)}';
+        : 'ساعت ${_formatter.formatTime(next.date.hour, next.date.minute)}';
   }
 
   String? _remindersRowSubtitle() {
