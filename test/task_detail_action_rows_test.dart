@@ -352,6 +352,13 @@ void main() {
       find.byKey(const ValueKey('task-detail-due-date')),
     );
     expect(activeText.style?.color, Theme.of(tester.element(find.byType(TaskDetailPage))).colorScheme.primary);
+    final valueRect = tester.getRect(find.byKey(const ValueKey('task-detail-due-date')));
+    final iconRect = tester.getRect(find.byIcon(Icons.event_outlined));
+    final clearRect = tester.getRect(find.byKey(const ValueKey('task-detail-clear-due-date')));
+    expect(iconRect.center.dx, greaterThan(valueRect.center.dx));
+    expect(clearRect.center.dx, lessThan(valueRect.center.dx));
+    expect(tester.getSize(find.byKey(const ValueKey('task-detail-clear-due-date'))).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(find.byKey(const ValueKey('task-detail-clear-due-date'))).height, greaterThanOrEqualTo(48));
 
     await tester.tap(find.byKey(const ValueKey('task-detail-clear-due-date')));
     await tester.pumpAndSettle();
@@ -375,6 +382,7 @@ void main() {
           title: 'یادآور اول',
           date: DateTime(2026, 8, 27, 9),
           sequence: 1,
+          extensionData: const {'futureReminderField': 'preserve-me'},
         ),
         TaskReminder(
           id: 'reminder-later',
@@ -408,6 +416,9 @@ void main() {
 
     expect(persisted!.taskReminders, hasLength(2));
     expect(persisted!.taskReminders.first.id, 'reminder-next');
+    expect(persisted!.taskReminders.first.title, 'یادآور اول');
+    expect(persisted!.taskReminders.first.sequence, 1);
+    expect(persisted!.taskReminders.first.extensionData['futureReminderField'], 'preserve-me');
     expect(persisted!.taskReminders.first.date, DateTime(2026, 8, 28, 12));
     expect(persisted!.taskReminders.last.id, 'reminder-later');
     expect(persisted!.taskReminders.last.date, DateTime(2026, 8, 30, 10));
@@ -457,6 +468,39 @@ void main() {
     expect(persisted!.recurrence!.count, 8);
     expect(persisted!.recurrence!.trackingLevel, RecurrenceTrackingLevel.tracking);
     expect(find.text('افزودن تکرار'), findsOneWidget);
+  });
+
+
+  testWidgets('clearing a legacy reminder writes a tombstone so it cannot return', (tester) async {
+    Task? persisted;
+    final task = Task(
+      id: 'clear-legacy-reminder',
+      title: 'یادآور قدیمی',
+      reminderDate: DateTime(2026, 8, 27, 9),
+      legacyTaskReminderMigrationVersion: 0,
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: TaskDetailPage(
+        task: task,
+        onEdit: (value) async => value,
+        onQuickUpdate: (value) async {
+          persisted = value;
+          return value;
+        },
+      ),
+    ));
+
+    expect(find.byKey(const ValueKey('task-detail-clear-reminders')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('task-detail-clear-reminders')));
+    await tester.pumpAndSettle();
+
+    expect(persisted!.reminderDate, isNull);
+    expect(persisted!.taskReminders, isEmpty);
+    expect(persisted!.legacyTaskReminderMigrationVersion, 1);
+    final reopened = Task.fromJson(persisted!.toJson());
+    expect(reopened.reminderDate, isNull);
+    expect(reopened.taskReminders, isEmpty);
+    expect(reopened.legacyTaskReminderMigrationVersion, 1);
   });
 
 }
