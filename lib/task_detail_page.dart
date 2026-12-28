@@ -409,14 +409,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   String _recurrenceSummary() {
     final rule = _task.recurrence;
     if (rule == null || !rule.active) return 'بدون تکرار';
+    final interval = _formatter.toPersianDigits(rule.interval.toString());
     switch (rule.frequency) {
-      case RecurrenceFrequency.daily: return rule.interval == 1 ? 'روزانه' : 'هر ${rule.interval} روز';
-      case RecurrenceFrequency.weekly: return rule.interval == 1 ? 'هفتگی' : 'هر ${rule.interval} هفته';
-      case RecurrenceFrequency.monthly: return rule.interval == 1 ? 'ماهانه' : 'هر ${rule.interval} ماه';
-      case RecurrenceFrequency.yearly: return rule.interval == 1 ? 'سالانه' : 'هر ${rule.interval} سال';
+      case RecurrenceFrequency.daily: return rule.interval == 1 ? 'روزانه' : 'هر $interval روز';
+      case RecurrenceFrequency.weekly: return rule.interval == 1 ? 'هفتگی' : 'هر $interval هفته';
+      case RecurrenceFrequency.monthly: return rule.interval == 1 ? 'ماهانه' : 'هر $interval ماه';
+      case RecurrenceFrequency.yearly: return rule.interval == 1 ? 'سالانه' : 'هر $interval سال';
       case RecurrenceFrequency.oncePerDay: return 'یک‌بار در روز';
-      case RecurrenceFrequency.minutes: return 'هر ${rule.interval} دقیقه';
-      case RecurrenceFrequency.hours: return 'هر ${rule.interval} ساعت';
+      case RecurrenceFrequency.minutes: return 'هر $interval دقیقه';
+      case RecurrenceFrequency.hours: return 'هر $interval ساعت';
     }
   }
 
