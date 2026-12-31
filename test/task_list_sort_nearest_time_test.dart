@@ -22,16 +22,21 @@ void main() {
       title: 'آینده نزدیک',
       dueDate: now.add(const Duration(minutes: 35)),
     );
+    final utcInstant = Task(
+      id: 'utc',
+      title: 'زمان ذخیره‌شده UTC',
+      dueDate: DateTime.utc(2026, 12, 31, 8, 40),
+    );
     final noTime = Task(id: 'none', title: 'بدون زمان');
 
     final result = const TaskListSortService().sort(
-      <Task>[farFuture, noTime, justFuture, justPast],
+      <Task>[farFuture, noTime, justFuture, justPast, utcInstant],
       by: TaskListSort.nearestTime,
       now: now,
     );
 
     expect(result.map((task) => task.id),
-        <String>['past', 'near-future', 'future', 'none']);
+        <String>['utc', 'past', 'near-future', 'future', 'none']);
   });
 
   test('nearest-time sort considers independent reminders and follow-up actions', () {

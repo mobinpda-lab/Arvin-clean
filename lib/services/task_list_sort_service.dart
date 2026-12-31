@@ -1,4 +1,5 @@
 import '../models/task.dart';
+import 'iran_clock.dart';
 
 enum TaskListSort { date, nearestTime, latest, lastFollowUp, title }
 
@@ -12,7 +13,7 @@ class TaskListSortService {
     bool descending = false,
     DateTime? now,
   }) {
-    final reference = now ?? DateTime.now();
+    final reference = IranClock.wallClockFromStored(now ?? IranClock.wallClockNow());
     final indexed = tasks.toList(growable: false).asMap().entries.toList();
     indexed.sort((left, right) {
       final comparison = switch (by) {
@@ -64,8 +65,11 @@ class TaskListSortService {
       ],
     ];
     if (candidates.isEmpty) return null;
+    final iranCandidates = candidates
+        .map(IranClock.wallClockFromStored)
+        .toList(growable: false);
 
-    candidates.sort((left, right) {
+    iranCandidates.sort((left, right) {
       final leftDistance = left.difference(reference).inMicroseconds.abs();
       final rightDistance = right.difference(reference).inMicroseconds.abs();
       if (leftDistance != rightDistance) {
@@ -73,7 +77,7 @@ class TaskListSortService {
       }
       return left.compareTo(right);
     });
-    return candidates.first;
+    return iranCandidates.first;
   }
 
   int _compareNearestTime(
