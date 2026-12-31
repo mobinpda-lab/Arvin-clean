@@ -135,7 +135,7 @@ class TaskRecurrenceRepository {
   }) async {
     final task = _findTask(await _store.load(), taskId);
     final rule = task.recurrence;
-    final anchor = task.reminderDate;
+    final anchor = rule?.startDate ?? task.dueDate ?? task.reminderDate;
     if (rule == null || anchor == null) {
       return <String, dynamic>{'completed': 0, 'total': null, 'remaining': null};
     }
@@ -249,20 +249,29 @@ class TaskRecurrenceRepository {
     return _store.mutate<Task>((tasks) {
       final task = _find(tasks, taskId);
       final rule = task.recurrence;
-      final scheduledFrom = task.reminderDate;
-
       if (rule == null) {
         throw StateError('Task has no recurrence: $taskId');
       }
+      final scheduledFrom = rule.startDate ?? task.dueDate ?? task.reminderDate;
       if (scheduledFrom == null) {
-        throw StateError('Task has no reminder schedule: $taskId');
+        throw StateError('Task has no recurrence anchor: $taskId');
       }
 
       final next = rule.resumeFromToday(
         scheduledFrom: scheduledFrom,
         target: target ?? _now(),
       );
-      task.reminderDate = next;
+      // Resume the recurrence definition itself. Due dates and alert times
+      // are independent Task fields and must not be rewritten as a side effect.
+      task.recurrence = RecurrenceRule(
+        frequency: rule.frequency,
+        interval: rule.interval,
+        startDate: next,
+        endDate: rule.endDate,
+        count: rule.count,
+        active: rule.active,
+        trackingLevel: rule.trackingLevel,
+      );
       task.updatedAt = _now();
       return task;
     });
