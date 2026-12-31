@@ -24,6 +24,7 @@ class TaskListSortService {
         TaskListSort.nearestTime => _compareNearestTime(
             _nearestRelevantTime(left.value, reference),
             _nearestRelevantTime(right.value, reference),
+            reference,
           ),
         TaskListSort.latest => _compareNullableDate(
             _latestMeaningful(left.value),
@@ -75,14 +76,19 @@ class TaskListSortService {
     return candidates.first;
   }
 
-  int _compareNearestTime(DateTime? left, DateTime? right) {
+  int _compareNearestTime(
+    DateTime? left,
+    DateTime? right,
+    DateTime reference,
+  ) {
     if (left == null && right == null) return 0;
     if (left == null) return 1;
     if (right == null) return -1;
-    // The selected candidate is the closest valid time to the reference.
-    // Recalculate against the same reference in the caller-independent helper
-    // below by comparing the selected absolute distances there.
-    return left.compareTo(right);
+    final leftDistance =
+        left.difference(reference).inMicroseconds.abs();
+    final rightDistance =
+        right.difference(reference).inMicroseconds.abs();
+    return leftDistance.compareTo(rightDistance);
   }
 
   int _directional(int value, bool descending) => descending ? -value : value;
