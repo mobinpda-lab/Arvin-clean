@@ -1,4 +1,5 @@
 import 'package:arvin/models/goal_project.dart';
+import 'package:arvin/models/center.dart' as domain;
 import 'package:arvin/models/task.dart';
 import 'package:arvin/task_editor_dialog.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ void main() {
     WidgetTester tester, {
     Task? task,
     List<ProjectPlan> projects = const [],
+    List<domain.Center> centers = const [],
     String? selectedProjectId,
     ValueChanged<String?>? onProjectChanged,
     ValueChanged<Task?>? onResult,
@@ -33,6 +35,7 @@ void main() {
                     builder: (_) => ArvinTaskEditorDialog(
                       task: task,
                       projects: projects,
+                      centers: centers,
                       selectedProjectId: selectedProjectId,
                       onProjectChanged: onProjectChanged,
                       knownCategories: const ['اداری', 'مشتری'],
@@ -105,6 +108,52 @@ void main() {
 
     expect(result?.category, isNull);
     expect(result?.tags, const ['مهم']);
+  });
+
+  testWidgets('Center can be assigned to and cleared from a canonical Task',
+      (tester) async {
+    Task? result;
+    final center = domain.Center(
+      id: 'center-a',
+      name: 'مرکز الف',
+      createdAt: DateTime.utc(2026, 11, 30),
+      updatedAt: DateTime.utc(2026, 11, 30),
+    );
+
+    await openEditor(
+      tester,
+      centers: [center],
+      onResult: (value) => result = value,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('task-editor-title')),
+      'کار وابسته به مرکز',
+    );
+    await tester.tap(find.byTooltip('مرکز'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مرکز الف'));
+    await tester.pump();
+    await save(tester);
+
+    expect(result, isNotNull);
+    expect(result!.centerId, 'center-a');
+
+    final assigned = result!;
+    result = null;
+    await openEditor(
+      tester,
+      task: assigned,
+      centers: [center],
+      onResult: (value) => result = value,
+    );
+    await tester.tap(find.byTooltip('مرکز'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بدون مرکز'));
+    await tester.pump();
+    await save(tester);
+
+    expect(result, isNotNull);
+    expect(result!.centerId, isNull);
   });
 
   testWidgets('Project selection returns canonical Project id separately',

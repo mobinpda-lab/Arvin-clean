@@ -1,5 +1,11 @@
+import 'iran_clock.dart';
+
 class PersianDateFormatter {
   const PersianDateFormatter();
+
+  static const _weekdays = <String>[
+    'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه',
+  ];
 
   static const _monthNames = <String>[
     'فروردین',
@@ -17,14 +23,37 @@ class PersianDateFormatter {
   ];
 
   String format(DateTime date, {required bool usePersianDate}) {
+    final wallDate = IranClock.wallClockFromStored(date);
     if (!usePersianDate) {
-      return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+      return '${wallDate.year}/${wallDate.month.toString().padLeft(2, '0')}/${wallDate.day.toString().padLeft(2, '0')}';
     }
 
-    final jalali = toJalali(date);
+    final jalali = toJalali(wallDate);
     return toPersianDigits(
       '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}',
     );
+  }
+
+  /// Formats a date-only value with its Persian weekday and Jalali month.
+  String formatDateLabel(DateTime value) {
+    final wallDate = IranClock.wallClockFromStored(value);
+    final jalali = toJalali(wallDate);
+    final weekday = _weekdays[wallDate.weekday - 1];
+    final day = toPersianDigits('${jalali.day}');
+    final year = toPersianDigits('${jalali.year}');
+    return '$weekday $day ${monthName(jalali.month)} $year';
+  }
+
+  /// Formats a date and time in the approved single-line Persian/Jalali form.
+  /// Date-only and time-only callers keep using [format] and [formatTime].
+  String formatDateTime(DateTime value) {
+    final wallDate = IranClock.wallClockFromStored(value);
+    final jalali = toJalali(wallDate);
+    final weekday = _weekdays[wallDate.weekday - 1];
+    final day = toPersianDigits('${jalali.day}');
+    final year = toPersianDigits('${jalali.year}');
+    return '$weekday $day ${monthName(jalali.month)} $year _ '
+        '${formatTime(wallDate.hour, wallDate.minute)}';
   }
 
   /// Formats a 24-hour clock value with two digits and Persian numerals.

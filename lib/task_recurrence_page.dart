@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'arvin_colors.dart';
+
 import 'models/recurrence.dart';
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/task_recurrence_repository.dart';
 import 'widgets/persian_date_picker.dart';
+import 'widgets/recurrence_tracking_level_field.dart';
 
 class TaskRecurrencePage extends StatefulWidget {
   TaskRecurrencePage({super.key, this.initialTaskId, TaskRecurrenceRepository? repository})
@@ -23,8 +27,6 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   final _count = TextEditingController();
   List<Task> _tasks = const [];
   String? _selectedTaskId;
-  Task? _selectedTaskState;
-  Task? _lifecycleTask;
   bool _loading = true;
   bool _saving = false;
   bool _enabled = false;
@@ -63,13 +65,11 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     setState(() {
       _tasks = active;
       _selectedTaskId = nextSelected?.id;
-      _selectedTaskState = nextSelected;
-      _lifecycleTask = nextSelected;
       _loading = false;
       _enabled = rule != null && rule.active;
       _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
       _trackingLevel = rule?.trackingLevel ?? RecurrenceTrackingLevel.normal;
-      _interval.text = '\${rule?.interval ?? 1}';
+      _interval.text = '${rule?.interval ?? 1}';
       _startDate = rule?.startDate;
       _endDate = rule?.endDate;
       _count.text = rule?.count?.toString() ?? '';
@@ -78,7 +78,9 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   }
 
   Future<void> _loadLifecycle(Task? task) async {
-    if (task == null || task.recurrence == null || task.reminderDate == null) {
+    final rule = task?.recurrence;
+    final anchor = task == null ? null : _recurrenceAnchor(task);
+    if (task == null || rule == null || anchor == null) {
       if (mounted) {
         setState(() {
         _progress = const {};
@@ -90,19 +92,30 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
       return;
     }
     final now = widget.repository.now();
-    final progress = await widget.repository.progress(task.id, from: task.recurrence!.startDate);
-    final rule = task.recurrence!;
-    final anchor = task.reminderDate!;
+    final progress = await widget.repository.progress(task.id, from: rule.startDate);
     DateTime? next;
     var cursor = rule.startDate ?? anchor;
-    var guard = 0;
-    while (guard++ < 10000) {
+    var occurrenceIndex = 0;
+    for (var guard = 0; guard < 10000 && rule.active; guard++) {
+      if (rule.count != null && occurrenceIndex >= rule.count!) break;
       if (rule.endDate != null && !cursor.isBefore(rule.endDate!)) break;
-      if (!cursor.isBefore(now)) {
+
+      final occurrence = task.occurrenceHistory[cursor.toIso8601String()];
+      final status = occurrence?['status'] as String?;
+      final isTerminal = status == RecurrenceOccurrenceStatus.completed.name ||
+          status == RecurrenceOccurrenceStatus.missed.name ||
+          status == RecurrenceOccurrenceStatus.skipped.name ||
+          status == RecurrenceOccurrenceStatus.cancelled.name;
+
+      if (!cursor.isBefore(now) && !isTerminal) {
         next = cursor;
         break;
       }
-      cursor = rule.nextOccurrence(cursor);
+
+      final following = rule.nextOccurrence(cursor);
+      if (!following.isAfter(cursor)) break;
+      cursor = following;
+      occurrenceIndex++;
     }
     DateTime? last;
     final history = <MapEntry<DateTime, Map<String, dynamic>>>[];
@@ -115,22 +128,57 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     history.sort((a, b) => b.key.compareTo(a.key));
     if (!mounted) return;
     setState(() {
-      _lifecycleTask = task;
-      _progress = progress;
+        _progress = progress;
       _nextOccurrence = next;
       _lastOccurrence = last;
       _history = history;
     });
   }
 
-  Task? get _selectedTask => _selectedTaskState;
+  DateTime? _recurrenceAnchor(Task task) =>
+      task.recurrence?.startDate ?? task.dueDate ?? task.reminderDate;
+
+  // Keep the selected Task derived from the canonical active list and ID.
+  // A separately cached Task object could become stale across reloads or test
+  // database resets and make an enabled Save action silently return early.
+  Task? get _selectedTask {
+    final selectedId = _selectedTaskId;
+    if (selectedId != null) {
+      for (final task in _tasks) {
+        if (task.id == selectedId) return task;
+      }
+    }
+    return _tasks.firstOrNull;
+  }
 
   Future<void> _saveRule() async {
     final task = _selectedTask;
-    if (task == null || _saving) return;
+    assert(() {
+      debugPrint('RECURRENCE_SAVE_TRACE=entry taskId=${task?.id} taskCount=${_tasks.length} selectedId=$_selectedTaskId enabled=$_enabled saving=$_saving interval=${_interval.text} count=${_count.text}');
+      return true;
+    }());
+    if (task == null) {
+      _message('کار معتبری برای ذخیره تکرار انتخاب نشده است');
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=early_return reason=no_selected_task');
+        return true;
+      }());
+      return;
+    }
+    if (_saving) {
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=early_return reason=already_saving');
+        return true;
+      }());
+      return;
+    }
     final interval = int.tryParse(_interval.text.trim());
     final count = int.tryParse(_count.text.trim());
-    final startDate = _startDate ?? task.reminderDate;
+    final startDate = _startDate ??
+        task.recurrence?.startDate ??
+        task.dueDate ??
+        task.reminderDate ??
+        widget.repository.now();
     if (_enabled && (interval == null || interval < 1)) {
       _message('فاصله تکرار باید حداقل ۱ باشد');
       return;
@@ -145,6 +193,10 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
     }
     setState(() => _saving = true);
     try {
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=before_repository taskId=${task.id}');
+        return true;
+      }());
       final existing = task.recurrence;
       final rule = _enabled
           ? RecurrenceRule(
@@ -166,9 +218,14 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
               trackingLevel: existing.trackingLevel,
             ));
       await widget.repository.setRule(task.id, rule);
+      assert(() {
+        debugPrint('RECURRENCE_SAVE_TRACE=repository_completed taskId=${task.id}');
+        return true;
+      }());
       await _reload(keepSelected: task.id);
       _message(_enabled ? 'تکرار ذخیره شد' : 'تکرار غیرفعال شد');
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('RECURRENCE_SAVE_TRACE=exception error=$error stack=$stackTrace');
       _message('ذخیره تکرار انجام نشد');
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -193,7 +250,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
 
   Future<void> _resumeFromToday() async {
     final task = _selectedTask;
-    if (task == null || task.recurrence == null || task.reminderDate == null || _saving) return;
+    if (task == null || task.recurrence == null || _recurrenceAnchor(task) == null || _saving) return;
     setState(() => _saving = true);
     try {
       await widget.repository.resumeFromToday(task.id);
@@ -209,9 +266,12 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   Future<void> _chooseStartDate() async {
     final picked = await showPersianDatePicker(
       context: context,
-      initialDate: _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      initialDate: _startDate ??
+          _selectedTask?.dueDate ??
+          _selectedTask?.reminderDate ??
+          IranClock.wallClockNow(),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ شروع تکرار',
       cancelText: 'لغو',
       confirmText: 'تأیید',
@@ -222,9 +282,13 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   Future<void> _chooseEndDate() async {
     final picked = await showPersianDatePicker(
       context: context,
-      initialDate: _endDate ?? _startDate ?? _selectedTask?.reminderDate ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      initialDate: _endDate ??
+          _startDate ??
+          _selectedTask?.dueDate ??
+          _selectedTask?.reminderDate ??
+          IranClock.wallClockNow(),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: 'تاریخ پایان تکرار',
       cancelText: 'لغو',
       confirmText: 'تأیید',
@@ -251,7 +315,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
   }
 
   String _date(DateTime value) => _dateFormatter.format(value, usePersianDate: true);
-  String _dateTime(DateTime value) => '${_date(value)} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  String _dateTime(DateTime value) => _dateFormatter.formatDateTime(value);
 
   String _statusLabel(String? status) {
     switch (status) {
@@ -265,12 +329,12 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
 
   Widget _infoChip(String label, String value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: const Color(0xFFE9EAFF), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: ArvinColors.primarySoft, borderRadius: BorderRadius.circular(14)),
     child: Text('$label: $value'),
   );
 
   Widget _lifecycleCard(Task? task) {
-    final lifecycleTask = _lifecycleTask;
+    final lifecycleTask = task;
     if (lifecycleTask?.recurrence == null) return const SizedBox.shrink();
     final completed = _progress['completed'] ?? 0;
     final total = _progress['total'];
@@ -283,7 +347,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('وضعیت تکرار', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const Text('وضعیت تکرار', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
             const SizedBox(height: 12),
             if (lifecycleTask?.recurrence?.trackingLevel == RecurrenceTrackingLevel.tracking) ...[
               const SizedBox(height: 12),
@@ -302,7 +366,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_available_outlined),
                 title: const Text('بعدی'),
-                subtitle: Text(_dateTime(_nextOccurrence!)),
+                subtitle: Text(_dateTime(_nextOccurrence!), key: const ValueKey('recurrence-next-date')),
               ),
             if (_lastOccurrence != null)
               ListTile(
@@ -321,7 +385,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
               ),
             if (_history.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('سوابق اجرا', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('سوابق اجرا', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               for (final entry in _history.take(10))
                 ListTile(
@@ -351,6 +415,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
             : _tasks.isEmpty
                 ? const Center(child: Text('کار فعالی برای تنظیم تکرار وجود ندارد'))
                 : ListView(
+                    key: const ValueKey('recurrence-page-list'),
                     padding: const EdgeInsets.all(16),
                     children: [
                       DropdownButtonFormField<String>(
@@ -368,13 +433,11 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                           final selected = _tasks.where((item) => item.id == value).firstOrNull;
                           setState(() {
                             _selectedTaskId = value;
-                            _selectedTaskState = selected;
-                            _lifecycleTask = selected;
                             final rule = selected?.recurrence;
                             _enabled = rule != null && rule.active;
                             _frequency = rule?.frequency ?? RecurrenceFrequency.daily;
                             _trackingLevel = rule?.trackingLevel ?? RecurrenceTrackingLevel.normal;
-                            _interval.text = '\${rule?.interval ?? 1}';
+                            _interval.text = '${rule?.interval ?? 1}';
                             _startDate = rule?.startDate;
                             _endDate = rule?.endDate;
                             _count.text = rule?.count?.toString() ?? '';
@@ -404,6 +467,13 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                         },
                       ),
                       const SizedBox(height: 12),
+                      RecurrenceTrackingLevelField(
+                        key: const ValueKey('recurrence-tracking-level'),
+                        value: _trackingLevel,
+                        enabled: _enabled && !_saving,
+                        onChanged: (value) => setState(() => _trackingLevel = value),
+                      ),
+                      const SizedBox(height: 12),
                       TextField(
                         key: const ValueKey('recurrence-interval'),
                         controller: _interval,
@@ -419,7 +489,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                         key: const ValueKey('recurrence-start-date'),
                         onPressed: !_enabled || _saving ? null : _chooseStartDate,
                         icon: const Icon(Icons.event_outlined),
-                        label: Text('شروع: ${_date(_startDate ?? task?.reminderDate ?? widget.repository.now())}'),
+                        label: Text('شروع: ${_date(_startDate ?? task?.dueDate ?? task?.reminderDate ?? widget.repository.now())}'),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -465,7 +535,7 @@ class _TaskRecurrencePageState extends State<TaskRecurrencePage> {
                         const SizedBox(height: 12),
                         Text('زمان فعلی یادآوری: ${_date(task!.reminderDate!)}'),
                       ],
-                      if (_enabled && task?.reminderDate != null) ...[
+                      if (_enabled && task != null && _recurrenceAnchor(task) != null) ...[
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           key: const ValueKey('recurrence-resume-today'),

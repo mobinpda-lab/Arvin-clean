@@ -33,13 +33,7 @@ class HomeFollowUpPresentationService {
     final followUp = task.lastFollowUp;
     if (followUp == null) return null;
 
-    final date = _dateFormatter.format(
-      followUp.dateTime,
-      usePersianDate: true,
-    );
-    final time = _dateFormatter.toPersianDigits(
-      '${followUp.dateTime.hour.toString().padLeft(2, '0')}:${followUp.dateTime.minute.toString().padLeft(2, '0')}',
-    );
+    final exactDateTime = _dateFormatter.formatDateTime(followUp.dateTime);
     final current = now ?? DateTime.now();
     final relative = followUp.dateTime.isAfter(current)
         ? null
@@ -50,7 +44,7 @@ class HomeFollowUpPresentationService {
       followUpId: followUp.id,
       title: note.isEmpty ? 'پیگیری' : note,
       dateTime: followUp.dateTime,
-      exactDateTime: '$date • ساعت $time',
+      exactDateTime: exactDateTime,
       relative: relative,
     );
   }

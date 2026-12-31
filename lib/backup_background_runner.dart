@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'backup_notification_service.dart';
 import 'backup_schedule.dart';
 import 'backup_service.dart';
@@ -8,6 +6,7 @@ import 'services/daily_content_preferences_service.dart';
 import 'services/external_calendar_link_store.dart';
 import 'services/project_plan_codec.dart';
 import 'services/project_store.dart';
+import 'services/project_category_store.dart';
 import 'services/task_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,35 +16,39 @@ class BackupBackgroundRunner {
     BackupNotificationSink? notificationSink,
     TaskStore? taskStore,
     ProjectStore? projectStore,
+    ProjectCategoryStore? projectCategoryStore,
     AppSettingsService? settingsService,
   })  : _backupService = backupService,
         _notificationSink = notificationSink,
         _taskStore = taskStore,
         _projectStore = projectStore,
+        _projectCategoryStore = projectCategoryStore,
         _settingsService = settingsService;
 
   final ArvinBackupService? _backupService;
   final BackupNotificationSink? _notificationSink;
   final TaskStore? _taskStore;
   final ProjectStore? _projectStore;
+  final ProjectCategoryStore? _projectCategoryStore;
   final AppSettingsService? _settingsService;
 
   static const String directoryUriKey = 'arvin.backup.directoryUri';
-  static const String payloadKey = 'arvin.backup.payload';
+  static const String _legacyPayloadKey = 'arvin.backup.payload';
 
   static Future<void> saveConfiguration({
     required String directoryUri,
-    required Map<String, dynamic> payload,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    // Older versions persisted a duplicate, potentially stale task snapshot.
+    // The background runner always reads the canonical SQLite stores instead.
+    await prefs.remove(_legacyPayloadKey);
     await prefs.setString(directoryUriKey, directoryUri);
-    await prefs.setString(payloadKey, jsonEncode(payload));
   }
 
   static Future<void> clearConfiguration() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(directoryUriKey);
-    await prefs.remove(payloadKey);
+    await prefs.remove(_legacyPayloadKey);
   }
 
   Future<BackupNotificationSink> _notifications() async =>
@@ -59,12 +62,16 @@ class BackupBackgroundRunner {
 
   Future<bool> run() async {
     final prefs = await SharedPreferences.getInstance();
-    final directoryUri = prefs.getString(directoryUriKey);
-    if (directoryUri == null || directoryUri.isEmpty) return false;
 
     try {
+      // Remove the obsolete plaintext snapshot even when no schedule is active.
+      await prefs.remove(_legacyPayloadKey);
+      final directoryUri = prefs.getString(directoryUriKey);
+      if (directoryUri == null || directoryUri.isEmpty) return false;
+
       final taskStore = _taskStore ?? TaskStore();
       final projectStore = _projectStore ?? ProjectStore();
+      final projectCategoryStore = _projectCategoryStore ?? ProjectCategoryStore();
       final settingsService = _settingsService ?? AppSettingsService();
       final tasks = await taskStore.load();
       final projects = await projectStore.load();
@@ -74,6 +81,8 @@ class BackupBackgroundRunner {
       final dailyContent = await dailyContentService.load();
       final calendarLinks = await ExternalCalendarLinkStore().load();
       final categories = await taskStore.loadCategories();
+      final categoryRecords = await taskStore.loadCategoryOptions(includeArchived: true);
+      final projectCategoryLinks = await projectCategoryStore.loadAllLinks();
       final tags = await taskStore.loadTags();
       final codec = const ProjectPlanCodec();
       final payload = <String, dynamic>{
@@ -89,6 +98,13 @@ class BackupBackgroundRunner {
               growable: false,
             ),
         'categories': categories,
+        'categoryRecords': categoryRecords.map((category) => <String, dynamic>{
+          'id': category.id,
+          'name': category.name,
+          'legacyName': category.legacyName ?? category.name,
+          'isArchived': category.isArchived,
+        }).toList(growable: false),
+        'projectCategoryLinks': projectCategoryLinks.map((link) => link.toJson()).toList(growable: false),
         'tags': tags,
       };
 

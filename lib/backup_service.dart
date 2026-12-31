@@ -5,6 +5,7 @@ import 'package:saf/saf.dart';
 
 import 'cloud_backup_provider.dart';
 import 'services/encrypted_backup_envelope.dart';
+import 'services/arvin_async_trace.dart';
 
 typedef BackupLocalWriter = Future<void> Function(
   String directoryUri,
@@ -69,9 +70,11 @@ class ArvinBackupService {
     Uint8List bytes, {
     String? passphrase,
   }) async {
-    final plainBytes = await encryptedEnvelope.decodeForRestore(
-      bytes,
-      passphrase: passphrase,
+    final plainBytes = await arvinTraceFuture(
+      passphrase == null
+          ? 'backup.service.decode_plaintext_payload'
+          : 'backup.service.decrypt_payload',
+      encryptedEnvelope.decodeForRestore(bytes, passphrase: passphrase),
     );
     return validateBackupDocument(jsonDecode(utf8.decode(plainBytes)));
   }
@@ -83,25 +86,36 @@ class ArvinBackupService {
     bool uploadToCloud = true,
     String? encryptionPassphrase,
   }) async {
-    final bytes = await prepareBackupBytes(
-      payload,
-      passphrase: encryptionPassphrase,
+    final bytes = await arvinTraceFuture(
+      encryptionPassphrase == null
+          ? 'backup.service.encode_payload'
+          : 'backup.service.encrypt_payload',
+      prepareBackupBytes(payload, passphrase: encryptionPassphrase),
     );
 
     final localWriter = _localWriter;
     if (localWriter != null) {
-      await localWriter(directoryUri, fileName, 'application/json', bytes);
+      await arvinTraceFuture(
+        'backup.service.file_write',
+        localWriter(directoryUri, fileName, 'application/json', bytes),
+      );
     } else {
-      await saf.writeFileBytes(
-        directoryUri,
-        fileName,
-        'application/json',
-        bytes,
+      await arvinTraceFuture(
+        'backup.service.file_write',
+        saf.writeFileBytes(
+          directoryUri,
+          fileName,
+          'application/json',
+          bytes,
+        ),
       );
     }
 
     if (uploadToCloud && cloudProvider != null) {
-      await cloudProvider!.uploadBackup(fileName: fileName, bytes: bytes);
+      await arvinTraceFuture(
+        'backup.service.cloud_upload',
+        cloudProvider!.uploadBackup(fileName: fileName, bytes: bytes),
+      );
     }
   }
 
@@ -141,6 +155,8 @@ class ArvinBackupService {
     final rawCalendarLinks = payload['calendarLinks'];
     final rawCategories = payload['categories'];
     final rawTags = payload['tags'];
+    final rawPeopleDirectory = payload['peopleDirectory'];
+    final rawPersonDirectoryExclusions = payload['personDirectoryExclusions'];
     if (rawSettings != null && rawSettings is! Map) {
       throw const FormatException('Arvin backup settings are invalid');
     }
@@ -156,22 +172,38 @@ class ArvinBackupService {
     if (rawTags != null && rawTags is! List) {
       throw const FormatException('Arvin backup Tag catalog is invalid');
     }
+    if (rawPeopleDirectory != null && rawPeopleDirectory is! List) {
+      throw const FormatException('Arvin backup People directory is invalid');
+    }
+    _validatePersonDirectoryExclusions(
+      rawPersonDirectoryExclusions,
+      rawPeopleDirectory: rawPeopleDirectory,
+    );
 
-    final document = <String, dynamic>{
-      'type': backupType,
-      'formatVersion': backupFormatVersion,
-      'createdAt': DateTime.now().toIso8601String(),
-      'tasks': payload['tasks'] ?? const <dynamic>[],
-      if (rawSettings is Map)
-        'settings': Map<String, dynamic>.from(rawSettings),
-      if (rawProjects is List)
-        'projects': List<dynamic>.from(rawProjects),
-      if (rawCalendarLinks is List)
-        'calendarLinks': List<dynamic>.from(rawCalendarLinks),
-      if (rawCategories is List)
-        'categories': List<dynamic>.from(rawCategories),
-      if (rawTags is List) 'tags': List<dynamic>.from(rawTags),
-    };
+    // Start from the complete payload so forward-compatible top-level
+    // metadata (including fields introduced by newer/older clients) survives
+    // a decode -> encode cycle. Canonical envelope fields below remain owned
+    // by this codec and are normalized after the opaque fields are copied.
+    final document = Map<String, dynamic>.from(payload)
+      ..['type'] = backupType
+      ..['formatVersion'] = backupFormatVersion
+      ..['createdAt'] = DateTime.now().toIso8601String()
+      ..['tasks'] = payload['tasks'] ?? const <dynamic>[];
+    if (rawSettings is Map) {
+      document['settings'] = Map<String, dynamic>.from(rawSettings);
+    }
+    if (rawProjects is List) {
+      document['projects'] = List<dynamic>.from(rawProjects);
+    }
+    if (rawCalendarLinks is List) {
+      document['calendarLinks'] = List<dynamic>.from(rawCalendarLinks);
+    }
+    if (rawCategories is List) {
+      document['categories'] = List<dynamic>.from(rawCategories);
+    }
+    if (rawTags is List) {
+      document['tags'] = List<dynamic>.from(rawTags);
+    }
 
     return Uint8List.fromList(
       utf8.encode(const JsonEncoder.withIndent('  ').convert(document)),
@@ -223,6 +255,15 @@ class ArvinBackupService {
       document['categories'] = List<dynamic>.from(rawCategories);
     }
     final rawTags = document['tags'];
+    final rawPeopleDirectory = document['peopleDirectory'];
+    final rawPersonDirectoryExclusions = document['personDirectoryExclusions'];
+    if (rawPeopleDirectory != null && rawPeopleDirectory is! List) {
+      throw const FormatException('Arvin backup People directory is invalid');
+    }
+    _validatePersonDirectoryExclusions(
+      rawPersonDirectoryExclusions,
+      rawPeopleDirectory: rawPeopleDirectory,
+    );
     if (rawTags != null && rawTags is! List) {
       throw const FormatException('Arvin backup Tag catalog is invalid');
     }
@@ -231,6 +272,59 @@ class ArvinBackupService {
     }
 
     return document;
+  }
+
+  static void _validatePersonDirectoryExclusions(
+    Object? rawExclusions, {
+    required Object? rawPeopleDirectory,
+  }) {
+    final activeIds = <String>{};
+    if (rawPeopleDirectory is List) {
+      for (final rawPerson in rawPeopleDirectory) {
+        if (rawPerson is! Map) {
+          throw const FormatException('Arvin backup person entry is invalid');
+        }
+        final person = Map<String, dynamic>.from(rawPerson);
+        final id = person['id'];
+        if (person['isDeleted'] == true) {
+          throw const FormatException(
+            'Arvin backup active People directory contains a deleted Person',
+          );
+        }
+        if (id is String && id.trim().isNotEmpty) activeIds.add(id.trim());
+      }
+    }
+    if (rawExclusions == null) return;
+    if (rawExclusions is! List) {
+      throw const FormatException(
+        'Arvin backup person directory exclusions are invalid',
+      );
+    }
+    final exclusionIds = <String>{};
+    for (final raw in rawExclusions) {
+      if (raw is! Map) {
+        throw const FormatException(
+          'Arvin backup person directory exclusion entry is invalid',
+        );
+      }
+      final entry = Map<String, dynamic>.from(raw);
+      final id = entry['personId'];
+      final timestamp = entry['excludedAt'];
+      if (id is! String ||
+          id.trim().isEmpty ||
+          timestamp is! String ||
+          DateTime.tryParse(timestamp) == null ||
+          !exclusionIds.add(id.trim())) {
+        throw const FormatException(
+          'Arvin backup person directory exclusion fields are invalid or duplicated',
+        );
+      }
+      if (activeIds.contains(id.trim())) {
+        throw FormatException(
+          'Arvin backup Person is both active and excluded: ${id.trim()}',
+        );
+      }
+    }
   }
 
   String createBackupFileName(DateTime dateTime) {

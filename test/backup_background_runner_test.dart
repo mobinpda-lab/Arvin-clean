@@ -2,7 +2,11 @@ import 'package:arvin/backup_background_runner.dart';
 import 'package:arvin/backup_service.dart';
 import 'package:arvin/backup_notification_service.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/models/goal_project.dart';
 import 'package:arvin/services/task_store.dart';
+import 'package:arvin/services/project_store.dart';
+import 'package:arvin/services/project_category_store.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,11 +60,10 @@ void main() {
   test('persists background backup configuration', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <Map<String, dynamic>>[{'title': 'Task 1'}]},
     );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(BackupBackgroundRunner.directoryUriKey), 'content://arvin/backups');
-    expect(prefs.getString(BackupBackgroundRunner.payloadKey), contains('Task 1'));
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('returns false when background configuration is missing', () async {
@@ -70,12 +73,12 @@ void main() {
   test('clears background backup configuration', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <dynamic>[]},
     );
-    await BackupBackgroundRunner.clearConfiguration();
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('arvin.backup.payload', '{"tasks":[]}');
+    await BackupBackgroundRunner.clearConfiguration();
     expect(prefs.containsKey(BackupBackgroundRunner.directoryUriKey), isFalse);
-    expect(prefs.containsKey(BackupBackgroundRunner.payloadKey), isFalse);
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('backs up the current TaskStore data end to end', () async {
@@ -89,11 +92,6 @@ void main() {
     await taskStore.save(<Task>[task]);
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{
-        'tasks': <Map<String, dynamic>>[
-          {'id': 'stale', 'title': 'Old snapshot'},
-        ],
-      },
     );
 
     final service = _FakeBackupService();
@@ -119,16 +117,18 @@ void main() {
     expect(portableSettings['dailyContentPreferences'], isA<Map>());
     expect(service.writtenPayload?['calendarLinks'], isA<List>());
     expect(service.writtenPayload?['categories'], isA<List>());
+    expect(service.writtenPayload?['categoryRecords'], isA<List>());
+    expect(service.writtenPayload?['projectCategoryLinks'], isA<List>());
     expect(service.writtenPayload?['tags'], isA<List>());
     expect(notifications.successes, ['test-backup.json']);
   });
 
-  test('uses the latest tasks from TaskStore instead of the scheduled snapshot', () async {
+  test('ignores and removes the legacy snapshot and uses latest TaskStore data', () async {
     await BackupBackgroundRunner.saveConfiguration(
       directoryUri: 'content://arvin/backups',
-      payload: <String, dynamic>{'tasks': <Map<String, dynamic>>[{'id': 'old', 'title': 'Old snapshot'}]},
     );
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('arvin.backup.payload', '{"tasks":[{"id":"old","title":"Old snapshot"}]}');
     await prefs.setString('arvin.tasks', '[{"id":"latest","title":"Latest task","description":"Updated","followUpDate":null,"tags":["کار"],"archived":false,"trashed":false}]');
     final service = _FakeBackupService();
     final notifications = _FakeNotificationSink();
@@ -137,10 +137,11 @@ void main() {
     expect(service.writtenPayload?['tasks'], hasLength(1));
     expect((service.writtenPayload?['tasks'] as List).single['title'], 'Latest task');
     expect(notifications.successes, ['test-backup.json']);
+    expect(prefs.containsKey('arvin.backup.payload'), isFalse);
   });
 
   test('shows success notification after a background backup', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final service = _FakeBackupService();
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: service, notificationSink: notifications).run();
@@ -152,7 +153,7 @@ void main() {
   });
 
   test('shows failure notification when background backup fails', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: _FakeBackupService(shouldFail: true), notificationSink: notifications).run();
     expect(result, isFalse);
@@ -161,11 +162,50 @@ void main() {
   });
 
   test('shows failure notification when stored tasks are invalid', () async {
-    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups', payload: <String, dynamic>{'tasks': <dynamic>[]});
+    await BackupBackgroundRunner.saveConfiguration(directoryUri: 'content://arvin/backups');
     final notifications = _FakeNotificationSink();
     final result = await BackupBackgroundRunner(backupService: _FakeBackupService(), notificationSink: notifications, taskStore: _ThrowingTaskStore()).run();
     expect(result, isFalse);
     expect(notifications.failures, hasLength(1));
     expect(notifications.failures.single, contains('invalid stored tasks'));
   });
+  test('scheduled backup includes the stable Category identity and Project link',
+      () async {
+    final database = NativeDatabase.memory();
+    try {
+      final taskStore = TaskStore(executor: database);
+      final projectStore = ProjectStore(executor: database);
+      final relationStore = ProjectCategoryStore(executor: database);
+      await taskStore.createCategory('دسته زمان‌بندی‌شده');
+      final category = (await taskStore.loadCategoryOptions()).single;
+      await projectStore.save([
+        ProjectPlan(id: 'scheduled-project', title: 'پروژه زمان‌بندی‌شده'),
+      ]);
+      await relationStore.linkCategory('scheduled-project', category.id);
+      await BackupBackgroundRunner.saveConfiguration(
+        directoryUri: 'content://arvin/backups',
+      );
+
+      final service = _FakeBackupService();
+      final runner = BackupBackgroundRunner(
+        backupService: service,
+        notificationSink: _FakeNotificationSink(),
+        taskStore: taskStore,
+        projectStore: projectStore,
+        projectCategoryStore: relationStore,
+      );
+      expect(await runner.run(), isTrue);
+      expect(
+        (service.writtenPayload?['categoryRecords'] as List).single['id'],
+        category.id,
+      );
+      expect(
+        (service.writtenPayload?['projectCategoryLinks'] as List).single,
+        {'projectId': 'scheduled-project', 'categoryId': category.id},
+      );
+    } finally {
+      await database.close();
+    }
+  });
+
 }

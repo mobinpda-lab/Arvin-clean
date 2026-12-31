@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arvin/calendar_page.dart';
-import 'package:arvin/services/iran_clock.dart';
 
 void main() {
   testWidgets('calendar enforces RTL and keeps weekly mode compact by default',
@@ -29,8 +28,8 @@ void main() {
       Directionality.of(tester.element(find.text('تقویم پیگیری'))),
       TextDirection.rtl,
     );
-    expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
-    expect(find.text('امروز'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
     expect(find.text('مرداد ۱۴۰۵'), findsOneWidget);
 
     expect(
@@ -134,36 +133,19 @@ void main() {
     expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
   });
 
-  testWidgets('visible Today action selects today and refreshes selected list',
+  testWidgets('top Today shortcut is removed while date jump remains available',
       (tester) async {
-    final initial = DateTime(2026, 8, 12, 9, 30);
-    final now = IranClock.now();
-    final today = DateTime(now.year, now.month, now.day, 10, 15);
-
     await tester.pumpWidget(
       MaterialApp(
         home: CalendarPage(
-          initialSelectedDay: initial,
-          reminders: [
-            CalendarReminder(
-              id: 'initial',
-              title: 'رویداد اولیه',
-              date: initial,
-            ),
-            CalendarReminder(
-              id: 'today',
-              title: 'پیگیری امروز',
-              date: today,
-            ),
-          ],
+          initialSelectedDay: DateTime(2026, 8, 12, 9, 30),
+          reminders: const <CalendarReminder>[],
         ),
       ),
     );
-
-    expect(find.text('رویداد اولیه'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('calendar-today')));
     await tester.pumpAndSettle();
-    expect(find.text('پیگیری امروز'), findsOneWidget);
-    expect(find.text('رویداد اولیه'), findsNothing);
+
+    expect(find.byKey(const ValueKey('calendar-today')), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-date-jump')), findsOneWidget);
   });
 }

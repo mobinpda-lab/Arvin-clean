@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('primary navigation exposes the four canonical destinations',
+  testWidgets('primary navigation exposes the five canonical destinations',
       (tester) async {
     ArvinPrimaryDestination? selected;
 
@@ -23,13 +23,14 @@ void main() {
     expect(find.text('خانه'), findsOneWidget);
     expect(find.text('تقویم'), findsOneWidget);
     expect(find.text('دفترچه'), findsOneWidget);
-    expect(find.text('اقدام بعدی'), findsNothing);
+    expect(find.text('اقدام بعدی'), findsOneWidget);
+    expect(find.text('گزارش‌ها'), findsNothing);
     expect(find.text('بیشتر'), findsOneWidget);
 
-    await tester.tap(find.text('تقویم'));
+    await tester.tap(find.text('اقدام بعدی'));
     await tester.pump();
 
-    expect(selected, ArvinPrimaryDestination.calendar);
+    expect(selected, ArvinPrimaryDestination.nextAction);
   });
 
   test('Home keeps primary navigation except during multi-select actions', () {

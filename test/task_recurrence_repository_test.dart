@@ -1,6 +1,7 @@
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_recurrence_repository.dart';
+import 'package:arvin/services/iran_clock.dart';
 import 'package:arvin/services/task_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,15 @@ void main() {
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('default recurrence clock uses the Iran wall-clock source', () {
+    final before = IranClock.wallClockNow();
+    final actual = TaskRecurrenceRepository(store: TaskStore()).now();
+    final after = IranClock.wallClockNow();
+
+    expect(actual.isBefore(before.subtract(const Duration(seconds: 1))), isFalse);
+    expect(actual.isAfter(after.add(const Duration(seconds: 1))), isFalse);
   });
 
   test('set and clear recurrence persist only through canonical TaskStore', () async {
@@ -47,19 +57,22 @@ void main() {
     expect(loaded.single.recurrence, isNull);
   });
 
-  test('resume from today updates reminder without rewriting follow-up history', () async {
+  test('resume advances recurrence without rewriting due date, reminder or follow-up history', () async {
     final originalFollowUp = FollowUp(
       id: 'fu-1',
       dateTime: DateTime(2026, 8, 10, 12),
       note: 'تاریخچه باید حفظ شود',
       result: 'منتظر پاسخ',
     );
+    final dueDate = DateTime(2026, 8, 20, 9);
+    final reminderDate = DateTime(2026, 8, 19, 8);
     final store = TaskStore();
     await store.save([
       Task(
         id: 'task-2',
         title: 'کار روزانه',
-        reminderDate: DateTime(2026, 8, 20, 9),
+        dueDate: dueDate,
+        reminderDate: reminderDate,
         recurrence: const RecurrenceRule(
           frequency: RecurrenceFrequency.daily,
           interval: 2,
@@ -79,11 +92,43 @@ void main() {
     );
 
     final task = (await store.load()).single;
-    expect(task.reminderDate, DateTime(2026, 8, 26, 9));
+    expect(task.recurrence?.startDate, DateTime(2026, 8, 26, 9));
+    expect(task.dueDate, dueDate);
+    expect(task.reminderDate, reminderDate);
     expect(task.followUps, hasLength(1));
     expect(task.followUps.single.id, originalFollowUp.id);
     expect(task.followUps.single.note, originalFollowUp.note);
     expect(task.followUps.single.result, originalFollowUp.result);
+  });
+
+  test('progress uses due date as recurrence anchor when no reminder exists', () async {
+    final start = DateTime(2026, 10, 8, 9);
+    final store = TaskStore();
+    await store.save([
+      Task(
+        id: 'due-date-recurrence',
+        title: 'تکرار بدون یادآور',
+        dueDate: start,
+        recurrence: const RecurrenceRule(
+          frequency: RecurrenceFrequency.daily,
+          count: 3,
+        ),
+        occurrenceHistory: {
+          start.toIso8601String(): {
+            'scheduledDate': start.toIso8601String(),
+            'status': RecurrenceOccurrenceStatus.completed.name,
+          },
+        },
+      ),
+    ]);
+
+    final progress = await TaskRecurrenceRepository(store: store).progress(
+      'due-date-recurrence',
+    );
+
+    expect(progress['completed'], 1);
+    expect(progress['total'], 3);
+    expect(progress['remaining'], 2);
   });
 
   test('recurring checklist occurrences keep independent tick state', () async {
@@ -126,26 +171,43 @@ void main() {
     });
   });
 
-  test('resume requires both recurrence and reminder schedule', () async {
+  test('resume requires a recurrence and an independent schedule anchor', () async {
     final store = TaskStore();
+    final dueDate = DateTime(2026, 8, 20, 9);
     await store.save([
-      Task(id: 'no-rule', title: 'بدون تکرار', reminderDate: DateTime(2026, 8, 20)),
+      Task(id: 'no-rule', title: 'بدون تکرار', dueDate: dueDate),
       Task(
-        id: 'no-reminder',
-        title: 'بدون یادآوری',
+        id: 'no-anchor',
+        title: 'بدون موعد و یادآور',
+        recurrence: const RecurrenceRule(frequency: RecurrenceFrequency.daily),
+      ),
+      Task(
+        id: 'due-date-anchor',
+        title: 'تکرار با موعد و بدون یادآور',
+        dueDate: dueDate,
         recurrence: const RecurrenceRule(frequency: RecurrenceFrequency.daily),
       ),
     ]);
-    final repository = TaskRecurrenceRepository(store: store);
+    final repository = TaskRecurrenceRepository(
+      store: store,
+      now: () => DateTime(2026, 8, 26, 8),
+    );
 
     await expectLater(
       repository.resumeFromToday('no-rule'),
       throwsA(isA<StateError>()),
     );
     await expectLater(
-      repository.resumeFromToday('no-reminder'),
+      repository.resumeFromToday('no-anchor'),
       throwsA(isA<StateError>()),
     );
+    final resumed = await repository.resumeFromToday(
+      'due-date-anchor',
+      target: DateTime(2026, 8, 26, 8),
+    );
+    expect(resumed.recurrence?.startDate, DateTime(2026, 8, 26, 9));
+    expect(resumed.dueDate, dueDate);
+    expect(resumed.reminderDate, isNull);
     await expectLater(
       repository.setRule('missing', null),
       throwsA(isA<StateError>()),

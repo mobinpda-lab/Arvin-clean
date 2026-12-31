@@ -39,7 +39,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('۱۴۰۵/۰۵/۲۳'), findsOneWidget);
+    expect(find.text('جمعه ۲۳ مرداد ۱۴۰۵'), findsOneWidget);
     expect(find.text('۰۹:۳۰'), findsOneWidget);
     expect(find.text('عنوان پیگیری (اختیاری)'), findsOneWidget);
     await tester.enterText(
@@ -265,6 +265,55 @@ void main() {
 
 
   testWidgets(
+    'FollowUp date edit opens the shared required-time clock and preserves its time',
+    (tester) async {
+      FollowUp? result;
+      final initial = DateTime(2026, 9, 8, 9, 15);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  result = await Navigator.of(context).push<FollowUp>(
+                    MaterialPageRoute(
+                      builder: (_) => FollowUpEntryPage(initialDateTime: initial),
+                    ),
+                  );
+                },
+                child: const Text('open-date-picker'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-date-picker'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('follow-up-entry-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('arvin-date-time-preset-custom')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('persian-date-day-18')));
+      await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
+      expect(find.byKey(const ValueKey('universal-time-without-time')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+      await tester.pumpAndSettle();
+      await saveEditor(tester);
+
+      expect(result, isNotNull);
+      expect(result!.dateTime, DateTime(2026, 9, 9, 9, 15));
+    },
+  );
+
+  testWidgets(
     'FollowUp time picker remains RTL and cancel preserves dateTime',
     (tester) async {
       FollowUp? result;
@@ -319,5 +368,56 @@ void main() {
       expect(result!.dateTime, initial);
     },
   );
+
+
+  testWidgets('editing preserves nested unknown FollowUp metadata', (tester) async {
+    FollowUp? result;
+    final initial = FollowUp(
+      id: 'future-metadata',
+      dateTime: DateTime(2026, 9, 8, 9, 15),
+      note: 'متن اولیه',
+      extensionData: const <String, dynamic>{
+        'futureFollowUpField': {
+          'revision': 7,
+          'flags': ['kept', 'after-edit'],
+          'nested': {'enabled': true, 'nullable': null},
+        },
+        'integrationPayload': {'source': 'calendar-sync', 'tokenVersion': 2},
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<FollowUp>(
+                  MaterialPageRoute(
+                    builder: (_) => FollowUpEntryPage(initialFollowUp: initial),
+                  ),
+                );
+              },
+              child: const Text('open-extension-edit'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-extension-edit'));
+    await tester.pumpAndSettle();
+    final noteField = find.byKey(const ValueKey('follow-up-entry-note'));
+    await tester.ensureVisible(noteField);
+    await tester.enterText(noteField, 'متن اصلاح‌شده');
+    await saveEditor(tester);
+
+    expect(result, isNotNull);
+    expect(result!.id, initial.id);
+    expect(result!.note, 'متن اصلاح‌شده');
+    expect(result!.extensionData, initial.extensionData);
+    expect(result!.toJson()['futureFollowUpField'], initial.extensionData['futureFollowUpField']);
+    expect(result!.toJson()['integrationPayload'], initial.extensionData['integrationPayload']);
+  });
 
 }

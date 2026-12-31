@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arvin/calendar_page.dart';
 
 void main() {
-  testWidgets('visible Jalali date jump opens the exact selected day',
+  testWidgets('calendar date jump uses the canonical Persian date picker',
       (tester) async {
     final initial = DateTime(2026, 8, 12, 9, 30); // 1405/05/21
     final target = DateTime(2026, 8, 13, 10, 15); // 1405/05/22
@@ -35,16 +35,14 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('calendar-date-jump')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
 
-    expect(find.byKey(const ValueKey('calendar-jump-year')), findsOneWidget);
-    expect(find.byKey(const ValueKey('calendar-jump-month')), findsOneWidget);
-    expect(find.byKey(const ValueKey('calendar-jump-day')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-day')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('22').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-apply')));
+    final targetDay = find.byKey(const ValueKey('persian-date-day-22'));
+    await tester.ensureVisible(targetDay);
+    await tester.tap(targetDay);
+    final go = find.widgetWithText(FilledButton, 'رفتن');
+    await tester.ensureVisible(go);
+    await tester.tap(go);
     await tester.pumpAndSettle();
 
     expect(find.text('رویداد روز انتخابی'), findsOneWidget);
@@ -52,7 +50,7 @@ void main() {
     expect(find.text('مرداد ۱۴۰۵'), findsOneWidget);
   });
 
-  testWidgets('cancelling Jalali date jump has zero calendar side effects',
+  testWidgets('cancelling calendar date jump has zero side effects',
       (tester) async {
     final initial = DateTime(2026, 8, 12, 9, 30);
     final target = DateTime(2026, 8, 13, 10, 15);
@@ -79,11 +77,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('calendar-date-jump')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-day')));
+    final targetDay = find.byKey(const ValueKey('persian-date-day-22'));
+    await tester.ensureVisible(targetDay);
+    await tester.tap(targetDay);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('22').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-cancel')));
+    final cancel = find.widgetWithText(TextButton, 'لغو');
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
     await tester.pumpAndSettle();
 
     expect(find.text('انتخاب بدون تغییر'), findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
     expect(find.text('مرداد ۱۴۰۵'), findsOneWidget);
   });
 
-  testWidgets('changing Jalali month clamps an invalid day safely',
+  testWidgets('calendar month and year jump uses the shared selection panel',
       (tester) async {
     final initial = DateTime(2026, 9, 22); // 1405/06/31
 
@@ -106,24 +106,30 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('calendar-date-jump')));
     await tester.pumpAndSettle();
-
-    var dayDropdown = tester.widget<DropdownButton<int>>(
-      find.byKey(const ValueKey('calendar-jump-day')),
+    await tester.tap(
+      find.byKey(const ValueKey('persian-date-month-year-trigger')),
     );
-    expect(dayDropdown.value, 31);
-
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-month')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('مهر').last);
     await tester.pumpAndSettle();
 
-    dayDropdown = tester.widget<DropdownButton<int>>(
-      find.byKey(const ValueKey('calendar-jump-day')),
+    expect(
+      find.byKey(const ValueKey('persian-date-month-year-panel')),
+      findsOneWidget,
     );
-    expect(dayDropdown.value, 30);
-
-    await tester.tap(find.byKey(const ValueKey('calendar-jump-cancel')));
+    await tester.tap(find.byKey(const ValueKey('persian-date-panel-month-7')));
+    final panelConfirm = find.byKey(const ValueKey('persian-date-panel-confirm'));
+    await tester.ensureVisible(panelConfirm);
+    await tester.tap(panelConfirm);
     await tester.pumpAndSettle();
-    expect(find.text('شهریور ۱۴۰۵'), findsOneWidget);
+
+    expect(find.text('مهر'), findsOneWidget);
+    final day30 = find.byKey(const ValueKey('persian-date-day-30'));
+    await tester.ensureVisible(day30);
+    await tester.tap(day30);
+    final go = find.widgetWithText(FilledButton, 'رفتن');
+    await tester.ensureVisible(go);
+    await tester.tap(go);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مهر ۱۴۰۵'), findsOneWidget);
   });
 }

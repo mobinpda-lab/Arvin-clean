@@ -5,6 +5,17 @@ import 'package:arvin/models/task.dart';
 import 'package:arvin/services/task_store.dart';
 
 void main() {
+  // The default TaskStore owns a process-wide NativeDatabase in Flutter tests.
+  // Close it before and after each case so its worker isolate cannot leak into
+  // the remainder of a sharded test process.
+  setUp(() async {
+    await TaskStore.resetTestDatabase();
+  });
+
+  tearDown(() async {
+    await TaskStore.resetTestDatabase();
+  });
+
   test('TaskStore round-trip preserves reminderDate under arvin.tasks', () async {
     SharedPreferences.setMockInitialValues({});
     final store = TaskStore();

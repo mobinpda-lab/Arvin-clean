@@ -59,7 +59,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('inner ring 24 maps to midnight 00 without changing storage semantics', (tester) async {
+  testWidgets('inner ring 00 maps to midnight 00 without changing storage semantics', (tester) async {
     TimeOfDay? result;
     await tester.pumpWidget(
       MaterialApp(
@@ -85,7 +85,10 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('open-time-picker')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('universal-time-hour-inner-۲۴')));
+    final midnightRing = find.byKey(const ValueKey('universal-time-hour-inner-۰۰'));
+    expect(find.descendant(of: midnightRing, matching: find.text('۰۰')), findsOneWidget);
+    expect(find.byKey(const ValueKey('universal-time-hour-inner-۲۴')), findsNothing);
+    await tester.tap(midnightRing);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('universal-time-selected-value')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('universal-time-hour-value')), matching: find.text('۰۰')), findsOneWidget);

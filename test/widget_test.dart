@@ -41,7 +41,7 @@ void main() {
     expect(find.text('تقویم'), findsOneWidget);
     expect(find.text('دفترچه'), findsOneWidget);
     expect(find.text('بیشتر'), findsOneWidget);
-    expect(find.text('اقدام بعدی'), findsNothing);
+    expect(find.text('اقدام بعدی'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-menu')));
     await tester.pumpAndSettle();

@@ -6,7 +6,6 @@ import 'package:arvin/services/system_calendar_bridge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -42,11 +41,8 @@ void main() {
     }
 
     final calendar = writable.single;
-    final store = ExternalCalendarLinkStore(
-      preferencesKey: 'arvin.calendar.externalLinks.acceptance',
-    );
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(store.preferencesKey);
+    final store = ExternalCalendarLinkStore();
+    await store.save(const <ExternalCalendarEventLink>[]);
 
     final executor = CalendarProviderSyncExecutor(
       bridge: bridge,

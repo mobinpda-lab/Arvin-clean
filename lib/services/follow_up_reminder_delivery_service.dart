@@ -7,7 +7,13 @@ import 'follow_up_reminder_projection.dart';
 /// plugin, or notification side effect. Delivery-state persistence remains a
 /// separate boundary and is represented here only by exact identity strings.
 class FollowUpReminderDeliveryService {
-  const FollowUpReminderDeliveryService();
+  const FollowUpReminderDeliveryService({
+    this.allDayReminderHour = 9,
+    this.allDayReminderMinute = 0,
+  });
+
+  final int allDayReminderHour;
+  final int allDayReminderMinute;
 
   String deliveryIdentity(FollowUpReminderCandidate candidate) =>
       '${candidate.stableKey}@${candidate.scheduledAt.toIso8601String()}';
@@ -24,7 +30,7 @@ class FollowUpReminderDeliveryService {
 
       for (final reminder in task.taskReminders) {
         final scheduledAt = reminder.isAllDay
-            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, 9)
+            ? DateTime(reminder.date.year, reminder.date.month, reminder.date.day, allDayReminderHour, allDayReminderMinute)
             : reminder.date;
         if (scheduledAt.isAfter(now)) continue;
         final candidate = FollowUpReminderCandidate.task(

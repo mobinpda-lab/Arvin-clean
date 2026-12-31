@@ -66,6 +66,7 @@ canonical_scenarios = {
     'sql-migration': 'integration_test/android_upgrade_migration_smoke_test.dart',
     'backup-restore': 'integration_test/android_backup_restore_sql_smoke_test.dart',
     'people': 'integration_test/android_people_smoke_test.dart',
+    'reminder-window': 'integration_test/android_reminder_window_smoke_test.dart',
     'calendar': 'integration_test/calendar_card_interaction_test.dart',
 }
 for scenario, test_file in canonical_scenarios.items():
@@ -81,13 +82,17 @@ for scenario, test_file in canonical_scenarios.items():
 for token in (
     'target_sha:',
     'run_calendar:',
+    'run_reminder_window:',
+    'RUN_REMINDER_WINDOW: ${{ inputs.run_reminder_window }}',
     'run_sql_persistence:',
     'run_sql_migration:',
     'RUN_SQL_MIGRATION: ${{ inputs.run_sql_migration }}',
-    'ref: ${{ github.event_name == \'workflow_dispatch\' && inputs.target_sha || github.sha }}',
+    'TARGET_SHA: ${{ github.event_name == \'workflow_dispatch\' && inputs.target_sha || github.event_name == \'pull_request\' && github.event.pull_request.head.sha || github.sha }}',
+    'ref: ${{ env.TARGET_SHA }}',
     'name: Record and verify checkout revision',
     'actual="$(git rev-parse HEAD)"',
-    'echo "CHECKOUT_SHA=$actual"',
+    'echo "EXPECTED_TARGET_SHA=$TARGET_SHA"',
+    'echo "CHECKED_OUT_SHA=$actual"',
     'echo "EXACT_TARGET_SHA=$actual"',
     'CHECKOUT SHA mismatch: expected $TARGET_SHA, got $actual',
 ):

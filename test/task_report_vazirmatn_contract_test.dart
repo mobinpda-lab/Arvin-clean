@@ -22,11 +22,16 @@ void main() {
     expect(source, isNot(contains("package:printing/printing.dart")));
   });
 
-  test('application light and dark themes enforce Vazirmatn', () {
-    final source = File('lib/main.dart').readAsStringSync();
-    expect(source, contains('lightBaseTextTheme = ThemeData.light().textTheme.apply(\n      fontFamily: AppFonts.vazirmatnFamily'));
-    expect(source, contains('darkBaseTextTheme = ThemeData.dark().textTheme.apply(\n      fontFamily: AppFonts.vazirmatnFamily'));
-    expect(source, contains('fontFamily: AppFonts.vazirmatnFamily'));
+  test('application light and dark themes enforce the shared Vazirmatn theme', () {
+    final source = File('lib/theme/arvin_theme.dart').readAsStringSync();
+    expect(source, contains('ThemeData.light().textTheme.apply('));
+    expect(source, contains('ThemeData.dark().textTheme.apply('));
+    expect(source, contains('static TextTheme _readableTextTheme'));
+    expect(source, contains('textTheme: textTheme'));
+    expect(
+      RegExp(r'fontFamily: AppFonts\.vazirmatnFamily').allMatches(source),
+      hasLength(4),
+    );
   });
 
   test('font registry exposes only the required Vazirmatn option', () {

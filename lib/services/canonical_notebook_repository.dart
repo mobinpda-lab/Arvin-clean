@@ -72,8 +72,9 @@ class CanonicalNotebookRepository {
     return _store.mutate<Task>((tasks) {
       final createdAt = _now();
       final normalizedCategory = category?.trim();
+      final noteId = id ?? _nextUniqueNoteId(tasks, createdAt);
       final note = Task(
-        id: id ?? 'note-${createdAt.microsecondsSinceEpoch}',
+        id: noteId,
         title: title.trim().isEmpty ? 'یادداشت جدید' : title.trim(),
         checklist: List<String>.of(checklist),
         notebookKind: notebookKind ??
@@ -87,6 +88,18 @@ class CanonicalNotebookRepository {
       tasks.add(note);
       return note;
     });
+  }
+
+  String _nextUniqueNoteId(List<Task> tasks, DateTime createdAt) {
+    final base = 'note-${createdAt.microsecondsSinceEpoch}';
+    final existingIds = tasks.map((task) => task.id).toSet();
+    var candidate = base;
+    var suffix = 1;
+    while (existingIds.contains(candidate)) {
+      candidate = '$base-$suffix';
+      suffix += 1;
+    }
+    return candidate;
   }
 
   Future<void> updateNote({

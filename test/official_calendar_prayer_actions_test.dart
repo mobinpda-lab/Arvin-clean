@@ -1,6 +1,8 @@
 import 'package:arvin/calendar_official_reminders.dart';
 import 'package:arvin/official_calendar_page.dart';
+import 'package:arvin/services/prayer_completion_projection.dart';
 import 'package:arvin/services/prayer_completion_store.dart';
+import 'package:arvin/services/task_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,7 +22,14 @@ class _PrayerSource implements OfficialCalendarReminderSource {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await TaskStore.resetTestDatabase();
+  });
+
+  tearDown(() async {
+    await TaskStore.resetTestDatabase();
+  });
 
   testWidgets('prayer actions persist and refresh without task actions',
       (tester) async {
@@ -52,8 +61,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ادا شد'), findsWidgets);
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(PrayerCompletionStore.key), contains('completed'));
+    final recordsAfterCompletion = await const PrayerCompletionStore().load();
+    expect(recordsAfterCompletion.single.status, PrayerCompletionStatus.completed);
 
     // The contextual action menu closes after an action; reopen it for the next action.
     await tester.longPress(find.byKey(
@@ -65,6 +74,7 @@ void main() {
       const ValueKey('prayer-not-completed-prayer-test-2026-09-15-fajr'),
     ));
     await tester.pumpAndSettle();
-    expect(prefs.getString(PrayerCompletionStore.key), contains('notCompleted'));
+    final recordsAfterNotCompleted = await const PrayerCompletionStore().load();
+    expect(recordsAfterNotCompleted.single.status, PrayerCompletionStatus.notCompleted);
   });
 }

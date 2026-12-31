@@ -11,6 +11,13 @@ void main() {
     );
   });
 
+  test('formats date-only values with Persian weekday and month name', () {
+    expect(
+      formatter.formatDateLabel(DateTime(2026, 8, 26)),
+      'چهارشنبه ۴ شهریور ۱۴۰۵',
+    );
+  });
+
   test('formats the same day as Persian Jalali date with Persian digits', () {
     expect(
       formatter.format(DateTime(2026, 8, 26), usePersianDate: true),

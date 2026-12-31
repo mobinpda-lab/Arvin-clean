@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'services/follow_up_reminder_projection.dart';
@@ -10,7 +12,28 @@ class FollowUpReminderNotificationService
     implements FollowUpReminderNotificationSink {
   FollowUpReminderNotificationService({
     FlutterLocalNotificationsPlugin? plugin,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  }) : _plugin = plugin ?? _sharedPlugin;
+
+  static final FlutterLocalNotificationsPlugin _sharedPlugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _sharedInitialized = false;
+
+  static FlutterLocalNotificationsPlugin get sharedPlugin => _sharedPlugin;
+
+  static Future<void> initializeForApp({
+    required DidReceiveNotificationResponseCallback onResponse,
+  }) async {
+    if (_sharedInitialized) return;
+    const settings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _sharedPlugin.initialize(
+      settings: const InitializationSettings(android: settings),
+      onDidReceiveNotificationResponse: onResponse,
+    );
+    final android = _sharedPlugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(_channel);
+    _sharedInitialized = true;
+  }
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -24,6 +47,7 @@ class FollowUpReminderNotificationService
   );
 
   Future<void> _ensureInitialized() async {
+    if (identical(_plugin, _sharedPlugin) && _sharedInitialized) return;
     if (_initialized) return;
     const settings = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
@@ -32,7 +56,11 @@ class FollowUpReminderNotificationService
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(_channel);
-    _initialized = true;
+    if (identical(_plugin, _sharedPlugin)) {
+      _sharedInitialized = true;
+    } else {
+      _initialized = true;
+    }
   }
 
   int notificationIdFor(FollowUpReminderCandidate candidate) {
@@ -43,6 +71,20 @@ class FollowUpReminderNotificationService
     }
     return hash == 0 ? 42002 : hash;
   }
+
+  Future<void> dismiss(FollowUpReminderCandidate candidate) async {
+    await _ensureInitialized();
+    await _plugin.cancel(id: notificationIdFor(candidate));
+  }
+
+  String _payload(FollowUpReminderCandidate candidate) => jsonEncode({
+        'taskId': candidate.taskId,
+        'taskTitle': candidate.taskTitle,
+        'taskReminderId': candidate.taskReminderId,
+        'followUpId': candidate.followUpId,
+        'label': candidate.label,
+        'scheduledAt': candidate.scheduledAt.toIso8601String(),
+      });
 
   @override
   Future<void> showDue(FollowUpReminderCandidate candidate) async {
@@ -57,10 +99,16 @@ class FollowUpReminderNotificationService
           'یادآور پیگیری‌های آروین',
           channelDescription: 'یادآور مستقل هر پیگیری آروین',
           importance: Importance.high,
-          priority: Priority.high,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.alarm,
+          fullScreenIntent: true,
+          ongoing: true,
+          autoCancel: false,
+          playSound: false,
+          visibility: NotificationVisibility.public,
         ),
       ),
-      payload: candidate.taskId,
+      payload: _payload(candidate),
     );
   }
 }

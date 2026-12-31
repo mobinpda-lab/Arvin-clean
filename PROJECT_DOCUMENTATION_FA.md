@@ -465,3 +465,77 @@ Workflow اصلی پروژه `Arvin Build` است و Analyze، Test و Release A
 > «این پروژه همان Arvin-clean است. اطلاعات کاربران در SharedPreferences با کلید `arvin.tasks` نگهداری می‌شود. مدل اصلی `ArvinTask` است. Backup باید با SAF انجام شود، فایل قابل انتقال بین گوشی‌ها باشد، فرمت نسخه‌دار داشته باشد و نام فایل تاریخ هجری شمسی داشته باشد. قبل از هر ارتقا آخرین Commit سبز و CI را بررسی کن. هیچ داده کاربر نباید با ارتقای نسخه از بین برود. تغییرات را مرحله‌ای انجام بده و بعد از هر مرحله Analyze/Test/Build را بررسی کن.»
 
 این متن باید نقطه شروع بررسی در ارتقاهای آینده باشد.
+
+
+## 22. وضعیت راستی‌آزمایی اجرایی — ۲۱ آذر ۱۴۰۵
+
+مخزن: `mobinpda-lab/Arvin-clean`  
+شاخه کانونی: `recovery-02/main-based-integration`  
+PR کانونی: `#3495` — باز / Draft / ادغام‌نشده
+
+### SHA معتبر در زمان بررسی
+HEAD واقعی PR و شاخه در زمان بررسی:
+
+`a2fe8f8ccffb60e1d00d661bab3bfdc8591c454f`
+
+SHA درخواست‌شده در فرمان:
+
+`16944fb7dc7f8d5da682a259a4b6d46de9d85156`
+
+این SHA در تاریخچه مخزن وجود دارد، اما HEAD فعلی نیست. مقدار `69465a2c9500c6b9dbae4d1d61866d0e5de70a4d` درج‌شده در توضیحات PR نیز قدیمی است.
+
+### وضعیت قابلیت Center
+بازبینی کد روی شاخه کانونی وجود این بخش‌ها را تأیید کرد:
+- انتخاب مرکز در فرم ویرایش کار و ثبت سریع.
+- نمایش مرکز در صفحه جزئیات کار.
+- تعریف بُعد Center و اتصال فیلتر مرکز صفحه اصلی.
+- ذخیره و بازیابی فهرست مراکز و ارتباط Center↔Project در Backup/Restore، همراه با اعتبارسنجی ارجاعات.
+
+این تأیید صرفاً بررسی منبع کد است و قبولی آزمون اجرایی یا پذیرش نهایی را اثبات نمی‌کند.
+
+### وضعیت تست و APK
+- اجرای مستقیم `flutter test` در این نشست انجام نشد؛ محیط Flutter محلی/ترمینال در دسترس اتصال GitHub نبود.
+- اجرای مستقیم `flutter build apk --release` نیز انجام نشد.
+- گردش‌کار Build برای SHA درخواست‌شده با شناسه `44990357417` لغو شده است؛ مرحله Release APK در مرحله Build APK لغو شد و APK قابل تأییدی تولید نشد.
+- گردش‌کار COMMAND 20-E با شناسه `44990357379`: مرحله ذخیره‌سازی موفق، اما مرحله نهایی پذیرش ناموفق بود.
+- بنابراین تعداد تست‌های Flutter موفق/ناموفق و وضعیت ساخت APK جدید: **نامشخص / اجرا نشده**. هیچ ادعای PASS یا APK تحویل‌شده ثبت نمی‌شود.
+
+### محدودیت و تصمیم انتشار
+تا اجرای تست کامل و ساخت Release روی HEAD واقعی و دریافت artifact قابل نصب، وضعیت تحویل APK **مسدود** است. هیچ تغییری در کد برنامه، assertion تست‌ها، برچسب‌های فارسی، چیدمان RTL یا شاخه Main در این بررسی اعمال نشده است. PR همچنان باز و Draft باقی می‌ماند؛ ادغام و انتشار انجام نشده است.
+
+
+## 23. وضعیت اجرای واقعی PR #3495 — ۲۱ آذر ۱۴۰۵
+
+مخزن: `mobinpda-lab/Arvin-clean`  
+شاخه کانونی: `recovery-02/main-based-integration`  
+PR کانونی: [#3495](https://github.com/mobinpda-lab/Arvin-clean/pull/3495) — OPEN / DRAFT / UNMERGED
+
+### SHA و وضعیت PR
+- HEAD مشاهده‌شده در ابتدای این checkpoint: `03b5a6c94db39f20efa2b25423d6ceebc2a7325f`.
+- SHA درخواست‌شده: `16944fb7dc7f8d5da682a259a4b6d46de9d85156`؛ این SHA HEAD فعلی نبود.
+- SHA درج‌شده به‌عنوان governance HEAD در توضیحات PR: `69465a2c9500c6b9dbae4d1d61866d0e5de70a4d`؛ این مقدار نیز قدیمی است.
+- PR باز، Draft و ادغام‌نشده باقی ماند. Main تغییر نکرد.
+
+### بررسی Center
+در کد شاخه کانونی، انتخاب Center در Task Editor و Quick Capture، نمایش Center در Task Detail، فیلتر Center در Home و انتقال فهرست Center و ارتباط Center↔Project در Backup/Restore مشاهده شد. اعتبارسنجی ارجاع Center در Task هنگام Restore نیز وجود دارد.
+
+مسیرهای بررسی‌شده: `lib/task_editor_dialog.dart:1296-1333`، `lib/quick_capture_dialog.dart:497-541`، `lib/task_detail_page.dart:124-127,333-353`، `lib/main.dart:766` و `lib/backup_manager.dart` در بخش‌های serialization/validation.
+
+نکته اصلاحی: `lib/home/home_filter_ui.dart` فقط ۲۶۵ خط دارد؛ محدوده 1008-1028 اعلام‌شده در فرمان در این فایل وجود ندارد. enum شامل `HomeFilterDimension.center` در خط ۷ است. وجود کد به‌تنهایی پذیرش اجرایی UI را ثابت نمی‌کند.
+
+### تست و ساخت APK روی SHA واقعی ابتدای checkpoint
+- GitHub Actions Build run: `48953671996` — نتیجه کلی FAILURE.
+- Analyze: موفق.
+- Independent SQLite Backup/Restore test: موفق.
+- شش shard تست: پنج shard موفق؛ shard شماره ۴ پس از ۱۵ دقیقه timeout شد. پیام دقیق: `The action 'Test' has timed out after 15 minutes.`
+- APK Debug: موفق و artifact بارگذاری شد.
+- APK Release: موفق و artifact بدون امضا برای PR بارگذاری شد؛ artifact نام `arvin-release-unsigned-apk`، شناسه `16607908535`.
+- به‌دلیل timeout یک shard، گردش‌کار Build سبز نیست و آزمون کامل PASS محسوب نمی‌شود. job ناموفق با شناسه `150566761732` برای اجرای مجدد زمان‌بندی شد؛ نتیجه اجرای مجدد باید جداگانه بررسی شود.
+
+### COMMAND 20-E
+Run `48953671994`: مرحله storage-persistence موفق بود، از جمله Analyze، تست parser، ProjectStore فایل‌محور و نوشتن SharedPreferences، توقف پردازش و خواندن در پردازش تازه. مرحله complete-evidence ناموفق شد؛ خروجی `COMMAND_20E_OVERALL=NO-GO` و شرط پذیرش نهایی `.overall == "PASS"` برقرار نبود. شناسه artifact شواهد: `16609170776`.
+
+### محدودیت اجرای محلی و جمع‌بندی
+در این نشست دسترسی به ترمینال checkoutشده Flutter وجود نداشت؛ بنابراین فرمان‌های مستقیم `flutter test` و `flutter build apk --release` از ترمینال اجرا نشدند. نتایج بالا از GitHub Actions روی SHA واقعی PR استخراج شده‌اند. تعداد کل test caseها گزارش نشده؛ فقط نتیجه shardها معلوم است: ۵ موفق / ۱ timeout.
+
+وضعیت تحویل: APK Release در CI ساخته و به‌صورت artifact unsigned بارگذاری شده، اما به‌دلیل شکست workflow تست و NO-GO در COMMAND 20-E، تحویل نهایی/پذیرش انتشار تأیید نمی‌شود. هیچ assertion تست، متن فارسی، RTL یا Main تغییر داده نشد؛ merge و release انجام نشد.

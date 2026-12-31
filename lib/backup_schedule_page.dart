@@ -11,12 +11,10 @@ import 'widgets/universal_arvin_time_picker.dart';
 class BackupSchedulePage extends StatefulWidget {
   const BackupSchedulePage({
     super.key,
-    this.loadTasks,
     this.scheduler,
     this.backupManager,
   });
 
-  final Future<List<Map<String, dynamic>>> Function()? loadTasks;
   final BackupSchedulerAdapter? scheduler;
   final ArvinBackupManager? backupManager;
 
@@ -87,22 +85,9 @@ class _BackupSchedulePageState extends State<BackupSchedulePage> {
           return;
         }
 
-        final loadTasks = widget.loadTasks;
-        if (loadTasks == null) {
-          if (mounted) {
-            setState(() => _saving = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('داده پشتیبان‌گیری در دسترس نیست')),
-            );
-          }
-          return;
-        }
-
-        final tasks = await loadTasks();
         await schedule.save();
         await BackupBackgroundRunner.saveConfiguration(
           directoryUri: directory,
-          payload: <String, dynamic>{'tasks': tasks},
         );
         await _scheduler.schedule(schedule);
       }
@@ -195,9 +180,6 @@ class _BackupSchedulePageState extends State<BackupSchedulePage> {
   String _formatTime(TimeOfDay value) =>
       _dateFormatter.formatTime(value.hour, value.minute);
 
-  String _formatDateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.formatTime(value.hour, value.minute);
-    return '$date ساعت $time';
-  }
+  String _formatDateTime(DateTime value) =>
+      _dateFormatter.formatDateTime(value);
 }

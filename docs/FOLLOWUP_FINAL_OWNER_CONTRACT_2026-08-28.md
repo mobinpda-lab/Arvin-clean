@@ -2,7 +2,18 @@
 
 تاریخ ثبت: 2026-08-28
 
-این سند مرجع پذیرش نهایی تجربه «کار پیگیری‌دار» است و باید همراه Issue #357، `docs/PRODUCT_CONTRACT_MATRIX.md` و وضعیت واقعی `main` خوانده شود. GitHub reality بر snapshotهای قدیمی مقدم است.
+این سند مرجع پذیرش تجربه «کار پیگیری‌دار» است و باید همراه GitHub reality و DEC-022 خوانده شود. GitHub reality بر snapshotهای قدیمی مقدم است.
+
+## Owner clarification — Task Timeline = Follow-up History (DEC-022 / 2026-12-16)
+- «خط زمانی کار» و «سوابق پیگیری کار» دقیقاً یک مفهوم‌اند؛ دو قابلیت یا دو تاریخچه نیستند.
+- هر Task فقط تاریخچه FollowUpهای متعلق به خودش را دارد. هر تماس/اقدام/نتیجه یک FollowUp زیر همان Task است؛ ثبت آن Task جدید نمی‌سازد.
+- تاریخچه Task در تمام نماها newest-first است؛ در timestamp برابر، ID پایدار نزولی tie-break می‌کند.
+- کارت «آخرین پیگیری» از اولین رکورد همان تاریخچه استخراج می‌شود و data source جدا ندارد.
+- Due Date، Task Reminder، Recurrence/Occurrence و FollowUp.nextFollowUp/reminderDate برنامه آینده‌اند؛ آن‌ها را به‌عنوان رویداد تاریخی نمایش نده.
+- افزودن FollowUp رکورد جدید را به همان Task اضافه می‌کند؛ ویرایش مجاز رکورد قبلی باید همان ID را حفظ کند.
+- صفحه جزئیات و صفحه مستقل تاریخچه می‌توانند دو presentation باشند، اما هر دو باید دقیقاً همان منبع و semantics را مصرف کنند.
+- Project/Center/global timeline تابع DEC-021 است و در این تصمیم task-level ادغام نمی‌شود.
+- اجرا و پذیرش: [Issue #3877](https://github.com/mobinpda-lab/Arvin-clean/issues/3877)، PR #3495؛ تصمیم در `docs/governance/DECISION_LOG.md` ثبت شده است.
 
 ## مدل و منبع حقیقت
 - یک Task پیگیری‌دار همان Task اصلی و ثابت است.
@@ -19,7 +30,7 @@
 - تاریخ دقیق: هجری شمسی با ارقام فارسی.
 - ساعت: با ارقام فارسی.
 - زمان گذشته از آخرین FollowUp از `deviceNow - latest FollowUp.dateTime` مشتق شود و persist نشود.
-- تاریخچه FollowUpها newest-first باشد.
+- تاریخچه FollowUpها در همه نماها newest-first باشد؛ برای timestamp مساوی ترتیب ID نزولی و قطعی باشد.
 - برای هر FollowUp به‌جز قدیمی‌ترین، فاصله تا FollowUp قبلی از timestamps محاسبه شود و persist نشود.
 - نتیجه/وضعیت قابل نمایش باشد؛ از جمله «منتظر پاسخ».
 - اگر history خالی است: `هنوز پیگیری ثبت نشده است`.

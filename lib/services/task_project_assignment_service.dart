@@ -1,11 +1,8 @@
 import '../models/goal_project.dart';
 import 'project_store.dart';
 
-/// Canonical persistence coordinator for assigning an existing Task id to at
-/// most one first-class Project.
-///
-/// Project membership remains owned exclusively by ProjectPlan.itemIds. This
-/// service never writes a projectId into Task and never duplicates Task data.
+/// Coordinates Task → Project assignment through the canonical SQLite store.
+/// Project membership and Task.projectId are updated atomically by ProjectStore.
 class TaskProjectAssignmentService {
   TaskProjectAssignmentService({
     ProjectStore? store,
@@ -25,7 +22,7 @@ class TaskProjectAssignmentService {
       title: title.trim(),
     );
     final next = lifecycle.add(current, project);
-    await store.save(next);
+    await store.upsert(next);
     return project;
   }
 
@@ -41,13 +38,7 @@ class TaskProjectAssignmentService {
     required String taskId,
     required String? projectId,
   }) async {
-    final current = await store.load();
-    final next = lifecycle.assignTask(
-      current,
-      taskId: taskId,
-      projectId: projectId,
-    );
-    await store.save(next);
-    return next;
+    await store.assignTaskMembership(taskId: taskId, projectId: projectId);
+    return store.load();
   }
 }

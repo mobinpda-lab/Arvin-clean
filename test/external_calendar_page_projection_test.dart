@@ -6,6 +6,7 @@ import 'package:arvin/services/external_calendar_link_store.dart';
 import 'package:arvin/services/system_calendar_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _SettingsService extends AppSettingsService {
   _SettingsService(this.integration);
@@ -40,6 +41,7 @@ class _LinkStore extends ExternalCalendarLinkStore {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   testWidgets('shows selected external device events without prompting permission', (tester) async {
     final now = DateTime.now();

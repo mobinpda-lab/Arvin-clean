@@ -49,6 +49,41 @@ void main() {
     expect(followUps.last.result, 'پاسخ دریافت شد');
   });
 
+  test('rejects appending a duplicate FollowUp id without changing history', () async {
+    SharedPreferences.setMockInitialValues({
+      'arvin.tasks': jsonEncode([
+        {
+          'id': 't1',
+          'title': 'کار',
+          'followUps': [
+            {
+              'id': 'f1',
+              'dateTime': '2026-08-15T10:15:00.000',
+              'note': 'سابقه اصلی',
+            },
+          ],
+        },
+      ]),
+    });
+
+    const repository = FollowUpRepository();
+    final duplicate = FollowUp(
+      id: 'f1',
+      dateTime: DateTime(2026, 8, 16, 9),
+      note: 'نباید جایگزین یا تکرار شود',
+    );
+
+    await expectLater(
+      repository.add('t1', duplicate),
+      throwsA(isA<StateError>()),
+    );
+
+    final history = await repository.loadForTask('t1');
+    expect(history, hasLength(1));
+    expect(history.single.id, 'f1');
+    expect(history.single.note, 'سابقه اصلی');
+  });
+
   test('updates one FollowUp without changing siblings or task envelope',
       () async {
     SharedPreferences.setMockInitialValues({
@@ -121,6 +156,11 @@ void main() {
               'completed': false,
               'waitingForResponse': true,
               'personIds': ['person-1', 'person-2'],
+              'futureMetadata': {
+                'origin': 'newer-client',
+                'revision': 7,
+                'flags': ['kept', 'round-trip'],
+              },
             },
           ],
         },
@@ -137,9 +177,17 @@ void main() {
     expect(updated.nextFollowUp, DateTime(2026, 8, 20, 10, 15));
     expect(updated.waitingForResponse, isTrue);
     expect(updated.personIds, ['person-1', 'person-2']);
+    expect(updated.extensionData, {
+      'futureMetadata': {
+        'origin': 'newer-client',
+        'revision': 7,
+        'flags': ['kept', 'round-trip'],
+      },
+    });
 
     final stored = (await repository.loadForTask('t1')).single;
     expect(stored.toJson(), updated.toJson());
+    expect(stored.extensionData, updated.extensionData);
   });
 
   test('update fails when the FollowUp id does not exist', () async {

@@ -33,7 +33,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('۱۴۰۵/۰۶/۰۶ • ساعت ۱۰:۴۵'), findsOneWidget);
+    expect(find.text('جمعه ۶ شهریور ۱۴۰۵ _ ۱۰:۴۵'), findsOneWidget);
     expect(find.textContaining('۲۰۲۶/۰۸/۲۸'), findsNothing);
   });
 }

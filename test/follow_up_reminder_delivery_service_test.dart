@@ -154,6 +154,33 @@ void main() {
     expect(result.map((item) => item.label), ['یادآور اول', 'یادآور دوم']);
   });
 
+  test('date-only reminder notification uses configured default time', () {
+    const configuredService = FollowUpReminderDeliveryService(
+      allDayReminderHour: 10,
+      allDayReminderMinute: 45,
+    );
+    final result = configuredService.due(
+      [
+        task(
+          'configured-all-day',
+          taskReminders: [
+            TaskReminder(
+              id: 'r-all-day',
+              title: 'یادآور تمام‌روز',
+              date: DateTime(2026, 8, 28),
+              isAllDay: true,
+              sequence: 1,
+            ),
+          ],
+        ),
+      ],
+      now: DateTime(2026, 8, 28, 10, 45),
+    );
+
+    expect(result, hasLength(1));
+    expect(result.single.scheduledAt, DateTime(2026, 8, 28, 10, 45));
+  });
+
   test('date-only reminder notification uses 9 AM, not an inferred midnight time', () {
     final result = service.due(
       [

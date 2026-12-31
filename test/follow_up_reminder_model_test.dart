@@ -101,6 +101,123 @@ void main() {
     expect(restored.nextReminderSequence, 5);
   });
 
+  test('Task due date and reminders persist date and optional time separately', () {
+    final task = Task(
+      id: 'separate-date-time',
+      title: 'کار با زمان دقیق',
+      dueDate: DateTime(2026, 12, 22, 9, 37),
+      taskReminders: [
+        TaskReminder(
+          id: 'timed-reminder',
+          title: 'یادآور زمان‌دار',
+          date: DateTime(2026, 12, 22, 10, 5),
+          sequence: 1,
+        ),
+        TaskReminder(
+          id: 'all-day-reminder',
+          title: 'یادآور بدون ساعت',
+          date: DateTime(2026, 12, 23),
+          isAllDay: true,
+          sequence: 2,
+        ),
+      ],
+    );
+
+    final json = task.toJson();
+    final reminders = json['taskReminders'] as List<dynamic>;
+    final timedReminder = Map<String, dynamic>.from(reminders[0] as Map);
+    final allDayReminder = Map<String, dynamic>.from(reminders[1] as Map);
+
+    expect(json['dueDate'], '2026-12-22');
+    expect(json['dueTime'], '09:37');
+    expect(json['allDay'], isFalse);
+    expect(timedReminder['date'], '2026-12-22');
+    expect(timedReminder['time'], '10:05');
+    expect(timedReminder['isAllDay'], isFalse);
+    expect(allDayReminder['date'], '2026-12-23');
+    expect(allDayReminder['time'], isNull);
+    expect(allDayReminder['isAllDay'], isTrue);
+
+    final restored = Task.fromJson(json);
+    expect(restored.dueDate, DateTime(2026, 12, 22, 9, 37));
+    expect(restored.allDay, isFalse);
+    expect(restored.taskReminders[0].date, DateTime(2026, 12, 22, 10, 5));
+    expect(restored.taskReminders[0].isAllDay, isFalse);
+    expect(restored.taskReminders[1].date, DateTime(2026, 12, 23));
+    expect(restored.taskReminders[1].isAllDay, isTrue);
+  });
+
+  test('explicit midnight time remains distinct from no-time', () {
+    final task = Task(
+      id: 'timed-midnight',
+      title: 'کار نیمه‌شب',
+      dueDate: DateTime(2026, 12, 22),
+      taskReminders: [
+        TaskReminder(
+          id: 'midnight-reminder',
+          title: 'یادآور نیمه‌شب',
+          date: DateTime(2026, 12, 22),
+          sequence: 1,
+        ),
+      ],
+    );
+
+    final json = task.toJson();
+    final reminder = Map<String, dynamic>.from(
+      (json['taskReminders'] as List).single as Map,
+    );
+    expect(json['dueTime'], '00:00');
+    expect(json['allDay'], isFalse);
+    expect(reminder['time'], '00:00');
+    expect(reminder['isAllDay'], isFalse);
+
+    final restored = Task.fromJson(json);
+    expect(restored.dueDate, DateTime(2026, 12, 22));
+    expect(restored.allDay, isFalse);
+    expect(restored.taskReminders.single.isAllDay, isFalse);
+  });
+
+  test('all-day Task due date stores no fabricated midnight clock value', () {
+    final task = Task(
+      id: 'all-day-due',
+      title: 'کار بدون ساعت',
+      dueDate: DateTime(2026, 12, 22),
+      allDay: true,
+    );
+
+    final json = task.toJson();
+    expect(json['dueDate'], '2026-12-22');
+    expect(json['dueTime'], isNull);
+    expect(json['allDay'], isTrue);
+    expect(json['dueDate'].toString(), isNot(contains('T00:00')));
+
+    final restored = Task.fromJson(json);
+    expect(restored.dueDate, DateTime(2026, 12, 22));
+    expect(restored.allDay, isTrue);
+  });
+
+  test('separate clock values reject invalid hour and minute ranges', () {
+    expect(
+      () => Task.fromJson(<String, dynamic>{
+        'id': 'invalid-hour',
+        'title': 'کار',
+        'dueDate': '2026-12-22',
+        'dueTime': '24:00',
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => TaskReminder.fromJson(<String, dynamic>{
+        'id': 'invalid-minute',
+        'title': 'یادآور',
+        'date': '2026-12-22',
+        'time': '09:60',
+        'isAllDay': false,
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('legacy Task reminder migrates once and preserves its timestamp', () {
     final restored = Task.fromJson({
       'id': 'legacy-task',

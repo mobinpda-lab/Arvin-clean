@@ -8,16 +8,19 @@ import 'package:arvin/follow_up_repository.dart';
 import 'package:arvin/models/person_reference.dart';
 import 'package:arvin/models/task.dart';
 import 'package:arvin/services/g1_drift_schema.dart';
+import 'package:arvin/services/g1_domain_data_v11_migration.dart';
 import 'package:arvin/services/task_store.dart';
 
 final DateTime _actionAt = DateTime.utc(2026, 8, 15, 10, 15, 42, 123);
 final DateTime _reminderAt = DateTime.utc(2026, 8, 16, 9, 0);
 final DateTime _nextFollowUpAt = DateTime.utc(2026, 8, 20, 10, 15);
 final DateTime _siblingActionAt = DateTime.utc(2026, 8, 10, 8, 30);
-final DateTime _taskDueAt = DateTime.utc(2026, 9, 2, 14, 45);
+// Task due date + clock are local wall-time fields in the canonical storage contract.
+final DateTime _taskDueAt = DateTime(2026, 9, 2, 14, 45);
 final DateTime _legacyReminderAt = DateTime.utc(2026, 8, 18, 11, 20);
-final DateTime _firstTaskReminderAt = DateTime.utc(2026, 8, 17, 12, 5);
-final DateTime _secondTaskReminderAt = DateTime.utc(2026, 8, 19, 16, 40);
+// Independent TaskReminder values use the canonical local date + clock contract.
+final DateTime _firstTaskReminderAt = DateTime(2026, 8, 17, 12, 5);
+final DateTime _secondTaskReminderAt = DateTime(2026, 8, 19, 16, 40);
 
 void main() {
   test(
@@ -114,7 +117,7 @@ void main() {
           expect(task.id, 'task-persistence-1');
           expect(task.title, 'قرارداد فروش');
           expect(task.description, 'شرح مستقل Task باید حفظ شود');
-          expect(task.dueDate?.toIso8601String(), _taskDueAt.toIso8601String());
+          expect(task.dueDate, _taskDueAt);
           expect(task.reminderDate?.toIso8601String(), _legacyReminderAt.toIso8601String());
           expect(task.legacyTaskReminderMigrationVersion, 1);
           expect(task.followUpEnabled, isTrue);
@@ -195,6 +198,11 @@ Future<_Harness> _openHarness(String databasePath) async {
   await G1DriftSchema.install(executor);
   // Mark the empty test database as already migrated so the production Store
   // uses only this file and never imports unrelated SharedPreferences state.
+  await G1DomainDataV11Migration.createSchema(executor);
+  await executor.runInsert(
+    'INSERT INTO arvin_storage_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    <Object?>[G1DomainDataV11Migration.markerKey, '${G1DomainDataV11Migration.targetSchemaVersion}'],
+  );
   await G1DriftSchema.markLegacyMigrationComplete(executor);
   final store = TaskStore(executor: executor);
   return _Harness(

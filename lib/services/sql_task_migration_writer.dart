@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/task_date_time_codec.dart';
 import 'g1_drift_schema.dart';
 import 'task_migration_adapter.dart';
 import 'task_migration_reader.dart';
@@ -79,11 +80,11 @@ class SqlTaskMigrationWriter {
 
     await executor.runInsert(
       '''INSERT INTO tasks (
-        id, storage_ordinal, title, description, created_at, updated_at, due_date,
+        id, storage_ordinal, title, description, created_at, updated_at, due_date, due_time,
         follow_up_enabled, follow_up_date, category, notebook_kind,
         reminder_date, priority, archived, trashed, completed, completed_at,
         recurrence_json, legacy_payload_json
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       <Object?>[
         task.id,
         storageOrdinal,
@@ -91,7 +92,15 @@ class SqlTaskMigrationWriter {
         task.description,
         task.createdAt?.toIso8601String(),
         task.updatedAt?.toIso8601String(),
-        task.dueDate?.toIso8601String(),
+        task.dueDate == null
+            ? null
+            : TaskDateTimeCodec.dateOnly(
+                task.dueDate!,
+                preserveDate: task.allDay,
+              ),
+        task.dueDate == null || task.allDay
+            ? null
+            : TaskDateTimeCodec.clockTime(task.dueDate!),
         _bool(task.followUpEnabled),
         task.followUpDate?.toIso8601String(),
         task.category,
@@ -112,8 +121,8 @@ class SqlTaskMigrationWriter {
       await executor.runInsert(
         '''INSERT INTO follow_ups (
           id, task_id, date_time, title, note, result, reminder_date,
-          next_follow_up, completed, waiting_for_response, ordinal
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+          next_follow_up, completed, waiting_for_response, extension_json, ordinal
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         <Object?>[
           followUp.id,
           task.id,
@@ -125,6 +134,7 @@ class SqlTaskMigrationWriter {
           followUp.nextFollowUp?.toIso8601String(),
           _bool(followUp.completed),
           _bool(followUp.waitingForResponse),
+          followUp.extensionData.isEmpty ? null : jsonEncode(followUp.extensionData),
           ordinal,
         ],
       );

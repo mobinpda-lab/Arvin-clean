@@ -1,5 +1,7 @@
 import 'package:arvin/models/recurrence.dart';
 import 'package:arvin/models/task.dart';
+import 'package:arvin/services/iran_clock.dart';
+import 'package:arvin/services/persian_date_formatter.dart';
 import 'package:arvin/task_editor_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +95,30 @@ void main() {
     expect(result!.followUpDate, DateTime(2026, 9, 22, 11, 15));
   });
 
+
+  testWidgets('toggling All-Day off restores the previously selected due time',
+      (tester) async {
+    Task? result;
+    final due = DateTime(2026, 9, 20, 14, 30);
+    final task = Task(id: 'all-day-time-restore', title: 'حفظ ساعت', dueDate: due);
+    await openEditor(tester, task: task, onResult: (value) => result = value);
+    final allDay = find.byKey(const ValueKey('task-editor-due-all-day'));
+    await tester.ensureVisible(allDay);
+    await tester.tap(allDay);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(allDay).value, isTrue);
+    await tester.tap(allDay);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(allDay).value, isFalse);
+    final save = find.byKey(const ValueKey('task-editor-header-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(result, isNotNull);
+    expect(result!.allDay, isFalse);
+    expect(result!.dueDate, due);
+  });
+
   testWidgets('full-entry controls remain scroll-accessible on short RTL viewport',
       (tester) async {
     await openEditor(
@@ -103,7 +129,9 @@ void main() {
     expect(find.byKey(const ValueKey('arvin-task-editor-dialog')), findsOneWidget);
     expect(find.byKey(const ValueKey('task-editor-title')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('task-editor-more-details')));
+    final moreDetails = find.byKey(const ValueKey('task-editor-more-details'));
+    await tester.ensureVisible(moreDetails);
+    await tester.tap(moreDetails);
     await tester.pumpAndSettle();
 
     final priority = find.byKey(const ValueKey('task-editor-priority'));
@@ -160,17 +188,19 @@ void main() {
       onResult: (value) => result = value,
     );
 
-    final timeBox =
-        find.byKey(const ValueKey('task-editor-due-time-rollbox'));
-    await tester.ensureVisible(timeBox);
-    await tester.tap(timeBox);
+    final timeField =
+        find.byKey(const ValueKey('task-editor-due-time-field'));
+    await tester.ensureVisible(timeField);
+    await tester.tap(timeField);
     await tester.pumpAndSettle();
 
-    final customTime = find.text('ساعت سفارشی');
-    expect(customTime, findsOneWidget);
-    await tester.ensureVisible(customTime);
-    await tester.tap(customTime);
-    await tester.pumpAndSettle();
+    // The time field now opens the shared circular clock directly; the
+    // obsolete half-hour RollBox menu is intentionally absent.
+    expect(find.text('ساعت سفارشی'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('universal-time-selected-value')),
+      findsOneWidget,
+    );
 
     // The owner-accepted product contract uses Flutter's circular Clock Dial;
     // the old custom RollBox confirmation dialog must no longer be expected.
@@ -192,6 +222,82 @@ void main() {
     expect(result!.dueDate, DateTime(2026, 9, 20, 14, 30));
   });
 
+  testWidgets('explicit no-time choice removes an existing due clock',
+      (tester) async {
+    Task? result;
+    final initial = DateTime(2026, 9, 20, 14, 30);
+    final task = Task(
+      id: 'remove-due-clock',
+      title: 'کار زمان‌دار',
+      dueDate: initial,
+      allDay: false,
+    );
+    await openEditor(tester, task: task, onResult: (value) => result = value);
+
+    final dateBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
+    await tester.ensureVisible(dateBox);
+    await tester.tap(dateBox);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
+    final dateConfirm = find.widgetWithText(FilledButton, 'تأیید');
+    await tester.ensureVisible(dateConfirm);
+    await tester.tap(dateConfirm);
+    await tester.pumpAndSettle();
+
+    final timeBox = find.byKey(const ValueKey('task-editor-due-time-rollbox'));
+    await tester.ensureVisible(timeBox);
+    await tester.tap(timeBox);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-without-time')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-save')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('task-editor-header-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.allDay, isTrue);
+    expect(result!.dueDate, DateTime(2026, 9, 20));
+  });
+
+  testWidgets('cancelling the clock after choosing a date preserves old due value',
+      (tester) async {
+    Task? result;
+    final initial = DateTime(2026, 9, 20, 14, 30);
+    final task = Task(
+      id: 'cancel-due-clock',
+      title: 'کار زمان‌دار',
+      dueDate: initial,
+      allDay: false,
+    );
+    await openEditor(tester, task: task, onResult: (value) => result = value);
+
+    final dateBox = find.byKey(const ValueKey('task-editor-due-date-rollbox'));
+    await tester.ensureVisible(dateBox);
+    await tester.tap(dateBox);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('persian-date-picker')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+    final timeBox = find.byKey(const ValueKey('task-editor-due-time-rollbox'));
+    await tester.ensureVisible(timeBox);
+    await tester.tap(timeBox);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('universal-time-cancel')));
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const ValueKey('task-editor-header-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.allDay, isFalse);
+    expect(result!.dueDate, initial);
+  });
+
   testWidgets('date-only due date persists as explicit All-Day without a time', (tester) async {
     Task? result;
     await openEditor(tester, onResult: (value) => result = value);
@@ -201,10 +307,21 @@ void main() {
     await tester.tap(dateBox);
     await tester.pumpAndSettle();
 
-    final today = find.text('امروز');
-    expect(today, findsOneWidget);
-    await tester.tap(today);
+    final today = DateUtils.dateOnly(IranClock.now());
+    final jalaliToday = const PersianDateFormatter().toJalali(today);
+    final todayCell = find.byKey(
+      ValueKey('persian-date-day-${jalaliToday.day}'),
+    );
+    expect(todayCell, findsOneWidget);
+    await tester.ensureVisible(todayCell);
+    await tester.tap(todayCell);
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تأیید'));
+    await tester.pumpAndSettle();
+
+    // A quick date preset on a new Task is date-only; it must not open a
+    // clock picker or manufacture a midnight alarm.
+    expect(find.byKey(const ValueKey('universal-time-save')), findsNothing);
 
     final allDay = find.byKey(const ValueKey('task-editor-due-all-day'));
     await tester.ensureVisible(allDay);

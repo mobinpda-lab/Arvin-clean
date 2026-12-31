@@ -58,11 +58,6 @@ class TaskReportTextRenderer {
     return buffer.toString().trimRight();
   }
 
-  static String formatDateTime(DateTime value) {
-    final date = _dateFormatter.format(value, usePersianDate: true);
-    final time = _dateFormatter.toPersianDigits(
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
-    );
-    return '$date $time';
-  }
+  static String formatDateTime(DateTime value) =>
+      _dateFormatter.formatDateTime(value);
 }

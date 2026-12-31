@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models/task.dart';
 import 'services/persian_date_formatter.dart';
+import 'services/iran_clock.dart';
 import 'services/work_agenda_projection.dart';
 import 'services/work_agenda_report_adapter.dart';
 import 'widgets/persian_date_picker.dart';
@@ -31,18 +32,17 @@ class _WorkAgendaPageState extends State<WorkAgendaPage> {
   @override
   void initState() {
     super.initState();
-    final base = DateUtils.dateOnly(widget.initialDay ?? DateTime.now());
+    final base = DateUtils.dateOnly(widget.initialDay ?? IranClock.wallClockNow());
     _startDay = base;
     _endDay = base;
   }
 
   Future<DateTime?> _pick(DateTime initial, String helpText) {
-    final now = DateTime.now();
     return showPersianDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(now.year - 10, 1, 1),
-      lastDate: DateTime(now.year + 10, 12, 31),
+      firstDate: ArvinPersianDateLimits.firstDate,
+      lastDate: ArvinPersianDateLimits.lastDate,
       helpText: helpText,
     );
   }
@@ -96,7 +96,9 @@ class _WorkAgendaPageState extends State<WorkAgendaPage> {
   String _eventLabel(WorkAgendaEvent event) {
     final label = switch (event.kind) {
       WorkAgendaEventKind.taskDue => 'موعد کار',
-      WorkAgendaEventKind.taskReminder => 'یادآوری کار',
+      WorkAgendaEventKind.taskReminder => event.reminderTitle?.trim().isNotEmpty == true
+          ? event.reminderTitle!.trim()
+          : 'یادآوری کار',
     };
     return '$label • ${_time(event.at)}';
   }

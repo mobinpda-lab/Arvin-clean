@@ -1,3 +1,7 @@
+> **اعلان حاکمیتی — 2026-12-06:** این سند برای تاریخچه/شواهد حفظ شده است. مرجع فعال اکنون [governance/README.md](governance/README.md) است. در هر تعارض، Control Plane جدید اولویت دارد. قاعده قدیمی Parallel-by-default جایگزین شده است.
+
+---
+
 # Arvin Development Rules
 ## Rule 1 — Audit Before Change
 Before any meaningful change, inspect the canonical operating standard, current GitHub state, existing implementation, open PRs and relevant documentation. Do not start from memory alone.

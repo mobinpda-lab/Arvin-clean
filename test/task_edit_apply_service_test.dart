@@ -68,6 +68,77 @@ void main() {
     expect(target.updatedAt, appliedAt);
   });
 
+  test('applies Center reassignment and explicit clearing without changing other links', () {
+    final target = Task(
+      id: 'task-center-edit',
+      title: 'کار',
+      centerId: 'center-old',
+      projectId: 'project-a',
+      categoryId: 'category-a',
+    );
+    final reassigned = Task(
+      id: 'task-center-edit',
+      title: 'کار',
+      centerId: 'center-new',
+      projectId: 'project-a',
+      categoryId: 'category-a',
+    );
+
+    service.apply(target, reassigned);
+
+    expect(target.centerId, 'center-new');
+    expect(target.projectId, 'project-a');
+    expect(target.categoryId, 'category-a');
+
+    final cleared = Task(
+      id: 'task-center-edit',
+      title: 'کار',
+      projectId: 'project-a',
+      categoryId: 'category-a',
+    );
+    service.apply(target, cleared);
+
+    expect(target.centerId, isNull);
+    expect(target.projectId, 'project-a');
+    expect(target.categoryId, 'category-a');
+  });
+
+  test('applies Project reassignment and explicit clearing', () {
+    final target = Task(
+      id: 'task-project-edit',
+      title: 'کار',
+      centerId: 'center-a',
+      projectId: 'project-old',
+      categoryId: 'category-a',
+    );
+
+    service.apply(
+      target,
+      Task(
+        id: 'task-project-edit',
+        title: 'کار',
+        centerId: 'center-b',
+        projectId: 'project-new',
+        categoryId: 'category-a',
+      ),
+    );
+
+    expect(target.centerId, 'center-b');
+    expect(target.projectId, 'project-new');
+
+    service.apply(
+      target,
+      Task(
+        id: 'task-project-edit',
+        title: 'کار',
+        centerId: 'center-b',
+        categoryId: 'category-a',
+      ),
+    );
+
+    expect(target.projectId, isNull);
+  });
+
   test('metadata edits preserve completion timestamp and legacy scheduled fields', () {
     final completedAt = DateTime(2026, 10, 29, 9, 45);
     final legacyDate = DateTime(2026, 10, 31, 11);

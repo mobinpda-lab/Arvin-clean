@@ -88,6 +88,29 @@ void main() {
     expect(projection.pending(tasks, now: now), isEmpty);
   });
 
+  test('date-only projection uses the configured default reminder time', () {
+    const configuredProjection = FollowUpReminderProjection(
+      allDayReminderHour: 12,
+      allDayReminderMinute: 20,
+    );
+    final task = Task(
+      id: 'date-only',
+      title: 'کار',
+      taskReminders: [
+        TaskReminder(
+          id: 'r1',
+          title: 'یادآور بدون ساعت',
+          date: DateTime(2026, 8, 29),
+          isAllDay: true,
+          sequence: 1,
+        ),
+      ],
+    );
+
+    final result = configuredProjection.pending([task], now: now);
+    expect(result.single.scheduledAt, DateTime(2026, 8, 29, 12, 20));
+  });
+
   test('sorts independent reminders deterministically and uses 9 AM for all-day', () {
     final task = Task(
       id: 'multi',

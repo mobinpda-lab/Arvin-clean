@@ -34,7 +34,7 @@ void main() {
     expect(value, isNotNull);
     expect(value!.followUpId, 'newer');
     expect(value.title, 'هماهنگی انجام شد');
-    expect(value.exactDateTime, '۱۴۰۵/۰۶/۰۶ • ساعت ۱۰:۴۵');
+    expect(value.exactDateTime, 'جمعه ۶ شهریور ۱۴۰۵ _ ۱۰:۴۵');
     expect(value.relative, '۳ روز پیش');
     expect(value.dateTime, isNot(task.followUpDate));
   });
