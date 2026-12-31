@@ -108,7 +108,8 @@ void main() {
       Task(
         id: 'resume-task',
         title: 'پیگیری تکراری',
-        reminderDate: DateTime(2026, 8, 20, 9),
+        dueDate: DateTime(2026, 8, 20, 9),
+        reminderDate: DateTime(2026, 8, 19, 8),
         recurrence: const RecurrenceRule(
           frequency: RecurrenceFrequency.daily,
           interval: 2,
@@ -163,8 +164,56 @@ void main() {
     await tester.pumpAndSettle();
 
     final task = (await store.load()).single;
-    expect(task.reminderDate, DateTime(2026, 8, 26, 9));
+    expect(task.recurrence?.startDate, DateTime(2026, 8, 26, 9));
+    expect(task.dueDate, DateTime(2026, 8, 20, 9));
+    expect(task.reminderDate, DateTime(2026, 8, 19, 8));
     expect(task.recurrence?.interval, 2);
+    expect(find.text('برنامه تکرار از امروز ادامه پیدا کرد'), findsOneWidget);
+  });
+
+  testWidgets('recurrence lifecycle and resume work with due date and no reminder', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = TaskStore();
+    final dueDate = DateTime(2026, 8, 20, 9);
+    await store.save([
+      Task(
+        id: 'due-date-only-repeat',
+        title: 'تکرار مستقل از یادآور',
+        dueDate: dueDate,
+        recurrence: const RecurrenceRule(
+          frequency: RecurrenceFrequency.daily,
+          interval: 2,
+        ),
+      ),
+    ]);
+    final repository = TaskRecurrenceRepository(
+      store: store,
+      now: () => DateTime(2026, 8, 26, 8),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: TaskRecurrencePage(
+        initialTaskId: 'due-date-only-repeat',
+        repository: repository,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final resume = find.byKey(const ValueKey('recurrence-resume-today'));
+    await tester.scrollUntilVisible(
+      resume,
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _pumpUntilFound(tester, resume);
+    expect(resume, findsOneWidget);
+    await tester.tap(resume);
+    await tester.pumpAndSettle();
+
+    final task = (await store.load()).single;
+    expect(task.recurrence?.startDate, DateTime(2026, 8, 26, 9));
+    expect(task.dueDate, dueDate);
+    expect(task.reminderDate, isNull);
     expect(find.text('برنامه تکرار از امروز ادامه پیدا کرد'), findsOneWidget);
   });
 
