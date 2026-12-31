@@ -280,7 +280,7 @@ class _HomePageState extends State<HomePage> {
   TimeOfDay? _toTimeFilter;
   final Set<String> _collapsedGroups = <String>{};
   final Map<String, DateTime> _dismissedOverdueWarnings = <String, DateTime>{};
-  final TaskListSort _listSort = TaskListSort.date;
+  final TaskListSort _listSort = TaskListSort.nearestTime;
   final bool _sortDescending = false;
 
   String get _emptyVisibleLabel => filter == 'سطل زباله'
