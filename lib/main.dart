@@ -594,7 +594,12 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    return taskListSortService.sort(scoped.toList(growable: false), by: _listSort, descending: _sortDescending);
+    return taskListSortService.sort(
+      scoped.toList(growable: false),
+      by: _listSort,
+      descending: _sortDescending,
+      now: IranClock.wallClockNow(),
+    );
   }
 
   List<HomeGroup<Task>> get _homeGroups {

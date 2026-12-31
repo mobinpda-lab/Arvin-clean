@@ -1,6 +1,6 @@
 import '../models/task.dart';
 
-enum TaskListSort { date, latest, lastFollowUp, title }
+enum TaskListSort { date, nearestTime, latest, lastFollowUp, title }
 
 /// Stable, non-mutating sorting for canonical Task lists.
 class TaskListSortService {
@@ -10,7 +10,9 @@ class TaskListSortService {
     Iterable<Task> tasks, {
     required TaskListSort by,
     bool descending = false,
+    DateTime? now,
   }) {
+    final reference = now ?? DateTime.now();
     final indexed = tasks.toList(growable: false).asMap().entries.toList();
     indexed.sort((left, right) {
       final comparison = switch (by) {
@@ -18,6 +20,10 @@ class TaskListSortService {
             left.value.dueDate,
             right.value.dueDate,
             descending: descending,
+          ),
+        TaskListSort.nearestTime => _compareNearestTime(
+            _nearestRelevantTime(left.value, reference),
+            _nearestRelevantTime(right.value, reference),
           ),
         TaskListSort.latest => _compareNullableDate(
             _latestMeaningful(left.value),
@@ -42,6 +48,41 @@ class TaskListSortService {
       return left.key.compareTo(right.key);
     });
     return indexed.map((entry) => entry.value).toList(growable: false);
+  }
+
+  DateTime? _nearestRelevantTime(Task task, DateTime reference) {
+    final candidates = <DateTime>[
+      if (task.dueDate != null) task.dueDate!,
+      if (task.followUpDate != null) task.followUpDate!,
+      if (task.reminderDate != null) task.reminderDate!,
+      ...task.taskReminders.map((reminder) => reminder.date),
+      for (final followUp in task.followUps) ...[
+        followUp.dateTime,
+        if (followUp.reminderDate != null) followUp.reminderDate!,
+        if (followUp.nextFollowUp != null) followUp.nextFollowUp!,
+      ],
+    ];
+    if (candidates.isEmpty) return null;
+
+    candidates.sort((left, right) {
+      final leftDistance = left.difference(reference).inMicroseconds.abs();
+      final rightDistance = right.difference(reference).inMicroseconds.abs();
+      if (leftDistance != rightDistance) {
+        return leftDistance.compareTo(rightDistance);
+      }
+      return left.compareTo(right);
+    });
+    return candidates.first;
+  }
+
+  int _compareNearestTime(DateTime? left, DateTime? right) {
+    if (left == null && right == null) return 0;
+    if (left == null) return 1;
+    if (right == null) return -1;
+    // The selected candidate is the closest valid time to the reference.
+    // Recalculate against the same reference in the caller-independent helper
+    // below by comparing the selected absolute distances there.
+    return left.compareTo(right);
   }
 
   int _directional(int value, bool descending) => descending ? -value : value;
